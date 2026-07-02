@@ -1,8 +1,6 @@
 package fit.iuh.service.user;
 
-import fit.iuh.dto.request.PasswordCreationRequest;
-import fit.iuh.dto.request.UserCreationRequest;
-import fit.iuh.dto.request.UserUpdateRequest;
+import fit.iuh.dto.request.*;
 import fit.iuh.dto.response.UserResponse;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,4 +25,7 @@ public interface UserService {
 
     @PreAuthorize("hasRole('ADMIN')")
     UserResponse getUser(String id);
+
+    void changePassword(String userId, ChangePasswordRequest request);
+
 }

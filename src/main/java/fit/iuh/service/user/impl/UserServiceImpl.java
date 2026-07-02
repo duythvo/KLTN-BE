@@ -1,9 +1,7 @@
 package fit.iuh.service.user.impl;
 
 import fit.iuh.constant.PredefinedRole;
-import fit.iuh.dto.request.PasswordCreationRequest;
-import fit.iuh.dto.request.UserCreationRequest;
-import fit.iuh.dto.request.UserUpdateRequest;
+import fit.iuh.dto.request.*;
 import fit.iuh.dto.response.UserResponse;
 import fit.iuh.entity.Role;
 import fit.iuh.entity.User;
@@ -111,4 +109,17 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
         return userMapper.toUserResponse(
                 userRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED)));
     }
+
+    @Override
+    public void changePassword(String userId,ChangePasswordRequest request) {
+        User user = userRepository.findByPersonalId(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
+            throw new AppException(ErrorCode.INVALID_PASSWORD);
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+
 }

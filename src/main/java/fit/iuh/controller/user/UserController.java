@@ -1,8 +1,6 @@
 package fit.iuh.controller.user;
 
-import fit.iuh.dto.request.PasswordCreationRequest;
-import fit.iuh.dto.request.UserCreationRequest;
-import fit.iuh.dto.request.UserUpdateRequest;
+import fit.iuh.dto.request.*;
 import fit.iuh.dto.response.ApiResponse;
 import fit.iuh.dto.response.UserResponse;
 import fit.iuh.service.user.UserService;
@@ -71,4 +69,13 @@ public class UserController {
                 .result(userService.updateUser(userId, request))
                 .build();
     }
+
+    @PutMapping("/{userId}/change-password")
+    ApiResponse<String> changePassword(@PathVariable String userId, @RequestBody ChangePasswordRequest request){
+        userService.changePassword(userId, request);
+        return ApiResponse.<String>builder()
+                .result("Password has been changed")
+                .build();
+    }
+
 }
