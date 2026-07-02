@@ -4,6 +4,7 @@ import fit.iuh.dto.request.*;
 import fit.iuh.dto.response.ApiResponse;
 import fit.iuh.dto.response.UserResponse;
 import fit.iuh.service.user.UserService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @Slf4j
+@SecurityRequirement(name = "bearer-key")
 public class UserController {
     UserService userService;
 
