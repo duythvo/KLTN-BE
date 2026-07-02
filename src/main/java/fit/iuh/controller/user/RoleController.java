@@ -4,6 +4,7 @@ import fit.iuh.dto.request.RoleRequest;
 import fit.iuh.dto.response.ApiResponse;
 import fit.iuh.dto.response.RoleResponse;
 import fit.iuh.service.user.RoleService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -17,6 +18,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @Slf4j
+@SecurityRequirement(name = "bearer-key")
 public class RoleController {
     RoleService roleService;
 

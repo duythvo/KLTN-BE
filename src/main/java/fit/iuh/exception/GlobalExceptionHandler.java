@@ -18,7 +18,7 @@ public class GlobalExceptionHandler {
     private static final String MIN_ATTRIBUTE = "min";
 
     @ExceptionHandler(value = Exception.class)
-    ResponseEntity<ApiResponse> handlingRunTimeException(RuntimeException exception) {
+    ResponseEntity<ApiResponse> handlingRunTimeException(Exception exception) {
         log.error("Exception: ", exception);
 
         ApiResponse<?> apiResponse = ApiResponse.builder()

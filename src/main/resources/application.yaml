@@ -1,4 +1,26 @@
 spring:
   application:
     name: KLTN_BE
-
+  datasource:
+    url: jdbc:postgresql://ep-misty-bar-atv8x4vy-pooler.c-9.us-east-1.aws.neon.tech/kltn?sslmode=require&channel_binding=require
+    username: neondb_owner
+    password: npg_ZB16yjTUXKPo
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 5s
+jwt:
+  signerKey: "DZtxujmJMQT0hZV1XtvsC5mN+UBAnnqX/0ldmRm+8RO53zOcZX0cK43l1TAgYu8g"
+  valid-duration: 3600 # in second
+  refreshable-duration: 36000 # in seconds
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
