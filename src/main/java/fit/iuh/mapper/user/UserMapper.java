@@ -12,6 +12,7 @@ import org.mapstruct.Mapper;
 public interface UserMapper {
     User toUser(UserCreationRequest request);
 
+    @Mapping(source = "department.departmentName", target = "departmentName")
     UserResponse toUserResponse(User user);
 
     @Mapping(target = "roles", ignore = true)

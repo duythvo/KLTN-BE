@@ -15,6 +15,7 @@ public class UserResponse {
     String fullName;
     String phoneNumber;
     Boolean noPassword;
+    String departmentName;
     Boolean isActive;
     Set<RoleResponse> roles;
 }

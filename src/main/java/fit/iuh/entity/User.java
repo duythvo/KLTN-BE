@@ -53,4 +53,7 @@ public class User {
     )
     Set<Role> roles;
 
+    @ManyToOne
+    @JoinColumn(name = "department_id")
+    Department department;
 }

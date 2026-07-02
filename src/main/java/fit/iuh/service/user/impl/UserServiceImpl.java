@@ -111,8 +111,8 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
     }
 
     @Override
-    public void changePassword(String userId,ChangePasswordRequest request) {
-        User user = userRepository.findByPersonalId(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+    public void changePassword(String personalId,ChangePasswordRequest request) {
+        User user = userRepository.findByPersonalId(personalId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
         if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.INVALID_PASSWORD);

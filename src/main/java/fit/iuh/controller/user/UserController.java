@@ -71,8 +71,8 @@ public class UserController {
     }
 
     @PutMapping("/{userId}/change-password")
-    ApiResponse<String> changePassword(@PathVariable String userId, @RequestBody ChangePasswordRequest request){
-        userService.changePassword(userId, request);
+    ApiResponse<String> changePassword(@PathVariable String personalId, @RequestBody ChangePasswordRequest request){
+        userService.changePassword(personalId, request);
         return ApiResponse.<String>builder()
                 .result("Password has been changed")
                 .build();

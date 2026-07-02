@@ -26,6 +26,6 @@ public interface UserService {
     @PreAuthorize("hasRole('ADMIN')")
     UserResponse getUser(String id);
 
-    void changePassword(String userId, ChangePasswordRequest request);
+    void changePassword(String personalId, ChangePasswordRequest request);
 
 }
