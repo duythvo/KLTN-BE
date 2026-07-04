@@ -1,0 +1,40 @@
+package fit.iuh.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.util.Date;
+import java.util.Set;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Entity
+@Table(name = "form_data")
+@EntityListeners(AuditingEntityListener.class)
+public class FormData {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    String id;
+
+    String value;
+
+    @ManyToOne
+    @JoinColumn(name = "innovation_id")
+    Innovation innovation;
+
+    @ManyToOne
+    @JoinColumn(name = "form_field_id")
+    FormField formField;
+
+
+
+
+}

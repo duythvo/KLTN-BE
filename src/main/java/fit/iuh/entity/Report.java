@@ -1,0 +1,56 @@
+package fit.iuh.entity;
+
+import fit.iuh.entity.enums.DocumentType;
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.util.Date;
+import java.util.Set;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Entity
+@Table(name = "reports")
+@EntityListeners(AuditingEntityListener.class)
+public class Report {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    String id;
+
+    Integer applicableYear;
+
+
+    String generatedPdPath;
+    String meetingDetails;
+
+    @Column(name = "generated_at")
+    Date generatedAt;
+
+    DocumentType reportType;
+
+
+    @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<ReportInnovationDetail> innovationDetails;
+
+    @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<DigitalSignature> digitalSignatures;
+
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    Date createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    Date updatedAt;
+
+    String createdBy;
+    String updatedBy;
+}

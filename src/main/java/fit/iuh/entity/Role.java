@@ -27,4 +27,7 @@ public class Role {
             inverseJoinColumns = @JoinColumn(name = "permission_name", referencedColumnName = "name")
     )
     Set<Permission> permissions;
+
+    @ManyToMany(mappedBy = "roles")
+    Set<User> users;
 }

@@ -1,0 +1,39 @@
+package fit.iuh.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.util.Date;
+import java.util.Set;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Entity
+@Table(name = "council_member")
+@EntityListeners(AuditingEntityListener.class)
+public class CouncilMember {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    String id;
+
+    @ManyToOne
+    @JoinColumn(name = "council_id")
+    Council council;
+
+    @ManyToOne
+    @JoinColumn(name = "user_id")
+    User user;
+
+
+    @OneToMany(mappedBy = "councilMember", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<Review> reviews;
+
+}
