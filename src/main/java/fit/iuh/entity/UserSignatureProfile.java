@@ -22,14 +22,22 @@ import java.util.Set;
 public class UserSignatureProfile {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "user_signature_profile_id")
     String id;
 
+    @Column(name = "path_url")
     String pathUrl;
+    @Column(name = "private_key")
     String privateKey;
+    @Column(name = "public_key")
     String publicKey;
+    @Column(name = "certificate_serial")
     String certificateSerial;
+    @Column(name="certificate_issuer")
     String certificateIssuer;
+    @Column(name = "certificate_valid_from")
     Date certificateValidFrom;
+    @Column(name = "certificate_valid_to")
     Date certificateValidTo;
 
     @ManyToOne

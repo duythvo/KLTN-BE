@@ -25,11 +25,13 @@ public class Innovation {
     @GeneratedValue(strategy = GenerationType.UUID)
     String id;
 
+    @Column(name = "innovation_name")
     String innovationName;
 
     InnovationStatus status;
 
-    boolean isScore;
+    @Builder.Default
+    boolean isScore = false;
 
     @Column(name = "created_by")
     String createdBy;
@@ -60,6 +62,12 @@ public class Innovation {
     Set<Review> reviews;
 
     @ManyToOne
+    @JoinColumn(name = "department_id")
+    Department department;
+
+    @ManyToOne
     @JoinColumn(name = "user_id")
     User user;
+
+
 }

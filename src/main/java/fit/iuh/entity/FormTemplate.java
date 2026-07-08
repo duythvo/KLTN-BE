@@ -26,6 +26,7 @@ import java.util.Set;
 public class FormTemplate {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "formt_template_id")
     String id;
 
     String name;
@@ -36,7 +37,7 @@ public class FormTemplate {
     @Column(name = "template_content", columnDefinition = "jsonb")
     private JsonNode templateContent;
 
-    @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<FormField> fields;
 
     @ManyToOne

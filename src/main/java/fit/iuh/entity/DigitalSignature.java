@@ -24,6 +24,7 @@ import java.util.Date;
 public class DigitalSignature {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "digital_signature_id")
     String id;
 
     @Column(name = "document_type")
@@ -37,8 +38,11 @@ public class DigitalSignature {
 
     @Column(name = "signature_hash")
     String signatureHash;
+
     @Column(name = "document_hash")
     String documentHash;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "signature_status")
     SignatureStatusEnum signatureStatus;
 
@@ -51,7 +55,7 @@ public class DigitalSignature {
     Innovation innovation;
 
     @ManyToOne
-    @JoinColumn(name = "id")
+    @JoinColumn(name = "user_signature_profile_id")
     UserSignatureProfile userSignatureProfile;
 
     @ManyToOne

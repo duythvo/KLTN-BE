@@ -26,14 +26,18 @@ public class FormField {
 
     String label;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "field_type")
     FieldTypeEnum fieldType;
 
     Boolean required;
 
+    @Column(name = "order_index")
     Integer orderIndex;
+    @Column(name = "field_key")
     String fieldKey;
+
     @ManyToOne
-    @JoinColumn(name = "id")
+    @JoinColumn(name = "form_template_id")
     FormTemplate formTemplate;
 }

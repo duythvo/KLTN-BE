@@ -22,10 +22,13 @@ import java.util.Set;
 public class InnovationDecision {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "innovation_decision_id")
     String id;
 
+    @Column(name = "decision_number")
     String decisionNumber;
 
+    @Column(name = "year_decision")
     Integer yearDecision;
 
     @ManyToOne
@@ -43,6 +46,8 @@ public class InnovationDecision {
     @Column(name = "updated_at")
     Date updatedAt;
 
+    @Column(name = "created_by")
     String createdBy;
+    @Column(name = "updated_by")
     String updatedBy;
 }

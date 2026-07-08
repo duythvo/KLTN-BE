@@ -34,7 +34,9 @@ public class FormData {
     @JoinColumn(name = "form_field_id")
     FormField formField;
 
-
+    @ManyToOne
+    @JoinColumn(name = "user_id")
+    User user;
 
 
 }

@@ -24,10 +24,11 @@ import java.util.Date;
 public class Regulation {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+            @Column(name = "regulation_id")
     String id;
 
     String title;
-
+    @Column(name = "clause_number")
     String clauseNumber;
 
     @JdbcTypeCode(SqlTypes.JSON)

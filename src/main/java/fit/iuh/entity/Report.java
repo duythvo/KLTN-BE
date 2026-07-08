@@ -25,15 +25,18 @@ public class Report {
     @GeneratedValue(strategy = GenerationType.UUID)
     String id;
 
+    @Column(name = "applicable_year")
     Integer applicableYear;
 
-
+    @Column(name = "generated_pd_path")
     String generatedPdPath;
+    @Column(name = "meeting_details")
     String meetingDetails;
 
     @Column(name = "generated_at")
     Date generatedAt;
 
+    @Column(name = "report_type")
     DocumentType reportType;
 
 
@@ -51,6 +54,8 @@ public class Report {
     @Column(name = "updated_at")
     Date updatedAt;
 
+    @Column(name = "created_by")
     String createdBy;
+    @Column(name = "updated_by")
     String updatedBy;
 }

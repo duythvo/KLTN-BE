@@ -27,15 +27,14 @@ public class InnovationRound {
 
     String name;
 
-
-    String status;
-
     @Column(name = "start_date")
     Date startDate;
 
     @Column(name = "end_date")
     Date endDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "innovation_status")
     InnovationStatus innovationStatus;
 
 
@@ -58,6 +57,8 @@ public class InnovationRound {
     @Column(name = "updated_at")
     Date updatedAt;
 
+    @Column(name = "created_by")
     String createdBy;
+    @Column(name = "updated_by")
     String updatedBy;
 }

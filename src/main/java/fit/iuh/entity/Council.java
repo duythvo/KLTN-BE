@@ -29,6 +29,7 @@ public class Council {
     @Column(name = "finish_at")
     Date finishAt;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "review_council_level")
     ReviewCouncilLevelEnum reviewCouncilLevelEnum;
 

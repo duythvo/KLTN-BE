@@ -34,6 +34,7 @@ public class ReportInnovationDetail {
     @JoinColumn(name = "innovation_id")
     Innovation innovation;
 
+    @Column(name = "display_order")
     Integer displayOrder;
 
     @JdbcTypeCode(SqlTypes.JSON)

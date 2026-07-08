@@ -27,6 +27,7 @@ public class Attachment {
     @Column(name = "file_name")
     String fileName;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "type")
     FileTypeEnum type;
 

@@ -28,11 +28,18 @@ public class Review {
     @Column(name = "cotent", columnDefinition = "jsonb")
     private JsonNode content;
 
+    @Column(name = "score_level")
     String scoreLevel;
+
     String comment;
+
+    @Column(name = "created_at")
     Date createdAt;
+    @Column(name = "update_at")
     Date updatedAt;
+    @Column(name = "created_by")
     String createdBy;
+    @Column(name = "updated_by")
     String updatedBy;
 
     @ManyToOne

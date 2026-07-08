@@ -34,7 +34,7 @@ public class CoInnovation {
     @Column(name = "coInnovator_full_name")
     String coInnovatorFullName;
 
-    @Column(name = "coInnovatorDepartmentName")
+    @Column(name = "co_innovator_department_name")
     String coInnovatorDepartmentName;
 
     @Column(name = "contact_info")
