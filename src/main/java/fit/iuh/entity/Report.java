@@ -9,6 +9,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 @Getter
@@ -41,10 +42,10 @@ public class Report {
 
 
     @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<ReportInnovationDetail> innovationDetails;
+    Set<ReportInnovationDetail> innovationDetails= new HashSet<>();
 
     @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<DigitalSignature> digitalSignatures;
+    Set<DigitalSignature> digitalSignatures= new HashSet<>();
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

@@ -22,6 +22,7 @@ import java.util.Date;
 public class Council {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "council_id")
     String id;
 
     String name;

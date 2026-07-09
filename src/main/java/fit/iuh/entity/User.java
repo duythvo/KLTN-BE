@@ -68,14 +68,9 @@ public class User {
     Set<CouncilMember> councilMemberships;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FormData> formDataSubmissions;
-
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<UserSignatureProfile> signatureProfiles;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<DigitalSignature> digitalSignatures;
 
-    @OneToMany(mappedBy = "createdBy", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Report> reports;
 }

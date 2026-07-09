@@ -9,6 +9,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 @Getter
@@ -50,20 +51,29 @@ public class Innovation {
     String basicText;
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FormData> formData;
+    Set<FormData> formData= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Attachment> attachments;
+    Set<Attachment> attachments= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<ReportInnovationDetail> reportDetails;
+    Set<ReportInnovationDetail> reportDetails= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Review> reviews;
+    Set<DigitalSignature> digitalSignatures= new HashSet<>();
+
+    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<CoInnovation> coInnovation= new HashSet<>();
+
+    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<ReviewComment> reviewComments= new HashSet<>();
+
+    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<ReviewScore> reviewScores= new HashSet<>();
 
     @ManyToOne
-    @JoinColumn(name = "department_id")
-    Department department;
+    @JoinColumn(name = "innovation_round_id")
+    InnovationRound innovationRound;
 
     @ManyToOne
     @JoinColumn(name = "user_id")

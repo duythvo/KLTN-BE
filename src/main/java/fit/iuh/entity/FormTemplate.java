@@ -12,6 +12,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import tools.jackson.databind.JsonNode;
 
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 @Getter
@@ -38,7 +39,7 @@ public class FormTemplate {
     private JsonNode templateContent;
 
     @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FormField> fields;
+    Set<FormField> fields= new HashSet<>();
 
     @ManyToOne
     @JoinColumn(name = "innovation_round_id")
@@ -51,7 +52,8 @@ public class FormTemplate {
     @LastModifiedDate
     @Column(name = "updated_at")
     Date updatedAt;
-
+    @Column(name = "created_by")
     String createdBy;
+    @Column(name = "updated_by")
     String updatedBy;
 }

@@ -39,7 +39,7 @@ public class ReportInnovationDetail {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "data_fields", columnDefinition = "jsonb")
-    private JsonNode dataFields;
+    JsonNode dataFields;
 
 
 }

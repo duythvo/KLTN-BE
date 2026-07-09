@@ -24,10 +24,11 @@ import java.util.Date;
 public class Regulation {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-            @Column(name = "regulation_id")
+    @Column(name = "regulation_id")
     String id;
 
     String title;
+
     @Column(name = "clause_number")
     String clauseNumber;
 
@@ -35,7 +36,7 @@ public class Regulation {
     @Column(name = "content", columnDefinition = "jsonb")
     private JsonNode content;
 
-    @ManyToOne
-    @JoinColumn(name = "innovation_decision_id")
-    InnovationDecision innovationDecision;
+//    @ManyToOne
+//    @JoinColumn(name = "innovation_decision_id")
+//    InnovationDecision innovationDecision;
 }

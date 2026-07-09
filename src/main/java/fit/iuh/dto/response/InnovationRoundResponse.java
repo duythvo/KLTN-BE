@@ -1,12 +1,16 @@
 package fit.iuh.dto.response;
 
-import fit.iuh.entity.enums.InnovationStatus;
+import fit.iuh.entity.enums.InnovationRoundStatus;
 
 import java.util.Date;
 
 public record InnovationRoundResponse (
+        String id,
         String name,
-        InnovationStatus innovationStatus,
+        String academicYear,
         Date startDate,
-        Date endDate
+        Date endDate,
+        Integer phaseCount,
+        Integer criteriaCount,
+        InnovationRoundStatus innovationRoundStatus
 ){}

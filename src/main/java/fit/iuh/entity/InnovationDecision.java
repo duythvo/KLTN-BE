@@ -8,6 +8,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 @Getter
@@ -31,12 +32,31 @@ public class InnovationDecision {
     @Column(name = "year_decision")
     Integer yearDecision;
 
-    @ManyToOne
-    @JoinColumn(name = "innovation_round_id")
-    InnovationRound innovationRound;
+    @Column(name = "issued_date")
+    Date issuedDate;
 
+    @Column(name = "content_guide")
+    String contentGuide;
+
+    @Builder.Default
     @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Regulation> regulations;
+    Set<InnovationRound> innovationRounds= new HashSet<>();
+
+//    @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
+//    Set<Regulation> regulations;
+
+
+    @Builder.Default
+    @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<ReviewScore> reviewScores= new HashSet<>();
+
+    // InnovationDecision
+    @OneToOne(mappedBy = "innovationDecision", cascade = CascadeType.ALL)
+    Attachment attachment;
+
+    @Builder.Default
+    @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<ScoringCriteria> scoringCriteria= new HashSet<>();
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

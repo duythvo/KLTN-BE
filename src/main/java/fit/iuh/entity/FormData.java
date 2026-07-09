@@ -22,6 +22,7 @@ import java.util.Set;
 public class FormData {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "form_data_id")
     String id;
 
     String value;
@@ -35,8 +36,8 @@ public class FormData {
     FormField formField;
 
     @ManyToOne
-    @JoinColumn(name = "user_id")
-    User user;
+    @JoinColumn(name = "form_template_id")
+    FormTemplate formTemplate;
 
 
 }

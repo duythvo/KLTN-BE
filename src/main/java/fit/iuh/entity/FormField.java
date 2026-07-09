@@ -9,6 +9,8 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -22,6 +24,7 @@ import java.util.Date;
 public class FormField {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "form_field_id")
     String id;
 
     String label;
@@ -37,6 +40,8 @@ public class FormField {
     @Column(name = "field_key")
     String fieldKey;
 
+    @OneToMany(mappedBy = "formField", cascade = CascadeType.ALL)
+    Set<FormData> formData= new HashSet<>();
     @ManyToOne
     @JoinColumn(name = "form_template_id")
     FormTemplate formTemplate;

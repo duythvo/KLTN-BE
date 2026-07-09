@@ -1,5 +1,6 @@
 package fit.iuh.entity;
 
+import fit.iuh.entity.enums.InnovationRoundStatus;
 import fit.iuh.entity.enums.InnovationStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -9,6 +10,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 @Getter
@@ -33,21 +35,30 @@ public class InnovationRound {
     @Column(name = "end_date")
     Date endDate;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "innovation_status")
-    InnovationStatus innovationStatus;
+    @Column(name = "description")
+    String description;
 
+    @Column(name = "acedamic_year")
+    String acedamicYear;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "innovation_round_status")
+    InnovationRoundStatus innovationRoundStatus;
 
     @ManyToOne
-    @JoinColumn(name = "council_id")
-    Council council;
+    @JoinColumn(name = "innovation_decision_id")
+    InnovationDecision innovationDecision;
+
+    @Builder.Default
+    @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<FormTemplate> formTemplates = new HashSet<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<Innovation> innovations = new HashSet<>();
 
     @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<InnovationDecision> decisions;
-
-    @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FormTemplate> formTemplates;
-
+    Set<InnovationPhase> innovationPhases = new HashSet<>();
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

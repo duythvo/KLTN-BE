@@ -8,6 +8,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Set;
 
 @Getter
@@ -22,6 +23,7 @@ import java.util.Set;
 public class CouncilMember {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "council_member_id")
     String id;
 
     @ManyToOne
@@ -32,8 +34,7 @@ public class CouncilMember {
     @JoinColumn(name = "user_id")
     User user;
 
-
     @OneToMany(mappedBy = "councilMember", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Review> reviews;
+    Set<ReviewScore> reviewScores= new HashSet<>();
 
 }

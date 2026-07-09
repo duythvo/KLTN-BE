@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.util.HashSet;
 import java.util.Set;
 
 @Entity
@@ -23,9 +24,9 @@ public class Department {
     @Column(name = "department_name")
     private String departmentName;
 
-    @OneToMany(mappedBy = "department", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<User> users;
+    @Column(name = "department_code")
+    String departmentCode;
 
     @OneToMany(mappedBy = "department", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Innovation> innovations;
+    Set<User> users= new HashSet<>();
 }

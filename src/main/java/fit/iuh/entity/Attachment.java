@@ -54,4 +54,9 @@ public class Attachment {
 
     @Column(name = "created_by")
     String created_by;
+
+    // Attachment
+    @OneToOne
+    @JoinColumn(name = "innovation_decision_id")
+    private InnovationDecision innovationDecision;
 }
