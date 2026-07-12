@@ -1,4 +1,4 @@
-# PROMPT CONTEXT — HỆ THỐNG QUẢN LÝ SÁNG KIẾN
+1# PROMPT CONTEXT — HỆ THỐNG QUẢN LÝ SÁNG KIẾN
 ## Phạm vi: Role "Giảng viên/Cán bộ viên chức" — CHƯA tích hợp chữ ký số
 
 ---

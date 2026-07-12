@@ -72,4 +72,5 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         InnovationRound innovationRound = innovationRoundRepository.findById(innovationRoundId).orElseThrow();
         return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRound);
     }
+
 }

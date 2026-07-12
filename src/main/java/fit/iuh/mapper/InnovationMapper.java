@@ -1,13 +1,12 @@
 package fit.iuh.mapper;
 
-import fit.iuh.dto.request.PermissionRequest;
-import fit.iuh.dto.response.InnovationResponse;
+import fit.iuh.dto.response.innovation.InnovationListResponse;
+import fit.iuh.dto.response.innovation.InnovationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
-import fit.iuh.dto.response.PermissionResponse;
 import fit.iuh.entity.Innovation;
 import fit.iuh.entity.InnovationRound;
-import fit.iuh.entity.Permission;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 @Mapper(componentModel = "spring")
 public interface InnovationMapper {
@@ -15,4 +14,18 @@ public interface InnovationMapper {
     InnovationRoundResponse toInnovationRoundResponse(InnovationRound innovationRound);
 
     InnovationResponse toInnovationResponse(Innovation innovation);
+
+    @Mapping(
+            target = "user.getFullName()",
+            source = "authorName"
+    )
+    @Mapping(
+            target = "innovationRound.getInnovationRoundName()",
+            source = "innovationRoundName"
+    )
+    @Mapping(
+            target = "isCoAuthor",
+            expression = "java(innovation.getCoInnovations() != null && !innovation.getCoInnovations().isEmpty())"
+    )
+    InnovationListResponse toInnovationListResponse(Innovation innovation);
 }

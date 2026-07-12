@@ -2,7 +2,7 @@ package fit.iuh.controller;
 
 import fit.iuh.dto.request.InnovationCreateRequest;
 import fit.iuh.dto.response.ApiResponse;
-import fit.iuh.dto.response.InnovationResponse;
+import fit.iuh.dto.response.innovation.InnovationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
 import fit.iuh.service.InnovationService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

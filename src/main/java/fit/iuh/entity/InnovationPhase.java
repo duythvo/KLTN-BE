@@ -1,5 +1,6 @@
 package fit.iuh.entity;
 
+import fit.iuh.entity.enums.PhaseTypeEnum;
 import fit.iuh.entity.enums.ReviewCouncilLevelEnum;
 import jakarta.persistence.*;
 import lombok.*;
@@ -30,6 +31,8 @@ public class InnovationPhase {
 
     @Enumerated(EnumType.STRING)
     ReviewCouncilLevelEnum reviewCouncilLevel;
+    @Enumerated(EnumType.STRING)
+    PhaseTypeEnum phaseType;
 
     String description;
     @Column(name = "phase_order")

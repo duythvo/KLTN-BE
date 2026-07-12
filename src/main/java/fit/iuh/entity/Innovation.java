@@ -48,7 +48,8 @@ public class Innovation {
     @Column(name = "updated_at")
     Date updatedAt;
 
-    String basicText;
+    @Column(name = "academic_year")
+    String academicYear;
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<FormData> formData= new HashSet<>();
