@@ -1,13 +1,13 @@
 package fit.iuh.controller.user;
 
 import com.nimbusds.jose.JOSEException;
-import fit.iuh.dto.request.AuthenticationRequest;
-import fit.iuh.dto.request.IntrospectRequest;
-import fit.iuh.dto.request.LogoutRequest;
-import fit.iuh.dto.request.RefreshRequest;
+import fit.iuh.dto.request.auth.AuthenticationRequest;
+import fit.iuh.dto.request.auth.IntrospectRequest;
+import fit.iuh.dto.request.auth.LogoutRequest;
+import fit.iuh.dto.request.auth.RefreshRequest;
 import fit.iuh.dto.response.ApiResponse;
-import fit.iuh.dto.response.AuthenticationResponse;
-import fit.iuh.dto.response.IntrospectResponse;
+import fit.iuh.dto.response.auth.AuthenticationResponse;
+import fit.iuh.dto.response.auth.IntrospectResponse;
 import fit.iuh.service.auth.AuthenticationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

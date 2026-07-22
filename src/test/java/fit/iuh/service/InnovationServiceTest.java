@@ -1,17 +1,15 @@
 package fit.iuh.service;
 
-import fit.iuh.dto.request.InnovationCreateRequest;
 import fit.iuh.entity.InnovationRound;
 import fit.iuh.entity.User;
-import fit.iuh.exception.AppException;
 import fit.iuh.repository.AttachmentRepository;
 import fit.iuh.repository.CoInnovationRepository;
-import fit.iuh.repository.DepartmentRepository;
-import fit.iuh.repository.FormDataRepository;
-import fit.iuh.repository.InnovationRepository;
-import fit.iuh.repository.InnovationRoundRepository;
+import fit.iuh.repository.department.DepartmentRepository;
+import fit.iuh.repository.form.FormDataRepository;
+import fit.iuh.repository.innovation.InnovationRepository;
+import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.repository.user.UserRepository;
-import fit.iuh.service.impl.InnovationServiceImpl;
+import fit.iuh.service.innovation.impl.InnovationServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

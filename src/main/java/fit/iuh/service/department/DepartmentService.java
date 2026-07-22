@@ -1,0 +1,18 @@
+package fit.iuh.service.department;
+
+import fit.iuh.dto.request.department.DepartmentRequest;
+import fit.iuh.dto.response.PageResponse;
+import fit.iuh.dto.response.DepartmentResponse;
+import org.springframework.data.domain.Pageable;
+
+public interface DepartmentService {
+    DepartmentResponse createDepartment(DepartmentRequest request);
+
+    DepartmentResponse updateDepartment(String departmentId, DepartmentRequest request);
+
+    void deleteDepartment(String departmentId);
+
+    DepartmentResponse getDepartment(String departmentId);
+
+    PageResponse<DepartmentResponse> getDepartments(String keyword, Pageable pageable);
+}

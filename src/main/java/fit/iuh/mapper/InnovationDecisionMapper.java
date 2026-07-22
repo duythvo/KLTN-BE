@@ -1,6 +1,6 @@
 package fit.iuh.mapper;
 
-import fit.iuh.dto.request.InnovationDecisionRequest;
+import fit.iuh.dto.request.innovation.InnovationDecisionRequest;
 import fit.iuh.dto.response.InnovationDecisionResponse;
 import fit.iuh.entity.InnovationDecision;
 import org.mapstruct.Mapper;

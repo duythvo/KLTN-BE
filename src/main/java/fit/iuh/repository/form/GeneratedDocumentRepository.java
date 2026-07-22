@@ -1,0 +1,16 @@
+package fit.iuh.repository.form;
+
+import fit.iuh.entity.GeneratedDocument;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface GeneratedDocumentRepository extends JpaRepository<GeneratedDocument, String> {
+
+    /** Find all generated documents for an innovation */
+    List<GeneratedDocument> findByInnovationId(String innovationId);
+
+    /** Find a specific generated document by ID and innovation */
+    Optional<GeneratedDocument> findByIdAndInnovationId(String id, String innovationId);
+}

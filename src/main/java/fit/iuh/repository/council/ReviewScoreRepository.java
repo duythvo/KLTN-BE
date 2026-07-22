@@ -1,0 +1,18 @@
+package fit.iuh.repository.council;
+
+import fit.iuh.entity.ReviewScore;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface ReviewScoreRepository extends JpaRepository<ReviewScore, String> {
+    List<ReviewScore> findByCouncilMember_Council_Id(String councilId);
+
+    List<ReviewScore> findByInnovation_Id(String innovationId);
+
+    Page<ReviewScore> findByCouncilMember_Council_Id(String councilId, Pageable pageable);
+
+    boolean existsByCouncilMember_IdAndInnovation_Id(String councilMemberId, String innovationId);
+}

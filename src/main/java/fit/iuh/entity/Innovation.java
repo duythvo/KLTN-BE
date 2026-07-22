@@ -29,6 +29,7 @@ public class Innovation {
     @Column(name = "innovation_name")
     String innovationName;
 
+    @Enumerated(EnumType.STRING)
     InnovationStatus status;
 
     @Builder.Default
@@ -70,6 +71,9 @@ public class Innovation {
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<ReviewScore> reviewScores= new HashSet<>();
+
+    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<GeneratedDocument> generatedDocuments = new HashSet<>();
 
     @ManyToOne
     @JoinColumn(name = "innovation_round_id")

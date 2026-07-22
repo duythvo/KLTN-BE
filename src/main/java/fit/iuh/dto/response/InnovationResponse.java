@@ -18,4 +18,5 @@ public record InnovationResponse (
         Date createdAt,
         Date updatedAt,
         String createdBy,
-        String updateBy){}
+        String updateBy,
+        InnovationRoundResponse innovationRoundResponse){}

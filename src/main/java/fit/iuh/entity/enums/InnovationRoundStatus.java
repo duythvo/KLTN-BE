@@ -7,5 +7,4 @@ public enum  InnovationRoundStatus {
     OPEN,
     COMPLETED,
     CANCELLED
-
 }

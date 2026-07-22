@@ -1,0 +1,30 @@
+package fit.iuh.dto.response.form;
+
+import fit.iuh.entity.enums.TemplateStatus;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+
+import java.util.Date;
+import java.util.List;
+
+/**
+ * Response DTO for a form template with all its configured fields.
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+public class FormTemplateDetailResponse {
+    String id;
+    String name;
+    String description;
+    String originalFileName;
+    TemplateStatus status;
+    String innovationRoundId;
+    String innovationRoundName;
+    Date createdAt;
+    Date updatedAt;
+    String createdBy;
+    List<FormFieldResponse> fields;
+}

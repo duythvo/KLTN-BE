@@ -1,6 +1,6 @@
 package fit.iuh.mapper;
 
-import fit.iuh.dto.request.InnovationPhaseRequest;
+import fit.iuh.dto.request.innovation.InnovationPhaseRequest;
 import fit.iuh.entity.InnovationPhase;
 import org.mapstruct.Mapper;
 

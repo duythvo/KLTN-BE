@@ -35,6 +35,7 @@ public class CouncilMember {
     User user;
 
     @OneToMany(mappedBy = "councilMember", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<ReviewScore> reviewScores= new HashSet<>();
+    @Builder.Default
+    Set<ReviewScore> reviewScores = new HashSet<>();
 
 }

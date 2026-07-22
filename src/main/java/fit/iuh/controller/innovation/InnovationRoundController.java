@@ -1,0 +1,52 @@
+package fit.iuh.controller.innovation;
+
+import fit.iuh.dto.request.innovation.InnovationRoundCreationRequest;
+import fit.iuh.dto.response.ApiResponse;
+import fit.iuh.dto.response.InnovationRoundCreationResponse;
+import fit.iuh.dto.response.PageResponse;
+import fit.iuh.dto.response.InnovationRoundResponse;
+import fit.iuh.service.innovation.InnovationRoundService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/innovation-rounds")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@SecurityRequirement(name = "bearer-key")
+public class InnovationRoundController {
+
+    InnovationRoundService innovationRoundService;
+
+    @GetMapping
+    ApiResponse<PageResponse<InnovationRoundResponse>> getAll(@RequestParam(required = false) String keyword,
+                                                              @RequestParam(required = false) String status,
+                                      @RequestParam(required = false) String year,
+                                      @RequestParam(required = false) Boolean active,
+                                                              @RequestParam(defaultValue = "0") int page,
+                                                              @RequestParam(defaultValue = "10") int size){
+        Pageable pageable = PageRequest.of(page, size);
+        return ApiResponse.<PageResponse<InnovationRoundResponse>>builder()
+            .result(innovationRoundService.getAll(keyword, status, year, active, pageable))
+                .build();
+    }
+
+    @PostMapping
+    ApiResponse<InnovationRoundCreationResponse> createInnovationRound(@RequestBody InnovationRoundCreationRequest request){
+        return ApiResponse.<InnovationRoundCreationResponse>builder()
+                .result(innovationRoundService.createInnovationRound(request))
+                .build();
+    }
+
+    @GetMapping("/{id}")
+    ApiResponse<InnovationRoundCreationResponse> getInnovationRoundById(@PathVariable String id){
+        return ApiResponse.<InnovationRoundCreationResponse>builder()
+                .result(innovationRoundService.getInnovationRoundDetail(id))
+                .build();
+    }
+}
