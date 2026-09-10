@@ -122,9 +122,10 @@ public class FormTemplateController {
                 .build();
     }
 
+    @Deprecated
     @PostMapping("/{id}/apply-visual-editor")
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
-    @Operation(summary = "Apply visual editor changes")
+    @Operation(summary = "[DEPRECATED] Apply visual editor changes — use POST /{id}/fields/run instead")
     public ApiResponse<List<PlaceholderInfoResponse>> applyVisualEditor(
             @PathVariable String id,
             @RequestBody @Valid List<fit.iuh.dto.request.form.VisualReplacementRequest> requests) {

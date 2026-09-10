@@ -28,15 +28,29 @@ jwt:
   refreshable-duration: 36000 # in seconds
 
 # ── File storage configuration ───────────────────────────────────────────────
-# On Linux production: change base-path to /opt/kltn-storage or mount point
 storage:
+  # Switch between 'local' (filesystem) and 'minio' (object storage)
+  provider: minio
   base-path: ./storage
   templates-dir: templates
   generated-dir: generated
   max-file-size: 10485760  # 10MB in bytes
 
+# ── MinIO object storage ─────────────────────────────────────────────────────
+minio:
+  endpoint: http://localhost:9000
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin123}
+  bucket-name: kltn-docs
+
+# ── Migration: copy local files to MinIO ─────────────────────────────────────
+# Set enabled=true once to migrate existing local files, then set back to false.
+migration:
+  minio:
+    enabled: true
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
   api-docs:
-    path: /v3/api-docs
+    path: /v3/api-docs

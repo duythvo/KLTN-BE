@@ -23,12 +23,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.nio.file.Path;
+import java.io.ByteArrayOutputStream;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
 
 /**
  * Service implementation for document generation.
@@ -44,6 +45,9 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     FormFieldRepository formFieldRepository;
     FormDataRepository formDataRepository;
     GeneratedDocumentRepository generatedDocumentRepository;
+    fit.iuh.repository.form.TemplateVersionRepository templateVersionRepository;
+    fit.iuh.repository.form.TemplateFieldRepository templateFieldRepository;
+    fit.iuh.service.form.TemplateFieldService templateFieldService;
     fit.iuh.repository.user.UserRepository userRepository;
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
@@ -86,8 +90,8 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
             fieldMapping.put(field.getPlaceholder() != null ? field.getPlaceholder().replaceAll("[\\{\\[\\}\\]]", "") : field.getFieldKey(), field);
             
             Object value = request.getFormData().get(field.getFieldKey());
-            if (field.getRequired() && (value == null || value.toString().trim().isEmpty())) {
-                throw new AppException(ErrorCode.TEMPLATE_FIELD_REQUIRED); // Or a specific error
+            if (Boolean.TRUE.equals(field.getRequired()) && (value == null || value.toString().trim().isEmpty())) {
+                throw new AppException(ErrorCode.TEMPLATE_FIELD_REQUIRED);
             }
 
             // Save FormData to DB
@@ -101,25 +105,37 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         }
 
         try {
-            // Load template resource
             Resource templateResource = fileStorageService.loadAsResource(template.getTemplateFilePath());
 
-            // Define output path: generated/{innovationId}/{uuid}.docx
             String outputFileName = UUID.randomUUID().toString() + ".docx";
             String subDir = storageProperties.getGeneratedDir() + "/" + innovation.getId();
-            Path targetDir = fileStorageService.getFullPath(subDir);
-            targetDir.toFile().mkdirs();
-            Path targetPath = targetDir.resolve(outputFileName);
 
-            // Generate DOCX
-            try (FileOutputStream fos = new FileOutputStream(targetPath.toFile())) {
-                DocxGenerator.generate(templateResource.getInputStream(), fos, request.getFormData(), fieldMapping);
+            ByteArrayOutputStream docxOut = new ByteArrayOutputStream();
+
+            // Check for run-level TemplateFields
+            TemplateVersion version = templateVersionRepository
+                    .findTopByFormTemplateIdOrderByVersionNumberDesc(template.getId())
+                    .orElse(null);
+
+            List<TemplateField> runFields = version != null
+                    ? templateFieldRepository.findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(version.getId())
+                    : List.of();
+
+            try (org.apache.poi.xwpf.usermodel.XWPFDocument doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(templateResource.getInputStream())) {
+                if (!runFields.isEmpty()) {
+                    templateFieldService.applyFieldsToDoc(doc, runFields, request.getFormData());
+                }
+                DocxGenerator.processDocument(doc, request.getFormData(), fieldMapping);
+                doc.write(docxOut);
             }
 
-            // Save GeneratedDocument entity
-            String relativePath = storageProperties.getBasePath() + "/" + subDir + "/" + outputFileName;
-            // The fileStorageService usually returns a path relative to the base directory. Let's manually construct it.
-            String storedRelativePath = subDir + "/" + outputFileName;
+
+            byte[] docxBytes = docxOut.toByteArray();
+
+
+            // Upload to storage (MinIO or local)
+            String storedRelativePath = fileStorageService.store(
+                    new java.io.ByteArrayInputStream(docxBytes), subDir, outputFileName);
 
             GeneratedDocument genDoc = GeneratedDocument.builder()
                     .innovation(innovation)
@@ -128,18 +144,18 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                     .docxFilePath(storedRelativePath)
                     .generatedFileName("BieuMau_" + innovation.getId() + ".docx")
                     .originalTemplateName(template.getOriginalFileName())
-                    .fileSize(targetPath.toFile().length())
+                    .fileSize((long) docxBytes.length)
                     .build();
-                    
+
             genDoc = generatedDocumentRepository.save(genDoc);
-            
-            log.info("Document generated successfully: {}", storedRelativePath);
+            log.info("Document generated: {}", storedRelativePath);
             return genDoc.getId();
 
         } catch (Exception e) {
             log.error("Failed to generate document for innovation {}", innovation.getId(), e);
             throw new AppException(ErrorCode.DOCUMENT_GENERATION_FAILED);
         }
+
     }
 
     private String getCurrentUserId() {

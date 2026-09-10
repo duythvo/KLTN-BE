@@ -7,6 +7,7 @@ import fit.iuh.service.storage.FileStorageService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
@@ -19,27 +20,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 
-/**
- * Local filesystem implementation of {@link FileStorageService}.
- * <p>
- * Directory structure:
- * <pre>
- * {base-path}/
- * ├── templates/
- * │   └── {roundId}/
- * │       └── {templateId}/
- * │           └── template.docx
- * └── generated/
- *     └── {innovationId}/
- *         └── {documentId}/
- *             ├── output.docx
- *             └── output.pdf
- * </pre>
- * <p>
- * On Linux production, set storage.base-path to an absolute path like /opt/kltn-storage.
- * On Windows development, ./storage (relative to project root) is used by default.
- */
 @Service
+@ConditionalOnProperty(name = "storage.provider", havingValue = "local", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class LocalFileStorageServiceImpl implements FileStorageService {
@@ -148,5 +130,11 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
     @Override
     public Path getFullPath(String relativePath) {
         return basePath.resolve(relativePath).normalize();
+    }
+
+    @Override
+    public String getPresignedUrl(String objectKey, int expiryMinutes) {
+        // Local storage has no presigned URLs — return relative path as fallback
+        return objectKey;
     }
 }

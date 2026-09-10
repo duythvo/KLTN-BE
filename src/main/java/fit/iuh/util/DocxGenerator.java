@@ -17,36 +17,43 @@ import java.util.regex.Pattern;
 @Slf4j
 public class DocxGenerator {
 
+    private static final Pattern DOLLAR_CURLY_PATTERN = Pattern.compile("\\$\\{([^}]+)}");
     private static final Pattern CURLY_PATTERN = Pattern.compile("\\{\\{([^}]+)}}");
     private static final Pattern BRACKET_PATTERN = Pattern.compile("\\[([^\\[\\]]+)]");
 
     public static void generate(InputStream templateStream, OutputStream out, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping) throws Exception {
         try (XWPFDocument doc = new XWPFDocument(templateStream)) {
-            // Process body paragraphs
-            processParagraphs(doc.getParagraphs(), doc, data, fieldMapping);
-
-            // Process tables
-            for (XWPFTable table : doc.getTables()) {
-                for (XWPFTableRow row : table.getRows()) {
-                    for (XWPFTableCell cell : row.getTableCells()) {
-                        processParagraphs(cell.getParagraphs(), null, data, fieldMapping);
-                    }
-                }
-            }
-
-            // Process headers
-            for (XWPFHeader header : doc.getHeaderList()) {
-                processParagraphs(header.getParagraphs(), null, data, fieldMapping);
-            }
-
-            // Process footers
-            for (XWPFFooter footer : doc.getFooterList()) {
-                processParagraphs(footer.getParagraphs(), null, data, fieldMapping);
-            }
-
+            processDocument(doc, data, fieldMapping);
             doc.write(out);
         }
     }
+
+    public static void processDocument(XWPFDocument doc, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping) {
+        if (doc == null || data == null) return;
+        
+        // Process body paragraphs
+        processParagraphs(doc.getParagraphs(), doc, data, fieldMapping);
+
+        // Process tables
+        for (XWPFTable table : doc.getTables()) {
+            for (XWPFTableRow row : table.getRows()) {
+                for (XWPFTableCell cell : row.getTableCells()) {
+                    processParagraphs(cell.getParagraphs(), null, data, fieldMapping);
+                }
+            }
+        }
+
+        // Process headers
+        for (XWPFHeader header : doc.getHeaderList()) {
+            processParagraphs(header.getParagraphs(), null, data, fieldMapping);
+        }
+
+        // Process footers
+        for (XWPFFooter footer : doc.getFooterList()) {
+            processParagraphs(footer.getParagraphs(), null, data, fieldMapping);
+        }
+    }
+
 
     private static void processParagraphs(List<XWPFParagraph> paragraphs, XWPFDocument doc, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping) {
         // Iterate backwards because we might remove paragraphs or insert tables
@@ -66,13 +73,18 @@ public class DocxGenerator {
                 String runText = run.getText(0);
                 if (runText == null) continue;
 
-                // Check Curly
+                // Check Dollar Curly ${key}
+                Matcher dollarCurly = DOLLAR_CURLY_PATTERN.matcher(runText);
+                runText = replaceOrInject(dollarCurly, runText, doc, p, run, data, fieldMapping);
+
+                // Check Curly {{key}}
                 Matcher curly = CURLY_PATTERN.matcher(runText);
                 runText = replaceOrInject(curly, runText, doc, p, run, data, fieldMapping);
 
-                // Check Bracket
+                // Check Bracket [key]
                 Matcher bracket = BRACKET_PATTERN.matcher(runText);
                 runText = replaceOrInject(bracket, runText, doc, p, run, data, fieldMapping);
+
 
                 // If runText became special token indicating a table was injected, mark it
                 if (runText.equals("__TABLE_INJECTED__")) {

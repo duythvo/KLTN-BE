@@ -128,6 +128,13 @@
                 </exclusion>
             </exclusions>
         </dependency>
+
+        <!-- MinIO Java SDK — object storage (replaces local filesystem) -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>8.5.17</version>
+        </dependency>
     </dependencies>
 
     <build>

@@ -2,6 +2,7 @@ package fit.iuh.service.form;
 
 import fit.iuh.dto.request.form.FormFieldConfigRequest;
 import fit.iuh.dto.response.form.*;
+import fit.iuh.entity.TemplateVersion;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -74,4 +75,6 @@ public interface FormTemplateService {
      * @return list of detected placeholders
      */
     List<PlaceholderInfoResponse> rescanPlaceholders(String templateId);
+
+    TemplateVersion createNewVersion(String templateId, String fileKey, String createdBy);
 }

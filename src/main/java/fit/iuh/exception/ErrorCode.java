@@ -41,7 +41,19 @@ public enum ErrorCode {
     DOCUMENT_NOT_FOUND(2008, "Tài liệu không tồn tại", HttpStatus.NOT_FOUND),
     TEMPLATE_FIELD_REQUIRED(2009, "Trường bắt buộc chưa được điền", HttpStatus.BAD_REQUEST),
     INNOVATION_ROUND_NOT_FOUND(2010, "Đợt sáng kiến không tồn tại", HttpStatus.NOT_FOUND),
-    INNOVATION_NOT_FOUND(2011, "Sáng kiến không tồn tại", HttpStatus.NOT_FOUND);
+    INNOVATION_NOT_FOUND(2011, "Sáng kiến không tồn tại", HttpStatus.NOT_FOUND),
+
+    // ── MinIO / Storage error codes (2050+) ─────────────────────────────────
+    MINIO_UPLOAD_FAILED(2050, "Lỗi lưu file lên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
+    MINIO_OBJECT_NOT_FOUND(2051, "File không tìm thấy trong object storage", HttpStatus.NOT_FOUND),
+    MINIO_PRESIGN_FAILED(2052, "Không thể tạo presigned URL", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    // ── Template versioning & run-level field errors (2060+) ─────────────────
+    TEMPLATE_VERSION_NOT_FOUND(2060, "Phiên bản template không tồn tại", HttpStatus.NOT_FOUND),
+    TEMPLATE_FIELD_INVALID_OFFSET(2061, "Offset trường vượt quá độ dài văn bản trong run", HttpStatus.BAD_REQUEST),
+    TEMPLATE_FIELD_OVERLAP(2062, "Trường mới chồng lấp với trường đã tồn tại", HttpStatus.BAD_REQUEST),
+    TEMPLATE_RUN_NOT_FOUND(2063, "Run hoặc đoạn văn bản không tồn tại tại vị trí đã chỉ định", HttpStatus.BAD_REQUEST);
+
 
 
     private final int code;

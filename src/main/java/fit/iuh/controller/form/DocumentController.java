@@ -98,4 +98,18 @@ public class DocumentController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + doc.getGeneratedFileName() + "\"")
                 .body(resource);
     }
+
+    @GetMapping("/{id}/presigned-url")
+    @Operation(summary = "Get a 15-minute presigned download URL for a generated document")
+    public ApiResponse<String> getPresignedUrl(
+            @PathVariable String id,
+            @RequestParam(defaultValue = "docx") String format) {
+        GeneratedDocument doc = generatedDocumentRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.DOCUMENT_NOT_FOUND));
+        String key = "pdf".equalsIgnoreCase(format) ? doc.getPdfFilePath() : doc.getDocxFilePath();
+        if (key == null) throw new AppException(ErrorCode.DOCUMENT_NOT_FOUND);
+        return ApiResponse.<String>builder()
+                .result(fileStorageService.getPresignedUrl(key, 15))
+                .build();
+    }
 }

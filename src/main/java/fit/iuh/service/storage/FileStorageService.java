@@ -49,9 +49,26 @@ public interface FileStorageService {
 
     /**
      * Resolve a relative path to its absolute filesystem path.
+     * <p>
+     * <b>NOTE:</b> Not supported by MinIO implementation — throws
+     * {@link UnsupportedOperationException}. Callers should use
+     * {@link #loadAsResource(String)} or {@link #getPresignedUrl(String, int)} instead.
      *
      * @param relativePath relative path from the storage base directory
-     * @return the absolute Path
+     * @return the absolute Path (local filesystem only)
      */
     Path getFullPath(String relativePath);
+
+    /**
+     * Generate a time-limited presigned URL for direct client download.
+     * <p>
+     * For MinIO, returns a signed S3-compatible URL valid for {@code expiryMinutes}.
+     * For local storage, returns the relative path unchanged (no signing).
+     *
+     * @param objectKey     the storage object key / relative path
+     * @param expiryMinutes how long the URL should remain valid
+     * @return a URL string the client can use to download the file
+     */
+    String getPresignedUrl(String objectKey, int expiryMinutes);
 }
+

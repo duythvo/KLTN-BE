@@ -3,14 +3,14 @@ package fit.iuh.service.form.impl;
 import fit.iuh.configuration.StorageProperties;
 import fit.iuh.dto.request.form.FormFieldConfigRequest;
 import fit.iuh.dto.response.form.*;
-import fit.iuh.entity.FormField;
-import fit.iuh.entity.FormTemplate;
-import fit.iuh.entity.InnovationRound;
+import fit.iuh.entity.*;
 import fit.iuh.entity.enums.TemplateStatus;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
 import fit.iuh.repository.form.FormFieldRepository;
 import fit.iuh.repository.form.FormTemplateRepository;
+import fit.iuh.repository.form.TemplateFieldRepository;
+import fit.iuh.repository.form.TemplateVersionRepository;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.service.form.FormTemplateService;
 import fit.iuh.service.storage.FileStorageService;
@@ -42,6 +42,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     FormTemplateRepository formTemplateRepository;
     FormFieldRepository formFieldRepository;
     InnovationRoundRepository innovationRoundRepository;
+    TemplateVersionRepository templateVersionRepository;
+    TemplateFieldRepository templateFieldRepository;
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
 
@@ -76,7 +78,9 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         template.setTemplateFilePath(relativePath);
         formTemplateRepository.save(template);
 
-        // Scan for placeholders
+        // Create TemplateVersion record for immutable versioning
+        createNewVersion(template.getId(), relativePath, getCurrentUserId());
+
         List<PlaceholderInfoResponse> placeholders = scanFile(file);
 
         log.info("Template uploaded: id={}, name={}, placeholders={}", template.getId(), name, placeholders.size());
@@ -136,8 +140,16 @@ public class FormTemplateServiceImpl implements FormTemplateService {
             throw new AppException(ErrorCode.TEMPLATE_ALREADY_ACTIVE);
         }
 
-        // Validate that fields have been configured
-        if (template.getFields() == null || template.getFields().isEmpty()) {
+        // Validate that fields have been configured (either FormField or TemplateField)
+        boolean hasOldFields = template.getFields() != null && !template.getFields().isEmpty();
+        boolean hasNewFields = templateVersionRepository
+                .findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
+                .map(version -> !templateFieldRepository
+                        .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(version.getId())
+                        .isEmpty())
+                .orElse(false);
+
+        if (!hasOldFields && !hasNewFields) {
             throw new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND);
         }
 
@@ -147,6 +159,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
 
         log.info("Template activated: {}", templateId);
     }
+
 
     // ── Queries ────────────────────────────────────────────────────────────────
 
@@ -335,5 +348,19 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    @Override
+    @Transactional
+    public TemplateVersion createNewVersion(String templateId, String fileKey, String createdBy) {
+        FormTemplate template = findTemplateOrThrow(templateId);
+        int nextVersion = templateVersionRepository.countByFormTemplateId(templateId) + 1;
+        TemplateVersion version = TemplateVersion.builder()
+                .formTemplate(template)
+                .versionNumber(nextVersion)
+                .fileKey(fileKey)
+                .createdBy(createdBy)
+                .build();
+        return templateVersionRepository.save(version);
     }
 }
