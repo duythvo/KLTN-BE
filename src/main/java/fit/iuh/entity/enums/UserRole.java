@@ -5,6 +5,7 @@ public enum UserRole {
     QUAN_TRI_VIEN_KHOA,
     TRUONG_KHOA,
     TV_HOI_DONG,
+    THU_KY,
     QUAN_TRI_VIEN_QLKH_HTQT,
     TV_HOI_DONG_TRUONG,
     CHU_TICH_HD_TRUONG,

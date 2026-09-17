@@ -1,8 +1,8 @@
 package fit.iuh.mapper.user;
 
-import fit.iuh.dto.request.UserCreationRequest;
-import fit.iuh.dto.request.UserUpdateRequest;
-import fit.iuh.dto.response.UserResponse;
+import fit.iuh.dto.request.user.UserCreationRequest;
+import fit.iuh.dto.request.user.UserUpdateRequest;
+import fit.iuh.dto.response.auth.UserResponse;
 import fit.iuh.entity.User;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;

@@ -1,0 +1,20 @@
+package fit.iuh.repository.form;
+
+import fit.iuh.entity.FormTemplate;
+import fit.iuh.entity.enums.TemplateStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface FormTemplateRepository extends JpaRepository<FormTemplate, String> {
+
+    /** Find all templates belonging to a specific innovation round */
+    List<FormTemplate> findByInnovationRoundId(String roundId);
+
+    /** Find templates by round and status (e.g. only ACTIVE templates) */
+    List<FormTemplate> findByInnovationRoundIdAndStatus(String roundId, TemplateStatus status);
+
+    /** Find a specific template within a round */
+    Optional<FormTemplate> findByIdAndInnovationRoundId(String id, String roundId);
+}

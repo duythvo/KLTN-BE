@@ -1,8 +1,12 @@
 package fit.iuh.controller.user;
 
-import fit.iuh.dto.request.*;
+import fit.iuh.dto.request.auth.ChangePasswordRequest;
+import fit.iuh.dto.request.auth.PasswordCreationRequest;
+import fit.iuh.dto.request.user.UserCreationRequest;
+import fit.iuh.dto.request.user.UserUpdateRequest;
 import fit.iuh.dto.response.ApiResponse;
-import fit.iuh.dto.response.UserResponse;
+import fit.iuh.dto.response.PageResponse;
+import fit.iuh.dto.response.auth.UserResponse;
 import fit.iuh.service.user.UserService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
@@ -10,9 +14,9 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/users")
@@ -31,9 +35,14 @@ public class UserController {
     }
 
     @GetMapping
-    ApiResponse<List<UserResponse>> getUsers() {
-        return ApiResponse.<List<UserResponse>>builder()
-                .result(userService.getUsers())
+    ApiResponse<PageResponse<UserResponse>> getUsers(@RequestParam(required = false) String keyword,
+                                                     @RequestParam(required = false) String departmentId,
+                                                     @RequestParam(required = false) String roleName,
+                                                     @RequestParam(defaultValue = "0") int page,
+                                                     @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        return ApiResponse.<PageResponse<UserResponse>>builder()
+                .result(userService.getUsers(keyword, departmentId, roleName, pageable))
                 .build();
     }
 

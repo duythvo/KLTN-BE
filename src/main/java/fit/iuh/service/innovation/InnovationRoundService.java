@@ -1,0 +1,13 @@
+package fit.iuh.service.innovation;
+
+import fit.iuh.dto.request.innovation.InnovationRoundCreationRequest;
+import fit.iuh.dto.response.PageResponse;
+import fit.iuh.dto.response.InnovationRoundCreationResponse;
+import fit.iuh.dto.response.InnovationRoundResponse;
+import org.springframework.data.domain.Pageable;
+
+public interface InnovationRoundService{
+    InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request);
+    PageResponse<InnovationRoundResponse> getAll(String keyword, String status, String year, Boolean active, Pageable pageable);
+    InnovationRoundCreationResponse getInnovationRoundDetail(String innovationRoundId);
+}

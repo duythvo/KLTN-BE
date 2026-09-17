@@ -1,35 +1,16 @@
 package fit.iuh.mapper;
 
-import fit.iuh.dto.request.InnovationCreateRequest;
-import fit.iuh.dto.response.innovation.InnovationListResponse;
-import fit.iuh.dto.response.innovation.InnovationResponse;
+import fit.iuh.dto.response.InnovationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
 import fit.iuh.entity.Innovation;
 import fit.iuh.entity.InnovationRound;
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
 
-@Mapper(componentModel = "spring"
-        , uses = {CoInnovationMapper.class, AttachmentMapper.class})
+@Mapper(componentModel = "spring")
 public interface InnovationMapper {
 
     InnovationRoundResponse toInnovationRoundResponse(InnovationRound innovationRound);
 
+    @org.mapstruct.Mapping(source = "innovationRound", target = "innovationRoundResponse")
     InnovationResponse toInnovationResponse(Innovation innovation);
-
-    @Mapping(
-            target = "user.getFullName()",
-            source = "authorName"
-    )
-    @Mapping(
-            target = "innovationRound.getInnovationRoundName()",
-            source = "innovationRoundName"
-    )
-    @Mapping(
-            target = "isCoAuthor",
-            expression = "java(innovation.getCoInnovations() != null && !innovation.getCoInnovations().isEmpty())"
-    )
-    InnovationListResponse toInnovationListResponse(Innovation innovation);
-
-    Innovation toInnovation(InnovationCreateRequest request);
 }

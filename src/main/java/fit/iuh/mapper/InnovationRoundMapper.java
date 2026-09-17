@@ -1,6 +1,6 @@
 package fit.iuh.mapper;
 
-import fit.iuh.dto.request.InnovationRoundCreationRequest;
+import fit.iuh.dto.request.innovation.InnovationRoundCreationRequest;
 import fit.iuh.dto.response.InnovationRoundCreationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
 import fit.iuh.entity.InnovationRound;

@@ -1,17 +1,18 @@
 package fit.iuh.controller.user;
 
-import fit.iuh.dto.request.RoleRequest;
+import fit.iuh.dto.request.auth.RoleRequest;
 import fit.iuh.dto.response.ApiResponse;
-import fit.iuh.dto.response.RoleResponse;
+import fit.iuh.dto.response.PageResponse;
+import fit.iuh.dto.response.auth.RoleResponse;
 import fit.iuh.service.user.RoleService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/roles")
@@ -30,9 +31,12 @@ public class RoleController {
     }
 
     @GetMapping
-    ApiResponse<List<RoleResponse>> getAll() {
-        return ApiResponse.<List<RoleResponse>>builder()
-                .result(roleService.getRoles())
+    ApiResponse<PageResponse<RoleResponse>> getAll(@RequestParam(required = false) String keyword,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        return ApiResponse.<PageResponse<RoleResponse>>builder()
+                .result(roleService.getRoles(keyword, pageable))
                 .build();
     }
 

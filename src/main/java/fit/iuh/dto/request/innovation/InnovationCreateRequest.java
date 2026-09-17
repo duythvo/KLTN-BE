@@ -1,0 +1,22 @@
+package fit.iuh.dto.request.innovation;
+
+import fit.iuh.entity.enums.ActionType;
+import jakarta.validation.constraints.NotBlank;
+
+import java.util.List;
+
+public record InnovationCreateRequest(
+        @NotBlank(message = "Tên sáng kiến không được để trống")
+        String innovationName, //Tên sáng kiến
+
+        ActionType action, // DRAF or SUBMITTED
+
+        Boolean isScore, // Sáng kiến chấm điểm hoặc không chấm
+
+        List<InnovationFormDataRequest> formData,
+
+        List<InnovationAttachmentRequest> attachments,
+
+        List<InnovationCoInnovationRequest> coInnovations// Người đồng sáng kiến
+) {
+}

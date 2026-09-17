@@ -1,7 +1,7 @@
 package fit.iuh.configuration;
 
 import com.nimbusds.jose.JOSEException;
-import fit.iuh.dto.request.IntrospectRequest;
+import fit.iuh.dto.request.auth.IntrospectRequest;
 import fit.iuh.service.auth.AuthenticationService;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Autowired;

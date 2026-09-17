@@ -38,6 +38,7 @@ public class Report {
     Date generatedAt;
 
     @Column(name = "report_type")
+    @Enumerated(EnumType.STRING)
     DocumentType reportType;
 
 
