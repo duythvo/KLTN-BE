@@ -8,4 +8,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface InnovationRepository extends JpaRepository<Innovation, String> {
     Page<Innovation> findByUser(User currentUser, Pageable pageable);
+    Innovation getInnovationById(String innovationId);
 }

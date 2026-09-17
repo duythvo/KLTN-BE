@@ -1,5 +1,6 @@
 package fit.iuh.dto.request;
 
+import fit.iuh.entity.enums.ActionType;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -10,21 +11,18 @@ import lombok.Setter;
 import java.util.ArrayList;
 import java.util.List;
 
-public record InnovationCreateRequest (
-    @NotBlank(message = "Tên sáng kiến không được để trống")
-     String innovationName, //Tên sáng kiến
+public record InnovationCreateRequest(
+        @NotBlank(message = "Tên sáng kiến không được để trống")
+        String innovationName, //Tên sáng kiến
 
-     String basicText, // Mô tả sáng kiến
+        ActionType action, // DRAF or SUBMITTED
 
-     String action, // DRAF or SUBMITTED
+        Boolean isScore, // Sáng kiến chấm điểm hoặc không chấm
 
-     Boolean isScore, // Sáng kiến chấm điểm hoặc không chấm
+        List<InnovationFormDataRequest> formData,
 
-     String sourceType, //
+        List<InnovationAttachmentRequest> attachments,
 
-     List<InnovationFormDataRequest> formData,
-
-     List<InnovationAttachmentRequest> attachments,
-
-     List<InnovationCoInnovationRequest> coInnovations// Người đồng sáng kiến
-){}
+        List<InnovationCoInnovationRequest> coInnovations// Người đồng sáng kiến
+) {
+}

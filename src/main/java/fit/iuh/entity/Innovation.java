@@ -1,5 +1,6 @@
 package fit.iuh.entity;
 
+import fit.iuh.entity.enums.ActionType;
 import fit.iuh.entity.enums.InnovationStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -50,6 +51,9 @@ public class Innovation {
 
     @Column(name = "academic_year")
     String academicYear;
+
+    @Enumerated(EnumType.STRING)
+    ActionType action;
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<FormData> formData= new HashSet<>();

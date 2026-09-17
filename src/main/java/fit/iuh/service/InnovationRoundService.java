@@ -12,4 +12,5 @@ public interface InnovationRoundService{
     List<InnovationRoundResponse> getAll();
     InnovationRoundCreationResponse getInnovationRoundDetail(String innovationRoundId);
 
+
 }
