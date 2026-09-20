@@ -2,10 +2,12 @@ package fit.iuh.repository.form;
 
 import fit.iuh.entity.GeneratedDocument;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
+@Repository
 public interface GeneratedDocumentRepository extends JpaRepository<GeneratedDocument, String> {
 
     /** Find all generated documents for an innovation */

@@ -7,16 +7,16 @@ import fit.iuh.entity.Role;
 import fit.iuh.mapper.user.RoleMapper;
 import fit.iuh.repository.user.PermissionRepository;
 import fit.iuh.repository.user.RoleRepository;
-import fit.iuh.service.cache.RedisJsonCacheService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.util.HashSet;
 
 @Service
@@ -27,9 +27,9 @@ public class RoleServiceImpl implements fit.iuh.service.user.RoleService {
     RoleMapper roleMapper;
     RoleRepository roleRepository;
     PermissionRepository permissionRepository;
-    RedisJsonCacheService cacheService;
 
     @Override
+    @CacheEvict(value = "roles", allEntries = true)
     public RoleResponse createRole(RoleRequest request) {
         Role role = roleMapper.toRole(request);
 
@@ -37,26 +37,20 @@ public class RoleServiceImpl implements fit.iuh.service.user.RoleService {
         role.setPermissions(new HashSet<>(permissions));
 
         role = roleRepository.save(role);
-        cacheService.evictByPrefix("roles:list:");
         return roleMapper.toRoleResponse(role);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "roles", key = "#keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<RoleResponse> getRoles(String keyword, Pageable pageable) {
-        String cacheKey = "roles:list:" + String.valueOf(keyword) + ":" + pageable.getPageNumber() + ":" + pageable.getPageSize();
-        return cacheService.getPage(cacheKey, RoleResponse.class)
-                .orElseGet(() -> {
-                    var page = roleRepository.searchRoles(keyword, pageable).map(roleMapper::toRoleResponse);
-                    PageResponse<RoleResponse> response = PageResponse.from(page);
-                    cacheService.putPage(cacheKey, response, Duration.ofMinutes(10), RoleResponse.class);
-                    return response;
-                });
+        var page = roleRepository.searchRoles(keyword, pageable).map(roleMapper::toRoleResponse);
+        return PageResponse.from(page);
     }
 
     @Override
+    @CacheEvict(value = "roles", allEntries = true)
     public void delete(String role) {
         roleRepository.deleteById(role);
-        cacheService.evictByPrefix("roles:list:");
     }
 }

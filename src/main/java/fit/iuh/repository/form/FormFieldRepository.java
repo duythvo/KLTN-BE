@@ -2,10 +2,12 @@ package fit.iuh.repository.form;
 
 import fit.iuh.entity.FormField;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
+@Repository
 public interface FormFieldRepository extends JpaRepository<FormField, String> {
 
     /** Get all fields for a template, ordered by display order */

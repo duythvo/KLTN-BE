@@ -23,22 +23,20 @@ import fit.iuh.repository.department.DepartmentRepository;
 import fit.iuh.repository.innovation.InnovationRepository;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.repository.user.UserRepository;
-import fit.iuh.service.cache.RedisJsonCacheService;
 import fit.iuh.service.council.CouncilService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
-import tools.jackson.databind.JsonNode;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,10 +54,10 @@ public class CouncilServiceImpl implements CouncilService {
     UserRepository userRepository;
     InnovationRepository innovationRepository;
     InnovationRoundRepository innovationRoundRepository;
-    RedisJsonCacheService cacheService;
 
     @Override
     @Transactional
+    @CacheEvict(value = "councils", allEntries = true)
     public CouncilResponse createDepartmentCouncil(CouncilCreateRequest request) {
         ensureInnovationRoundActive();
         validateCurrentUserHasRole(PredefinedRole.TRUONG_KHOA);
@@ -84,12 +82,12 @@ public class CouncilServiceImpl implements CouncilService {
         ));
 
         CouncilResponse response = toResponse(councilRepository.save(council));
-        cacheService.evictByPrefix("councils:list:");
         return response;
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "councils", allEntries = true)
     public CouncilResponse createSchoolCouncil(CouncilCreateRequest request) {
         ensureInnovationRoundActive();
         validateCurrentUserHasRole(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
@@ -115,12 +113,12 @@ public class CouncilServiceImpl implements CouncilService {
         }
 
         CouncilResponse response = toResponse(councilRepository.save(council));
-        cacheService.evictByPrefix("councils:list:");
         return response;
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "councils", allEntries = true)
     public CouncilResponse updateCouncil(String councilId, CouncilUpdateRequest request) {
         Council council = councilRepository.findById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
@@ -128,50 +126,36 @@ public class CouncilServiceImpl implements CouncilService {
         council.setName(request.name());
         council.setFinishAt(request.finishAt());
 
-        cacheService.evictByPrefix("council:detail:");
-        cacheService.evictByPrefix("councils:list:");
-        cacheService.evictByPrefix("council:results:");
         return toResponse(councilRepository.save(council));
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "council", key = "#councilId")
     public CouncilResponse getCouncil(String councilId) {
-        String cacheKey = "council:detail:" + councilId;
-        return cacheService.get(cacheKey, CouncilResponse.class)
-                .orElseGet(() -> {
-                    CouncilResponse response = toResponse(loadCouncil(councilId));
-                    cacheService.put(cacheKey, response, Duration.ofMinutes(10));
-                    return response;
-                });
+        return toResponse(loadCouncil(councilId));
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "councils", key = "#level + ':' + #departmentId + ':' + #keyword + ':' + #active + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<CouncilResponse> getCouncils(String level, String departmentId, String keyword, Boolean active, Pageable pageable) {
-        String cacheKey = "councils:list:" + String.valueOf(level) + ":" + String.valueOf(departmentId) + ":" + String.valueOf(keyword) + ":" + String.valueOf(active) + ":" + pageable.getPageNumber() + ":" + pageable.getPageSize();
-        return cacheService.getPage(cacheKey, CouncilResponse.class)
-                .orElseGet(() -> {
-                    var page = councilRepository.searchCouncils(keyword, level, departmentId, active, pageable).map(this::toResponse);
-                    PageResponse<CouncilResponse> response = PageResponse.from(page);
-                    cacheService.putPage(cacheKey, response, Duration.ofMinutes(10), CouncilResponse.class);
-                    return response;
-                });
+        var page = councilRepository.searchCouncils(keyword, level, departmentId, active, pageable).map(this::toResponse);
+        return PageResponse.from(page);
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "councils", allEntries = true)
     public CouncilResponse addMember(String councilId, CouncilMemberRequest request) {
         Council council = loadCouncil(councilId);
         addSingleMember(council, request.userId(), council.getReviewCouncilLevelEnum(), (Set<String>) null);
-        cacheService.evictByPrefix("council:detail:");
-        cacheService.evictByPrefix("councils:list:");
-        cacheService.evictByPrefix("council:results:");
         return toResponse(councilRepository.save(council));
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "councils", allEntries = true)
     public CouncilResponse removeMember(String councilId, String userId) {
         Council council = loadCouncil(councilId);
         CouncilMember councilMember = councilMemberRepository.findByCouncil_IdAndUser_Id(councilId, userId)
@@ -180,40 +164,29 @@ public class CouncilServiceImpl implements CouncilService {
         council.getCouncilMembers().removeIf(member -> member.getId() != null && member.getId().equals(councilMember.getId()));
         councilMemberRepository.delete(councilMember);
 
-        cacheService.evictByPrefix("council:detail:");
-        cacheService.evictByPrefix("councils:list:");
         return toResponse(councilRepository.save(council));
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "council-innovations", key = "#councilId + ':' + #keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword) {
         loadCouncil(councilId);
-        String cacheKey = "council:innovations:" + councilId + ":" + String.valueOf(keyword) + ":" + pageable.getPageNumber() + ":" + pageable.getPageSize();
-        return cacheService.getPage(cacheKey, CouncilInnovationResponse.class)
-                .orElseGet(() -> {
-                    var page = innovationRepository.searchScoredInnovations(keyword, pageable).map(this::toInnovationResponse);
-                    PageResponse<CouncilInnovationResponse> response = PageResponse.from(page);
-                    cacheService.putPage(cacheKey, response, Duration.ofMinutes(5), CouncilInnovationResponse.class);
-                    return response;
-                });
+        var page = innovationRepository.searchScoredInnovations(keyword, pageable).map(this::toInnovationResponse);
+        return PageResponse.from(page);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "council-results", key = "#councilId")
     public List<CouncilResultResponse> getCouncilResults(String councilId) {
         loadCouncil(councilId);
-        String cacheKey = "council:results:" + councilId;
-        var cached = cacheService.getPage(cacheKey, CouncilResultResponse.class);
-        if (cached.isPresent()) {
-            return cached.get().getContent();
-        }
         List<ReviewScore> scores = reviewScoreRepository.findByCouncilMember_Council_Id(councilId);
 
         Map<String, List<ReviewScore>> groupedByInnovation = scores.stream()
                 .collect(Collectors.groupingBy(score -> score.getInnovation().getId()));
 
-        List<CouncilResultResponse> response = groupedByInnovation.entrySet().stream()
+        return groupedByInnovation.entrySet().stream()
                 .map(entry -> {
                     List<ReviewScore> innovationScores = entry.getValue();
                     Innovation innovation = innovationScores.getFirst().getInnovation();
@@ -234,12 +207,11 @@ public class CouncilServiceImpl implements CouncilService {
                 })
                 .sorted(Comparator.comparing(CouncilResultResponse::innovationName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
-            cacheService.putPage(cacheKey, PageResponse.from(new org.springframework.data.domain.PageImpl<>(response)), java.time.Duration.ofMinutes(5), CouncilResultResponse.class);
-            return response;
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "council-results", allEntries = true)
     public CouncilScoreResponse scoreInnovation(String councilId, String innovationId, CouncilScoreRequest request) {
         Council council = loadCouncil(councilId);
         Innovation innovation = innovationRepository.findById(innovationId)
@@ -259,15 +231,13 @@ public class CouncilServiceImpl implements CouncilService {
                 .scoreLevel(request.scoreLevel())
                 .innovation(innovation)
                 .councilMember(councilMember)
-                .createdAt(new Date())
-                .updatedAt(new Date())
+                .createdAt(new java.util.Date())
+                .updatedAt(new java.util.Date())
                 .createdBy(currentUser.getPersonalId())
                 .updatedBy(currentUser.getPersonalId())
                 .build();
 
         ReviewScore saved = reviewScoreRepository.save(reviewScore);
-        cacheService.evictByPrefix("council:results:");
-        cacheService.evictByPrefix("council:innovations:");
         return new CouncilScoreResponse(
                 saved.getId(),
                 innovation.getId(),

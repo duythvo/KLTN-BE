@@ -8,17 +8,16 @@ import fit.iuh.entity.*;
 import fit.iuh.mapper.*;
 import fit.iuh.repository.innovation.InnovationDecisionRepository;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
-import fit.iuh.service.cache.RedisJsonCacheService;
 import fit.iuh.service.innovation.InnovationRoundService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Pageable;
 
-import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,10 +27,10 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private final InnovationDecisionMapper innovationDecisionMapper;
     private final InnovationPhaseMapper innovationPhaseMapper;
     private final InnovationDecisionRepository innovationDecisionRepository;
-    private final RedisJsonCacheService cacheService;
 
     @Override
     @Transactional
+    @CacheEvict(value = "innovation-rounds", allEntries = true)
     public InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request) {
         InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
 
@@ -61,39 +60,25 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         innovationDecisionRepository.save(innovationDecision);
 
         innovationRoundRepository.save(innovationRound);
-        cacheService.evictByPrefix("innovation-rounds:list:");
-        cacheService.evictByPrefix("innovation-round:detail:");
-        cacheService.evictByPrefix("innovation-round:active:");
-
 
         return null;
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "innovation-rounds", key = "'list:' + #keyword + ':' + #status + ':' + #year + ':' + #active + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<InnovationRoundResponse> getAll(String keyword, String status, String year, Boolean active, Pageable pageable) {
-        String cacheKey = "innovation-rounds:list:" + String.valueOf(keyword) + ":" + String.valueOf(status) + ":" + String.valueOf(year) + ":" + String.valueOf(active) + ":" + pageable.getPageNumber() + ":" + pageable.getPageSize();
-        return cacheService.getPage(cacheKey, InnovationRoundResponse.class)
-                .orElseGet(() -> {
-                    var page = innovationRoundRepository.searchInnovationRounds(keyword, status, year, active, pageable)
-                            .map(innovationRoundMapper::toInnovationRoundResponse);
-                    PageResponse<InnovationRoundResponse> response = PageResponse.from(page);
-                    cacheService.putPage(cacheKey, response, Duration.ofMinutes(10), InnovationRoundResponse.class);
-                    return response;
-                });
+        var page = innovationRoundRepository.searchInnovationRounds(keyword, status, year, active, pageable)
+                .map(innovationRoundMapper::toInnovationRoundResponse);
+        return PageResponse.from(page);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "innovation-round", key = "#innovationRoundId")
     public InnovationRoundCreationResponse getInnovationRoundDetail(String innovationRoundId) {
-        String cacheKey = "innovation-round:detail:" + innovationRoundId;
-        return cacheService.get(cacheKey, InnovationRoundCreationResponse.class)
-                .orElseGet(() -> {
-                    InnovationRound innovationRound = innovationRoundRepository.findById(innovationRoundId).orElseThrow();
-                    InnovationRoundCreationResponse response = innovationRoundMapper.toInnovationRoundCreationResponse(innovationRound);
-                    cacheService.put(cacheKey, response, Duration.ofMinutes(10));
-                    return response;
-                });
+        InnovationRound innovationRound = innovationRoundRepository.findById(innovationRoundId).orElseThrow();
+        return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRound);
     }
 
 }

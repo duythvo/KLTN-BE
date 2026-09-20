@@ -4,9 +4,11 @@ import fit.iuh.entity.ReviewScore;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+@Repository
 public interface ReviewScoreRepository extends JpaRepository<ReviewScore, String> {
     List<ReviewScore> findByCouncilMember_Council_Id(String councilId);
 

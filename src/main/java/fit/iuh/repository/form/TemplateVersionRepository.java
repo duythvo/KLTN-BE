@@ -2,10 +2,12 @@ package fit.iuh.repository.form;
 
 import fit.iuh.entity.TemplateVersion;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
+@Repository
 public interface TemplateVersionRepository extends JpaRepository<TemplateVersion, String> {
 
     /** All versions for a template, newest first */

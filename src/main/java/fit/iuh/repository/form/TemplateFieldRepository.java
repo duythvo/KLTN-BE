@@ -3,9 +3,11 @@ package fit.iuh.repository.form;
 import fit.iuh.entity.TemplateField;
 import fit.iuh.entity.enums.TemplateFieldDataType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+@Repository
 public interface TemplateFieldRepository extends JpaRepository<TemplateField, String> {
 
     /**

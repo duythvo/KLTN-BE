@@ -6,16 +6,15 @@ import fit.iuh.dto.response.auth.PermissionResponse;
 import fit.iuh.entity.Permission;
 import fit.iuh.mapper.user.PermissionMapper;
 import fit.iuh.repository.user.PermissionRepository;
-import fit.iuh.service.cache.RedisJsonCacheService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Duration;
 
 @Service
 @RequiredArgsConstructor
@@ -24,32 +23,26 @@ import java.time.Duration;
 public class PermissionServiceImpl implements fit.iuh.service.user.PermissionService {
     PermissionRepository permissionRepository;
     PermissionMapper permissionMapper;
-    RedisJsonCacheService cacheService;
 
     @Override
+    @CacheEvict(value = "permissions", allEntries = true)
     public PermissionResponse createPermission(PermissionRequest request) {
         Permission permission = permissionMapper.toPermission(request);
         permission = permissionRepository.save(permission);
-        cacheService.evictByPrefix("permissions:list:");
         return permissionMapper.toPermissionResponse(permission);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "permissions", key = "#keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<PermissionResponse> getAllPermission(String keyword, Pageable pageable) {
-        String cacheKey = "permissions:list:" + String.valueOf(keyword) + ":" + pageable.getPageNumber() + ":" + pageable.getPageSize();
-        return cacheService.getPage(cacheKey, PermissionResponse.class)
-                .orElseGet(() -> {
-                    var page = permissionRepository.searchPermissions(keyword, pageable).map(permissionMapper::toPermissionResponse);
-                    PageResponse<PermissionResponse> response = PageResponse.from(page);
-                    cacheService.putPage(cacheKey, response, Duration.ofMinutes(10), PermissionResponse.class);
-                    return response;
-                });
+        var page = permissionRepository.searchPermissions(keyword, pageable).map(permissionMapper::toPermissionResponse);
+        return PageResponse.from(page);
     }
 
     @Override
+    @CacheEvict(value = "permissions", allEntries = true)
     public void delete(String name) {
         permissionRepository.deleteById(name);
-        cacheService.evictByPrefix("permissions:list:");
     }
 }

@@ -7,27 +7,26 @@ import fit.iuh.entity.Department;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
 import fit.iuh.repository.department.DepartmentRepository;
-import fit.iuh.service.cache.RedisJsonCacheService;
 import fit.iuh.service.department.DepartmentService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.data.domain.Pageable;
-
-import java.time.Duration;
 
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class DepartmentServiceImpl implements DepartmentService {
     DepartmentRepository departmentRepository;
-    RedisJsonCacheService cacheService;
 
     @Override
     @Transactional
+    @CacheEvict(value = "departments", allEntries = true)
     public DepartmentResponse createDepartment(DepartmentRequest request) {
         validateDepartmentUniqueness(request.departmentName(), request.departmentCode(), null);
 
@@ -36,13 +35,12 @@ public class DepartmentServiceImpl implements DepartmentService {
                 .departmentCode(request.departmentCode())
                 .build();
 
-        cacheService.evictByPrefix("departments:list:");
-        cacheService.evictByPrefix("department:detail:");
         return toResponse(departmentRepository.save(department));
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "departments", allEntries = true)
     public DepartmentResponse updateDepartment(String departmentId, DepartmentRequest request) {
         Department department = departmentRepository.findById(departmentId)
                 .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
@@ -52,47 +50,34 @@ public class DepartmentServiceImpl implements DepartmentService {
         department.setDepartmentName(request.departmentName());
         department.setDepartmentCode(request.departmentCode());
 
-        cacheService.evictByPrefix("departments:list:");
-        cacheService.evictByPrefix("department:detail:");
         return toResponse(departmentRepository.save(department));
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "departments", allEntries = true)
     public void deleteDepartment(String departmentId) {
         if (!departmentRepository.existsById(departmentId)) {
             throw new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED);
         }
         departmentRepository.deleteById(departmentId);
-        cacheService.evictByPrefix("departments:list:");
-        cacheService.evictByPrefix("department:detail:");
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "departments", key = "'detail:' + #departmentId")
     public DepartmentResponse getDepartment(String departmentId) {
-        String cacheKey = "department:detail:" + departmentId;
-        return cacheService.get(cacheKey, DepartmentResponse.class)
-                .orElseGet(() -> {
-                    Department department = departmentRepository.findById(departmentId)
-                            .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
-                    DepartmentResponse response = toResponse(department);
-                    cacheService.put(cacheKey, response, Duration.ofMinutes(10));
-                    return response;
-                });
+        Department department = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
+        return toResponse(department);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "departments", key = "'list:' + #keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<DepartmentResponse> getDepartments(String keyword, Pageable pageable) {
-        String cacheKey = "departments:list:" + String.valueOf(keyword) + ":" + pageable.getPageNumber() + ":" + pageable.getPageSize();
-        return cacheService.getPage(cacheKey, DepartmentResponse.class)
-                .orElseGet(() -> {
-                    var page = departmentRepository.searchDepartments(keyword, pageable).map(this::toResponse);
-                    PageResponse<DepartmentResponse> response = PageResponse.from(page);
-                    cacheService.putPage(cacheKey, response, Duration.ofMinutes(10), DepartmentResponse.class);
-                    return response;
-                });
+        var page = departmentRepository.searchDepartments(keyword, pageable).map(this::toResponse);
+        return PageResponse.from(page);
     }
 
     private void validateDepartmentUniqueness(String departmentName, String departmentCode, String departmentId) {

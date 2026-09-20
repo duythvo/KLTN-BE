@@ -3,7 +3,6 @@ package fit.iuh.service.innovation.impl;
 import fit.iuh.dto.request.innovation.InnovationAttachmentRequest;
 import fit.iuh.dto.request.innovation.InnovationCoInnovationRequest;
 import fit.iuh.dto.request.innovation.InnovationCreateRequest;
-import fit.iuh.dto.request.innovation.InnovationFormDataRequest;
 import fit.iuh.dto.response.PageResponse;
 import fit.iuh.dto.response.InnovationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
@@ -16,24 +15,22 @@ import fit.iuh.mapper.InnovationMapper;
 import fit.iuh.repository.AttachmentRepository;
 import fit.iuh.repository.CoInnovationRepository;
 import fit.iuh.repository.department.DepartmentRepository;
-import fit.iuh.repository.form.FormDataRepository;
-import fit.iuh.repository.form.FormFieldRepository;
 import fit.iuh.repository.innovation.InnovationRepository;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.repository.user.UserRepository;
-import fit.iuh.service.cache.RedisJsonCacheService;
 import fit.iuh.service.innovation.InnovationService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.util.*;
 
 @Service
@@ -42,18 +39,16 @@ import java.util.*;
 @Slf4j
 public class InnovationServiceImpl implements InnovationService {
     InnovationRepository innovationRepository;
-    FormDataRepository formDataRepository;
     AttachmentRepository attachmentRepository;
     CoInnovationRepository coInnovationRepository;
     InnovationRoundRepository innovationRoundRepository;
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
-    FormFieldRepository formFieldRepository;
     InnovationMapper innovationMapper;
-    RedisJsonCacheService cacheService;
 
     @Override
     @Transactional
+    @CacheEvict(value = "innovations", allEntries = true)
     public InnovationResponse createInnovation(InnovationCreateRequest request) {
         User currentUser = getCurrentUser();
 
@@ -78,14 +73,13 @@ public class InnovationServiceImpl implements InnovationService {
         //saveFormData(innovation, request.formData());
         saveAttachments(innovation, request.attachments());
         saveCoInnovations(innovation, request.coInnovations());
-        cacheService.evictByPrefix("innovations:list:");
-        cacheService.evictByPrefix("innovation-round:active:");
 
         return innovationMapper.toInnovationResponse(innovation);
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "innovations", allEntries = true)
     public InnovationResponse submitInnovation(String innovationId) {
         Innovation innovation = innovationRepository.findById(innovationId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
@@ -105,38 +99,28 @@ public class InnovationServiceImpl implements InnovationService {
         }
 
         innovation.setStatus(InnovationStatus.SUBMITTED);
-        cacheService.evictByPrefix("innovations:list:");
         return innovationMapper.toInnovationResponse(innovation);
     }
 
     @Override
+    @Cacheable(value = "innovations", key = "'my:' + T(org.springframework.security.core.context.SecurityContextHolder).getContext().getAuthentication().getName() + ':' + #status + ':' + #keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<InnovationResponse> getMyInnovations(Pageable pageable, String status, String keyword) {
         User currentUser = getCurrentUser();
-        String cacheKey = "innovations:list:" + currentUser.getId() + ":" + String.valueOf(status) + ":" + String.valueOf(keyword) + ":" + pageable.getPageNumber() + ":" + pageable.getPageSize();
-        return cacheService.getPage(cacheKey, InnovationResponse.class)
-                .orElseGet(() -> {
-                    Page<Innovation> page = innovationRepository.searchMyInnovations(currentUser.getId(), status, keyword, pageable);
-                    PageResponse<InnovationResponse> response = PageResponse.from(page.map(innovationMapper::toInnovationResponse));
-                    cacheService.putPage(cacheKey, response, Duration.ofMinutes(5), InnovationResponse.class);
-                    return response;
-                });
+        Page<Innovation> page = innovationRepository.searchMyInnovations(currentUser.getId(), status, keyword, pageable);
+        return PageResponse.from(page.map(innovationMapper::toInnovationResponse));
     }
 
     @Override
+    @Cacheable(value = "innovation", key = "#innovationId")
     public InnovationResponse getInnovationById(String innovationId) {
-        String cacheKey = "innovation:detail:" + innovationId;
-        return cacheService.get(cacheKey, InnovationResponse.class)
-            .orElseGet(() -> {
-                Innovation innovation = innovationRepository.findById(innovationId)
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-                InnovationResponse response = innovationMapper.toInnovationResponse(innovation);
-                cacheService.put(cacheKey, response, Duration.ofMinutes(10));
-                return response;
-            });
+        Innovation innovation = innovationRepository.findById(innovationId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        return innovationMapper.toInnovationResponse(innovation);
     }
 
     @Override
     @Transactional
+    @CacheEvict(value = "innovations", allEntries = true)
     public InnovationResponse updateInnovation(String innovationId, InnovationCreateRequest request) {
         Innovation innovation = innovationRepository.findById(innovationId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
@@ -154,8 +138,6 @@ public class InnovationServiceImpl implements InnovationService {
                 ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
         innovation.setUpdateBy(currentUser.getPersonalId());
         innovation = innovationRepository.save(innovation);
-        cacheService.evictByPrefix("innovations:list:");
-        cacheService.evictByPrefix("innovation:detail:");
         return innovationMapper.toInnovationResponse(innovation);
     }
 
@@ -165,16 +147,10 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     @Override
+    @Cacheable(value = "innovation-round", key = "'active'")
     public InnovationRoundResponse checkInnovationRound() {
-        String cacheKey = "innovation-round:active";
-        return cacheService.get(cacheKey, InnovationRoundResponse.class)
-                .orElseGet(() -> {
-                    InnovationRound innovationRound = getActiveRound();
-                    InnovationRoundResponse response = innovationMapper.toInnovationRoundResponse(innovationRound);
-                    cacheService.put(cacheKey, response, Duration.ofMinutes(5));
-                    return response;
-                });
-
+        InnovationRound innovationRound = getActiveRound();
+        return innovationMapper.toInnovationRoundResponse(innovationRound);
     }
 
     private User getCurrentUser() {
@@ -185,32 +161,15 @@ public class InnovationServiceImpl implements InnovationService {
 
     private InnovationRound getActiveRound() {
         return innovationRoundRepository.findAll().stream()
-            .filter(round -> round.getStartDate() != null && round.getEndDate() != null)
-            .filter(round -> round.getStartDate().before(new Date()) && round.getEndDate().after(new Date()))
-            .findFirst()
-            .orElseThrow(() -> new AppException(ErrorCode.INVALID_KEY));
+                .filter(round -> round.getStartDate() != null && round.getEndDate() != null)
+                .filter(round -> round.getStartDate().before(new Date()) && round.getEndDate().after(new Date()))
+                .findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_KEY));
     }
 
     private boolean isValidAction(String action) {
         return action == null || action.equalsIgnoreCase("DRAFT") || action.equalsIgnoreCase("SUBMIT");
     }
-
-//    private void saveFormData(Innovation innovation, List<InnovationFormDataRequest> formDataRequests) {
-//        if (formDataRequests == null) return;
-//        for (InnovationFormDataRequest item : formDataRequests) {
-//            FormField formField = formFieldRepository.findAll().stream()
-//                    .filter(field -> Objects.equals(field.getFieldKey(), item.fieldKey()))
-//                    .findFirst()
-//                    .orElse(null);
-//            if (formField == null) continue;
-//            FormData formData = FormData.builder()
-//                    .innovation(innovation)
-//                    .formField(formField)
-//                    .value(item.value())
-//                    .build();
-//            formDataRepository.save(formData);
-//        }
-//    }
 
     private void saveAttachments(Innovation innovation, List<InnovationAttachmentRequest> attachments) {
         if (attachments == null) return;
@@ -247,18 +206,4 @@ public class InnovationServiceImpl implements InnovationService {
             return null;
         }
     }
-
-//    private InnovationResponse toResponse(Innovation innovation) {
-//        return InnovationResponse.builder()
-//                .id(innovation.getId())
-//                .innovationName(innovation.getInnovationName())
-//                .basicText(innovation.getBasicText())
-//                .status(innovation.getStatus())
-//                .isScore(innovation.isScore())
-//                .createdAt(innovation.getCreatedAt())
-//                .updatedAt(innovation.getUpdatedAt())
-//                .createdBy(innovation.getCreatedBy())
-//                .updateBy(innovation.getUpdateBy())
-//                .build();
-//    }
 }

@@ -1,6 +1,6 @@
 package fit.iuh.service.form.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import fit.iuh.configuration.StorageProperties;
 import fit.iuh.dto.request.form.DocumentGenerateRequest;
 import fit.iuh.entity.*;

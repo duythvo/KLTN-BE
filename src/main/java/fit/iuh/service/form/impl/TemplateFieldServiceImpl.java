@@ -1,7 +1,7 @@
 package fit.iuh.service.form.impl;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import fit.iuh.configuration.StorageProperties;
 import fit.iuh.dto.request.form.TemplateFieldSaveRequest;
 import fit.iuh.dto.response.form.DocumentGenerateResponse;

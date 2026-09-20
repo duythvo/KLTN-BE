@@ -3,10 +3,12 @@ package fit.iuh.repository.form;
 import fit.iuh.entity.FormTemplate;
 import fit.iuh.entity.enums.TemplateStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
+@Repository
 public interface FormTemplateRepository extends JpaRepository<FormTemplate, String> {
 
     /** Find all templates belonging to a specific innovation round */

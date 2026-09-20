@@ -144,7 +144,7 @@ public class DocxGenerator {
                     int height = 100;
                     if (field.getOptions() != null) {
                         try {
-                            com.fasterxml.jackson.databind.JsonNode options = new com.fasterxml.jackson.databind.ObjectMapper().readTree(field.getOptions());
+                            tools.jackson.databind.JsonNode options = new tools.jackson.databind.json.JsonMapper().readTree(field.getOptions());
                             if (options.has("width")) width = options.get("width").asInt();
                             if (options.has("height")) height = options.get("height").asInt();
                         } catch (Exception e) {}

@@ -1,6 +1,6 @@
 package fit.iuh.entity;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -40,6 +40,9 @@ public class FormData {
     @JoinColumn(name = "form_field_id")
     FormField formField;
 
+    @ManyToOne
+    @JoinColumn(name = "form_template_id")
+    FormTemplate formTemplate;
 
 
 }
