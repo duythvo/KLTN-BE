@@ -5,18 +5,16 @@ import fit.iuh.dto.response.ApiResponse;
 import fit.iuh.dto.response.PageResponse;
 import fit.iuh.dto.response.InnovationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
+import fit.iuh.dto.response.innovation.InnovationStatisticsResponse;
 import fit.iuh.service.innovation.InnovationService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/innovations")
@@ -68,8 +66,8 @@ public class InnovationController {
     }
 
     @GetMapping("/statistics")
-    public ApiResponse<Map<String, Long>> getStatistics() {
-        return ApiResponse.<Map<String, Long>>builder()
+    public ApiResponse<InnovationStatisticsResponse> getStatistics() {
+        return ApiResponse.<InnovationStatisticsResponse>builder()
                 .result(innovationService.getStatistics())
                 .build();
     }

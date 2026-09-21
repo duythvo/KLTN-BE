@@ -6,6 +6,7 @@ import fit.iuh.dto.request.innovation.InnovationCreateRequest;
 import fit.iuh.dto.response.PageResponse;
 import fit.iuh.dto.response.InnovationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
+import fit.iuh.dto.response.innovation.InnovationStatisticsResponse;
 import fit.iuh.entity.*;
 import fit.iuh.entity.enums.FileTypeEnum;
 import fit.iuh.entity.enums.InnovationStatus;
@@ -142,8 +143,57 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     @Override
-    public Map<String, Long> getStatistics() {
-        return Map.of("draft", 0L, "submitted", 0L);
+    @Cacheable(value = "innovation", key = "'statistics'")
+    public InnovationStatisticsResponse getStatistics() {
+        List<Object[]> statusCounts = innovationRepository.countByStatusGroup();
+
+        long totalInnovations = 0;
+        long approved = 0;
+        long pending = 0;
+        long rejected = 0;
+        Map<String, Long> statusMap = new LinkedHashMap<>();
+
+        for (Object[] row : statusCounts) {
+            String status = (String) row[0];
+            Long count = ((Number) row[1]).longValue();
+            totalInnovations += count;
+            statusMap.put(status, count);
+
+            switch (status) {
+                case "KHOA_APPROVED", "TRUONG_APPROVED", "FINAL_APPROVED" -> approved += count;
+                case "KHOA_REJECTED", "TRUONG_REJECTED" -> rejected += count;
+                default -> pending += count;
+            }
+        }
+
+        long finalTotal = totalInnovations;
+        long finalApproved = approved;
+        long finalPending = pending;
+        long finalRejected = rejected;
+
+        List<InnovationStatisticsResponse.StatusRatio> byStatus = statusMap.entrySet().stream()
+                .map(entry -> InnovationStatisticsResponse.StatusRatio.builder()
+                        .status(entry.getKey())
+                        .count(entry.getValue())
+                        .percentage(finalTotal > 0 ? Math.round(entry.getValue() * 10000.0 / finalTotal) / 100.0 : 0)
+                        .build())
+                .toList();
+
+        List<InnovationStatisticsResponse.MonthlyCount> newPerMonth = innovationRepository.countNewPerMonth().stream()
+                .map(row -> InnovationStatisticsResponse.MonthlyCount.builder()
+                        .month((String) row[0])
+                        .count(((Number) row[1]).longValue())
+                        .build())
+                .toList();
+
+        return InnovationStatisticsResponse.builder()
+                .totalInnovations(finalTotal)
+                .approved(finalApproved)
+                .pending(finalPending)
+                .rejected(finalRejected)
+                .newPerMonth(newPerMonth)
+                .byStatus(byStatus)
+                .build();
     }
 
     @Override

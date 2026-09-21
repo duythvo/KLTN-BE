@@ -4,9 +4,8 @@ import fit.iuh.dto.request.innovation.InnovationCreateRequest;
 import fit.iuh.dto.response.PageResponse;
 import fit.iuh.dto.response.InnovationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
+import fit.iuh.dto.response.innovation.InnovationStatisticsResponse;
 import org.springframework.data.domain.Pageable;
-
-import java.util.Map;
 
 public interface InnovationService {
     InnovationResponse createInnovation(InnovationCreateRequest request);
@@ -19,7 +18,7 @@ public interface InnovationService {
 
     InnovationResponse updateInnovation(String innovationId, InnovationCreateRequest request);
 
-    Map<String, Long> getStatistics();
+    InnovationStatisticsResponse getStatistics();
 
     InnovationRoundResponse checkInnovationRound();
 }

@@ -10,6 +10,8 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 import tools.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.time.Duration;
@@ -26,17 +28,15 @@ public class RedisConfig {
 
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory factory) {
-        // Xây dựng ObjectMapper riêng cho việc cache Redis ngay tại đây,
-        // tránh xung đột với bean JsonMapper tự động cấu hình (@Primary) của Spring Boot 4
-        ObjectMapper redisObjectMapper = JsonMapper.builder()
-                .addModule(new JavaTimeModule())
-                // Jackson 3 mặc định đã serialize ngày giờ theo ISO-8601 (không phải timestamp),
-                // nên thường không cần disable gì thêm. Nếu vẫn muốn ép rõ ràng, dùng:
-                // .disable(tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+
+        PolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType(Object.class)
                 .build();
 
-        GenericJacksonJsonRedisSerializer jsonSerializer =
-                new GenericJacksonJsonRedisSerializer(redisObjectMapper);
+        GenericJacksonJsonRedisSerializer jsonSerializer = GenericJacksonJsonRedisSerializer.builder()
+                .customize(builder -> builder.addModule(new JavaTimeModule()))
+                .enableDefaultTyping(ptv)
+                .build();
 
         RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofMinutes(10))

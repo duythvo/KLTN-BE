@@ -64,4 +64,20 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                             """,
                             nativeQuery = true)
                         Page<Innovation> searchScoredInnovations(@Param("keyword") String keyword, Pageable pageable);
+
+        @Query(value = """
+                        SELECT status, COUNT(*) as cnt
+                        FROM innovations
+                        GROUP BY status
+                        """, nativeQuery = true)
+        List<Object[]> countByStatusGroup();
+
+        @Query(value = """
+                        SELECT TO_CHAR(created_at, 'YYYY-MM') as month, COUNT(*) as cnt
+                        FROM innovations
+                        WHERE created_at >= (DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '5 months')
+                        GROUP BY TO_CHAR(created_at, 'YYYY-MM')
+                        ORDER BY month
+                        """, nativeQuery = true)
+        List<Object[]> countNewPerMonth();
 }

@@ -16,6 +16,7 @@ import fit.iuh.entity.User;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
 import fit.iuh.repository.user.UserRepository;
+import fit.iuh.service.auth.AuthenticationService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -39,7 +40,7 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
-public class AuthenticationServiceImpl implements fit.iuh.service.auth.AuthenticationService {
+public class AuthenticationServiceImpl implements AuthenticationService {
     UserRepository userRepository;
     RedisTemplate<String, String> redisTemplate;
     @NonFinal
