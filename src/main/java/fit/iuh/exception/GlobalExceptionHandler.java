@@ -126,6 +126,21 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(apiResponse);
     }
 
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+            jakarta.persistence.OptimisticLockException.class})
+    ResponseEntity<ApiResponse<?>> handleOptimisticLocking(Exception ex) {
+        log.error("Optimistic locking failure: ", ex);
+
+        ErrorCode errorCode = ErrorCode.CONCURRENT_MODIFICATION;
+
+        return ResponseEntity.status(errorCode.getStatusCode())
+                .body(ApiResponse.builder()
+                        .code(errorCode.getCode())
+                        .message(errorCode.getMessage())
+                        .result(null)
+                        .build());
+    }
+
     private String mapAttribute(String message, Map<String, Object> attributes) {
         String minValue = String.valueOf(attributes.get(MIN_ATTRIBUTE));
 

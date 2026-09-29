@@ -1,12 +1,14 @@
 package fit.iuh.dto.response.council;
 
-import java.util.Set;
+import fit.iuh.entity.enums.CouncilRole;
 
 public record CouncilMemberResponse(
         String id,
         String userId,
         String personalId,
         String fullName,
-        Set<String> roles
+        String email,
+        CouncilRole role,
+        String departmentName
 ) {
 }

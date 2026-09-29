@@ -2,56 +2,110 @@ package fit.iuh.repository.council;
 
 import fit.iuh.entity.Council;
 import fit.iuh.entity.enums.ReviewCouncilLevelEnum;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CouncilRepository extends JpaRepository<Council, String> {
-	List<Council> findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum reviewCouncilLevelEnum);
 
-	List<Council> findByReviewCouncilLevelEnumAndDepartment_Id(ReviewCouncilLevelEnum reviewCouncilLevelEnum, String departmentId);
+    boolean existsByCode(String code);
 
-	List<Council> findByDepartment_Id(String departmentId);
+    Optional<Council> findByCode(String code);
 
-		@Query(value = """
-						select c.*
-						from councils c
-						left join departments d on d.department_id = c.department_id
-						where (:keyword is null or :keyword = ''
-							 or c.name ilike concat('%', :keyword, '%')
-							 or coalesce(c.review_council_level, '') ilike concat('%', :keyword, '%')
-							 or coalesce(d.department_name, '') ilike concat('%', :keyword, '%'))
-							and (:level is null or :level = '' or c.review_council_level = cast(:level as varchar))
-							and (:departmentId is null or :departmentId = '' or c.department_id = :departmentId)
-							and (:active is null
-									 or (:active = true and (c.finish_at is null or c.finish_at > now()))
-									 or (:active = false and c.finish_at is not null and c.finish_at <= now()))
-						order by c.created_at desc
-						""",
-						countQuery = """
-						select count(*)
-						from councils c
-						left join departments d on d.department_id = c.department_id
-						where (:keyword is null or :keyword = ''
-							 or c.name ilike concat('%', :keyword, '%')
-							 or coalesce(c.review_council_level, '') ilike concat('%', :keyword, '%')
-							 or coalesce(d.department_name, '') ilike concat('%', :keyword, '%'))
-							and (:level is null or :level = '' or c.review_council_level = cast(:level as varchar))
-							and (:departmentId is null or :departmentId = '' or c.department_id = :departmentId)
-							and (:active is null
-									 or (:active = true and (c.finish_at is null or c.finish_at > now()))
-									 or (:active = false and c.finish_at is not null and c.finish_at <= now()))
-						""",
-						nativeQuery = true)
-		Page<Council> searchCouncils(@Param("keyword") String keyword,
-																 @Param("level") String level,
-																 @Param("departmentId") String departmentId,
-																 @Param("active") Boolean active,
-																 Pageable pageable);
+    List<Council> findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum reviewCouncilLevelEnum);
+
+    List<Council> findByReviewCouncilLevelEnumAndDepartment_Id(ReviewCouncilLevelEnum reviewCouncilLevelEnum, String departmentId);
+
+    List<Council> findByDepartment_Id(String departmentId);
+
+    List<Council> findByInnovationRound_Id(String roundId);
+
+    @EntityGraph(attributePaths = {"department", "innovationRound", "councilMembers", "councilMembers.user"})
+    @Query("SELECT c FROM Council c WHERE c.id = :id")
+    Optional<Council> findDetailById(@Param("id") String id);
+
+    @Query("""
+           SELECT DISTINCT c FROM Council c
+           JOIN c.councilMembers cm
+           WHERE cm.user.id = :userId
+           ORDER BY c.createdAt DESC
+           """)
+    Page<Council> findCouncilsByUserId(@Param("userId") String userId, Pageable pageable);
+
+    @Query(value = """
+           SELECT c.* FROM councils c
+           LEFT JOIN departments d ON d.department_id = c.department_id
+           LEFT JOIN innovation_rounds r ON r.id = c.round_id
+           WHERE (:keyword IS NULL OR :keyword = ''
+                  OR c.name ILIKE CONCAT('%', :keyword, '%')
+                  OR c.code ILIKE CONCAT('%', :keyword, '%')
+                  OR COALESCE(d.department_name, '') ILIKE CONCAT('%', :keyword, '%'))
+             AND (:level IS NULL OR :level = '' OR c.review_council_level = :level)
+             AND (:departmentId IS NULL OR :departmentId = '' OR c.department_id = :departmentId)
+             AND (:roundId IS NULL OR :roundId = '' OR c.round_id = :roundId)
+             AND (:status IS NULL OR :status = '' OR c.status = :status)
+             AND (:active IS NULL
+                  OR (:active = true AND (c.finish_at IS NULL OR c.finish_at > NOW()))
+                  OR (:active = false AND c.finish_at IS NOT NULL AND c.finish_at <= NOW()))
+             AND (:viewerIsGlobal = true
+                  OR c.review_council_level = 'TRUONG'
+                  OR (:viewerDepartmentId IS NOT NULL AND :viewerDepartmentId <> '' AND c.department_id = :viewerDepartmentId)
+                  OR EXISTS (SELECT 1 FROM council_member cm
+                             WHERE cm.council_id = c.council_id AND cm.user_id = :viewerId))
+           ORDER BY c.created_at DESC
+           """,
+           countQuery = """
+           SELECT COUNT(*) FROM councils c
+           LEFT JOIN departments d ON d.department_id = c.department_id
+           LEFT JOIN innovation_rounds r ON r.id = c.round_id
+           WHERE (:keyword IS NULL OR :keyword = ''
+                  OR c.name ILIKE CONCAT('%', :keyword, '%')
+                  OR c.code ILIKE CONCAT('%', :keyword, '%')
+                  OR COALESCE(d.department_name, '') ILIKE CONCAT('%', :keyword, '%'))
+             AND (:level IS NULL OR :level = '' OR c.review_council_level = :level)
+             AND (:departmentId IS NULL OR :departmentId = '' OR c.department_id = :departmentId)
+             AND (:roundId IS NULL OR :roundId = '' OR c.round_id = :roundId)
+             AND (:status IS NULL OR :status = '' OR c.status = :status)
+             AND (:active IS NULL
+                  OR (:active = true AND (c.finish_at IS NULL OR c.finish_at > NOW()))
+                  OR (:active = false AND c.finish_at IS NOT NULL AND c.finish_at <= NOW()))
+             AND (:viewerIsGlobal = true
+                  OR c.review_council_level = 'TRUONG'
+                  OR (:viewerDepartmentId IS NOT NULL AND :viewerDepartmentId <> '' AND c.department_id = :viewerDepartmentId)
+                  OR EXISTS (SELECT 1 FROM council_member cm
+                             WHERE cm.council_id = c.council_id AND cm.user_id = :viewerId))
+           """,
+           nativeQuery = true)
+    Page<Council> searchCouncils(@Param("keyword") String keyword,
+                                 @Param("level") String level,
+                                 @Param("departmentId") String departmentId,
+                                 @Param("roundId") String roundId,
+                                 @Param("status") String status,
+                                 @Param("active") Boolean active,
+                                 @Param("viewerId") String viewerId,
+                                 @Param("viewerDepartmentId") String viewerDepartmentId,
+                                 @Param("viewerIsGlobal") boolean viewerIsGlobal,
+                                 Pageable pageable);
+
+    /**
+     * Escape ký tự đặc biệt của ILIKE (%, _, \) để người dùng không thể dùng làm wildcard.
+     * Nên gọi trước khi truyền keyword vào searchCouncils.
+     */
+    static String escapeLike(String keyword) {
+        if (keyword == null) {
+            return null;
+        }
+        return keyword
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+    }
 }

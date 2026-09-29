@@ -1,5 +1,6 @@
 package fit.iuh.entity;
 
+import fit.iuh.entity.enums.CouncilStatus;
 import fit.iuh.entity.enums.ReviewCouncilLevelEnum;
 import jakarta.persistence.*;
 import lombok.*;
@@ -20,7 +21,13 @@ import java.util.Set;
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @Entity
-@Table(name = "councils")
+@Table(
+        name = "councils",
+        indexes = {
+                @Index(name = "idx_council_round_dept", columnList = "round_id, department_id, review_council_level"),
+                @Index(name = "idx_council_code", columnList = "code")
+        }
+)
 @EntityListeners(AuditingEntityListener.class)
 public class Council {
     @Id
@@ -28,22 +35,39 @@ public class Council {
     @Column(name = "council_id")
     String id;
 
+    @Column(name = "code", unique = true, nullable = false)
+    String code;
+
+    @Column(name = "name", nullable = false)
     String name;
 
     @Column(name = "finish_at")
     Date finishAt;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "review_council_level")
+    @Column(name = "review_council_level", nullable = false)
     ReviewCouncilLevelEnum reviewCouncilLevelEnum;
 
-    @ManyToOne
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    @Builder.Default
+    CouncilStatus status = CouncilStatus.NEW;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id")
     Department department;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "round_id")
+    InnovationRound innovationRound;
 
     @OneToMany(mappedBy = "council", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     Set<CouncilMember> councilMembers = new HashSet<>();
+
+    @OneToMany(mappedBy = "council", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    Set<CouncilInnovation> councilInnovations = new HashSet<>();
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)
@@ -59,4 +83,8 @@ public class Council {
 
     @Column(name = "updated_by")
     String updatedBy;
+
+    @Version
+    @Column(name = "version")
+    Long version;
 }

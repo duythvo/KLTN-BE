@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @SecurityRequirement(name = "bearer-key")
 public class DepartmentController {
+
     DepartmentService departmentService;
 
     @PostMapping

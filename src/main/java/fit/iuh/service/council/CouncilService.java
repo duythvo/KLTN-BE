@@ -1,14 +1,8 @@
 package fit.iuh.service.council;
 
-import fit.iuh.dto.request.council.CouncilCreateRequest;
-import fit.iuh.dto.request.council.CouncilMemberRequest;
-import fit.iuh.dto.request.council.CouncilScoreRequest;
-import fit.iuh.dto.request.council.CouncilUpdateRequest;
+import fit.iuh.dto.request.council.*;
 import fit.iuh.dto.response.PageResponse;
-import fit.iuh.dto.response.council.CouncilInnovationResponse;
-import fit.iuh.dto.response.council.CouncilResponse;
-import fit.iuh.dto.response.council.CouncilResultResponse;
-import fit.iuh.dto.response.council.CouncilScoreResponse;
+import fit.iuh.dto.response.council.*;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
@@ -22,15 +16,33 @@ public interface CouncilService {
 
     CouncilResponse getCouncil(String councilId);
 
-    PageResponse<CouncilResponse> getCouncils(String level, String departmentId, String keyword, Boolean active, Pageable pageable);
+    PageResponse<CouncilResponse> getCouncils(String level, String departmentId, String roundId, String status, String keyword, Boolean active, Pageable pageable);
 
-    CouncilResponse addMember(String councilId, CouncilMemberRequest request);
+    PageResponse<CouncilResponse> getMyCouncils(Pageable pageable);
+
+    CouncilResponse addMember(String councilId, CouncilMemberCreateRequest request);
 
     CouncilResponse removeMember(String councilId, String userId);
+
+    List<CouncilInnovationResponse> assignInnovationsToCouncil(String councilId, CouncilAssignInnovationRequest request);
+
+    void removeInnovationFromCouncil(String councilId, String innovationId);
 
     PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword);
 
     List<CouncilResultResponse> getCouncilResults(String councilId);
 
     CouncilScoreResponse scoreInnovation(String councilId, String innovationId, CouncilScoreRequest request);
+
+    CouncilResponse completeCouncil(String councilId);
+
+    CouncilDecisionResponse decideInnovation(String councilId, String innovationId, CouncilDecisionRequest request);
+
+    CouncilScoreResponse updateScore(String councilId, String innovationId, String scoreId, CouncilScoreRequest request);
+
+    void deleteScore(String councilId, String innovationId, String scoreId);
+
+    List<CouncilScoreResponse> getInnovationScores(String councilId, String innovationId);
+
+    CouncilResponse deleteCouncil(String councilId);
 }

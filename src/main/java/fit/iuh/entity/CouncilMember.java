@@ -1,10 +1,10 @@
 package fit.iuh.entity;
 
+import fit.iuh.entity.enums.CouncilRole;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
@@ -18,7 +18,12 @@ import java.util.Set;
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @Entity
-@Table(name = "council_member")
+@Table(
+        name = "council_member",
+        indexes = {
+                @Index(name = "idx_council_member_user", columnList = "council_id, user_id")
+        }
+)
 @EntityListeners(AuditingEntityListener.class)
 public class CouncilMember {
     @Id
@@ -26,16 +31,23 @@ public class CouncilMember {
     @Column(name = "council_member_id")
     String id;
 
-    @ManyToOne
-    @JoinColumn(name = "council_id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "council_id", nullable = false)
     Council council;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
     User user;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false)
+    CouncilRole role;
+
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    Date createdAt;
 
     @OneToMany(mappedBy = "councilMember", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     Set<ReviewScore> reviewScores = new HashSet<>();
-
 }

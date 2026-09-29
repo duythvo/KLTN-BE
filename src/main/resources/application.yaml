@@ -4,7 +4,7 @@ spring:
   datasource:
     url: jdbc:postgresql://ep-misty-bar-atv8x4vy-pooler.c-9.us-east-1.aws.neon.tech/kltn?sslmode=require&channel_binding=require
     username: neondb_owner
-    password: npg_ZB16yjTUXKPo
+    password: ${DB_PASSWORD:npg_ZB16yjTUXKPo}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -23,7 +23,7 @@ spring:
       max-file-size: 10MB
       max-request-size: 10MB
 jwt:
-  signerKey: "DZtxujmJMQT0hZV1XtvsC5mN+UBAnnqX/0ldmRm+8RO53zOcZX0cK43l1TAgYu8g"
+  signerKey: "${JWT_SIGNER_KEY:DZtxujmJMQT0hZV1XtvsC5mN+UBAnnqX/0ldmRm+8RO53zOcZX0cK43l1TAgYu8g}"
   valid-duration: 3600 # in second
   refreshable-duration: 36000 # in seconds
 

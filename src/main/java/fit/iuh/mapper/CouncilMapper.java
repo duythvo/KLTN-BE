@@ -1,0 +1,57 @@
+package fit.iuh.mapper;
+
+import fit.iuh.dto.response.council.CouncilInnovationResponse;
+import fit.iuh.dto.response.council.CouncilMemberResponse;
+import fit.iuh.dto.response.council.CouncilResponse;
+import fit.iuh.entity.Council;
+import fit.iuh.entity.CouncilInnovation;
+import fit.iuh.entity.CouncilMember;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
+
+import java.util.List;
+
+@Mapper(componentModel = "spring")
+public interface CouncilMapper {
+
+    @Mapping(target = "reviewCouncilLevel", source = "reviewCouncilLevelEnum")
+    @Mapping(target = "departmentId", source = "department.id")
+    @Mapping(target = "departmentName", source = "department.departmentName")
+    @Mapping(target = "roundId", source = "innovationRound.id")
+    @Mapping(target = "roundName", source = "innovationRound.name")
+    @Mapping(target = "members", source = "councilMembers")
+    @Mapping(target = "assignedInnovationsCount", source = "councilInnovations", qualifiedByName = "countInnovations")
+    CouncilResponse toCouncilResponse(Council council);
+
+    List<CouncilResponse> toCouncilResponseList(List<Council> councils);
+
+    @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "personalId", source = "user.personalId")
+    @Mapping(target = "fullName", source = "user.fullName")
+    @Mapping(target = "email", source = "user.email")
+    @Mapping(target = "role", source = "role")
+    @Mapping(target = "departmentName", source = "user.department.departmentName")
+    CouncilMemberResponse toCouncilMemberResponse(CouncilMember member);
+
+    List<CouncilMemberResponse> toCouncilMemberResponseList(List<CouncilMember> members);
+
+    @Mapping(target = "id", source = "id")
+    @Mapping(target = "innovationId", source = "innovation.id")
+    @Mapping(target = "innovationName", source = "innovation.innovationName")
+    @Mapping(target = "status", source = "innovation.status")
+    @Mapping(target = "authorName", source = "innovation.user.fullName")
+    @Mapping(target = "departmentName", source = "innovation.user.department.departmentName")
+    @Mapping(target = "assignedAt", source = "assignedAt")
+    @Mapping(target = "assignedBy", source = "assignedBy")
+    @Mapping(target = "averageScore", ignore = true)
+    @Mapping(target = "scoreCount", ignore = true)
+    CouncilInnovationResponse toCouncilInnovationResponse(CouncilInnovation councilInnovation);
+
+    List<CouncilInnovationResponse> toCouncilInnovationResponseList(List<CouncilInnovation> councilInnovations);
+
+    @Named("countInnovations")
+    default int countInnovations(java.util.Set<CouncilInnovation> councilInnovations) {
+        return councilInnovations == null ? 0 : councilInnovations.size();
+    }
+}
