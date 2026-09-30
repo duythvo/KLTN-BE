@@ -68,8 +68,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     @Transactional(readOnly = true)
     @Cacheable(value = "innovation-rounds", key = "'list:' + #keyword + ':' + #status + ':' + #year + ':' + #active + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<InnovationRoundResponse> getAll(String keyword, String status, String year, Boolean active, Pageable pageable) {
-        var page = innovationRoundRepository.searchInnovationRounds(keyword, status, year, active, pageable)
-                .map(innovationRoundMapper::toInnovationRoundResponse);
+        var page = innovationRoundRepository.searchInnovationRounds(keyword, status, year, active, pageable);
         return PageResponse.from(page);
     }
 

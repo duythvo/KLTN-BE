@@ -2,7 +2,7 @@
 
 > File này ghi lại **toàn bộ task của các giai đoạn** (GĐ1 → GĐ4) của đợt kiểm tra module Hội đồng.
 > Các giai đoạn sau sẽ được **ghi tiếp vào file này** để có thể đọc lại về sau.
-> **TRẠNG THÁI: GĐ1 ✅ — GĐ2 ✅ — GĐ3 ✅ — GĐ4 ✅ (toàn bộ hoàn tất, `mvn test` 102/102).**
+> **TRẠNG THÁI: GĐ1 ✅ — GĐ2 ✅ — GĐ3 ✅ — GĐ4 ✅ (102/102) — Tối ưu Performance ✅ (108/108).**
 >
 > - Project: `D:\KLTN\Backend\KLTN-BE` (Spring Boot 4 + PostgreSQL/Neon + Redis + MinIO)
 > - Lệnh build/test: `mvn -q -DskipTests compile`, `mvn test`, `mvn -q test -Dtest=<TestClass>`
@@ -181,6 +181,32 @@ toàn bộ `mvn test` = **78/78 pass, BUILD SUCCESS**.
 - ~~`createDepartmentCouncil`/`createSchoolCouncil` không gọi `validateMemberEligibility` khi tạo~~ → **ĐÃ SỬA (T4.6):** `addMembersToCouncil` giờ gọi chung helper — member khoa khác/viếu sai vai trò/trùng CHU_TICH bị chặn ngay lúc tạo HĐ.
 - Cache `@CacheEvict(value="councils", allEntries=true)` vẫn xóa toàn bộ — chấp nhận được với dữ liệu nhỏ.
 - Test integration thật ở tầng HTTP + JWT nên đặt trong đợt riêng (cần docker compose Redis/MinIO + fixture token).
+
+---
+
+# TỐI ƯU PERFORMANCE (P1–P4 — ✅ HOÀN TẤT, `mvn test` 108/108)
+
+Giải pháp tinh gọn cho data < 1.000 records (không dùng GIN trigram): hết N+1, bỏ double-verify + Redis RTT/request, gộp query login. **Lưu ý: code mẫu đề xuất ban đầu có 4 lỗi (constructor JPQL sai thứ tự/tham số, COUNT Long vs Integer, lệch ngữ nghĩa filter, thiếu countQuery) — đã sửa trước khi áp dụng.**
+
+| Task | File | Nội dung | Trạng thái |
+|------|------|----------|-----------|
+| P1 | `pom.xml` | Thêm dependency `com.github.ben-manes.caffeine:caffeine` (version theo BOM Spring Boot) | ✅ |
+| P2 | `CustomJwtDecoder.java` | Cache kết quả introspect 5s (`Caffeine`, max 5000 entry): mỗi request bỏ được 1 roundtrip Redis blacklist + 1 lần verify HS512 (trước: Redis + 2 verify). Init `NimbusJwtDecoder` 1 lần ở `@PostConstruct` (sửa lỗi thread-safety cũ). **Sửa điểm lỗi code mẫu:** chỉ catch `AppException/JOSEException/ParseException` → cache `false`; `RuntimeException` (Redis sập) để lan ra, KHÔNG cache. Tradeoff: token vừa logout bị chặn trễ tối đa 5s | ✅ |
+| P3 | `UserRepository.java`, `AuthenticationServiceImpl.java` | Thêm `findByPersonalIdWithRolesAndPermissions` (JPQL fetch-join `roles` + `permissions`, DISTINCT — an toàn vì đều là `Set`); đổi 2 chỗ build scope: `authenticate()` + `refreshToken()`. **Giữ** `findByPersonalId` cho User/Council/Innovation → 102 test cũ không vỡ. BCrypt giữ nguyên | ✅ |
+| P4 | `InnovationRoundRepository.java`, `InnovationRoundServiceImpl.java` | Thay native query bằng **JPQL projection** (phương án A): gộp đếm Phase + Criteria bằng `COUNT(DISTINCT ...)` + `CAST(... AS integer)` → hết N+1 (~30 SQL → 1 câu + 1 count). **Giữ nguyên ngữ filter cũ**: keyword ILIKE trên name/acedamicYear/description, year ILIKE một phần, enum status, `IN (ACTIVE, OPEN)` bằng FQ enum literal. `countQuery` riêng `COUNT(ir.id)` (không join → pagination đúng, không cartesian). Service nhận thẳng `Page<DTO>`, bỏ `.map(mapper)` — mapper NPE cũ khi `innovationDecision == null` cũng hết (LEFT JOIN → đếm 0) | ✅ |
+| P5 | Tests | `CustomJwtDecoderTest` (3 test: cache introspect gọi 1 lần/2 request, cache invalid, RuntimeException KHÔNG được cache), `InnovationRoundRepositorySearchTest` (3 test @SpringBootTest chạy thật query trên Neon — bắt lỗi CAST/enum/GROUP BY lúc runtime). **`mvn test` = 108/108, BUILD SUCCESS** | ✅ |
+
+**Kỳ vọng đo được:** login bỏ N+1 lúc build scope (còn ~80ms BCrypt cố định); list đợt sáng kiến: 1 SQL + 1 count thay ~30 câu; API call còn 1 verify + 0 Redis RTT (thay vì Redis + 2 verify). Nên đo trước/sau thực tế (Redis RTT phụ thuộc vị trí Redis).
+
+**File đã sửa/thêm (đợt performance):**
+- `pom.xml` (+caffeine)
+- `src/main/java/fit/iuh/configuration/CustomJwtDecoder.java`
+- `src/main/java/fit/iuh/repository/user/UserRepository.java`
+- `src/main/java/fit/iuh/service/auth/impl/AuthenticationServiceImpl.java`
+- `src/main/java/fit/iuh/repository/innovation/InnovationRoundRepository.java`
+- `src/main/java/fit/iuh/service/innovation/impl/InnovationRoundServiceImpl.java`
+- `src/test/java/fit/iuh/configuration/CustomJwtDecoderTest.java` (mới, 3 test)
+- `src/test/java/fit/iuh/repository/innovation/InnovationRoundRepositorySearchTest.java` (mới, 3 test)
 
 ---
 

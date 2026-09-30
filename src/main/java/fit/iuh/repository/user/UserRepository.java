@@ -59,4 +59,16 @@ public interface UserRepository extends JpaRepository<User,String> {
     //List<User> findByUsernameContainingIgnoreCaseOrPhoneNumberContaining(String username, String phoneNumber);
 
     Optional<User> findByPersonalId(String personalId);
+
+    /**
+     * Login/refresh: lấy User kèm toàn bộ Roles + Permissions trong 1 câu SQL
+     * (fetch-join, DISTINCT xử lý cartesian product của 2 collection Set).
+     */
+    @Query("""
+            SELECT DISTINCT u FROM User u
+            LEFT JOIN FETCH u.roles r
+            LEFT JOIN FETCH r.permissions
+            WHERE u.personalId = :personalId
+            """)
+    Optional<User> findByPersonalIdWithRolesAndPermissions(@Param("personalId") String personalId);
 }

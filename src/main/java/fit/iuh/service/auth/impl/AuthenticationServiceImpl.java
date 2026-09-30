@@ -73,7 +73,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
 
         var user = userRepository
-                .findByPersonalId(request.personalId())
+                .findByPersonalIdWithRolesAndPermissions(request.personalId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
         boolean authenticated = passwordEncoder.matches(request.password(), user.getPassword());
@@ -130,7 +130,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         var personalId = signedJWT.getJWTClaimsSet().getSubject();
         var user =
-                userRepository.findByPersonalId(personalId).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
+                userRepository.findByPersonalIdWithRolesAndPermissions(personalId).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
 
         var token = generateToken(user);
 
