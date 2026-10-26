@@ -20,6 +20,9 @@ public class FormTemplateListResponse {
     String description;
     String originalFileName;
     TemplateStatus status;
+    String templateType;
+    String targetAudience;
+    Boolean isLibraryTemplate;
     int fieldCount;
     Date createdAt;
     String createdBy;

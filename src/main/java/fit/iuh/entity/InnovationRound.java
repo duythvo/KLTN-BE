@@ -35,7 +35,7 @@ public class InnovationRound {
     @Column(name = "end_date")
     Date endDate;
 
-    @Column(name = "description")
+    @Column(name = "description", columnDefinition = "TEXT")
     String description;
 
     @Column(name = "acedamic_year")
@@ -45,19 +45,24 @@ public class InnovationRound {
     @Column(name = "innovation_round_status")
     InnovationRoundStatus innovationRoundStatus;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne
     @JoinColumn(name = "innovation_decision_id")
     InnovationDecision innovationDecision;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Builder.Default
     @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<FormTemplate> formTemplates = new HashSet<>();
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Builder.Default
     @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<Innovation> innovations = new HashSet<>();
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 50)
     Set<InnovationPhase> innovationPhases = new HashSet<>();
 
     @CreatedDate

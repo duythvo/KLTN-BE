@@ -123,7 +123,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
 
             try (org.apache.poi.xwpf.usermodel.XWPFDocument doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(templateResource.getInputStream())) {
                 if (!runFields.isEmpty()) {
-                    templateFieldService.applyFieldsToDoc(doc, runFields, request.getFormData());
+                    DocxGenerator.applyFieldsToDoc(doc, runFields, request.getFormData(), fileStorageService);
                 }
                 DocxGenerator.processDocument(doc, request.getFormData(), fieldMapping);
                 doc.write(docxOut);

@@ -78,4 +78,12 @@ public class InnovationController {
                 .result(innovationService.checkInnovationRound())
                 .build();
     }
+
+    @DeleteMapping("/{innovationId}")
+    public ApiResponse<Void> deleteInnovation(@PathVariable String innovationId) {
+        innovationService.deleteInnovation(innovationId);
+        return ApiResponse.<Void>builder()
+                .message("Đã xóa sáng kiến thành công")
+                .build();
+    }
 }

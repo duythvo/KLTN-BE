@@ -21,6 +21,9 @@ public class FormTemplateDetailResponse {
     String description;
     String originalFileName;
     TemplateStatus status;
+    String templateType;
+    String targetAudience;
+    Boolean isLibraryTemplate;
     String innovationRoundId;
     String innovationRoundName;
     Date createdAt;

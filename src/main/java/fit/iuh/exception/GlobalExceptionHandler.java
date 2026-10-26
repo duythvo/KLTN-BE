@@ -23,7 +23,7 @@ public class GlobalExceptionHandler {
 
         ApiResponse<?> apiResponse = ApiResponse.builder()
                 .code(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode())
-                .message(ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage())
+                .message(exception.getClass().getName() + ": " + exception.getMessage())
                 .result(null)
                 .build();
 

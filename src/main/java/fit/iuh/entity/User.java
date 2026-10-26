@@ -17,7 +17,13 @@ import java.util.Set;
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @Entity
-@Table(name = "users")
+@Table(
+        name = "users",
+        indexes = {
+                @Index(name = "idx_users_personal_id", columnList = "personal_id"),
+                @Index(name = "idx_users_email", columnList = "email")
+        }
+)
 @EntityListeners(AuditingEntityListener.class)
 public class User {
     @Id

@@ -10,6 +10,7 @@ public record InnovationRoundCreationRequest(
         Date startDate,
         Date endDate,
         String description,
+        String academicYear,
         InnovationRoundStatus innovationRoundStatus,
         InnovationDecisionRequest innovationDecisionRequest,
         List<InnovationPhaseRequest> innovationPhaseRequests

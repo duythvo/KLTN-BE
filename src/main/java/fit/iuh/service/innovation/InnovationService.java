@@ -21,4 +21,6 @@ public interface InnovationService {
     InnovationStatisticsResponse getStatistics();
 
     InnovationRoundResponse checkInnovationRound();
+
+    void deleteInnovation(String innovationId);
 }

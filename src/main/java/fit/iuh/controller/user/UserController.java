@@ -16,6 +16,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -81,9 +82,18 @@ public class UserController {
                 .build();
     }
 
-    @PutMapping("/{userId}/change-password")
-    ApiResponse<String> changePassword(@PathVariable String personalId, @RequestBody ChangePasswordRequest request){
+    @PutMapping("/change-password")
+    ApiResponse<String> changePassword(@RequestBody @Valid ChangePasswordRequest request) {
+        String personalId = SecurityContextHolder.getContext().getAuthentication().getName();
         userService.changePassword(personalId, request);
+        return ApiResponse.<String>builder()
+                .result("Password has been changed")
+                .build();
+    }
+
+    @PutMapping("/{userId}/change-password")
+    ApiResponse<String> changePasswordById(@PathVariable("userId") String userId, @RequestBody @Valid ChangePasswordRequest request) {
+        userService.changePassword(userId, request);
         return ApiResponse.<String>builder()
                 .result("Password has been changed")
                 .build();

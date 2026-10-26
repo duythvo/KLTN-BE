@@ -3,6 +3,7 @@ package fit.iuh.repository.user;
 import fit.iuh.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -58,5 +59,6 @@ public interface UserRepository extends JpaRepository<User,String> {
 
     //List<User> findByUsernameContainingIgnoreCaseOrPhoneNumberContaining(String username, String phoneNumber);
 
+    @EntityGraph(attributePaths = {"roles", "roles.permissions", "department"})
     Optional<User> findByPersonalId(String personalId);
 }

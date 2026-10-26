@@ -29,15 +29,19 @@ public class InnovationDecision {
     @Column(name = "decision_number")
     String decisionNumber;
 
+    @Column(name = "title", columnDefinition = "TEXT")
+    String title;
+
     @Column(name = "year_decision")
     Integer yearDecision;
 
     @Column(name = "issued_date")
     Date issuedDate;
 
-    @Column(name = "content_guide")
+    @Column(name = "content_guide", columnDefinition = "TEXT")
     String contentGuide;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Builder.Default
     @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<InnovationRound> innovationRounds= new HashSet<>();
@@ -56,6 +60,7 @@ public class InnovationDecision {
 
     @Builder.Default
     @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 50)
     Set<ScoringCriteria> scoringCriteria= new HashSet<>();
 
     @CreatedDate

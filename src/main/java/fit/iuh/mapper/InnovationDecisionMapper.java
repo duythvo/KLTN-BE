@@ -6,9 +6,10 @@ import fit.iuh.entity.InnovationDecision;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-@Mapper(componentModel = "spring",uses = ScoringCriteriaMapper.class)
+@Mapper(componentModel = "spring", uses = ScoringCriteriaMapper.class)
 public interface InnovationDecisionMapper {
 
+    @Mapping(target = "innovation_decision_id", source = "id")
     InnovationDecisionResponse toResponse(InnovationDecision entity);
 
     @Mapping(

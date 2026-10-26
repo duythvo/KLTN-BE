@@ -1,5 +1,6 @@
 package fit.iuh.controller.form;
 
+import fit.iuh.dto.request.form.TemplateFieldPositionUpdateRequest;
 import fit.iuh.dto.request.form.TemplateFieldSaveRequest;
 import fit.iuh.dto.response.ApiResponse;
 import fit.iuh.dto.response.form.DocumentGenerateResponse;
@@ -64,6 +65,50 @@ public class TemplateFieldController {
     public ApiResponse<Void> deleteField(@PathVariable String id, @PathVariable String fieldId) {
         templateFieldService.deleteField(fieldId);
         return ApiResponse.<Void>builder().message("Đã xóa trường").build();
+    }
+
+    @DeleteMapping("/{id}/fields/run/clear-all")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Clear all run-level fields for a template")
+    public ApiResponse<Void> clearAllFields(@PathVariable String id) {
+        templateFieldService.clearAllFields(id);
+        return ApiResponse.<Void>builder().message("Đã xóa tất cả cấu hình biến của biểu mẫu").build();
+    }
+
+    @PostMapping("/{id}/content")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Save edited Word content & tables for a template")
+    public ApiResponse<Void> saveWordContent(
+            @PathVariable String id,
+            @RequestBody Map<String, String> request) {
+        String htmlContent = request.get("htmlContent");
+        templateFieldService.saveWordContent(id, htmlContent);
+        return ApiResponse.<Void>builder().message("Đã lưu nội dung soạn thảo Word thành công").build();
+    }
+
+    @PutMapping("/{id}/fields/run/{fieldId}/position")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Update position of a field after drag and drop")
+    public ApiResponse<TemplateFieldResponse> updateFieldPosition(
+            @PathVariable String id,
+            @PathVariable String fieldId,
+            @RequestBody TemplateFieldPositionUpdateRequest request) {
+        return ApiResponse.<TemplateFieldResponse>builder()
+                .result(templateFieldService.updateFieldPosition(fieldId, request))
+                .build();
+    }
+
+    @PutMapping("/{id}/fields/run/{fieldId}")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Update field metadata (key, label, dataType, options, tableColumns)")
+    public ApiResponse<TemplateFieldResponse> updateField(
+            @PathVariable String id,
+            @PathVariable String fieldId,
+            @RequestBody @Valid TemplateFieldSaveRequest request) {
+        request.setTemplateId(id);
+        return ApiResponse.<TemplateFieldResponse>builder()
+                .result(templateFieldService.updateField(fieldId, request))
+                .build();
     }
 
     @PostMapping("/{id}/generate-v2")

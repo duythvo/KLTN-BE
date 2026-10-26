@@ -19,7 +19,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,7 +43,14 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
     private final RoleRepository roleRepository;
 
     @Override
-    @CacheEvict(value = "users", allEntries = true)
+    @Caching(
+            evict = {
+                    @CacheEvict(value = "users", allEntries = true)
+            },
+            put = {
+                    @CachePut(value = "user", key = "'detail:' + #result.id")
+            }
+    )
     public UserResponse createUser(UserCreationRequest request) {
         if (userRepository.existsByPersonalId(request.personalId())) throw new AppException(ErrorCode.USER_EXISTED);
 
@@ -85,36 +94,49 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
         userRepository.save(user);
     }
 
-    @PostAuthorize("returnObject.personalId == authentication.name")
+    @PostAuthorize("returnObject.personalId == authentication.name or hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
     @Override
-    @CacheEvict(value = "users", allEntries = true)
+    @Caching(
+            evict = {
+                    @CacheEvict(value = "users", allEntries = true),
+                    @CacheEvict(value = "user", key = "'me:' + #result.personalId")
+            },
+            put = {
+                    @CachePut(value = "user", key = "'detail:' + #userId")
+            }
+    )
     public UserResponse updateUser(String userId, UserUpdateRequest request) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_EXISTED));
+        User user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
         userMapper.updateUser(user, request);
 
-        var roles = roleRepository.findAllById(request.roles());
-        user.setRoles(new HashSet<>(roles));
+        if (request.roles() != null) {
+            var roles = roleRepository.findAllById(request.roles());
+            user.setRoles(new HashSet<>(roles));
+        }
 
         return userMapper.toUserResponse(userRepository.save(user));
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
     @Override
-    @CacheEvict(value = "users", allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = "users", allEntries = true),
+            @CacheEvict(value = "user", key = "'detail:' + #id")
+    })
     public void deleteUser(String id) {
         userRepository.deleteById(id);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
     @Override
-    @Cacheable(value = "users", key = "'list:' + #keyword + ':' + #departmentId + ':' + #roleName + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
+    @Cacheable(value = "users", key = "'list:' + (#keyword != null ? #keyword : '') + ':' + (#departmentId != null ? #departmentId : '') + ':' + (#roleName != null ? #roleName : '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<UserResponse> getUsers(String keyword, String departmentId, String roleName, Pageable pageable) {
         var page = userRepository.searchUsers(keyword, departmentId, roleName, pageable).map(userMapper::toUserResponse);
         return PageResponse.from(page);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
     @Override
     @Cacheable(value = "user", key = "'detail:' + #id")
     public UserResponse getUser(String id) {
@@ -124,15 +146,20 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
 
     @Override
     @CacheEvict(value = "user", allEntries = true)
-    public void changePassword(String personalId, ChangePasswordRequest request) {
-        User user = userRepository.findByPersonalId(personalId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+    public void changePassword(String identifier, ChangePasswordRequest request) {
+        User user = userRepository.findByPersonalId(identifier)
+                .or(() -> userRepository.findById(identifier))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
         if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
-            throw new AppException(ErrorCode.INVALID_PASSWORD);
+            throw new AppException(ErrorCode.OLD_PASSWORD_INCORRECT);
+        }
+
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+            throw new AppException(ErrorCode.PASSWORD_SAME_AS_OLD);
         }
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
     }
-
 }

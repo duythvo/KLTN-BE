@@ -2,9 +2,9 @@ spring:
   application:
     name: KLTN_BE
   datasource:
-    url: jdbc:postgresql://ep-misty-bar-atv8x4vy-pooler.c-9.us-east-1.aws.neon.tech/kltn?sslmode=require&channel_binding=require
+    url: jdbc:postgresql://ep-green-night-b3479ne6-pooler.c-4.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
     username: neondb_owner
-    password: ${DB_PASSWORD:npg_ZB16yjTUXKPo}
+    password: ${DB_PASSWORD:npg_XxKE5cpmHZM3}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -53,4 +53,4 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
   api-docs:
-    path: /v3/api-docs
+    path: /v3/api-docs

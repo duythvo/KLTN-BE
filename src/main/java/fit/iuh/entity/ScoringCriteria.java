@@ -23,6 +23,7 @@ public class ScoringCriteria {
     @Column(name = "scoring_criteria_id")
     String id;
 
+    @Column(name = "name", columnDefinition = "TEXT")
     String name;
     @Column(name = "max_score")
     Integer maxScore;
@@ -31,6 +32,7 @@ public class ScoringCriteria {
     @OneToMany(mappedBy = "scoringCriteria", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<SubCriteria> subCriteria= new HashSet<>();
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "innovation_decision_id")
     InnovationDecision innovationDecision;

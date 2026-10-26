@@ -57,9 +57,34 @@ public class FormTemplate {
     @Builder.Default
     TemplateStatus status = TemplateStatus.DRAFT;
 
+    /** Standard template type code (e.g. MAU_1, MAU_2, ..., MAU_7) */
+    @Column(name = "template_type")
+    String templateType;
+
+    /** Target audience (e.g. Đơn vị / Khoa / Viện, Viên chức / Người lao động, Phòng QLKH & HTQT) */
+    @Column(name = "target_audience")
+    String targetAudience;
+
+    /** Whether this template is saved to the system-wide Template Library */
+    @Column(name = "is_library_template")
+    @Builder.Default
+    Boolean isLibraryTemplate = false;
+
     @Builder.Default
     @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<FormField> fields = new HashSet<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<TemplateVersion> versions = new HashSet<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<GeneratedDocument> generatedDocuments = new HashSet<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
+    Set<FormData> formDataList = new HashSet<>();
 
     @ManyToOne
     @JoinColumn(name = "innovation_round_id")

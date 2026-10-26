@@ -76,5 +76,22 @@ public interface FormTemplateService {
      */
     List<PlaceholderInfoResponse> rescanPlaceholders(String templateId);
 
+    FormTemplateUploadResponse uploadTemplate(String innovationRoundId, String name, String templateType, String targetAudience, MultipartFile file);
+
+    /**
+     * Mark or unmark a template as part of the system Template Library.
+     */
+    FormTemplateDetailResponse toggleLibraryTemplate(String templateId, boolean isLibrary);
+
+    /**
+     * Get all templates saved in the system Template Library.
+     */
+    List<FormTemplateListResponse> getLibraryTemplates();
+
+    /**
+     * Clone an existing template (and its fields & docx file) to a target round.
+     */
+    FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId);
+
     TemplateVersion createNewVersion(String templateId, String fileKey, String createdBy);
 }

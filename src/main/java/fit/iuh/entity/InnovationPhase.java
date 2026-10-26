@@ -34,6 +34,7 @@ public class InnovationPhase {
     @Enumerated(EnumType.STRING)
     PhaseTypeEnum phaseType;
 
+    @Column(name = "description", columnDefinition = "TEXT")
     String description;
     @Column(name = "phase_order")
     Integer phaseOrder;
@@ -50,7 +51,9 @@ public class InnovationPhase {
     @Column(name = "allow_late_submission")
     boolean allowLateSubmission;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne
     @JoinColumn(name = "innovation_round_id")
+    @org.hibernate.annotations.OnDelete(action = org.hibernate.annotations.OnDeleteAction.CASCADE)
     InnovationRound innovationRound;
 }

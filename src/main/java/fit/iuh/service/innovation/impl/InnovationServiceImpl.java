@@ -17,6 +17,8 @@ import fit.iuh.repository.AttachmentRepository;
 import fit.iuh.repository.CoInnovationRepository;
 import fit.iuh.repository.department.DepartmentRepository;
 import fit.iuh.repository.innovation.InnovationRepository;
+import fit.iuh.constant.PredefinedRole;
+import fit.iuh.repository.council.CouncilInnovationRepository;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.repository.user.UserRepository;
 import fit.iuh.service.innovation.InnovationService;
@@ -25,7 +27,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,6 +50,7 @@ public class InnovationServiceImpl implements InnovationService {
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
     InnovationMapper innovationMapper;
+    CouncilInnovationRepository councilInnovationRepository;
 
     @Override
     @Transactional
@@ -80,7 +85,10 @@ public class InnovationServiceImpl implements InnovationService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "innovations", allEntries = true)
+    @Caching(
+            evict = { @CacheEvict(value = "innovations", allEntries = true) },
+            put = { @CachePut(value = "innovation", key = "#innovationId") }
+    )
     public InnovationResponse submitInnovation(String innovationId) {
         Innovation innovation = innovationRepository.findById(innovationId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
@@ -121,7 +129,10 @@ public class InnovationServiceImpl implements InnovationService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "innovations", allEntries = true)
+    @Caching(
+            evict = { @CacheEvict(value = "innovations", allEntries = true) },
+            put = { @CachePut(value = "innovation", key = "#innovationId") }
+    )
     public InnovationResponse updateInnovation(String innovationId, InnovationCreateRequest request) {
         Innovation innovation = innovationRepository.findById(innovationId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
@@ -201,6 +212,38 @@ public class InnovationServiceImpl implements InnovationService {
     public InnovationRoundResponse checkInnovationRound() {
         InnovationRound innovationRound = getActiveRound();
         return innovationMapper.toInnovationRoundResponse(innovationRound);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {"innovations", "innovation"}, allEntries = true)
+    public void deleteInnovation(String innovationId) {
+        Innovation innovation = innovationRepository.findById(innovationId)
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
+
+        User currentUser = getCurrentUser();
+        boolean isAdmin = currentUser.getRoles() != null && currentUser.getRoles().stream()
+                .anyMatch(r -> PredefinedRole.ADMIN_ROLE.equals(r.getName())
+                        || PredefinedRole.QUAN_TRI_VIEN_HE_THONG.equals(r.getName())
+                        || PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT.equals(r.getName()));
+
+        boolean isAuthor = innovation.getUser() != null
+                && Objects.equals(innovation.getUser().getId(), currentUser.getId());
+
+        if (!isAdmin && !isAuthor) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
+        // Tác giả chỉ được phép xóa khi sáng kiến ở trạng thái DRAFT
+        if (!isAdmin && innovation.getStatus() != null && innovation.getStatus() != InnovationStatus.DRAFT) {
+            throw new AppException(ErrorCode.ROLE_NOT_ALLOWED);
+        }
+
+        // Gỡ liên kết hội đồng nếu có
+        councilInnovationRepository.deleteByInnovation_Id(innovationId);
+
+        innovationRepository.delete(innovation);
+        log.info("Innovation deleted successfully: {}", innovationId);
     }
 
     private User getCurrentUser() {

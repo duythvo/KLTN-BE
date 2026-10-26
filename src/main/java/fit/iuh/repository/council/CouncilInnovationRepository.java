@@ -53,6 +53,8 @@ public interface CouncilInnovationRepository extends JpaRepository<CouncilInnova
 
     void deleteByCouncil_IdAndInnovation_Id(String councilId, String innovationId);
 
+    void deleteByInnovation_Id(String innovationId);
+
     long countByCouncil_Id(String councilId);
 
     @Query("""

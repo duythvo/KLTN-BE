@@ -58,6 +58,8 @@ public enum ErrorCode {
     COUNCIL_MANAGE_DENIED(1048, "Bạn không có quyền quản lý hội đồng này", HttpStatus.FORBIDDEN),
     CONCURRENT_MODIFICATION(1049, "Dữ liệu vừa được người khác thay đổi, vui lòng thử lại", HttpStatus.CONFLICT),
     COUNCIL_DEPARTMENT_SCOPE_DENIED(1050, "Bạn chỉ được thao tác trong phạm vi khoa của mình", HttpStatus.FORBIDDEN),
+    OLD_PASSWORD_INCORRECT(1051, "Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST),
+    PASSWORD_SAME_AS_OLD(1052, "Mật khẩu mới không được trùng với mật khẩu hiện tại", HttpStatus.BAD_REQUEST),
 
     // ── Template Management error codes (2xxx) ──────────────────────────────
     TEMPLATE_NOT_FOUND(2001, "Mẫu biểu không tồn tại", HttpStatus.NOT_FOUND),
@@ -71,6 +73,7 @@ public enum ErrorCode {
     TEMPLATE_FIELD_REQUIRED(2009, "Trường bắt buộc chưa được điền", HttpStatus.BAD_REQUEST),
     INNOVATION_ROUND_NOT_FOUND(2010, "Đợt sáng kiến không tồn tại", HttpStatus.NOT_FOUND),
     INNOVATION_NOT_FOUND(2011, "Sáng kiến không tồn tại", HttpStatus.NOT_FOUND),
+    INNOVATION_ROUND_CANNOT_BE_EDITED(2012, "Đợt sáng kiến đã được mở/kích hoạt, chỉ đợt ở trạng thái Bản nháp mới được phép chỉnh sửa", HttpStatus.BAD_REQUEST),
 
     // ── MinIO / Storage error codes (2050+) ─────────────────────────────────
     MINIO_UPLOAD_FAILED(2050, "Lỗi lưu file lên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),

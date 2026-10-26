@@ -10,4 +10,6 @@ public interface InnovationRoundService{
     InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request);
     PageResponse<InnovationRoundResponse> getAll(String keyword, String status, String year, Boolean active, Pageable pageable);
     InnovationRoundCreationResponse getInnovationRoundDetail(String innovationRoundId);
+    void deleteInnovationRound(String innovationRoundId);
+    InnovationRoundCreationResponse updateInnovationRound(String innovationRoundId, InnovationRoundCreationRequest request);
 }

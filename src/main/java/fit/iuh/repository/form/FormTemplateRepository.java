@@ -19,4 +19,7 @@ public interface FormTemplateRepository extends JpaRepository<FormTemplate, Stri
 
     /** Find a specific template within a round */
     Optional<FormTemplate> findByIdAndInnovationRoundId(String id, String roundId);
+
+    /** Find all templates flagged for the system Template Library */
+    List<FormTemplate> findByIsLibraryTemplateTrue();
 }

@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public interface InnovationPhaseRepository extends JpaRepository<InnovationPhase, String> {
     @Query("""
@@ -14,4 +16,8 @@ public interface InnovationPhaseRepository extends JpaRepository<InnovationPhase
         AND p.innovationRound.id = :innovationRoundId
 """)
     InnovationPhase getInnovationPhaseCurrent(String innovationRoundId);
+
+    List<InnovationPhase> findByInnovationRound_Id(String innovationRoundId);
+
+    void deleteByInnovationRound_Id(String innovationRoundId);
 }

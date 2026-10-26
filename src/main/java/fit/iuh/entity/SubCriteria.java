@@ -19,10 +19,12 @@ public class SubCriteria {
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "sub_criteria_id")
     String id;
+    @Column(name = "name", columnDefinition = "TEXT")
     String name;
     @Column(name = "max_score")
     Integer maxScore;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "scoring_criteria_id")
     ScoringCriteria scoringCriteria;

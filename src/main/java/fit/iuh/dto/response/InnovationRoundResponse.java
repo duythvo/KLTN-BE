@@ -10,6 +10,7 @@ public record InnovationRoundResponse (
         String academicYear,
         Date startDate,
         Date endDate,
+        String description,
         Integer phaseCount,
         Integer criteriaCount,
         InnovationRoundStatus innovationRoundStatus

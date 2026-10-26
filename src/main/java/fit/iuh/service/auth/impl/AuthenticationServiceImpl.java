@@ -15,6 +15,7 @@ import fit.iuh.dto.response.auth.IntrospectResponse;
 import fit.iuh.entity.User;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
+import fit.iuh.mapper.user.UserMapper;
 import fit.iuh.repository.user.UserRepository;
 import fit.iuh.service.auth.AuthenticationService;
 import lombok.AccessLevel;
@@ -22,11 +23,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.text.ParseException;
 import java.time.Instant;
@@ -43,6 +46,13 @@ import java.util.concurrent.TimeUnit;
 public class AuthenticationServiceImpl implements AuthenticationService {
     UserRepository userRepository;
     RedisTemplate<String, String> redisTemplate;
+    PasswordEncoder passwordEncoder;
+    UserMapper userMapper;
+
+    @NonFinal
+    @Autowired(required = false)
+    CacheManager cacheManager;
+
     @NonFinal
     @Value("${jwt.signerKey}")
     protected String SIGNER_KEY;
@@ -54,6 +64,42 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @NonFinal
     @Value("${jwt.refreshable-duration}")
     protected long REFRESHABLE_DURATION;
+
+    @NonFinal
+    private volatile JWSSigner cachedSigner;
+
+    @NonFinal
+    private volatile JWSVerifier cachedVerifier;
+
+    private JWSSigner getSigner() {
+        if (cachedSigner == null) {
+            synchronized (this) {
+                if (cachedSigner == null) {
+                    try {
+                        cachedSigner = new MACSigner(SIGNER_KEY.getBytes());
+                    } catch (JOSEException e) {
+                        throw new RuntimeException("Cannot init MACSigner", e);
+                    }
+                }
+            }
+        }
+        return cachedSigner;
+    }
+
+    private JWSVerifier getVerifier() {
+        if (cachedVerifier == null) {
+            synchronized (this) {
+                if (cachedVerifier == null) {
+                    try {
+                        cachedVerifier = new MACVerifier(SIGNER_KEY.getBytes());
+                    } catch (JOSEException e) {
+                        throw new RuntimeException("Cannot init MACVerifier", e);
+                    }
+                }
+            }
+        }
+        return cachedVerifier;
+    }
 
     @Override
     public IntrospectResponse introspect(IntrospectRequest request) throws JOSEException, ParseException {
@@ -70,8 +116,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
-        PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
-
         var user = userRepository
                 .findByPersonalId(request.personalId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
@@ -82,7 +126,26 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         var token = generateToken(user);
 
-        return AuthenticationResponse.builder().token(token).authenticated(true).build();
+        var userResponse = userMapper.toUserResponse(user);
+        userResponse.setNoPassword(!StringUtils.hasText(user.getPassword()));
+
+        // Pre-warm the cache for /users/my-info
+        if (cacheManager != null) {
+            try {
+                var cache = cacheManager.getCache("user");
+                if (cache != null) {
+                    cache.put("me:" + user.getPersonalId(), userResponse);
+                }
+            } catch (Exception e) {
+                log.debug("User cache pre-warm skipped: {}", e.getMessage());
+            }
+        }
+
+        return AuthenticationResponse.builder()
+                .token(token)
+                .authenticated(true)
+                .user(userResponse)
+                .build();
     }
 
     @Override
@@ -95,7 +158,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
             long ttl = expiryTime.toInstant().getEpochSecond() - Instant.now().getEpochSecond();
 
-            if(ttl > 0){
+            if (ttl > 0) {
                 redisTemplate.opsForValue().set(
                         "blacklist:" + jti,
                         "true",
@@ -134,7 +197,14 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         var token = generateToken(user);
 
-        return AuthenticationResponse.builder().token(token).authenticated(true).build();
+        var userResponse = userMapper.toUserResponse(user);
+        userResponse.setNoPassword(!StringUtils.hasText(user.getPassword()));
+
+        return AuthenticationResponse.builder()
+                .token(token)
+                .authenticated(true)
+                .user(userResponse)
+                .build();
     }
 
     @Override
@@ -156,7 +226,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         JWSObject jwsObject = new JWSObject(header, payload);
 
         try {
-            jwsObject.sign(new MACSigner(SIGNER_KEY.getBytes()));
+            jwsObject.sign(getSigner());
             return jwsObject.serialize();
         } catch (JOSEException e) {
             log.error("Cannot generate token", e);
@@ -166,18 +236,16 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     public SignedJWT verifyToken(String token, boolean isRefresh) throws JOSEException, ParseException {
-        JWSVerifier verifier = new MACVerifier(SIGNER_KEY.getBytes());
-
         SignedJWT signedJWT = SignedJWT.parse(token);
 
-        var verified = signedJWT.verify(verifier);
+        var verified = signedJWT.verify(getVerifier());
 
         Date expiryTime = isRefresh
                 ? Date.from(
                 signedJWT.getJWTClaimsSet()
-                .getIssueTime()
-                .toInstant()
-                .plus(REFRESHABLE_DURATION, ChronoUnit.SECONDS))
+                        .getIssueTime()
+                        .toInstant()
+                        .plus(REFRESHABLE_DURATION, ChronoUnit.SECONDS))
                 : signedJWT.getJWTClaimsSet().getExpirationTime();
 
         if (!verified || expiryTime.before(new Date())) {
@@ -195,8 +263,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         return signedJWT;
     }
-
-
 
     @Override
     public String buildScope(User user) {

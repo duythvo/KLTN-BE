@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface FormDataRepository extends JpaRepository<FormData, String> {
     List<FormData> findByInnovationId(String innovationId);
+    List<FormData> findByFormTemplateId(String formTemplateId);
+    void deleteByFormTemplateId(String formTemplateId);
 }

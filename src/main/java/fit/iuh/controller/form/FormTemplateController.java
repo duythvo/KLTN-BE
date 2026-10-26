@@ -20,6 +20,7 @@ import java.util.List;
 import fit.iuh.repository.form.FormTemplateRepository;
 import fit.iuh.service.storage.FileStorageService;
 import fit.iuh.entity.FormTemplate;
+import fit.iuh.entity.TemplateVersion;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
 import org.springframework.core.io.Resource;
@@ -53,11 +54,43 @@ public class FormTemplateController {
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Upload a .docx template and scan for placeholders")
     ApiResponse<FormTemplateUploadResponse> uploadTemplate(
-            @RequestParam("innovationRoundId") String innovationRoundId,
+            @RequestParam(value = "innovationRoundId", required = false) String innovationRoundId,
             @RequestParam("name") String name,
+            @RequestParam(value = "templateType", required = false) String templateType,
+            @RequestParam(value = "targetAudience", required = false) String targetAudience,
             @RequestParam("file") MultipartFile file) {
         return ApiResponse.<FormTemplateUploadResponse>builder()
-                .result(formTemplateService.uploadTemplate(innovationRoundId, name, file))
+                .result(formTemplateService.uploadTemplate(innovationRoundId, name, templateType, targetAudience, file))
+                .build();
+    }
+
+    @PutMapping("/{templateId}/toggle-library")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Toggle whether a template belongs to the system Template Library")
+    ApiResponse<FormTemplateDetailResponse> toggleLibrary(
+            @PathVariable String templateId,
+            @RequestParam(value = "isLibrary", defaultValue = "true") boolean isLibrary) {
+        return ApiResponse.<FormTemplateDetailResponse>builder()
+                .result(formTemplateService.toggleLibraryTemplate(templateId, isLibrary))
+                .build();
+    }
+
+    @GetMapping("/library")
+    @Operation(summary = "List all templates in the system Template Library")
+    ApiResponse<List<FormTemplateListResponse>> getLibraryTemplates() {
+        return ApiResponse.<List<FormTemplateListResponse>>builder()
+                .result(formTemplateService.getLibraryTemplates())
+                .build();
+    }
+
+    @PostMapping(value = {"/{templateId}/clone-to-round/{targetRoundId}", "/{templateId}/clone"})
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Clone a template (including file and fields) to a target draft round or as a library copy")
+    ApiResponse<FormTemplateDetailResponse> cloneTemplateToRound(
+            @PathVariable String templateId,
+            @PathVariable(required = false) String targetRoundId) {
+        return ApiResponse.<FormTemplateDetailResponse>builder()
+                .result(formTemplateService.cloneTemplateToRound(templateId, targetRoundId))
                 .build();
     }
 
@@ -156,11 +189,29 @@ public class FormTemplateController {
         FormTemplate template = formTemplateRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
 
-        Resource resource = fileStorageService.loadAsResource(template.getTemplateFilePath());
+        String fileKey = template.getTemplateFilePath();
+        if (template.getVersions() != null && !template.getVersions().isEmpty()) {
+            TemplateVersion latest = template.getVersions().stream()
+                    .max(java.util.Comparator.comparingInt(TemplateVersion::getVersionNumber))
+                    .orElse(null);
+            if (latest != null && latest.getFileKey() != null && !latest.getFileKey().isBlank()) {
+                fileKey = latest.getFileKey();
+            }
+        }
 
-        return ResponseEntity.ok()
+        Resource resource = fileStorageService.loadAsResource(fileKey);
+        long contentLength = -1;
+        try {
+            contentLength = resource.contentLength();
+        } catch (Exception ignored) {}
+
+        var builder = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + template.getOriginalFileName() + "\"")
-                .body(resource);
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + template.getOriginalFileName() + "\"");
+
+        if (contentLength > 0) {
+            builder.contentLength(contentLength);
+        }
+        return builder.body(resource);
     }
 }

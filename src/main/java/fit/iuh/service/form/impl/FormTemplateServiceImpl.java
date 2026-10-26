@@ -7,10 +7,7 @@ import fit.iuh.entity.*;
 import fit.iuh.entity.enums.TemplateStatus;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
-import fit.iuh.repository.form.FormFieldRepository;
-import fit.iuh.repository.form.FormTemplateRepository;
-import fit.iuh.repository.form.TemplateFieldRepository;
-import fit.iuh.repository.form.TemplateVersionRepository;
+import fit.iuh.repository.form.*;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.service.form.FormTemplateService;
 import fit.iuh.service.storage.FileStorageService;
@@ -44,6 +41,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     InnovationRoundRepository innovationRoundRepository;
     TemplateVersionRepository templateVersionRepository;
     TemplateFieldRepository templateFieldRepository;
+    GeneratedDocumentRepository generatedDocumentRepository;
+    FormDataRepository formDataRepository;
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
 
@@ -52,19 +51,34 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional
     public FormTemplateUploadResponse uploadTemplate(String innovationRoundId, String name, MultipartFile file) {
+        return uploadTemplate(innovationRoundId, name, null, null, file);
+    }
+
+    @Override
+    @Transactional
+    public FormTemplateUploadResponse uploadTemplate(String innovationRoundId, String name, String templateType, String targetAudience, MultipartFile file) {
         // Validate file type
         String originalFileName = file.getOriginalFilename();
         if (originalFileName == null || !originalFileName.toLowerCase().endsWith(".docx")) {
             throw new AppException(ErrorCode.TEMPLATE_INVALID_FILE);
         }
 
-        // Validate innovation round exists
-        InnovationRound round = innovationRoundRepository.findById(innovationRoundId)
-                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        InnovationRound round = null;
+        boolean isLibrary = false;
+
+        if (innovationRoundId != null && !innovationRoundId.trim().isEmpty() && !"library".equalsIgnoreCase(innovationRoundId.trim())) {
+            round = innovationRoundRepository.findById(innovationRoundId)
+                    .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        } else {
+            isLibrary = true;
+        }
 
         // Create the template entity first (to get ID for storage path)
         FormTemplate template = FormTemplate.builder()
                 .name(name)
+                .templateType(templateType)
+                .targetAudience(targetAudience)
+                .isLibraryTemplate(isLibrary)
                 .originalFileName(originalFileName)
                 .status(TemplateStatus.DRAFT)
                 .innovationRound(round)
@@ -72,8 +86,11 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .build();
         template = formTemplateRepository.save(template);
 
-        // Store the file: templates/{roundId}/{templateId}/template.docx
-        String subDir = storageProperties.getTemplatesDir() + "/" + innovationRoundId + "/" + template.getId();
+        // Store the file:
+        // Round template: templates/{roundId}/{templateId}/template.docx
+        // Library template: templates/library/{templateId}/template.docx
+        String folder = (round != null) ? round.getId() : "library";
+        String subDir = storageProperties.getTemplatesDir() + "/" + folder + "/" + template.getId();
         String relativePath = fileStorageService.store(file, subDir, "template.docx");
         template.setTemplateFilePath(relativePath);
         formTemplateRepository.save(template);
@@ -83,7 +100,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
 
         List<PlaceholderInfoResponse> placeholders = scanFile(file);
 
-        log.info("Template uploaded: id={}, name={}, placeholders={}", template.getId(), name, placeholders.size());
+        log.info("Template uploaded: id={}, name={}, type={}, audience={}, placeholders={}",
+                template.getId(), name, templateType, targetAudience, placeholders.size());
 
         return FormTemplateUploadResponse.builder()
                 .id(template.getId())
@@ -191,13 +209,56 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     public void deleteTemplate(String templateId) {
         FormTemplate template = findTemplateOrThrow(templateId);
 
-        // Delete stored file
+        // 1. Clean up generated documents referencing this template
+        List<GeneratedDocument> genDocs = generatedDocumentRepository.findByFormTemplateId(template.getId());
+        for (GeneratedDocument gd : genDocs) {
+            if (gd.getDocxFilePath() != null) {
+                try {
+                    fileStorageService.delete(gd.getDocxFilePath());
+                } catch (Exception ignored) {}
+            }
+            if (gd.getPdfFilePath() != null) {
+                try {
+                    fileStorageService.delete(gd.getPdfFilePath());
+                } catch (Exception ignored) {}
+            }
+        }
+        generatedDocumentRepository.deleteAll(genDocs);
+
+        // 2. Clean up form data referencing this template
+        List<FormData> formDataList = formDataRepository.findByFormTemplateId(template.getId());
+        formDataRepository.deleteAll(formDataList);
+
+        // 3. Clean up versions, fields and associated files
+        List<TemplateVersion> versions = templateVersionRepository
+                .findByFormTemplateIdOrderByVersionNumberDesc(template.getId());
+        for (TemplateVersion v : versions) {
+            templateFieldRepository.deleteByTemplateVersionId(v.getId());
+            if (v.getFileKey() != null) {
+                try {
+                    fileStorageService.delete(v.getFileKey());
+                } catch (Exception ignored) {}
+                try {
+                    fileStorageService.delete(v.getFileKey() + ".custom.html");
+                } catch (Exception ignored) {}
+            }
+        }
+        templateVersionRepository.deleteAll(versions);
+        formFieldRepository.deleteByFormTemplateId(template.getId());
+
+        // 4. Delete stored file
         if (template.getTemplateFilePath() != null) {
-            fileStorageService.delete(template.getTemplateFilePath());
+            try {
+                fileStorageService.delete(template.getTemplateFilePath());
+            } catch (Exception ignored) {}
+        }
+
+        if (template.getInnovationRound() != null && template.getInnovationRound().getFormTemplates() != null) {
+            template.getInnovationRound().getFormTemplates().remove(template);
         }
 
         formTemplateRepository.delete(template);
-        log.info("Template deleted: {}", templateId);
+        log.info("Template deleted cleanly: {}", templateId);
     }
 
     // ── Rescan ─────────────────────────────────────────────────────────────────
@@ -267,6 +328,9 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .description(template.getDescription())
                 .originalFileName(template.getOriginalFileName())
                 .status(template.getStatus())
+                .templateType(template.getTemplateType())
+                .targetAudience(template.getTargetAudience())
+                .isLibraryTemplate(template.getIsLibraryTemplate() != null ? template.getIsLibraryTemplate() : false)
                 .innovationRoundId(template.getInnovationRound() != null ? template.getInnovationRound().getId() : null)
                 .innovationRoundName(template.getInnovationRound() != null ? template.getInnovationRound().getName() : null)
                 .createdAt(template.getCreatedAt())
@@ -283,10 +347,130 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .description(template.getDescription())
                 .originalFileName(template.getOriginalFileName())
                 .status(template.getStatus())
+                .templateType(template.getTemplateType())
+                .targetAudience(template.getTargetAudience())
+                .isLibraryTemplate(template.getIsLibraryTemplate() != null ? template.getIsLibraryTemplate() : false)
                 .fieldCount(template.getFields() != null ? template.getFields().size() : 0)
                 .createdAt(template.getCreatedAt())
                 .createdBy(template.getCreatedBy())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public FormTemplateDetailResponse toggleLibraryTemplate(String templateId, boolean isLibrary) {
+        FormTemplate template = findTemplateOrThrow(templateId);
+        template.setIsLibraryTemplate(isLibrary);
+        template = formTemplateRepository.save(template);
+        log.info("Toggled library flag for template {}: {}", templateId, isLibrary);
+        return toDetailResponse(template);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FormTemplateListResponse> getLibraryTemplates() {
+        return formTemplateRepository.findByIsLibraryTemplateTrue().stream()
+                .map(this::toListResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId) {
+        FormTemplate source = findTemplateOrThrow(templateId);
+        InnovationRound targetRound = null;
+        boolean isLibrary = false;
+
+        if (targetRoundId != null && !targetRoundId.trim().isEmpty() && !"library".equalsIgnoreCase(targetRoundId.trim())) {
+            targetRound = innovationRoundRepository.findById(targetRoundId)
+                    .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        } else {
+            isLibrary = true;
+        }
+
+        String userId = getCurrentUserId();
+        String newName = source.getName();
+        if (targetRound == null) {
+            newName = source.getName().contains("(Bản sao)") ? source.getName() : source.getName() + " (Bản sao)";
+        }
+
+        FormTemplate cloned = FormTemplate.builder()
+                .name(newName)
+                .description(source.getDescription())
+                .templateType(source.getTemplateType())
+                .targetAudience(source.getTargetAudience())
+                .originalFileName(source.getOriginalFileName())
+                .status(TemplateStatus.DRAFT)
+                .innovationRound(targetRound)
+                .isLibraryTemplate(isLibrary)
+                .createdBy(userId)
+                .build();
+        cloned = formTemplateRepository.save(cloned);
+
+        // Copy file in storage
+        if (source.getTemplateFilePath() != null) {
+            try {
+                org.springframework.core.io.Resource srcRes = fileStorageService.loadAsResource(source.getTemplateFilePath());
+                String folder = (targetRound != null) ? targetRound.getId() : "library";
+                String subDir = storageProperties.getTemplatesDir() + "/" + folder + "/" + cloned.getId();
+                String newPath = fileStorageService.store(srcRes.getInputStream(), subDir, "template.docx");
+                cloned.setTemplateFilePath(newPath);
+                formTemplateRepository.save(cloned);
+
+                // Create new version
+                TemplateVersion newVersion = createNewVersion(cloned.getId(), newPath, userId);
+
+                // Clone run-level fields
+                TemplateVersion sourceVersion = templateVersionRepository
+                        .findTopByFormTemplateIdOrderByVersionNumberDesc(source.getId())
+                        .orElse(null);
+                if (sourceVersion != null) {
+                    List<TemplateField> sourceFields = templateFieldRepository
+                            .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(sourceVersion.getId());
+                    for (TemplateField sf : sourceFields) {
+                        TemplateField cf = TemplateField.builder()
+                                .templateVersion(newVersion)
+                                .fieldKey(sf.getFieldKey())
+                                .label(sf.getLabel())
+                                .dataType(sf.getDataType())
+                                .paragraphIndex(sf.getParagraphIndex())
+                                .runIndex(sf.getRunIndex())
+                                .startOffset(sf.getStartOffset())
+                                .endOffset(sf.getEndOffset())
+                                .tableIndex(sf.getTableIndex())
+                                .tableRowIndex(sf.getTableRowIndex())
+                                .tableColumns(sf.getTableColumns())
+                                .build();
+                        templateFieldRepository.save(cf);
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Failed to copy template file during clone: {}", e.getMessage(), e);
+            }
+        }
+
+        // Clone FormField entities
+        if (source.getFields() != null) {
+            for (FormField sf : source.getFields()) {
+                FormField cf = FormField.builder()
+                        .formTemplate(cloned)
+                        .fieldKey(sf.getFieldKey())
+                        .label(sf.getLabel())
+                        .fieldType(sf.getFieldType())
+                        .required(sf.getRequired())
+                        .orderIndex(sf.getOrderIndex())
+                        .placeholder(sf.getPlaceholder())
+                        .description(sf.getDescription())
+                        .defaultValue(sf.getDefaultValue())
+                        .options(sf.getOptions())
+                        .tableColumns(sf.getTableColumns())
+                        .build();
+                formFieldRepository.save(cf);
+            }
+        }
+
+        log.info("Cloned template {} to round {}: new template id={}", templateId, targetRoundId, cloned.getId());
+        return toDetailResponse(formTemplateRepository.findById(cloned.getId()).orElse(cloned));
     }
 
     private FormFieldResponse toFieldResponse(FormField field) {

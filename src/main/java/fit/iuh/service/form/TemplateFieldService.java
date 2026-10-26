@@ -1,5 +1,6 @@
 package fit.iuh.service.form;
 
+import fit.iuh.dto.request.form.TemplateFieldPositionUpdateRequest;
 import fit.iuh.dto.request.form.TemplateFieldSaveRequest;
 import fit.iuh.dto.response.form.DocumentGenerateResponse;
 import fit.iuh.dto.response.form.TemplateFieldResponse;
@@ -17,8 +18,14 @@ public interface TemplateFieldService {
 
     void deleteField(String fieldId);
 
-    DocumentGenerateResponse generateDocumentV2(String templateId, Map<String, Object> data);
+    TemplateFieldResponse updateField(String fieldId, TemplateFieldSaveRequest request);
 
-    void applyFieldsToDoc(org.apache.poi.xwpf.usermodel.XWPFDocument doc, List<fit.iuh.entity.TemplateField> allFields, Map<String, Object> data);
+    TemplateFieldResponse updateFieldPosition(String fieldId, TemplateFieldPositionUpdateRequest request);
+
+    void clearAllFields(String templateId);
+
+    void saveWordContent(String templateId, String htmlContent);
+
+    DocumentGenerateResponse generateDocumentV2(String templateId, Map<String, Object> data);
 }
 
