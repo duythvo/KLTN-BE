@@ -21,8 +21,17 @@ import fit.iuh.repository.form.FormTemplateRepository;
 import fit.iuh.service.storage.FileStorageService;
 import fit.iuh.entity.FormTemplate;
 import fit.iuh.entity.TemplateVersion;
+import fit.iuh.entity.TemplateField;
+import fit.iuh.entity.enums.TemplateFieldDataType;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
+import fit.iuh.repository.form.TemplateFieldRepository;
+import fit.iuh.util.DocxGenerator;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -40,11 +49,13 @@ import org.springframework.http.ResponseEntity;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @SecurityRequirement(name = "bearer-key")
 @Tag(name = "Form Template", description = "APIs for managing document templates")
+@Slf4j
 public class FormTemplateController {
 
     FormTemplateService formTemplateService;
     FileStorageService fileStorageService;
     FormTemplateRepository formTemplateRepository;
+    TemplateFieldRepository templateFieldRepository;
 
     /**
      * Upload a .docx template file and scan it for placeholders.
@@ -61,6 +72,36 @@ public class FormTemplateController {
             @RequestParam("file") MultipartFile file) {
         return ApiResponse.<FormTemplateUploadResponse>builder()
                 .result(formTemplateService.uploadTemplate(innovationRoundId, name, templateType, targetAudience, file))
+                .build();
+    }
+
+    /**
+     * Upload an image or digital signature to MinIO object storage.
+     * Returns the MinIO fileKey (e.g. signatures/uuid.png) and a presigned URL for preview.
+     */
+    @PostMapping(value = {"/upload-image", "/{id}/upload-image"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload image or digital signature to object storage (MinIO)")
+    public ApiResponse<java.util.Map<String, String>> uploadImage(
+            @RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new AppException(ErrorCode.TEMPLATE_INVALID_FILE);
+        }
+        String originalFilename = file.getOriginalFilename();
+        String ext = "png";
+        if (originalFilename != null && originalFilename.contains(".")) {
+            ext = originalFilename.substring(originalFilename.lastIndexOf(".") + 1).toLowerCase();
+        }
+        String uniqueName = java.util.UUID.randomUUID().toString() + "." + ext;
+        String subDir = "signatures";
+        String fileKey = fileStorageService.store(file, subDir, uniqueName);
+        String presignedUrl = fileStorageService.getPresignedUrl(fileKey, 60 * 24 * 7); // 7 days
+
+        return ApiResponse.<java.util.Map<String, String>>builder()
+                .message("Tải ảnh lên thành công")
+                .result(java.util.Map.of(
+                        "fileKey", fileKey,
+                        "url", presignedUrl
+                ))
                 .build();
     }
 
@@ -190,8 +231,9 @@ public class FormTemplateController {
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
 
         String fileKey = template.getTemplateFilePath();
+        TemplateVersion latest = null;
         if (template.getVersions() != null && !template.getVersions().isEmpty()) {
-            TemplateVersion latest = template.getVersions().stream()
+            latest = template.getVersions().stream()
                     .max(java.util.Comparator.comparingInt(TemplateVersion::getVersionNumber))
                     .orElse(null);
             if (latest != null && latest.getFileKey() != null && !latest.getFileKey().isBlank()) {
@@ -200,6 +242,63 @@ public class FormTemplateController {
         }
 
         Resource resource = fileStorageService.loadAsResource(fileKey);
+
+        // Ensure latest edited Word HTML and IMAGE variables are synchronized into docx upon download
+        if (latest != null) {
+            String customHtmlKey = latest.getFileKey() + ".custom.html";
+            try {
+                Resource customRes = fileStorageService.loadAsResource(customHtmlKey);
+                if (customRes != null && customRes.exists()) {
+                    try (InputStream cin = customRes.getInputStream();
+                         XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
+                        String customHtml = new String(cin.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                        if (customHtml != null && !customHtml.isBlank()) {
+                            List<TemplateField> allFields = templateFieldRepository
+                                    .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(latest.getId());
+                            DocxGenerator.syncHtmlToDocx(doc, customHtml, fileStorageService, allFields);
+                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                            doc.write(baos);
+                            byte[] updatedBytes = baos.toByteArray();
+                            fileStorageService.store(new ByteArrayInputStream(updatedBytes), "", fileKey);
+                            resource = new org.springframework.core.io.ByteArrayResource(updatedBytes);
+                            log.info("Synced custom Word HTML into template file {} upon download", fileKey);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Could not sync custom HTML on download for template {}: {}", id, e.getMessage());
+            }
+
+            List<TemplateField> imageFields = templateFieldRepository
+                    .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(latest.getId())
+                    .stream()
+                    .filter(f -> f.getDataType() == TemplateFieldDataType.IMAGE && f.getTableColumns() != null)
+                    .toList();
+
+            if (!imageFields.isEmpty()) {
+                try (XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
+                    boolean modified = false;
+                    for (TemplateField imgField : imageFields) {
+                        try {
+                            if (DocxGenerator.replaceFieldTokenEverywhere(doc, imgField, java.util.Collections.emptyMap(), fileStorageService)) {
+                                modified = true;
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    if (modified) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        doc.write(baos);
+                        byte[] updatedBytes = baos.toByteArray();
+                        fileStorageService.store(new ByteArrayInputStream(updatedBytes), "", fileKey);
+                        resource = new org.springframework.core.io.ByteArrayResource(updatedBytes);
+                        log.info("Embedded {} image variables into template file {} upon download", imageFields.size(), fileKey);
+                    }
+                } catch (Exception e) {
+                    log.warn("Could not check/embed image fields in downloadTemplate for {}: {}", id, e.getMessage());
+                }
+            }
+        }
+
         long contentLength = -1;
         try {
             contentLength = resource.contentLength();

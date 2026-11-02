@@ -23,4 +23,8 @@ public interface InnovationService {
     InnovationRoundResponse checkInnovationRound();
 
     void deleteInnovation(String innovationId);
+
+    PageResponse<InnovationResponse> getDepartmentInnovations(Pageable pageable, String roundId, String status, String keyword);
+
+    PageResponse<InnovationResponse> getAllInnovations(Pageable pageable, String departmentId, String roundId, String status, String keyword);
 }

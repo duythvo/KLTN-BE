@@ -125,7 +125,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                 if (!runFields.isEmpty()) {
                     DocxGenerator.applyFieldsToDoc(doc, runFields, request.getFormData(), fileStorageService);
                 }
-                DocxGenerator.processDocument(doc, request.getFormData(), fieldMapping);
+                DocxGenerator.processDocument(doc, request.getFormData(), fieldMapping, fileStorageService);
                 doc.write(docxOut);
             }
 

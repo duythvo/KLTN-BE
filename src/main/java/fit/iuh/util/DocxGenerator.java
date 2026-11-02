@@ -38,37 +38,67 @@ public class DocxGenerator {
         }
     }
 
+    public static boolean isImageLikeValue(Object val) {
+        if (val == null) return false;
+        if (val instanceof byte[]) return true;
+        String s = val.toString().trim();
+        if (s.startsWith("data:image/") || s.startsWith("signatures/") || s.contains("/signatures/")) return true;
+        String lower = s.toLowerCase();
+        return (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || lower.endsWith(".gif"))
+                && (lower.contains("signature") || lower.contains("chu_ky") || lower.contains("upload") || lower.contains("sig") || lower.contains("signatures"));
+    }
+
+    public static void ensureTableSeparation(XWPFDocument doc) {
+        if (doc == null) return;
+        List<IBodyElement> body = doc.getBodyElements();
+        if (!body.isEmpty()) {
+            IBodyElement last = body.get(body.size() - 1);
+            if (last instanceof XWPFTable) {
+                // In MS Word OpenXML, adjacent tables without a separating paragraph are merged together.
+                // Insert a paragraph between them so they stay as distinct, uncorrupted tables.
+                XWPFParagraph sepP = doc.createParagraph();
+                sepP.setSpacingBefore(120);
+                sepP.setSpacingAfter(120);
+                sepP.setSpacingBetween(1.15, LineSpacingRule.AUTO);
+            }
+        }
+    }
+
     public static void processDocument(XWPFDocument doc, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping) {
+        processDocument(doc, data, fieldMapping, null);
+    }
+
+    public static void processDocument(XWPFDocument doc, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping, FileStorageService fileStorageService) {
         if (doc == null || data == null) return;
         cleanDocumentParagraphWhitespace(doc);
         
         // Process body paragraphs
-        processParagraphs(doc.getParagraphs(), doc, data, fieldMapping);
+        processParagraphs(doc.getParagraphs(), doc, data, fieldMapping, fileStorageService);
 
         // Process tables
         for (XWPFTable table : doc.getTables()) {
             for (XWPFTableRow row : table.getRows()) {
                 for (XWPFTableCell cell : row.getTableCells()) {
-                    processParagraphs(cell.getParagraphs(), null, data, fieldMapping);
+                    processParagraphs(cell.getParagraphs(), null, data, fieldMapping, fileStorageService);
                 }
             }
         }
 
         // Process headers
         for (XWPFHeader header : doc.getHeaderList()) {
-            processParagraphs(header.getParagraphs(), null, data, fieldMapping);
+            processParagraphs(header.getParagraphs(), null, data, fieldMapping, fileStorageService);
         }
 
         // Process footers
         for (XWPFFooter footer : doc.getFooterList()) {
-            processParagraphs(footer.getParagraphs(), null, data, fieldMapping);
+            processParagraphs(footer.getParagraphs(), null, data, fieldMapping, fileStorageService);
         }
 
         cleanDocumentParagraphWhitespace(doc);
     }
 
 
-    private static void processParagraphs(List<XWPFParagraph> paragraphs, XWPFDocument doc, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping) {
+    private static void processParagraphs(List<XWPFParagraph> paragraphs, XWPFDocument doc, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping, FileStorageService fileStorageService) {
         // Iterate backwards because we might remove paragraphs or insert tables
         for (int i = paragraphs.size() - 1; i >= 0; i--) {
             XWPFParagraph p = paragraphs.get(i);
@@ -96,15 +126,15 @@ public class DocxGenerator {
 
                 // Check Dollar Curly ${key}
                 Matcher dollarCurly = DOLLAR_CURLY_PATTERN.matcher(runText);
-                runText = replaceOrInject(dollarCurly, runText, doc, p, run, data, fieldMapping);
+                runText = replaceOrInject(dollarCurly, runText, doc, p, run, data, fieldMapping, fileStorageService);
 
                 // Check Curly {{key}}
                 Matcher curly = CURLY_PATTERN.matcher(runText);
-                runText = replaceOrInject(curly, runText, doc, p, run, data, fieldMapping);
+                runText = replaceOrInject(curly, runText, doc, p, run, data, fieldMapping, fileStorageService);
 
                 // Check Bracket [key]
                 Matcher bracket = BRACKET_PATTERN.matcher(runText);
-                runText = replaceOrInject(bracket, runText, doc, p, run, data, fieldMapping);
+                runText = replaceOrInject(bracket, runText, doc, p, run, data, fieldMapping, fileStorageService);
 
 
                 // If runText became special token indicating a table was injected, mark it
@@ -123,7 +153,7 @@ public class DocxGenerator {
         }
     }
 
-    private static String replaceOrInject(Matcher matcher, String text, XWPFDocument doc, XWPFParagraph p, XWPFRun run, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping) {
+    private static String replaceOrInject(Matcher matcher, String text, XWPFDocument doc, XWPFParagraph p, XWPFRun run, Map<String, Object> data, Map<String, fit.iuh.entity.FormField> fieldMapping, FileStorageService fileStorageService) {
         StringBuffer sb = new StringBuffer();
         boolean matched = false;
         boolean injectedTable = false;
@@ -156,33 +186,37 @@ public class DocxGenerator {
                     injectedTable = true;
                 }
                 matcher.appendReplacement(sb, "");
-            } else if (field != null && "IMAGE".equals(field.getFieldType().name()) && value != null && value.toString().startsWith("data:image")) {
-                // Handle base64 image
-                try {
-                    String base64 = value.toString().split(",")[1];
-                    byte[] imageBytes = java.util.Base64.getDecoder().decode(base64);
-                    int width = 100;
-                    int height = 100;
-                    if (field.getOptions() != null) {
-                        try {
-                            tools.jackson.databind.JsonNode options = new tools.jackson.databind.json.JsonMapper().readTree(field.getOptions());
-                            if (options.has("width")) width = options.get("width").asInt();
-                            if (options.has("height")) height = options.get("height").asInt();
-                        } catch (Exception e) {}
+            } else if ((field != null && "IMAGE".equals(field.getFieldType().name())) || isImageLikeValue(value)) {
+                byte[] imageBytes = extractImageBytes(value, fileStorageService);
+                if (imageBytes != null && imageBytes.length > 0) {
+                    try {
+                        imageBytes = ensureSupportedPictureBytes(imageBytes);
+                        int width = 194;
+                        int height = 124;
+                        if (field != null && field.getOptions() != null) {
+                            try {
+                                tools.jackson.databind.JsonNode options = new tools.jackson.databind.json.JsonMapper().readTree(field.getOptions());
+                                if (options.has("width")) width = options.get("width").asInt();
+                                if (options.has("height")) height = options.get("height").asInt();
+                            } catch (Exception ignored) {}
+                        }
+                        int picType = detectPictureType(imageBytes);
+                        try (java.io.ByteArrayInputStream bis = new java.io.ByteArrayInputStream(imageBytes)) {
+                            run.addPicture(bis, picType, "image." + getPictureExtension(picType), org.apache.poi.util.Units.toEMU(width), org.apache.poi.util.Units.toEMU(height));
+                        }
+                    } catch (Exception e) {
+                        log.error("Failed to insert image", e);
                     }
-                    
-                    try (java.io.ByteArrayInputStream bis = new java.io.ByteArrayInputStream(imageBytes)) {
-                        run.addPicture(bis, XWPFDocument.PICTURE_TYPE_PNG, "image.png", org.apache.poi.util.Units.toEMU(width), org.apache.poi.util.Units.toEMU(height));
-                    }
-                    matcher.appendReplacement(sb, "");
-                } catch (Exception e) {
-                    log.error("Failed to insert image", e);
-                    matcher.appendReplacement(sb, "");
                 }
+                matcher.appendReplacement(sb, "");
             } else {
-                // Scalar value
+                // Scalar value: never output raw image/signature storage paths as text!
                 String strValue = value != null ? value.toString() : "";
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(strValue));
+                if (isImageLikeValue(strValue)) {
+                    matcher.appendReplacement(sb, "");
+                } else {
+                    matcher.appendReplacement(sb, Matcher.quoteReplacement(strValue));
+                }
             }
         }
         matcher.appendTail(sb);
@@ -337,6 +371,13 @@ public class DocxGenerator {
         }
     }
 
+    public static void clearRunHighlight(XWPFRun r) {
+        if (r == null) return;
+        try {
+            r.setTextHighlightColor("none");
+        } catch (Exception ignored) {}
+    }
+
     public static class RunStyle {
         public CTRPr rPrCopy;
         public String font;
@@ -446,7 +487,7 @@ public class DocxGenerator {
 
         // 3. Process scalar fields
         for (TemplateField field : allFields) {
-            if (field.getDataType() != TemplateFieldDataType.TABLE && dataCopy.containsKey(field.getFieldKey())) {
+            if (field.getDataType() != TemplateFieldDataType.TABLE && (dataCopy.containsKey(field.getFieldKey()) || field.getDataType() == TemplateFieldDataType.IMAGE)) {
                 boolean replaced = replaceFieldTokenEverywhere(doc, field, dataCopy, fileStorageService);
                 if (!replaced) {
                     applyTextFieldToDoc(doc, field, dataCopy, fileStorageService);
@@ -602,7 +643,7 @@ public class DocxGenerator {
         }
     }
 
-    private static boolean replaceFieldTokenEverywhere(XWPFDocument doc, TemplateField field, Map<String, Object> data, FileStorageService fileStorageService) {
+    public static boolean replaceFieldTokenEverywhere(XWPFDocument doc, TemplateField field, Map<String, Object> data, FileStorageService fileStorageService) {
         String key = field.getFieldKey();
         if (key == null || key.isBlank()) return false;
 
@@ -674,13 +715,26 @@ public class DocxGenerator {
             String rText = r.text();
             if (rText == null) rText = r.toString();
             if (rText != null && rText.contains(foundToken)) {
-                if (field.getDataType() == TemplateFieldDataType.IMAGE) {
+                if (field.getDataType() == TemplateFieldDataType.IMAGE || isImageLikeValue(rawValue)) {
                     byte[] imgBytes = extractImageBytes(rawValue, fileStorageService);
+                    if ((imgBytes == null || imgBytes.length == 0) && field.getTableColumns() != null) {
+                        try {
+                            tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                            if (n.has("imageKey")) {
+                                imgBytes = extractImageBytes(n.get("imageKey").asText(), fileStorageService);
+                            }
+                            if ((imgBytes == null || imgBytes.length == 0) && n.has("imageUrl")) {
+                                imgBytes = extractImageBytes(n.get("imageUrl").asText(), fileStorageService);
+                            }
+                        } catch (Exception ignored) {}
+                    }
                     if (imgBytes != null && imgBytes.length > 0) {
                         try {
+                            imgBytes = ensureSupportedPictureBytes(imgBytes);
                             int[] dims = parseImageDimensions(field);
                             int picType = detectPictureType(imgBytes);
                             r.setText(rText.replace(foundToken, ""), 0);
+                            clearRunHighlight(r);
                             r.addPicture(
                                     new java.io.ByteArrayInputStream(imgBytes),
                                     picType,
@@ -689,8 +743,18 @@ public class DocxGenerator {
                                     org.apache.poi.util.Units.toEMU(dims[1])
                             );
                             return true;
-                        } catch (Exception ignored) {}
+                        } catch (Exception e) {
+                            log.error("Failed to insert signature image for field {}", field.getFieldKey(), e);
+                        }
                     }
+                    // For IMAGE or image-like fields: never write raw string/base64 as text! Clean placeholder and return true.
+                    r.setText(rText.replace(foundToken, ""), 0);
+                    clearRunHighlight(r);
+                    return true;
+                }
+                if (isImageLikeValue(strValue)) {
+                    r.setText(rText.replace(foundToken, ""), 0);
+                    return true;
                 }
                 String valToInsert = strValue;
                 int tokenIdx = rText.indexOf(foundToken);
@@ -717,13 +781,26 @@ public class DocxGenerator {
             XWPFRun r = p.getRuns().get(0);
             String rText = r.getText(0);
             if (rText != null && rText.contains(foundToken)) {
-                if (field.getDataType() == TemplateFieldDataType.IMAGE) {
+                if (field.getDataType() == TemplateFieldDataType.IMAGE || isImageLikeValue(rawValue)) {
                     byte[] imgBytes = extractImageBytes(rawValue, fileStorageService);
+                    if ((imgBytes == null || imgBytes.length == 0) && field.getTableColumns() != null) {
+                        try {
+                            tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                            if (n.has("imageKey")) {
+                                imgBytes = extractImageBytes(n.get("imageKey").asText(), fileStorageService);
+                            }
+                            if ((imgBytes == null || imgBytes.length == 0) && n.has("imageUrl")) {
+                                imgBytes = extractImageBytes(n.get("imageUrl").asText(), fileStorageService);
+                            }
+                        } catch (Exception ignored) {}
+                    }
                     if (imgBytes != null && imgBytes.length > 0) {
                         try {
+                            imgBytes = ensureSupportedPictureBytes(imgBytes);
                             int[] dims = parseImageDimensions(field);
                             int picType = detectPictureType(imgBytes);
                             r.setText(rText.replace(foundToken, ""), 0);
+                            clearRunHighlight(r);
                             r.addPicture(
                                     new java.io.ByteArrayInputStream(imgBytes),
                                     picType,
@@ -732,8 +809,18 @@ public class DocxGenerator {
                                     org.apache.poi.util.Units.toEMU(dims[1])
                             );
                             return true;
-                        } catch (Exception ignored) {}
+                        } catch (Exception e) {
+                            log.error("Failed to insert signature image for field {}", field.getFieldKey(), e);
+                        }
                     }
+                    // For IMAGE or image-like fields: never write raw string/base64 as text! Clean placeholder and return true.
+                    r.setText(rText.replace(foundToken, ""), 0);
+                    clearRunHighlight(r);
+                    return true;
+                }
+                if (isImageLikeValue(strValue)) {
+                    r.setText(rText.replace(foundToken, ""), 0);
+                    return true;
                 }
                 String valToInsert = strValue;
                 int tokenIdx = rText.indexOf(foundToken);
@@ -747,7 +834,189 @@ public class DocxGenerator {
         return false;
     }
 
+    private static void applyImageFieldToDoc(XWPFDocument doc, TemplateField field, Map<String, Object> data, FileStorageService fileStorageService) {
+        Object value = lookupValue(data, field.getFieldKey());
+        byte[] imageBytes = extractImageBytes(value, fileStorageService);
+
+        // Fallback: If value was not provided in data, check if field's tableColumns has imageUrl or imageKey
+        if ((imageBytes == null || imageBytes.length == 0) && field.getTableColumns() != null) {
+            try {
+                tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                if (n.has("imageKey")) {
+                    imageBytes = extractImageBytes(n.get("imageKey").asText(), fileStorageService);
+                }
+                if ((imageBytes == null || imageBytes.length == 0) && n.has("imageUrl")) {
+                    imageBytes = extractImageBytes(n.get("imageUrl").asText(), fileStorageService);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        XWPFTableCell targetCell = null;
+        XWPFParagraph targetPara = null;
+
+        // 1. If in a table
+        if (field.getTableIndex() != null && field.getTableIndex() >= 0 && field.getTableIndex() < doc.getTables().size()) {
+            XWPFTable tbl = doc.getTables().get(field.getTableIndex());
+            int rowIdx = field.getTableRowIndex() != null ? field.getTableRowIndex() : 0;
+            if (rowIdx >= 0 && rowIdx < tbl.getRows().size()) {
+                XWPFTableRow row = tbl.getRow(rowIdx);
+                int targetCellIdx = 0;
+                if (field.getTableColumns() != null) {
+                    try {
+                        tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                        if (n.has("cellIndex")) {
+                            targetCellIdx = n.get("cellIndex").asInt();
+                        }
+                    } catch (Exception ignored) {}
+                }
+                if (targetCellIdx < 0 || targetCellIdx >= row.getTableCells().size()) {
+                    targetCellIdx = 0;
+                }
+                // Try to find matching cell by token
+                for (int ci = 0; ci < row.getTableCells().size(); ci++) {
+                    XWPFTableCell c = row.getTableCells().get(ci);
+                    String cText = c.getText();
+                    if (cText != null && (cText.contains("[" + field.getFieldKey() + "]") || cText.contains(field.getFieldKey()))) {
+                        targetCellIdx = ci;
+                        break;
+                    }
+                }
+                if (targetCellIdx < row.getTableCells().size()) {
+                    targetCell = row.getCell(targetCellIdx);
+                }
+            }
+        }
+
+        // 2. Fallback: Search all tables for matching fieldKey / fieldLabel
+        if (targetCell == null) {
+            for (int ti = doc.getTables().size() - 1; ti >= 0; ti--) {
+                XWPFTable tbl = doc.getTables().get(ti);
+                for (XWPFTableRow row : tbl.getRows()) {
+                    for (XWPFTableCell cell : row.getTableCells()) {
+                        String cText = cell.getText();
+                        if (cText != null) {
+                            String normText = cText.toLowerCase();
+                            String normKey = field.getFieldKey().toLowerCase().replace("_", " ");
+                            String normLabel = field.getLabel() != null ? field.getLabel().toLowerCase().trim() : "";
+                            if ((!normLabel.isEmpty() && normText.contains(normLabel)) ||
+                                normText.contains(normKey) ||
+                                (normKey.contains("truong don vi") && normText.contains("trưởng đơn vị")) ||
+                                (normKey.contains("nguoi bao cao") && normText.contains("người báo cáo"))) {
+                                targetCell = cell;
+                                break;
+                            }
+                        }
+                    }
+                    if (targetCell != null) break;
+                }
+                if (targetCell != null) break;
+            }
+        }
+
+        // Check if there is an explicit token in targetCell
+        String token = "[" + field.getFieldKey() + "]";
+        if (targetCell != null) {
+            // First look for token in any paragraph of the cell
+            for (XWPFParagraph p : targetCell.getParagraphs()) {
+                if (p.getText().contains(token)) {
+                    targetPara = p;
+                    break;
+                }
+            }
+
+            if (imageBytes != null && imageBytes.length > 0) {
+                try {
+                    imageBytes = ensureSupportedPictureBytes(imageBytes);
+                    int[] dims = parseImageDimensions(field);
+                    int picType = detectPictureType(imageBytes);
+
+                    if (targetPara != null) {
+                        // Replace the token inside targetPara with picture
+                        for (XWPFRun r : targetPara.getRuns()) {
+                            String rText = r.text();
+                            if (rText == null) rText = r.toString();
+                            if (rText != null && rText.contains(token)) {
+                                r.setText(rText.replace(token, ""), 0);
+                                clearRunHighlight(r);
+                                r.addPicture(
+                                        new java.io.ByteArrayInputStream(imageBytes),
+                                        picType,
+                                        "signature." + getPictureExtension(picType),
+                                        org.apache.poi.util.Units.toEMU(dims[0]),
+                                        org.apache.poi.util.Units.toEMU(dims[1])
+                                );
+                                return;
+                            }
+                        }
+                    } else {
+                        // NO token found in cell (cell just contains title like "TRƯỞNG ĐƠN VỊ\n(Ký và ghi rõ họ tên)")
+                        // DO NOT REMOVE or OVERWRITE the title!
+                        // Add a dedicated signature paragraph in the cell, aligned center
+                        XWPFParagraph sigPara = targetCell.addParagraph();
+                        sigPara.setAlignment(ParagraphAlignment.CENTER);
+                        sigPara.setSpacingBefore(80);
+                        sigPara.setSpacingAfter(80);
+                        XWPFRun sigRun = sigPara.createRun();
+                        clearRunHighlight(sigRun);
+                        sigRun.addPicture(
+                                new java.io.ByteArrayInputStream(imageBytes),
+                                picType,
+                                "signature." + getPictureExtension(picType),
+                                org.apache.poi.util.Units.toEMU(dims[0]),
+                                org.apache.poi.util.Units.toEMU(dims[1])
+                        );
+                        return;
+                    }
+                } catch (Exception e) {
+                    log.error("Failed to insert signature image into table cell for field {}", field.getFieldKey(), e);
+                }
+            } else {
+                // If no image bytes available: clean the [token] if present, BUT DO NOT REMOVE the title text!
+                if (targetPara != null) {
+                    for (XWPFRun r : targetPara.getRuns()) {
+                        String rText = r.text();
+                        if (rText != null && rText.contains(token)) {
+                            r.setText(rText.replace(token, ""), 0);
+                            clearRunHighlight(r);
+                        }
+                    }
+                }
+            }
+            return;
+        }
+
+        // 3. Fallback for body paragraphs (outside table)
+        List<XWPFParagraph> paragraphs = doc.getParagraphs();
+        if (paragraphs.isEmpty()) return;
+        int pIdx = Math.min(Math.max(0, field.getParagraphIndex()), paragraphs.size() - 1);
+        XWPFParagraph bodyPara = paragraphs.get(pIdx);
+
+        if (imageBytes != null && imageBytes.length > 0) {
+            try {
+                imageBytes = ensureSupportedPictureBytes(imageBytes);
+                int[] dims = parseImageDimensions(field);
+                int picType = detectPictureType(imageBytes);
+                XWPFRun imgRun = bodyPara.createRun();
+                clearRunHighlight(imgRun);
+                imgRun.addPicture(
+                        new java.io.ByteArrayInputStream(imageBytes),
+                        picType,
+                        "signature." + getPictureExtension(picType),
+                        org.apache.poi.util.Units.toEMU(dims[0]),
+                        org.apache.poi.util.Units.toEMU(dims[1])
+                );
+            } catch (Exception e) {
+                log.error("Failed to insert signature image into body paragraph for field {}", field.getFieldKey(), e);
+            }
+        }
+    }
+
     private static void applyTextFieldToDoc(XWPFDocument doc, TemplateField field, Map<String, Object> data, FileStorageService fileStorageService) {
+        if (field.getDataType() == TemplateFieldDataType.IMAGE) {
+            applyImageFieldToDoc(doc, field, data, fileStorageService);
+            return;
+        }
+
         Object value = lookupValue(data, field.getFieldKey());
         String strValue = value != null ? value.toString() : "";
 
@@ -757,23 +1026,101 @@ public class DocxGenerator {
             int rowIdx = field.getTableRowIndex() != null ? field.getTableRowIndex() : 0;
             if (rowIdx >= 0 && rowIdx < tbl.getRows().size()) {
                 XWPFTableRow row = tbl.getRow(rowIdx);
-                for (XWPFTableCell cell : row.getTableCells()) {
-                    if (!cell.getParagraphs().isEmpty()) {
+                int targetCellIdx = 0;
+                if (field.getTableColumns() != null) {
+                    try {
+                        tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                        if (n.has("cellIndex")) {
+                            targetCellIdx = n.get("cellIndex").asInt();
+                        }
+                    } catch (Exception ignored) {}
+                }
+                if (targetCellIdx == 0 && field.getRunIndex() > 0 && field.getRunIndex() < row.getTableCells().size()) {
+                    targetCellIdx = field.getRunIndex();
+                }
+                for (int ci = 0; ci < row.getTableCells().size(); ci++) {
+                    XWPFTableCell c = row.getTableCells().get(ci);
+                    String cText = c.getText();
+                    if (cText != null && (cText.contains("[" + field.getFieldKey() + "]") || cText.contains(field.getFieldKey()))) {
+                        targetCellIdx = ci;
+                        break;
+                    }
+                }
+                if (targetCellIdx >= 0 && targetCellIdx < row.getTableCells().size()) {
+                    XWPFTableCell cell = row.getCell(targetCellIdx);
+                    if (cell != null && !cell.getParagraphs().isEmpty()) {
                         int pIdx = Math.min(Math.max(0, field.getParagraphIndex()), cell.getParagraphs().size() - 1);
                         paragraph = cell.getParagraphs().get(pIdx);
-                        break;
                     }
                 }
             }
         }
+        if (paragraph == null && field.getDataType() == TemplateFieldDataType.IMAGE) {
+            // Check if any table cell across the entire document matches the fieldKey or fieldLabel
+            for (int ti = doc.getTables().size() - 1; ti >= 0; ti--) {
+                XWPFTable tbl = doc.getTables().get(ti);
+                for (XWPFTableRow row : tbl.getRows()) {
+                    for (XWPFTableCell cell : row.getTableCells()) {
+                        String cText = cell.getText();
+                        if (cText != null) {
+                            String normText = cText.toLowerCase();
+                            String normKey = field.getFieldKey().toLowerCase().replace("_", " ");
+                            String normLabel = field.getLabel() != null ? field.getLabel().toLowerCase().trim() : "";
+                            if ((!normLabel.isEmpty() && normText.contains(normLabel)) ||
+                                normText.contains(normKey) ||
+                                (normKey.contains("truong don vi") && normText.contains("trưởng đơn vị")) ||
+                                (normKey.contains("nguoi bao cao") && normText.contains("người báo cáo"))) {
+                                if (!cell.getParagraphs().isEmpty()) {
+                                    paragraph = cell.getParagraphs().get(cell.getParagraphs().size() - 1);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (paragraph != null) break;
+                }
+                if (paragraph != null) break;
+            }
+        }
         if (paragraph == null) {
             List<XWPFParagraph> paragraphs = doc.getParagraphs();
-            if (field.getParagraphIndex() < 0 || field.getParagraphIndex() >= paragraphs.size()) return;
-            paragraph = paragraphs.get(field.getParagraphIndex());
+            if (paragraphs.isEmpty()) return;
+            if (field.getDataType() == TemplateFieldDataType.IMAGE && field.getParagraphIndex() <= 0) {
+                paragraph = paragraphs.get(paragraphs.size() - 1);
+            } else {
+                int pIdx = Math.min(Math.max(0, field.getParagraphIndex()), paragraphs.size() - 1);
+                paragraph = paragraphs.get(pIdx);
+            }
         }
 
         List<XWPFRun> runs = paragraph.getRuns();
         if (runs.isEmpty()) {
+            if (field.getDataType() == TemplateFieldDataType.IMAGE || isImageLikeValue(value)) {
+                byte[] imageBytes = extractImageBytes(value, fileStorageService);
+                if (imageBytes != null && imageBytes.length > 0) {
+                    try {
+                        imageBytes = ensureSupportedPictureBytes(imageBytes);
+                        int[] dims = parseImageDimensions(field);
+                        int picType = detectPictureType(imageBytes);
+                        XWPFRun imgRun = paragraph.createRun();
+                        applyRunFontFormatting(imgRun, null, paragraph);
+                        clearRunHighlight(imgRun);
+                        imgRun.addPicture(
+                                new java.io.ByteArrayInputStream(imageBytes),
+                                picType,
+                                "signature." + getPictureExtension(picType),
+                                org.apache.poi.util.Units.toEMU(dims[0]),
+                                org.apache.poi.util.Units.toEMU(dims[1])
+                        );
+                    } catch (Exception e) {
+                        log.error("Failed to embed digital signature image for field {}", field.getFieldKey(), e);
+                    }
+                }
+                return;
+            }
+            if (isImageLikeValue(strValue)) {
+                return;
+            }
             XWPFRun newRun = paragraph.createRun();
             newRun.setText(strValue);
             applyRunFontFormatting(newRun, null, paragraph);
@@ -848,14 +1195,27 @@ public class DocxGenerator {
             style.applyTo(before);
         }
 
-        if (field.getDataType() == TemplateFieldDataType.IMAGE) {
+        if (field.getDataType() == TemplateFieldDataType.IMAGE || isImageLikeValue(value)) {
             byte[] imageBytes = extractImageBytes(value, fileStorageService);
+            if ((imageBytes == null || imageBytes.length == 0) && field.getTableColumns() != null) {
+                try {
+                    tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                    if (n.has("imageKey")) {
+                        imageBytes = extractImageBytes(n.get("imageKey").asText(), fileStorageService);
+                    }
+                    if ((imageBytes == null || imageBytes.length == 0) && n.has("imageUrl")) {
+                        imageBytes = extractImageBytes(n.get("imageUrl").asText(), fileStorageService);
+                    }
+                } catch (Exception ignored) {}
+            }
             if (imageBytes != null && imageBytes.length > 0) {
                 try {
+                    imageBytes = ensureSupportedPictureBytes(imageBytes);
                     int[] dims = parseImageDimensions(field);
                     int picType = detectPictureType(imageBytes);
                     XWPFRun imgRun = paragraph.insertNewRun(insertAt++);
                     style.applyTo(imgRun);
+                    clearRunHighlight(imgRun);
                     imgRun.addPicture(
                             new java.io.ByteArrayInputStream(imageBytes),
                             picType,
@@ -867,7 +1227,16 @@ public class DocxGenerator {
                     log.error("Failed to embed digital signature image for field {}", field.getFieldKey(), e);
                 }
             }
+            if (safeEnd < fullText.length()) {
+                XWPFRun after = paragraph.insertNewRun(insertAt++);
+                after.setText(fullText.substring(safeEnd));
+                style.applyTo(after);
+            }
+            return;
         } else {
+            if (isImageLikeValue(strValue)) {
+                return;
+            }
             XWPFRun valueRun = paragraph.insertNewRun(insertAt++);
             String textToInsert = strValue;
             if (safeStart > 0 && !strValue.isEmpty() && !textToInsert.startsWith(" ") && !textToInsert.startsWith("\t")) {
@@ -890,8 +1259,8 @@ public class DocxGenerator {
     }
 
     private static int[] parseImageDimensions(TemplateField field) {
-        int width = 140;
-        int height = 80;
+        int width = 194;
+        int height = 124;
         if (field != null && field.getTableColumns() != null && !field.getTableColumns().isBlank()) {
             try {
                 tools.jackson.databind.JsonNode node = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
@@ -917,29 +1286,133 @@ public class DocxGenerator {
         return "png";
     }
 
-    private static byte[] extractImageBytes(Object value, FileStorageService fileStorageService) {
+    public static byte[] extractImageBytes(Object value, FileStorageService fileStorageService) {
         if (value == null) return null;
         if (value instanceof byte[]) return (byte[]) value;
         String str = value.toString().trim();
         if (str.isEmpty()) return null;
         try {
+            // 1. Data URL base64 (e.g. data:image/png;base64,...)
             if (str.startsWith("data:") && str.contains(";base64,")) {
                 String base64Data = str.substring(str.indexOf(";base64,") + 8);
                 return java.util.Base64.getDecoder().decode(base64Data);
             }
-            if (str.length() > 100 && !str.contains("/") && !str.contains(" ")) {
+            // 2. Pure base64 string
+            if (str.length() > 100 && !str.contains("/") && !str.contains(" ") && !str.contains(".") && !str.contains(":")) {
                 return java.util.Base64.getDecoder().decode(str);
             }
+            // 3. HTTP or HTTPS URL (presigned MinIO URL or external URL)
+            if (str.startsWith("http://") || str.startsWith("https://")) {
+                String objectKey = extractObjectKeyFromUrl(str);
+                if (objectKey != null && fileStorageService != null) {
+                    try {
+                        org.springframework.core.io.Resource res = fileStorageService.loadAsResource(objectKey);
+                        if (res != null && res.exists()) {
+                            return res.getInputStream().readAllBytes();
+                        }
+                    } catch (Exception e) {
+                        log.debug("Direct load via objectKey '{}' failed: {}", objectKey, e.getMessage());
+                    }
+                }
+                // Try raw path as well if different from objectKey
+                if (fileStorageService != null) {
+                    try {
+                        java.net.URI uri = new java.net.URI(str);
+                        String path = uri.getPath();
+                        if (path != null && path.startsWith("/")) path = path.substring(1);
+                        if (path != null && !path.equals(objectKey)) {
+                            org.springframework.core.io.Resource res = fileStorageService.loadAsResource(path);
+                            if (res != null && res.exists()) {
+                                return res.getInputStream().readAllBytes();
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+                // Fallback: download over HTTP/HTTPS
+                try (java.io.InputStream in = new java.net.URI(str).toURL().openStream()) {
+                    return in.readAllBytes();
+                } catch (Exception e) {
+                    log.warn("Could not download image from URL {}: {}", str, e.getMessage());
+                }
+            }
+            // 4. Object storage key / relative path (e.g. signatures/xyz.png)
             if (fileStorageService != null) {
-                org.springframework.core.io.Resource res = fileStorageService.loadAsResource(str);
-                if (res != null && res.exists()) {
-                    return res.getInputStream().readAllBytes();
+                String cleanKey = str.startsWith("/") ? str.substring(1) : str;
+                if (cleanKey.contains("?")) {
+                    cleanKey = cleanKey.substring(0, cleanKey.indexOf("?"));
+                }
+                if (cleanKey.startsWith("kltn-docs/")) {
+                    cleanKey = cleanKey.substring("kltn-docs/".length());
+                }
+                try {
+                    org.springframework.core.io.Resource res = fileStorageService.loadAsResource(cleanKey);
+                    if (res != null && res.exists()) {
+                        return res.getInputStream().readAllBytes();
+                    }
+                } catch (Exception e) {
+                    log.warn("Could not load object storage key '{}': {}", cleanKey, e.getMessage());
                 }
             }
         } catch (Exception e) {
             log.warn("Could not extract image bytes from value: {}", e.getMessage());
         }
         return null;
+    }
+
+    public static String extractObjectKeyFromUrl(String urlStr) {
+        if (urlStr == null || urlStr.isBlank()) return null;
+        try {
+            java.net.URI uri = new java.net.URI(urlStr);
+            String path = uri.getPath();
+            if (path == null) return null;
+            if (path.startsWith("/")) path = path.substring(1);
+            if (path.contains("?")) path = path.substring(0, path.indexOf("?"));
+
+            if (path.startsWith("kltn-docs/")) {
+                path = path.substring("kltn-docs/".length());
+            }
+
+            int sigIdx = path.indexOf("signatures/");
+            if (sigIdx >= 0) {
+                return path.substring(sigIdx);
+            }
+            int tmplIdx = path.indexOf("templates/");
+            if (tmplIdx >= 0) {
+                return path.substring(tmplIdx);
+            }
+            int genIdx = path.indexOf("generated/");
+            if (genIdx >= 0) {
+                return path.substring(genIdx);
+            }
+
+            int firstSlash = path.indexOf('/');
+            if (firstSlash > 0 && firstSlash < path.length() - 1) {
+                return path.substring(firstSlash + 1);
+            }
+            return path;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static byte[] ensureSupportedPictureBytes(byte[] data) {
+        if (data == null || data.length < 4) return data;
+        int type = detectPictureType(data);
+        if (data[0] == (byte) 0x89 && data[1] == (byte) 0x50 && data[2] == (byte) 0x4E && data[3] == (byte) 0x47) {
+            return data;
+        }
+        if (type == XWPFDocument.PICTURE_TYPE_JPEG || type == XWPFDocument.PICTURE_TYPE_GIF || type == XWPFDocument.PICTURE_TYPE_BMP) {
+            return data;
+        }
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(data));
+            if (img != null) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                javax.imageio.ImageIO.write(img, "png", out);
+                return out.toByteArray();
+            }
+        } catch (Exception ignored) {}
+        return data;
     }
 
     private static void cleanSubsequentDotRuns(XWPFParagraph paragraph, int startIndex) {
@@ -1061,11 +1534,19 @@ public class DocxGenerator {
     public static void applyMultiRowTablesToDoc(XWPFDocument doc, List<TemplateField> allFields, Map<String, Object> data) {
         if (doc == null || allFields == null || data == null) return;
 
-        // Group non-TABLE fields by their tableIndex
+        // Group non-TABLE, non-IMAGE fields by their tableIndex (IMAGE fields are standalone signatures, never table rows)
         Map<Integer, List<TemplateField>> tableMap = new HashMap<>();
         for (TemplateField f : allFields) {
-            if (f.getTableIndex() != null && f.getTableIndex() >= 0 && f.getDataType() != TemplateFieldDataType.TABLE) {
-                tableMap.computeIfAbsent(f.getTableIndex(), k -> new ArrayList<>()).add(f);
+            if (f.getTableIndex() != null && f.getTableIndex() >= 0
+                    && f.getDataType() != TemplateFieldDataType.TABLE
+                    && f.getDataType() != TemplateFieldDataType.IMAGE) {
+                boolean isLayout = false;
+                if (f.getTableColumns() != null && (f.getTableColumns().contains("\"isLayoutTable\":true") || f.getTableColumns().contains("\"isScalar\":true"))) {
+                    isLayout = true;
+                }
+                if (!isLayout) {
+                    tableMap.computeIfAbsent(f.getTableIndex(), k -> new ArrayList<>()).add(f);
+                }
             }
         }
 
@@ -1163,6 +1644,35 @@ public class DocxGenerator {
                             }
                         }
                     }
+                    // Fallback 1: match by colFields key or label
+                    if (cellVal == null && ci < colFields.size()) {
+                        TemplateField cf = colFields.get(ci);
+                        cellVal = rowData.get(cf.getFieldKey());
+                        if (cellVal == null && cf.getLabel() != null) cellVal = rowData.get(cf.getLabel());
+                        if (cellVal == null && cf.getLabel() != null) {
+                            for (Map.Entry<String, Object> re : rowData.entrySet()) {
+                                if (re.getKey().toLowerCase().contains(cf.getLabel().toLowerCase().trim())) {
+                                    cellVal = re.getValue();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    // Fallback 2: match by column indices
+                    if (cellVal == null) cellVal = rowData.get("col_" + ci);
+                    if (cellVal == null) cellVal = rowData.get("cot_" + (ci + 1));
+                    if (cellVal == null) cellVal = rowData.get(String.valueOf(ci));
+                    // Fallback 3: positional value from rowData.values()
+                    if (cellVal == null && ci < rowData.size()) {
+                        int curI = 0;
+                        for (Object v : rowData.values()) {
+                            if (curI == ci) {
+                                cellVal = v;
+                                break;
+                            }
+                            curI++;
+                        }
+                    }
                     String cellText = cellVal != null ? cellVal.toString() : "";
                     newCell.setText(cellText);
                     if (!sampleCell.getParagraphs().isEmpty() && !sampleCell.getParagraphs().get(0).getRuns().isEmpty()) {
@@ -1241,6 +1751,11 @@ public class DocxGenerator {
             List<SimpleHtmlNode> result = new ArrayList<>();
             findTagsRecursive(this, targetTag.toLowerCase(), result);
             return result;
+        }
+
+        public SimpleHtmlNode findFirstByTag(String targetTag) {
+            List<SimpleHtmlNode> list = findByTag(targetTag);
+            return list.isEmpty() ? null : list.get(0);
         }
 
         private static void findTagsRecursive(SimpleHtmlNode node, String targetTag, List<SimpleHtmlNode> result) {
@@ -1339,7 +1854,7 @@ public class DocxGenerator {
 
     private static String unescapeHtml(String text) {
         if (text == null || text.isEmpty()) return text;
-        String s = text.replace("&nbsp;", " ")
+        String s = text.replace("&nbsp;", "\u00A0")
                        .replace("&amp;", "&")
                        .replace("&lt;", "<")
                        .replace("&gt;", ">")
@@ -1348,7 +1863,7 @@ public class DocxGenerator {
                        .replace("&apos;", "'")
                        .replace("&#9;", "\t")
                        .replace("&#09;", "\t")
-                       .replace("&#160;", " ");
+                       .replace("&#160;", "\u00A0");
 
         if (s.contains("&#")) {
             Matcher m = Pattern.compile("&#(\\d+);").matcher(s);
@@ -1375,7 +1890,20 @@ public class DocxGenerator {
         String fieldId = node.getAttr("data-field-id");
         String fieldKey = node.getAttr("data-field-key");
 
-        if (idName.equals("inline-drag-indicator") || className.contains("word-drag-indicator")) {
+        String tagName = node.tag != null ? node.tag.toLowerCase() : "";
+
+        if (tagName.equals("button") ||
+            idName.equals("inline-drag-indicator") ||
+            className.contains("word-drag-indicator") ||
+            className.contains("badge-actions") ||
+            className.contains("btn-wrap-options") ||
+            className.contains("badge-resize-handle") ||
+            className.contains("badge-move-handle") ||
+            className.contains("badge-dimension-indicator") ||
+            className.contains("table-caption-bar") ||
+            className.contains("table-toolbar") ||
+            className.contains("btn-nudge") ||
+            className.contains("btn-delete-field")) {
             node.tag = null;
             node.text = "";
             node.children.clear();
@@ -1393,6 +1921,22 @@ public class DocxGenerator {
             if (fieldKey.startsWith("BẢNG: ")) {
                 fieldKey = fieldKey.substring(6).trim();
             }
+
+            // Check if this badge contains an <img> element (e.g. image variable with signature/image from MinIO)
+            SimpleHtmlNode imgChild = node.findFirstByTag("img");
+            if (imgChild != null && imgChild.getAttr("src") != null && !imgChild.getAttr("src").isBlank()) {
+                // Preserve the <img> element with width/height style and image source
+                node.tag = "img";
+                node.text = null;
+                node.children.clear();
+                node.attributes.clear();
+                node.attributes.putAll(imgChild.attributes);
+                if (node.getAttr("data-field-key").isEmpty() && !fieldKey.isEmpty()) {
+                    node.attributes.put("data-field-key", fieldKey);
+                }
+                return;
+            }
+
             if (!fieldKey.isEmpty()) {
                 node.tag = null;
                 node.text = "[" + fieldKey + "]";
@@ -1421,7 +1965,7 @@ public class DocxGenerator {
         return root;
     }
 
-    private static void processBlockNode(XWPFDocument doc, SimpleHtmlNode node) {
+    private static void processBlockNode(XWPFDocument doc, SimpleHtmlNode node, FileStorageService fileStorageService) {
         if (node.isText()) {
             if (node.text != null && (node.text.contains("Bấm vào đây để lọc danh sách biến")
                     || node.text.contains("lọc danh sách biến")
@@ -1447,49 +1991,131 @@ public class DocxGenerator {
                 || (textContent.contains("Bảng ") && textContent.contains("cột × ") && textContent.contains("dòng"))) {
             List<SimpleHtmlNode> innerTables = node.findByTag("table");
             for (SimpleHtmlNode tbl : innerTables) {
-                syncHtmlTableToDocx(doc, tbl);
+                syncHtmlTableToDocx(doc, tbl, fileStorageService);
             }
             return;
         }
 
-        String tag = node.tag.toLowerCase();
-        if ("table".equals(tag)) {
-            syncHtmlTableToDocx(doc, node);
+        String tag = node.tag != null ? node.tag.toLowerCase() : "";
+        if (className.contains("docx-page-break") || "true".equalsIgnoreCase(node.getAttr("data-page-break"))
+                || "page-break".equalsIgnoreCase(className) || (node.text != null && node.text.contains("[PAGE_BREAK]"))
+                || node.allText().contains("[PAGE_BREAK]")) {
+            if ("true".equalsIgnoreCase(node.getAttr("data-auto-break"))) {
+                return;
+            }
+            XWPFParagraph breakP = doc.createParagraph();
+            breakP.setSpacingBefore(0);
+            breakP.setSpacingAfter(0);
+            XWPFRun r = breakP.createRun();
+            r.addBreak(org.apache.poi.xwpf.usermodel.BreakType.PAGE);
             return;
         }
 
-        if ("hr".equalsIgnoreCase(tag) || className.contains("docx-vml-line") || "true".equalsIgnoreCase(node.getAttr("data-vml-line"))) {
+        if ("table".equals(tag)) {
+            ensureTableSeparation(doc);
+            syncHtmlTableToDocx(doc, node, fileStorageService);
+            return;
+        }
+
+        if ("img".equals(tag)) {
+            XWPFParagraph p = doc.createParagraph();
+            applyParagraphFormatting(p, node);
+            InlineStyle defaultStyle = new InlineStyle();
+            defaultStyle.font = "Times New Roman";
+            defaultStyle.fontSize = 13.0;
+            appendNodesToParagraph(p, Collections.singletonList(node), defaultStyle, fileStorageService);
+            return;
+        }
+
+        if (isDecorativeLineNode(node)) {
             XWPFParagraph lineP = doc.createParagraph();
-            lineP.setAlignment(ParagraphAlignment.CENTER);
+            lineP.setAlignment(ParagraphAlignment.LEFT);
             lineP.setSpacingBefore(0);
             lineP.setSpacingAfter(60);
+            lineP.setSpacingBetween(1.0, LineSpacingRule.AUTO);
             XWPFRun r = lineP.createRun();
-            double wPt = 110.0;
-            try {
-                String wAttr = node.getAttr("data-line-width-pt");
-                if (wAttr != null && !wAttr.isEmpty()) wPt = Double.parseDouble(wAttr);
-            } catch (Exception ignored) {}
-            addVmlLineToRun(r, wPt);
+            double wPt = getDecorativeLineWidthPt(node);
+            addVmlLineToRun(r, wPt, 480.0);
+            return;
+        }
+
+        if ("ul".equals(tag) || "ol".equals(tag)) {
+            boolean isOrdered = "ol".equals(tag);
+            String listStyle = node.getAttr("style").toLowerCase();
+            String listClass = node.getAttr("class").toLowerCase();
+            boolean isDash = listStyle.contains("'-'") || listStyle.contains("\"-\"")
+                    || listClass.contains("list-dash") || listClass.contains("dash");
+
+            int counter = 1;
+            for (SimpleHtmlNode child : node.children) {
+                if ("li".equalsIgnoreCase(child.tag)) {
+                    XWPFParagraph p = doc.createParagraph();
+                    applyParagraphFormatting(p, child);
+                    if (p.getIndentationLeft() == 0) {
+                        p.setIndentationLeft(720); // 36pt default indent
+                        p.setIndentationHanging(360); // 18pt hanging indent
+                    }
+                    InlineStyle liStyle = new InlineStyle();
+                    liStyle.font = "Times New Roman";
+                    liStyle.fontSize = 13.0;
+                    parseElementStyle(child, liStyle);
+
+                    String prefix = isDash ? "- " : (isOrdered ? (counter++ + ". ") : "• ");
+                    String firstText = child.allText().trim();
+                    if (!firstText.startsWith("-") && !firstText.startsWith("•") && !firstText.matches("^\\d+\\..*")) {
+                        XWPFRun rMarker = p.createRun();
+                        rMarker.setText(prefix);
+                        applyRunFont(rMarker, "Times New Roman", 13.0);
+                    }
+                    appendNodesToParagraph(p, child.children, liStyle, fileStorageService);
+                } else {
+                    processBlockNode(doc, child, fileStorageService);
+                }
+            }
             return;
         }
 
         List<SimpleHtmlNode> innerTables = node.findByTag("table");
         if (!innerTables.isEmpty()) {
             for (SimpleHtmlNode child : node.children) {
-                processBlockNode(doc, child);
+                processBlockNode(doc, child, fileStorageService);
             }
             return;
         }
 
-        syncHtmlParaToDocx(doc, node);
+        List<SimpleHtmlNode> decLines = extractDecorativeLines(node);
+        if (!decLines.isEmpty()) {
+            if (!hasNonWhitespaceText(node)) {
+                for (SimpleHtmlNode dl : decLines) {
+                    processBlockNode(doc, dl, fileStorageService);
+                }
+                return;
+            }
+            removeDecorativeLines(node);
+            syncHtmlParaToDocx(doc, node, fileStorageService);
+            for (SimpleHtmlNode dl : decLines) {
+                processBlockNode(doc, dl, fileStorageService);
+            }
+            return;
+        }
+
+        syncHtmlParaToDocx(doc, node, fileStorageService);
     }
 
     public static void syncHtmlToDocx(XWPFDocument doc, String htmlContent) {
+        syncHtmlToDocx(doc, htmlContent, null, Collections.emptyList());
+    }
+
+    public static void syncHtmlToDocx(XWPFDocument doc, String htmlContent, FileStorageService fileStorageService) {
+        syncHtmlToDocx(doc, htmlContent, fileStorageService, Collections.emptyList());
+    }
+
+    public static void syncHtmlToDocx(XWPFDocument doc, String htmlContent, FileStorageService fileStorageService, List<TemplateField> fields) {
         if (doc == null || htmlContent == null || htmlContent.isBlank()) return;
         try {
             SimpleHtmlNode soup = parseSimpleHtml(htmlContent);
 
-            // 1. Replace all variable badges with clean [fieldKey] text nodes
+            // 1. Replace variable badges with clean [fieldKey] text nodes, but preserve <img> tags in image variable badges
             sanitizeBadgesAndPlaceholders(soup);
 
             // 2. Locate document content container
@@ -1518,7 +2144,7 @@ public class DocxGenerator {
 
             // 5. Populate body elements from HTML in order
             for (SimpleHtmlNode child : root.children) {
-                processBlockNode(doc, child);
+                processBlockNode(doc, child, fileStorageService);
             }
 
             // Ensure at least one paragraph exists
@@ -1530,6 +2156,22 @@ public class DocxGenerator {
             if (sectPr != null) {
                 doc.getDocument().getBody().setSectPr(sectPr);
             }
+
+            // 7. Post-sync safety check for IMAGE fields from MinIO object storage:
+            // If any IMAGE field configured with an imageKey/imageUrl still has a [fieldKey] text token in doc,
+            // replace that token with the actual image picture from MinIO!
+            if (fields != null && fileStorageService != null) {
+                for (TemplateField field : fields) {
+                    if (field.getDataType() == TemplateFieldDataType.IMAGE && field.getTableColumns() != null) {
+                        try {
+                            replaceFieldTokenEverywhere(doc, field, Collections.emptyMap(), fileStorageService);
+                        } catch (Exception e) {
+                            log.warn("Could not post-apply image field {} to doc: {}", field.getFieldKey(), e.getMessage());
+                        }
+                    }
+                }
+            }
+
             log.info("Synced HTML edits into docx ({} paragraphs, {} tables)",
                     doc.getParagraphs().size(), doc.getTables().size());
         } catch (Throwable e) {
@@ -1538,6 +2180,10 @@ public class DocxGenerator {
     }
 
     private static void syncHtmlParaToDocx(XWPFDocument doc, SimpleHtmlNode el) {
+        syncHtmlParaToDocx(doc, el, null);
+    }
+
+    private static void syncHtmlParaToDocx(XWPFDocument doc, SimpleHtmlNode el, FileStorageService fileStorageService) {
         XWPFParagraph p = doc.createParagraph();
         applyParagraphFormatting(p, el);
         InlineStyle defaultStyle = new InlineStyle();
@@ -1550,7 +2196,7 @@ public class DocxGenerator {
         if (defaultStyle.font == null || defaultStyle.font.isBlank()) {
             defaultStyle.font = "Times New Roman";
         }
-        appendNodesToParagraph(p, el.children, defaultStyle);
+        appendNodesToParagraph(p, el.children, defaultStyle, fileStorageService);
     }
 
     private static void applyParagraphFormatting(XWPFParagraph p, SimpleHtmlNode el) {
@@ -1610,11 +2256,35 @@ public class DocxGenerator {
                 p.setSpacingAfter((int) (val * 20));
             }
         }
-        if (styleAttr.contains("text-indent:")) {
-            Matcher m = Pattern.compile("text-indent:\\s*([0-9.]+)(pt|px)").matcher(styleAttr);
+        if (styleAttr.contains("margin-left:")) {
+            Matcher m = Pattern.compile("margin-left:\\s*([0-9.]+)(pt|px)").matcher(styleAttr);
             if (m.find()) {
                 double val = Double.parseDouble(m.group(1));
-                p.setIndentationFirstLine((int) (val * 20));
+                String unit = m.group(2);
+                int dxa = "px".equalsIgnoreCase(unit) ? (int) Math.round(val * 15.0) : (int) Math.round(val * 20.0);
+                p.setIndentationLeft(dxa);
+            }
+        }
+        if (styleAttr.contains("margin-right:")) {
+            Matcher m = Pattern.compile("margin-right:\\s*([0-9.]+)(pt|px)").matcher(styleAttr);
+            if (m.find()) {
+                double val = Double.parseDouble(m.group(1));
+                String unit = m.group(2);
+                int dxa = "px".equalsIgnoreCase(unit) ? (int) Math.round(val * 15.0) : (int) Math.round(val * 20.0);
+                p.setIndentationRight(dxa);
+            }
+        }
+        if (styleAttr.contains("text-indent:")) {
+            Matcher m = Pattern.compile("text-indent:\\s*(-?[0-9.]+)(pt|px)").matcher(styleAttr);
+            if (m.find()) {
+                double val = Double.parseDouble(m.group(1));
+                String unit = m.group(2);
+                int dxa = "px".equalsIgnoreCase(unit) ? (int) Math.round(val * 15.0) : (int) Math.round(val * 20.0);
+                if (dxa < 0) {
+                    p.setIndentationHanging(Math.abs(dxa));
+                } else {
+                    p.setIndentationFirstLine(dxa);
+                }
             }
         }
     }
@@ -1622,6 +2292,9 @@ public class DocxGenerator {
     private static class HtmlRunData {
         String text;
         boolean isBreak;
+        byte[] imageBytes;
+        int imageWidthPx;
+        int imageHeightPx;
         InlineStyle style;
 
         HtmlRunData(String text, InlineStyle style) {
@@ -1632,16 +2305,23 @@ public class DocxGenerator {
         HtmlRunData(boolean isBreak) {
             this.isBreak = true;
         }
+
+        HtmlRunData(byte[] imgBytes, int w, int h, InlineStyle style) {
+            this.imageBytes = imgBytes;
+            this.imageWidthPx = w;
+            this.imageHeightPx = h;
+            this.style = style;
+        }
     }
 
-    private static void collectRunsFromNodes(List<SimpleHtmlNode> nodes, InlineStyle parentStyle, List<HtmlRunData> out) {
+    private static void collectRunsFromNodes(List<SimpleHtmlNode> nodes, InlineStyle parentStyle, List<HtmlRunData> out, FileStorageService fileStorageService) {
         if (nodes == null) return;
         for (SimpleHtmlNode node : nodes) {
             if (node.isText()) {
                 String text = node.text;
                 if (text != null && !text.isEmpty()) {
-                    if (text.equals("\u00a0") || text.equals("&nbsp;")) {
-                        text = " ";
+                    if (text.equals("&nbsp;")) {
+                        text = "\u00A0";
                     }
                     out.add(new HtmlRunData(text, parentStyle));
                 }
@@ -1650,6 +2330,32 @@ public class DocxGenerator {
                 if ("br".equals(childTag)) {
                     out.add(new HtmlRunData(true));
                     continue;
+                }
+                if ("img".equals(childTag)) {
+                    String src = node.getAttr("src");
+                    String imageKey = node.getAttr("data-image-key");
+                    String lookupSrc = (imageKey != null && !imageKey.isBlank()) ? imageKey : src;
+                    if (lookupSrc != null && !lookupSrc.isBlank()) {
+                        byte[] bytes = extractImageBytes(lookupSrc, fileStorageService);
+                        if ((bytes == null || bytes.length == 0) && src != null && !src.equals(lookupSrc)) {
+                            bytes = extractImageBytes(src, fileStorageService);
+                        }
+                        if (bytes != null && bytes.length > 0) {
+                            int w = 194;
+                            int h = 124;
+                            String styleAttr = node.getAttr("style");
+                            Matcher mw = Pattern.compile("width:\\s*([0-9.]+)(px)?").matcher(styleAttr);
+                            if (mw.find()) {
+                                try { w = (int) Math.round(Double.parseDouble(mw.group(1))); } catch (Exception ignored) {}
+                            }
+                            Matcher mh = Pattern.compile("height:\\s*([0-9.]+)(px)?").matcher(styleAttr);
+                            if (mh.find()) {
+                                try { h = (int) Math.round(Double.parseDouble(mh.group(1))); } catch (Exception ignored) {}
+                            }
+                            out.add(new HtmlRunData(bytes, w, h, parentStyle));
+                            continue;
+                        }
+                    }
                 }
 
                 InlineStyle currentStyle = parentStyle.copy();
@@ -1676,16 +2382,16 @@ public class DocxGenerator {
                 }
                 parseElementStyle(node, currentStyle);
 
-                collectRunsFromNodes(node.children, currentStyle, out);
+                collectRunsFromNodes(node.children, currentStyle, out, fileStorageService);
             }
         }
     }
 
-    private static void appendNodesToParagraph(XWPFParagraph p, List<SimpleHtmlNode> nodes, InlineStyle parentStyle) {
+    private static void appendNodesToParagraph(XWPFParagraph p, List<SimpleHtmlNode> nodes, InlineStyle parentStyle, FileStorageService fileStorageService) {
         List<HtmlRunData> collected = new ArrayList<>();
-        collectRunsFromNodes(nodes, parentStyle, collected);
+        collectRunsFromNodes(nodes, parentStyle, collected, fileStorageService);
 
-        // 1. Strip leading whitespace (tabs, spaces, newlines) from paragraph start
+        // 1. Strip leading formatting newlines/tabs from paragraph start without stripping intentional indentation/spaces
         int startIdx = 0;
         while (startIdx < collected.size()) {
             HtmlRunData rd = collected.get(startIdx);
@@ -1694,17 +2400,16 @@ public class DocxGenerator {
                 startIdx++;
                 continue;
             }
-            String stripped = rd.text.replaceFirst("^[\\t\\r\\n ]+", "");
-            if (stripped.isEmpty()) {
+            if (rd.text.matches("^[\\r\\n]+[\\t ]*$")) {
                 rd.text = "";
                 startIdx++;
             } else {
-                rd.text = stripped;
+                rd.text = rd.text.replaceFirst("^[\\r\\n]+[\\t ]*", "");
                 break;
             }
         }
 
-        // 2. Strip trailing whitespace from paragraph end
+        // 2. Strip trailing formatting newlines/tabs from paragraph end
         int endIdx = collected.size() - 1;
         while (endIdx >= 0) {
             HtmlRunData rd = collected.get(endIdx);
@@ -1713,12 +2418,11 @@ public class DocxGenerator {
                 endIdx--;
                 continue;
             }
-            String stripped = rd.text.replaceFirst("[\\t\\r\\n ]+$", "");
-            if (stripped.isEmpty()) {
+            if (rd.text.matches("^[\\r\\n]+[\\t ]*$")) {
                 rd.text = "";
                 endIdx--;
             } else {
-                rd.text = stripped;
+                rd.text = rd.text.replaceFirst("[\\r\\n]+[\\t ]*$", "");
                 break;
             }
         }
@@ -1728,9 +2432,27 @@ public class DocxGenerator {
             if (rd.isBreak) {
                 XWPFRun r = p.createRun();
                 r.addBreak();
+            } else if (rd.imageBytes != null && rd.imageBytes.length > 0) {
+                try {
+                    byte[] supported = ensureSupportedPictureBytes(rd.imageBytes);
+                    int picType = detectPictureType(supported);
+                    int wPx = rd.imageWidthPx > 0 ? rd.imageWidthPx : 194;
+                    int hPx = rd.imageHeightPx > 0 ? rd.imageHeightPx : 124;
+                    XWPFRun imgRun = p.createRun();
+                    clearRunHighlight(imgRun);
+                    imgRun.addPicture(
+                            new java.io.ByteArrayInputStream(supported),
+                            picType,
+                            "img." + getPictureExtension(picType),
+                            org.apache.poi.util.Units.toEMU(wPx),
+                            org.apache.poi.util.Units.toEMU(hPx)
+                    );
+                } catch (Exception e) {
+                    log.warn("Failed to embed HTML img in Word paragraph: {}", e.getMessage());
+                }
             } else if (rd.text != null && !rd.text.isEmpty()) {
-                // Internal tabs or multi-spaces collapse to single space
-                String t = rd.text.replace('\t', ' ').replaceAll("[\\r\\n]+", " ").replaceAll(" {2,}", " ");
+                // Internal tabs or multi-newlines collapse to single space, but preserve non-breaking spaces and intentional spacing
+                String t = rd.text.replace('\t', ' ').replaceAll("[\\r\\n]+", " ");
                 if (!t.isEmpty()) {
                     XWPFRun run = p.createRun();
                     run.setText(t);
@@ -1738,6 +2460,77 @@ public class DocxGenerator {
                 }
             }
         }
+    }
+
+    public static boolean isDecorativeLineNode(SimpleHtmlNode node) {
+        if (node == null || node.isText()) return false;
+        String tag = node.tag != null ? node.tag.toLowerCase() : "";
+        String cls = node.getAttr("class").toLowerCase();
+        String vmlAttr = node.getAttr("data-vml-line");
+        return "hr".equals(tag) || cls.contains("docx-vml-line") || "true".equalsIgnoreCase(vmlAttr);
+    }
+
+    public static List<SimpleHtmlNode> extractDecorativeLines(SimpleHtmlNode node) {
+        List<SimpleHtmlNode> list = new ArrayList<>();
+        findDecorativeLinesRecursive(node, list);
+        return list;
+    }
+
+    private static void findDecorativeLinesRecursive(SimpleHtmlNode node, List<SimpleHtmlNode> list) {
+        if (node == null || node.isText()) return;
+        if (isDecorativeLineNode(node)) {
+            list.add(node);
+            return;
+        }
+        for (SimpleHtmlNode child : node.children) {
+            findDecorativeLinesRecursive(child, list);
+        }
+    }
+
+    public static void removeDecorativeLines(SimpleHtmlNode node) {
+        if (node == null || node.isText()) return;
+        node.children.removeIf(DocxGenerator::isDecorativeLineNode);
+        for (SimpleHtmlNode child : node.children) {
+            removeDecorativeLines(child);
+        }
+    }
+
+    public static boolean hasNonWhitespaceText(SimpleHtmlNode node) {
+        if (node == null) return false;
+        if (node.isText()) {
+            return node.text != null && !node.text.replace('\u00a0', ' ').trim().isEmpty();
+        }
+        if (isDecorativeLineNode(node)) return false;
+        for (SimpleHtmlNode child : node.children) {
+            if (hasNonWhitespaceText(child)) return true;
+        }
+        return false;
+    }
+
+    public static double getDecorativeLineWidthPt(SimpleHtmlNode node) {
+        if (node == null) return 110.0;
+        String w = node.getAttr("data-line-width-pt");
+        if (w != null && !w.isBlank()) {
+            try { return Double.parseDouble(w); } catch (Exception ignored) {}
+        }
+        for (SimpleHtmlNode child : node.children) {
+            if (isDecorativeLineNode(child)) {
+                double cw = getDecorativeLineWidthPt(child);
+                if (cw > 0) return cw;
+            }
+        }
+        String style = node.getAttr("style");
+        if (style != null) {
+            Matcher m = Pattern.compile("width:\\s*([0-9.]+)(pt|px)").matcher(style);
+            if (m.find()) {
+                try {
+                    double num = Double.parseDouble(m.group(1));
+                    if ("px".equalsIgnoreCase(m.group(2))) num = num * 0.75;
+                    if (num > 0) return num;
+                } catch (Exception ignored) {}
+            }
+        }
+        return 110.0;
     }
 
     private static List<SimpleHtmlNode> findBlockElements(SimpleHtmlNode node) {
@@ -1749,10 +2542,52 @@ public class DocxGenerator {
     private static void collectBlockElements(SimpleHtmlNode node, List<SimpleHtmlNode> blocks) {
         if (node == null || node.isText()) return;
         String tag = node.tag != null ? node.tag.toLowerCase() : "";
-        if ("p".equals(tag) || "div".equals(tag) || tag.startsWith("h")) {
+
+        // 1. If this node itself is a decorative line
+        if (isDecorativeLineNode(node)) {
             blocks.add(node);
             return;
         }
+
+        // 2. Block elements (p, div, h1-h6)
+        if ("p".equals(tag) || "div".equals(tag) || tag.startsWith("h")) {
+            List<SimpleHtmlNode> decLines = extractDecorativeLines(node);
+            if (!decLines.isEmpty()) {
+                // If this block only contains decorative lines (no other meaningful text)
+                if (!hasNonWhitespaceText(node)) {
+                    blocks.addAll(decLines);
+                    return;
+                }
+                // Has text AND decorative line(s)
+                removeDecorativeLines(node);
+                blocks.add(node);
+                blocks.addAll(decLines);
+                return;
+            }
+
+            // Check if this block contains nested blocks (e.g. div containing p's or child divs)
+            boolean hasChildBlocks = false;
+            for (SimpleHtmlNode child : node.children) {
+                if (!child.isText() && child.tag != null) {
+                    String ct = child.tag.toLowerCase();
+                    if ("p".equals(ct) || "div".equals(ct) || ct.startsWith("h") || isDecorativeLineNode(child)) {
+                        hasChildBlocks = true;
+                        break;
+                    }
+                }
+            }
+            if (hasChildBlocks) {
+                for (SimpleHtmlNode child : node.children) {
+                    collectBlockElements(child, blocks);
+                }
+                return;
+            }
+
+            blocks.add(node);
+            return;
+        }
+
+        // 3. Any other element (table cell, section, span container, etc.)
         for (SimpleHtmlNode child : node.children) {
             collectBlockElements(child, blocks);
         }
@@ -1951,11 +2786,22 @@ public class DocxGenerator {
     }
 
     public static void addVmlLineToRun(XWPFRun r, double wPt) {
+        addVmlLineToRun(r, wPt, 480.0);
+    }
+
+    public static void addVmlLineToRun(XWPFRun r, double wPt, double containerWidthPt) {
         if (r == null) return;
         if (wPt <= 0) wPt = 110.0;
+        double x1 = 0.0;
+        if (containerWidthPt > wPt) {
+            x1 = Math.round(((containerWidthPt - wPt) / 2.0) * 10.0) / 10.0;
+        }
+        double x2 = x1 + wPt;
         String vml = "<w:pict xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:v=\"urn:schemas-microsoft-com:vml\">"
-            + "<v:line id=\"Line_" + System.nanoTime() + "\" style=\"position:absolute;z-index:251658240;visibility:visible\" "
-            + "from=\"0pt,0pt\" to=\"" + String.format(java.util.Locale.US, "%.1f", wPt) + "pt,0pt\" strokecolor=\"#000000\" strokeweight=\"1pt\" />"
+            + "<v:line id=\"Line_" + System.nanoTime() + "\" style=\"position:absolute;left:0;text-align:left;z-index:251658240;visibility:visible\" "
+            + "from=\"" + String.format(java.util.Locale.US, "%.1f", x1) + "pt,3.6pt\" "
+            + "to=\"" + String.format(java.util.Locale.US, "%.1f", x2) + "pt,3.6pt\" "
+            + "strokecolor=\"#000000\" strokeweight=\"1pt\" />"
             + "</w:pict>";
         try {
             org.apache.xmlbeans.XmlToken xmlToken = org.apache.xmlbeans.XmlToken.Factory.parse(vml);
@@ -1967,6 +2813,11 @@ public class DocxGenerator {
     }
 
     private static void syncHtmlTableToDocx(XWPFDocument doc, SimpleHtmlNode tableEl) {
+        syncHtmlTableToDocx(doc, tableEl, null);
+    }
+
+    private static void syncHtmlTableToDocx(XWPFDocument doc, SimpleHtmlNode tableEl, FileStorageService fileStorageService) {
+        ensureTableSeparation(doc);
         XWPFTable table = doc.createTable();
         table.setWidth("100%");
         table.setTableAlignment(TableRowAlign.CENTER);
@@ -1974,9 +2825,11 @@ public class DocxGenerator {
         boolean isExplicitlyBorderless = false;
         String tblStyle = tableEl.getAttr("style").toLowerCase();
         String tblClass = tableEl.getAttr("class").toLowerCase();
+        String tblDataBorderless = tableEl.getAttr("data-borderless").toLowerCase();
         if (tblStyle.contains("border: none") || tblStyle.contains("border:none")
                 || tblStyle.contains("border: 0") || tblClass.contains("borderless")
-                || tblClass.contains("docx-table-borderless") || tblClass.contains("no-border")) {
+                || tblClass.contains("docx-table-borderless") || tblClass.contains("no-border")
+                || "true".equals(tblDataBorderless)) {
             isExplicitlyBorderless = true;
         }
 
@@ -2009,6 +2862,63 @@ public class DocxGenerator {
                 }
             }
 
+            // 1. Calculate raw and scaled DXA widths for all cells in this row to match page printable width
+            long totalTblW = 9638; // Standard A4 page printable width in DXA (210mm - 2*20mm)
+            long[] cellDxaWidths = new long[cells.size()];
+            long rowRawTotal = 0;
+            for (int ci = 0; ci < cells.size(); ci++) {
+                SimpleHtmlNode cNode = cells.get(ci);
+                long w = 0;
+                String tcWAttr = cNode.getAttr("data-tc-w");
+                if (!tcWAttr.isEmpty()) {
+                    try { w = Long.parseLong(tcWAttr); } catch (Exception ignored) {}
+                }
+                if (w <= 0) {
+                    String cellStyleAttr = cNode.getAttr("style");
+                    Matcher wm = Pattern.compile("width:\\s*([0-9.]+)%").matcher(cellStyleAttr);
+                    if (wm.find()) {
+                        try {
+                            double pct = Double.parseDouble(wm.group(1));
+                            w = Math.round(totalTblW * (pct / 100.0));
+                        } catch (Exception ignored) {}
+                    }
+                }
+                cellDxaWidths[ci] = w;
+                rowRawTotal += w;
+            }
+
+            long[] finalDxaWidths = new long[cells.size()];
+            long allocatedDxa = 0;
+            for (int ci = 0; ci < cells.size(); ci++) {
+                if (ci == cells.size() - 1) {
+                    finalDxaWidths[ci] = Math.max(500, totalTblW - allocatedDxa);
+                } else {
+                    long w;
+                    if (rowRawTotal > 0 && cellDxaWidths[ci] > 0) {
+                        w = Math.round((double) cellDxaWidths[ci] / rowRawTotal * totalTblW);
+                    } else {
+                        w = totalTblW / Math.max(1, cells.size());
+                    }
+                    finalDxaWidths[ci] = w;
+                    allocatedDxa += w;
+                }
+            }
+
+            // On the first row, create/update <w:tblGrid>
+            if (r == 0 && table.getCTTbl() != null) {
+                try {
+                    org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblGrid tblGrid =
+                            table.getCTTbl().getTblGrid() != null ? table.getCTTbl().getTblGrid() : table.getCTTbl().addNewTblGrid();
+                    while (tblGrid.sizeOfGridColArray() > 0) {
+                        tblGrid.removeGridCol(0);
+                    }
+                    for (int ci = 0; ci < cells.size(); ci++) {
+                        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblGridCol col = tblGrid.addNewGridCol();
+                        col.setW(java.math.BigInteger.valueOf(finalDxaWidths[ci]));
+                    }
+                } catch (Exception ignored) {}
+            }
+
             for (int c = 0; c < cells.size(); c++) {
                 SimpleHtmlNode cellEl = cells.get(c);
                 XWPFTableCell cell;
@@ -2023,26 +2933,8 @@ public class DocxGenerator {
                 boolean isHeaderCell = "th".equalsIgnoreCase(cellEl.tag) || cellEl.getAttr("class").toLowerCase().contains("th");
                 cell.setVerticalAlignment(isHeaderCell ? XWPFTableCell.XWPFVertAlign.CENTER : XWPFTableCell.XWPFVertAlign.TOP);
 
-                // Set cell width in DXA
-                long totalTblW = 9638;
-                String tcWAttr = cellEl.getAttr("data-tc-w");
-                long dxaW = 0;
-                if (!tcWAttr.isEmpty()) {
-                    try { dxaW = Long.parseLong(tcWAttr); } catch (Exception ignored) {}
-                }
-                if (dxaW <= 0) {
-                    String cellStyleAttr = cellEl.getAttr("style");
-                    Matcher wm = Pattern.compile("width:\\s*([0-9.]+)%").matcher(cellStyleAttr);
-                    if (wm.find()) {
-                        try {
-                            double pct = Double.parseDouble(wm.group(1));
-                            dxaW = Math.round(totalTblW * (pct / 100.0));
-                        } catch (Exception ignored) {}
-                    }
-                }
-                if (dxaW <= 0 && cells.size() > 0) {
-                    dxaW = totalTblW / cells.size();
-                }
+                // Set cell width in DXA (scaled to fit standard printable area)
+                long dxaW = finalDxaWidths[c];
                 if (dxaW > 0) {
                     try {
                         org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr tcPr = cell.getCTTc().isSetTcPr() ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();
@@ -2052,16 +2944,7 @@ public class DocxGenerator {
                     } catch (Exception ignored) {}
                 }
 
-                if (!isExplicitlyBorderless) {
-                    try {
-                        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr tcPr = cell.getCTTc().isSetTcPr() ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();
-                        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcBorders tcBorders = tcPr.isSetTcBorders() ? tcPr.getTcBorders() : tcPr.addNewTcBorders();
-                        setSingleBorder(tcBorders.isSetTop() ? tcBorders.getTop() : tcBorders.addNewTop());
-                        setSingleBorder(tcBorders.isSetBottom() ? tcBorders.getBottom() : tcBorders.addNewBottom());
-                        setSingleBorder(tcBorders.isSetLeft() ? tcBorders.getLeft() : tcBorders.addNewLeft());
-                        setSingleBorder(tcBorders.isSetRight() ? tcBorders.getRight() : tcBorders.addNewRight());
-                    } catch (Exception ignored) {}
-                }
+                applyCellBordersFromHtml(cell, cellEl, isExplicitlyBorderless);
 
                 String cellStyle = cellEl.getAttr("style");
                 if (cellStyle.contains("background-color:")) {
@@ -2076,17 +2959,30 @@ public class DocxGenerator {
                 List<XWPFParagraph> cParas = cell.getParagraphs();
                 List<SimpleHtmlNode> pEls = findBlockElements(cellEl);
 
+                double cWidthPt = dxaW > 0 ? (dxaW / 20.0) : 230.0;
+
                 if (pEls.isEmpty()) {
                     XWPFParagraph cp = cParas.isEmpty() ? cell.addParagraph() : cParas.get(0);
                     while (!cp.getRuns().isEmpty()) cp.removeRun(0);
-                    if (cellEl.getAttr("class").contains("docx-vml-line") || "true".equalsIgnoreCase(cellEl.getAttr("data-vml-line"))) {
-                        cp.setAlignment(ParagraphAlignment.CENTER);
-                        double wPt = 110.0;
-                        try {
-                            String wAttr = cellEl.getAttr("data-line-width-pt");
-                            if (!wAttr.isEmpty()) wPt = Double.parseDouble(wAttr);
-                        } catch (Exception ignored) {}
-                        addVmlLineToRun(cp.createRun(), wPt);
+                    if (isDecorativeLineNode(cellEl)) {
+                        cp.setAlignment(ParagraphAlignment.LEFT);
+                        cp.setSpacingBefore(0);
+                        cp.setSpacingAfter(60);
+                        cp.setSpacingBetween(1.0, LineSpacingRule.AUTO);
+                        double wPt = getDecorativeLineWidthPt(cellEl);
+                        String cellAllText = cellEl.allText().toLowerCase(java.util.Locale.ROOT);
+                        if (cellAllText.contains("độc lập") || cellAllText.contains("hạnh phúc")
+                                || cellAllText.contains("doc lap") || cellAllText.contains("hanh phuc")) {
+                            if (wPt < 130.0 || wPt > 185.0 || Math.abs(wPt - 95.0) < 1.0) {
+                                wPt = 156.0;
+                            }
+                        } else if (cellAllText.contains("tên đơn vị") || cellAllText.contains("ten don vi")
+                                || cellAllText.contains("công nghiệp") || cellAllText.contains("cong nghiep")) {
+                            if (wPt > 85.0 || wPt < 50.0 || Math.abs(wPt - 95.0) < 1.0) {
+                                wPt = 72.0;
+                            }
+                        }
+                        addVmlLineToRun(cp.createRun(), wPt, cWidthPt);
                     } else {
                         applyParagraphFormatting(cp, cellEl);
                         InlineStyle cellDefaultStyle = new InlineStyle();
@@ -2103,7 +2999,7 @@ public class DocxGenerator {
                         if (cellDefaultStyle.font == null || cellDefaultStyle.font.isBlank()) {
                             cellDefaultStyle.font = "Times New Roman";
                         }
-                        appendNodesToParagraph(cp, cellEl.children, cellDefaultStyle);
+                        appendNodesToParagraph(cp, cellEl.children, cellDefaultStyle, fileStorageService);
                     }
                 } else {
                     for (int pi = 0; pi < pEls.size(); pi++) {
@@ -2111,16 +3007,28 @@ public class DocxGenerator {
                         XWPFParagraph cp = (pi == 0 && !cParas.isEmpty()) ? cParas.get(0) : cell.addParagraph();
                         while (!cp.getRuns().isEmpty()) cp.removeRun(0);
 
-                        if (pEl.getAttr("class").contains("docx-vml-line") || "true".equalsIgnoreCase(pEl.getAttr("data-vml-line"))) {
-                            cp.setAlignment(ParagraphAlignment.CENTER);
+                        if (isDecorativeLineNode(pEl)) {
+                            cp.setAlignment(ParagraphAlignment.LEFT);
                             cp.setSpacingBefore(0);
                             cp.setSpacingAfter(60);
-                            double wPt = 110.0;
-                            try {
-                                String wAttr = pEl.getAttr("data-line-width-pt");
-                                if (!wAttr.isEmpty()) wPt = Double.parseDouble(wAttr);
-                            } catch (Exception ignored) {}
-                            addVmlLineToRun(cp.createRun(), wPt);
+                            cp.setSpacingBetween(1.0, LineSpacingRule.AUTO);
+                            double wPt = getDecorativeLineWidthPt(pEl);
+
+                            // Context-aware calibration:
+                            String cellAllText = cellEl.allText().toLowerCase(java.util.Locale.ROOT);
+                            if (cellAllText.contains("độc lập") || cellAllText.contains("hạnh phúc")
+                                    || cellAllText.contains("doc lap") || cellAllText.contains("hanh phuc")) {
+                                if (wPt < 130.0 || wPt > 185.0 || Math.abs(wPt - 95.0) < 1.0) {
+                                    wPt = 156.0;
+                                }
+                            } else if (cellAllText.contains("tên đơn vị") || cellAllText.contains("ten don vi")
+                                    || cellAllText.contains("công nghiệp") || cellAllText.contains("cong nghiep")) {
+                                if (wPt > 85.0 || wPt < 50.0 || Math.abs(wPt - 95.0) < 1.0) {
+                                    wPt = 72.0;
+                                }
+                            }
+
+                            addVmlLineToRun(cp.createRun(), wPt, cWidthPt);
                         } else {
                             applyParagraphFormatting(cp, pEl);
                             InlineStyle pStyle = new InlineStyle();
@@ -2137,11 +3045,112 @@ public class DocxGenerator {
                             if (pStyle.font == null || pStyle.font.isBlank()) {
                                 pStyle.font = "Times New Roman";
                             }
-                            appendNodesToParagraph(cp, pEl.children, pStyle);
+                            appendNodesToParagraph(cp, pEl.children, pStyle, fileStorageService);
                         }
                     }
                 }
+
             }
         }
+    }
+
+    private static void applyCellBordersFromHtml(XWPFTableCell cell, SimpleHtmlNode cellEl, boolean isTableBorderless) {
+        try {
+            org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr tcPr = cell.getCTTc().isSetTcPr() ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();
+            org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcBorders tcBorders = tcPr.isSetTcBorders() ? tcPr.getTcBorders() : tcPr.addNewTcBorders();
+
+            String style = cellEl.getAttr("style").toLowerCase();
+            String className = cellEl.getAttr("class").toLowerCase();
+
+            // Bottom border
+            parseAndSetBorderSide(tcBorders.isSetBottom() ? tcBorders.getBottom() : tcBorders.addNewBottom(),
+                    "border-bottom", style, className, isTableBorderless);
+
+            // Top border
+            parseAndSetBorderSide(tcBorders.isSetTop() ? tcBorders.getTop() : tcBorders.addNewTop(),
+                    "border-top", style, className, isTableBorderless);
+
+            // Left border
+            parseAndSetBorderSide(tcBorders.isSetLeft() ? tcBorders.getLeft() : tcBorders.addNewLeft(),
+                    "border-left", style, className, isTableBorderless);
+
+            // Right border
+            parseAndSetBorderSide(tcBorders.isSetRight() ? tcBorders.getRight() : tcBorders.addNewRight(),
+                    "border-right", style, className, isTableBorderless);
+        } catch (Exception e) {
+            log.warn("Failed to apply cell borders from HTML: {}", e.getMessage());
+        }
+    }
+
+    private static void parseAndSetBorderSide(org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBorder border,
+                                              String sideProp, String style, String className, boolean isTableBorderless) {
+        String val = extractCssProperty(style, sideProp);
+        if (val == null && style.contains("border:")) {
+            val = extractCssProperty(style, "border");
+        }
+
+        if (val != null) {
+            val = val.trim();
+            if (val.contains("none") || val.contains("0px") || val.equals("0") || val.contains("hidden")) {
+                border.setVal(org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.NONE);
+                return;
+            }
+
+            // Parse border style: solid, double, dashed, dotted
+            org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.Enum bVal = org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.SINGLE;
+            if (val.contains("double")) bVal = org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.DOUBLE;
+            else if (val.contains("dashed")) bVal = org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.DASHED;
+            else if (val.contains("dotted")) bVal = org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.DOTTED;
+            border.setVal(bVal);
+
+            // Parse width in pt/px -> 1/8 pt (default sz = 6 for 0.75pt, or 8 for 1pt, or 12 for 1.5pt)
+            int sz = 6;
+            Matcher mSize = Pattern.compile("([0-9.]+)(pt|px)").matcher(val);
+            if (mSize.find()) {
+                try {
+                    double num = Double.parseDouble(mSize.group(1));
+                    String unit = mSize.group(2);
+                    if ("pt".equalsIgnoreCase(unit)) {
+                        sz = (int) Math.round(num * 8.0);
+                    } else { // px
+                        sz = (int) Math.round(num * 6.0); // 1px ~ 0.75pt = 6 (1/8 pt)
+                    }
+                    if (sz < 4) sz = 4;
+                    if (sz > 96) sz = 96;
+                } catch (Exception ignored) {}
+            }
+            border.setSz(java.math.BigInteger.valueOf(sz));
+
+            // Parse color
+            String color = "000000";
+            Matcher mColor = Pattern.compile("#([0-9a-fA-F]{3,6})").matcher(val);
+            if (mColor.find()) {
+                String hex = mColor.group(1);
+                if (hex.length() == 3) {
+                    hex = "" + hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2);
+                }
+                color = hex;
+            }
+            border.setColor(color);
+            border.setSpace(java.math.BigInteger.ZERO);
+            return;
+        }
+
+        // If no explicit CSS for this side:
+        if (isTableBorderless) {
+            border.setVal(org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.NONE);
+        } else {
+            setSingleBorder(border);
+        }
+    }
+
+    private static String extractCssProperty(String style, String propName) {
+        if (style == null || style.isEmpty()) return null;
+        Pattern p = Pattern.compile("(?:^|;)\\s*" + Pattern.quote(propName) + "\\s*:\\s*([^;]+)");
+        Matcher m = p.matcher(style);
+        if (m.find()) {
+            return m.group(1).trim();
+        }
+        return null;
     }
 }

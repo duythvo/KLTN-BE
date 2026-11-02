@@ -4,6 +4,8 @@ import fit.iuh.configuration.StorageProperties;
 import fit.iuh.dto.request.form.FormFieldConfigRequest;
 import fit.iuh.dto.response.form.*;
 import fit.iuh.entity.*;
+import fit.iuh.entity.enums.FieldTypeEnum;
+import fit.iuh.entity.enums.TemplateFieldDataType;
 import fit.iuh.entity.enums.TemplateStatus;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
@@ -16,12 +18,16 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.xwpf.usermodel.*;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -45,6 +51,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     FormDataRepository formDataRepository;
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
+    ObjectMapper objectMapper;
 
     // ── Upload & Scan ──────────────────────────────────────────────────────────
 
@@ -96,7 +103,10 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         formTemplateRepository.save(template);
 
         // Create TemplateVersion record for immutable versioning
-        createNewVersion(template.getId(), relativePath, getCurrentUserId());
+        TemplateVersion version = createNewVersion(template.getId(), relativePath, getCurrentUserId());
+
+        // Extract and save any embedded images in the imported docx file as signature variables
+        extractAndSaveEmbeddedImages(file, template, version);
 
         List<PlaceholderInfoResponse> placeholders = scanFile(file);
 
@@ -546,5 +556,171 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .createdBy(createdBy)
                 .build();
         return templateVersionRepository.save(version);
+    }
+
+    private void extractAndSaveEmbeddedImages(MultipartFile file, FormTemplate template, TemplateVersion version) {
+        try (InputStream is = file.getInputStream();
+             XWPFDocument doc = new XWPFDocument(is)) {
+
+            List<IBodyElement> bodyElements = doc.getBodyElements();
+            List<XWPFTable> allTables = doc.getTables();
+            int pCounter = 0;
+            int sigCounter = 0;
+            Set<String> processedPicDataKeys = new HashSet<>();
+
+            for (IBodyElement elem : bodyElements) {
+                if (elem.getElementType() == BodyElementType.PARAGRAPH) {
+                    XWPFParagraph p = (XWPFParagraph) elem;
+                    int pi = pCounter++;
+                    List<XWPFRun> runs = p.getRuns();
+                    for (int ri = 0; ri < runs.size(); ri++) {
+                        XWPFRun run = runs.get(ri);
+                        List<XWPFPicture> pictures = run.getEmbeddedPictures();
+                        if (pictures != null) {
+                            for (XWPFPicture pic : pictures) {
+                                String picKey = savePictureAsTemplateField(pic, template, version, pi, ri, null, null, ++sigCounter);
+                                if (picKey != null) {
+                                    processedPicDataKeys.add(picKey);
+                                }
+                            }
+                        }
+                    }
+                } else if (elem.getElementType() == BodyElementType.TABLE) {
+                    XWPFTable table = (XWPFTable) elem;
+                    int ti = allTables.indexOf(table);
+                    if (ti < 0) ti = 0;
+                    List<XWPFTableRow> rows = table.getRows();
+                    for (int rIndex = 0; rIndex < rows.size(); rIndex++) {
+                        XWPFTableRow row = rows.get(rIndex);
+                        for (XWPFTableCell cell : row.getTableCells()) {
+                            for (XWPFParagraph cp : cell.getParagraphs()) {
+                                for (int ri = 0; ri < cp.getRuns().size(); ri++) {
+                                    XWPFRun cr = cp.getRuns().get(ri);
+                                    List<XWPFPicture> pictures = cr.getEmbeddedPictures();
+                                    if (pictures != null) {
+                                        for (XWPFPicture pic : pictures) {
+                                            String picKey = savePictureAsTemplateField(pic, template, version, 0, ri, ti, rIndex, ++sigCounter);
+                                            if (picKey != null) {
+                                                processedPicDataKeys.add(picKey);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Fallback: If doc has pictures in header/footer or unattached drawings
+            List<XWPFPictureData> allPics = doc.getAllPictures();
+            if (allPics != null) {
+                for (XWPFPictureData pData : allPics) {
+                    String pFileName = pData.getFileName();
+                    if (pFileName != null && !processedPicDataKeys.contains(pFileName)) {
+                        savePictureDataAsTemplateField(pData, template, version, Math.max(0, pCounter - 1), 0, null, null, ++sigCounter);
+                        processedPicDataKeys.add(pFileName);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not scan/extract images from uploaded docx: {}", e.getMessage());
+        }
+    }
+
+    private String savePictureAsTemplateField(XWPFPicture pic, FormTemplate template, TemplateVersion version,
+                                               int pIdx, int rIdx, Integer tIdx, Integer rowIdx, int counter) {
+        if (pic == null) return null;
+        XWPFPictureData picData = pic.getPictureData();
+        if (picData == null || picData.getData() == null || picData.getData().length == 0) return null;
+
+        double widthEmu = pic.getWidth();
+        double heightEmu = pic.getDepth();
+        int widthPx = widthEmu > 0 ? (int) Math.round(widthEmu / 9525.0) : 194;
+        int heightPx = heightEmu > 0 ? (int) Math.round(heightEmu / 9525.0) : 124;
+        if (widthPx <= 10 || widthPx > 800) widthPx = 194;
+        if (heightPx <= 10 || heightPx > 600) heightPx = 124;
+
+        return savePictureBytesAsTemplateField(picData.getData(), picData.suggestFileExtension(), picData.getFileName(),
+                widthPx, heightPx, template, version, pIdx, rIdx, tIdx, rowIdx, counter);
+    }
+
+    private String savePictureDataAsTemplateField(XWPFPictureData picData, FormTemplate template, TemplateVersion version,
+                                                   int pIdx, int rIdx, Integer tIdx, Integer rowIdx, int counter) {
+        if (picData == null || picData.getData() == null || picData.getData().length == 0) return null;
+        return savePictureBytesAsTemplateField(picData.getData(), picData.suggestFileExtension(), picData.getFileName(),
+                194, 124, template, version, pIdx, rIdx, tIdx, rowIdx, counter);
+    }
+
+    private String savePictureBytesAsTemplateField(byte[] bytes, String ext, String origFileName,
+                                                   int widthPx, int heightPx, FormTemplate template, TemplateVersion version,
+                                                   int pIdx, int rIdx, Integer tIdx, Integer rowIdx, int counter) {
+        try {
+            String fileExt = (ext != null && !ext.isBlank()) ? ext.toLowerCase() : "png";
+            String uniqueName = UUID.randomUUID().toString() + "." + fileExt;
+            String subDir = "signatures";
+            String fileKey = fileStorageService.store(new ByteArrayInputStream(bytes), subDir, uniqueName);
+            String presignedUrl = fileStorageService.getPresignedUrl(fileKey, 60 * 24 * 7); // 7 days
+
+            String fieldKey = "chu_ky_" + counter;
+            while (templateFieldRepository.existsByTemplateVersionIdAndFieldKey(version.getId(), fieldKey)) {
+                fieldKey = "chu_ky_" + (++counter);
+            }
+
+            Map<String, Object> configMap = new HashMap<>();
+            configMap.put("width", widthPx);
+            configMap.put("height", heightPx);
+            configMap.put("wrapMode", "inline");
+            configMap.put("imageUrl", presignedUrl);
+            configMap.put("imageKey", fileKey);
+            String tableColumnsJson = objectMapper.writeValueAsString(configMap);
+
+            TemplateField field = TemplateField.builder()
+                    .templateVersion(version)
+                    .fieldKey(fieldKey)
+                    .label("Chữ ký " + counter)
+                    .dataType(TemplateFieldDataType.IMAGE)
+                    .paragraphIndex(pIdx)
+                    .runIndex(rIdx)
+                    .startOffset(0)
+                    .endOffset(0)
+                    .tableIndex(tIdx)
+                    .tableRowIndex(rowIdx)
+                    .tableColumns(tableColumnsJson)
+                    .build();
+
+            templateFieldRepository.save(field);
+            syncFormField(template, fieldKey, "Chữ ký " + counter, TemplateFieldDataType.IMAGE, tableColumnsJson, pIdx);
+            log.info("Auto-saved imported docx picture as signature field: key={}, fileKey={}, size={}x{}px",
+                    fieldKey, fileKey, widthPx, heightPx);
+            return origFileName != null ? origFileName : uniqueName;
+        } catch (Exception e) {
+            log.warn("Failed to store docx picture as signature variable: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private void syncFormField(FormTemplate template, String fieldKey, String label, TemplateFieldDataType dataType, String tableColumns, Integer paragraphIndex) {
+        try {
+            FormField formField = formFieldRepository
+                    .findByFormTemplateIdAndFieldKey(template.getId(), fieldKey)
+                    .orElseGet(() -> FormField.builder()
+                            .formTemplate(template)
+                            .fieldKey(fieldKey)
+                            .build());
+
+            formField.setLabel(label);
+            formField.setFieldType(FieldTypeEnum.valueOf(dataType.name()));
+            formField.setTableColumns(tableColumns);
+            if (formField.getRequired() == null) {
+                formField.setRequired(false);
+            }
+            if (formField.getOrderIndex() == null || formField.getOrderIndex() == 0) {
+                formField.setOrderIndex(paragraphIndex != null && paragraphIndex >= 0 ? paragraphIndex : 0);
+            }
+            formFieldRepository.save(formField);
+        } catch (Exception e) {
+            log.warn("Failed to sync FormField for key {}: {}", fieldKey, e.getMessage());
+        }
     }
 }

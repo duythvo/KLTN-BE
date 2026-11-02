@@ -393,48 +393,294 @@ public class DocxSyncAndGenerateTest {
     }
 
     @Test
-    public void testFindNguoiBaoCaoThanhTich() throws Exception {
-        java.io.File dir = new java.io.File("D:/KLTN");
-        java.util.List<java.io.File> files = new java.util.ArrayList<>();
-        findDocxFiles(dir, files);
-        System.out.println("Found total docx files: " + files.size());
-        for (java.io.File file : files) {
-            try (java.io.FileInputStream fis = new java.io.FileInputStream(file);
-                 XWPFDocument doc = new XWPFDocument(fis)) {
-                for (int pi = 0; pi < doc.getParagraphs().size(); pi++) {
-                    XWPFParagraph p = doc.getParagraphs().get(pi);
-                    String text = p.getText();
-                    if (text.contains("\u0110\u01A0N V\u1ECA") || text.contains("TH\u00C0NH T\u00CDCH") || text.contains("B\u00C1O C\u00C1O")) {
-                        System.out.println("\n[FILE: " + file.getPath() + "] P " + pi + " style=" + p.getStyle() + ": '" + text + "'");
-                        for (int ri = 0; ri < p.getRuns().size(); ri++) {
-                            XWPFRun r = p.getRuns().get(ri);
-                            System.out.println("  R " + ri + ": isBold=" + r.isBold() + " text='" + r.text() + "' rPr=" + (r.getCTR().isSetRPr() ? r.getCTR().getRPr().xmlText() : "null"));
+    public void testDocxFormattingFidelity() throws Exception {
+        try (XWPFDocument doc = new XWPFDocument()) {
+            XWPFParagraph p = doc.createParagraph();
+            XWPFRun normalRun = p.createRun();
+            normalRun.setText("Trong năm vừa qua...");
+
+            // Simulate Word inserting <w:bCs/> into normal run
+            if (normalRun.getCTR().getRPr() == null) normalRun.getCTR().addNewRPr();
+            normalRun.getCTR().getRPr().addNewBCs();
+
+            XWPFRun boldRun = p.createRun();
+            boldRun.setText("TRƯỞNG ĐƠN VỊ");
+            boldRun.setBold(true);
+
+            // Verify normal run with bCs is NOT bold
+            assertFalse(normalRun.isBold());
+            // Verify bold run is bold
+            assertTrue(boldRun.isBold());
+        }
+    }
+
+    @Test
+    public void testSyncHtmlToDocxPreservesImageVariableBadge() throws Exception {
+        String base64Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        String sampleHtmlWithImageBadge = "<div class=\"docx-preview\">"
+                + "<p><span style=\"font-weight: bold;\">Người nộp đơn:</span></p>"
+                + "<p>"
+                + "<span class=\"template-variable-badge\" data-field-id=\"img-1\" data-field-key=\"chu_ky_truong_don_vi\" data-data-type=\"IMAGE\">"
+                + "<img src=\"" + base64Png + "\" data-image-key=\"signatures/test.png\" style=\"max-width: 140px; height: auto;\" />"
+                + "</span>"
+                + "</p>"
+                + "</div>";
+
+        try (XWPFDocument doc = new XWPFDocument()) {
+            DocxGenerator.syncHtmlToDocx(doc, sampleHtmlWithImageBadge);
+
+            // Document should have paragraphs and pictures embedded
+            assertEquals(2, doc.getParagraphs().size());
+            assertFalse(doc.getAllPictures().isEmpty(), "Word doc must contain embedded picture from image badge");
+            assertEquals(1, doc.getAllPictures().size(), "Word doc must contain exactly 1 picture");
+        }
+    }
+
+    @Test
+    public void testSyncHtmlToDocxCellBordersAndUnderlines() throws Exception {
+        // Administrative header table (borderless with bottom underline on specific cells)
+        String htmlWithHeaderTable = "<div class=\"docx-preview\">"
+                + "<table class=\"docx-table docx-table-borderless\" data-borderless=\"true\" style=\"border-collapse: collapse; width: 100%; border: none;\">"
+                + "<tr>"
+                + "<td style=\"width: 45%; text-align: center; border: none; border-bottom: 1.0pt solid #000000;\">"
+                + "<p><strong>TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP TP.HCM</strong></p>"
+                + "<p><strong>TÊN ĐƠN VỊ</strong></p>"
+                + "</td>"
+                + "<td style=\"width: 55%; text-align: center; border: none; border-bottom: 1.5pt solid #000000;\">"
+                + "<p><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong></p>"
+                + "<p><strong>Độc lập – Tự do – Hạnh phúc</strong></p>"
+                + "</td>"
+                + "</tr>"
+                + "<tr>"
+                + "<td style=\"border: none;\"><p>Số: ... /ĐHCN</p></td>"
+                + "<td style=\"border: none; text-align: right;\"><p><em>TP.HCM, ngày ... tháng ... năm ...</em></p></td>"
+                + "</tr>"
+                + "</table>"
+                + "</div>";
+
+        try (XWPFDocument doc = new XWPFDocument()) {
+            DocxGenerator.syncHtmlToDocx(doc, htmlWithHeaderTable);
+
+            assertEquals(1, doc.getTables().size());
+            XWPFTable table = doc.getTables().get(0);
+            assertEquals(2, table.getRows().size());
+
+            // Check row 0, cell 0 has bottom border
+            XWPFTableCell c00 = table.getRow(0).getCell(0);
+            assertNotNull(c00.getCTTc().getTcPr());
+            assertNotNull(c00.getCTTc().getTcPr().getTcBorders());
+            assertNotNull(c00.getCTTc().getTcPr().getTcBorders().getBottom());
+            assertEquals(org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.SINGLE,
+                    c00.getCTTc().getTcPr().getTcBorders().getBottom().getVal());
+
+            // Check row 0, cell 1 has bottom border
+            XWPFTableCell c01 = table.getRow(0).getCell(1);
+            assertNotNull(c01.getCTTc().getTcPr().getTcBorders().getBottom());
+            assertEquals(org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.SINGLE,
+                    c01.getCTTc().getTcPr().getTcBorders().getBottom().getVal());
+
+            // Check row 1 cells do not have bottom borders
+            XWPFTableCell c10 = table.getRow(1).getCell(0);
+            if (c10.getCTTc().getTcPr() != null && c10.getCTTc().getTcPr().getTcBorders() != null && c10.getCTTc().getTcPr().getTcBorders().getBottom() != null) {
+                assertEquals(org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder.NONE,
+                        c10.getCTTc().getTcPr().getTcBorders().getBottom().getVal());
+            }
+        }
+    }
+
+    @Test
+    public void testSyncHtmlToDocxPageBreak() throws Exception {
+        String multiPageHtml = "<div class=\"docx-preview\">"
+                + "<p class=\"docx-para\"><span data-p=\"0\" data-r=\"0\">Nội dung ở Trang 1</span></p>"
+                + "<div class=\"docx-page-break\" data-page-break=\"true\" style=\"page-break-before: always; margin: 30px 0;\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>"
+                + "<p class=\"docx-para\"><span data-p=\"1\" data-r=\"0\">Nội dung ở Trang 2 với biến [bien_trang_2]</span></p>"
+                + "</div>";
+
+        try (XWPFDocument doc = new XWPFDocument()) {
+            DocxGenerator.syncHtmlToDocx(doc, multiPageHtml);
+
+            assertEquals(3, doc.getParagraphs().size());
+
+            XWPFParagraph p1 = doc.getParagraphs().get(0);
+            assertTrue(p1.getText().contains("Nội dung ở Trang 1"));
+
+            XWPFParagraph pBreak = doc.getParagraphs().get(1);
+            boolean hasPageBreak = false;
+            for (XWPFRun r : pBreak.getRuns()) {
+                if (r.getCTR() != null && r.getCTR().getBrList() != null) {
+                    for (org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBr br : r.getCTR().getBrList()) {
+                        if (br.getType() != null && "page".equalsIgnoreCase(br.getType().toString())) {
+                            hasPageBreak = true;
+                            break;
                         }
                     }
                 }
-                for (int ti = 0; ti < doc.getTables().size(); ti++) {
-                    XWPFTable t = doc.getTables().get(ti);
-                    for (int ri = 0; ri < t.getRows().size(); ri++) {
-                        for (int ci = 0; ci < t.getRow(ri).getTableCells().size(); ci++) {
-                            XWPFTableCell c = t.getRow(ri).getCell(ci);
-                            String text = c.getText();
-                            if (text.contains("\u0110\u01A0N V\u1ECA") || text.contains("TH\u00C0NH T\u00CDCH") || text.contains("B\u00C1O C\u00C1O")) {
-                                System.out.println("\n[FILE: " + file.getPath() + "] Table " + ti + " Cell [" + ri + "," + ci + "]: '" + text + "'");
-                                for (XWPFParagraph cp : c.getParagraphs()) {
-                                    System.out.println("  CP (style=" + cp.getStyle() + ", pPr=" + (cp.getCTP().isSetPPr() ? cp.getCTP().getPPr().xmlText() : "null") + ")");
-                                    for (int cri = 0; cri < cp.getRuns().size(); cri++) {
-                                        XWPFRun cr = cp.getRuns().get(cri);
-                                        System.out.println("    CR " + cri + ": isBold=" + cr.isBold() + " text='" + cr.text() + "' rPr=" + (cr.getCTR().isSetRPr() ? cr.getCTR().getRPr().xmlText() : "null"));
-                                    }
-                                }
+            }
+            assertTrue(hasPageBreak, "Paragraph 1 should have a BreakType.PAGE");
+
+            XWPFParagraph p2 = doc.getParagraphs().get(2);
+            assertTrue(p2.getText().contains("Nội dung ở Trang 2 với biến [bien_trang_2]"));
+        }
+    }
+
+    @Test
+    public void testDecorativeLineVml() throws Exception {
+        String html = "<table class=\"docx-table docx-table-borderless\" data-borderless=\"true\" style=\"border-collapse: collapse; width: 100%; border: none;\">"
+                + "<tr>"
+                + "<td style=\"border: none; width: 50%;\">"
+                + "<div style=\"text-align: center;\"><span>TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP</span></div>"
+                + "<div style=\"text-align: center;\"><span>TÊN ĐƠN VỊ</span>"
+                + "<div class=\"docx-vml-line\" data-vml-line=\"true\" data-line-width-pt=\"79.5\" style=\"border-bottom: 1.5px solid #000000; width: 106px;\"></div>"
+                + "</div>"
+                + "</td>"
+                + "<td style=\"border: none; width: 50%;\">"
+                + "<div style=\"text-align: center;\"><span>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</span></div>"
+                + "<div style=\"text-align: center;\"><span>Độc lập – Tự do – Hạnh phúc</span>"
+                + "<div class=\"docx-vml-line\" data-vml-line=\"true\" data-line-width-pt=\"153.75\" style=\"border-bottom: 1.5px solid #000000; width: 205px;\"></div>"
+                + "</div>"
+                + "</td>"
+                + "</tr>"
+                + "</table>";
+
+        try (XWPFDocument doc = new XWPFDocument()) {
+            DocxGenerator.syncHtmlToDocx(doc, html);
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream("target/test-output-line.docx")) {
+                doc.write(fos);
+            }
+
+            assertEquals(1, doc.getTables().size());
+            XWPFTable tbl = doc.getTables().get(0);
+            XWPFTableCell c0 = tbl.getRow(0).getCell(0);
+            System.out.println("Cell 0 paragraphs count: " + c0.getParagraphs().size());
+            for (int i = 0; i < c0.getParagraphs().size(); i++) {
+                System.out.println("c0 p[" + i + "] xml: " + c0.getParagraphs().get(i).getCTP().xmlText());
+            }
+            XWPFTableCell c1 = tbl.getRow(0).getCell(1);
+            System.out.println("Cell 1 paragraphs count: " + c1.getParagraphs().size());
+            for (int i = 0; i < c1.getParagraphs().size(); i++) {
+                System.out.println("c1 p[" + i + "] xml: " + c1.getParagraphs().get(i).getCTP().xmlText());
+            }
+
+            // Verify that cell 0 has a paragraph or run with v:line / pict
+            boolean c0HasLine = false;
+            for (XWPFParagraph p : c0.getParagraphs()) {
+                if (p.getCTP().xmlText().contains("v:line") || p.getCTP().xmlText().contains(":pict")) {
+                    c0HasLine = true;
+                    assertEquals(org.apache.poi.xwpf.usermodel.ParagraphAlignment.LEFT, p.getAlignment(),
+                            "Decorative line paragraph must be aligned LEFT to maintain centered VML coordinate system");
+                    assertTrue(p.getCTP().xmlText().contains("position:absolute;left:0;text-align:left;"),
+                            "VML line style must have position:absolute;left:0;text-align:left");
+                    break;
+                }
+            }
+            assertTrue(c0HasLine, "Cell 0 should contain decorative line");
+        }
+    }
+
+    @Test
+    public void testAutoPageBreakIgnoredInSync() throws Exception {
+        String htmlWithAutoBreak = "<div class=\"docx-preview\">"
+                + "<p>Đoạn 1 trang 1</p>"
+                + "<div class=\"docx-page-break\" data-page-break=\"true\" data-auto-break=\"true\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>"
+                + "<p>Đoạn 2 trang 1 không bị ngắt cưỡng bức</p>"
+                + "</div>";
+
+        try (XWPFDocument doc = new XWPFDocument()) {
+            DocxGenerator.syncHtmlToDocx(doc, htmlWithAutoBreak);
+
+            assertEquals(2, doc.getParagraphs().size(), "Auto-break should not create an extra page break paragraph");
+            for (XWPFParagraph p : doc.getParagraphs()) {
+                assertFalse(p.isPageBreak());
+                for (XWPFRun r : p.getRuns()) {
+                    if (r.getCTR() != null && r.getCTR().getBrList() != null) {
+                        for (org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBr br : r.getCTR().getBrList()) {
+                            assertNotEquals("page", br.getType() != null ? br.getType().toString().toLowerCase() : "");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+
+    @Test
+    public void testOriginalMauVienchucStructure() throws Exception {
+        java.io.File original = new java.io.File("storage/templates/01.MauVienchuc.docx");
+        if (!original.exists()) return;
+        try (XWPFDocument doc = new XWPFDocument(new java.io.FileInputStream(original))) {
+            System.out.println("=== ORIGINAL 01.MauVienchuc.docx ===");
+            System.out.println("Paragraphs: " + doc.getParagraphs().size());
+            System.out.println("Tables: " + doc.getTables().size());
+            if (!doc.getTables().isEmpty()) {
+                XWPFTable tbl = doc.getTables().get(0);
+                if (tbl.getCTTbl().getTblPr() != null) {
+                    System.out.println("tblPr: " + tbl.getCTTbl().getTblPr().xmlText());
+                }
+                for (int r = 0; r < tbl.getRows().size(); r++) {
+                    XWPFTableRow row = tbl.getRow(r);
+                    for (int c = 0; c < row.getTableCells().size(); c++) {
+                        XWPFTableCell cell = row.getCell(c);
+                        System.out.println("Table 0 Cell [" + r + "," + c + "] width=" + cell.getWidth() + " tcW=" + (cell.getCTTc().isSetTcPr() && cell.getCTTc().getTcPr().isSetTcW() ? cell.getCTTc().getTcPr().getTcW().getW() : "none"));
+                        System.out.println("Table 0 Cell [" + r + "," + c + "] paragraphs: " + cell.getParagraphs().size());
+                        for (int p = 0; p < cell.getParagraphs().size(); p++) {
+                            XWPFParagraph para = cell.getParagraphs().get(p);
+                            System.out.println("  p[" + p + "] jc=" + para.getAlignment() + " text=" + para.getText());
+                            if (para.getCTP().xmlText().contains("v:line") || para.getCTP().xmlText().contains(":pict")) {
+                                System.out.println("  p[" + p + "] VML: " + para.getCTP().xmlText());
                             }
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            }
+            int hardBreakCount = 0;
+            int lastRenderedBreakCount = 0;
+            for (XWPFParagraph p : doc.getParagraphs()) {
+                if (p.isPageBreak() || (p.getCTP() != null && p.getCTP().getPPr() != null && p.getCTP().getPPr().isSetPageBreakBefore())) {
+                    hardBreakCount++;
+                }
+                for (XWPFRun r : p.getRuns()) {
+                    if (r.getCTR() != null && r.getCTR().getBrList() != null) {
+                        for (org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBr br : r.getCTR().getBrList()) {
+                            if (br.getType() != null && "page".equalsIgnoreCase(br.getType().toString())) {
+                                hardBreakCount++;
+                            }
+                        }
+                    }
+                }
+                if (p.getCTP() != null && p.getCTP().xmlText().contains("lastRenderedPageBreak")) {
+                    lastRenderedBreakCount++;
+                }
+            }
+            System.out.println("01.MauVienchuc.docx hardBreakCount = " + hardBreakCount + ", lastRenderedBreakCount = " + lastRenderedBreakCount);
         }
     }
 
+    @Test
+    public void testMau01TableAndPageBreakRendering() throws Exception {
+        java.io.File file = new java.io.File("D:/Doc/Mẫu biểu/Mau_01. Đơn đề nghị xét sáng kiến.docx");
+        if (!file.exists()) return;
+
+        fit.iuh.repository.form.FormTemplateRepository mockTplRepo = org.mockito.Mockito.mock(fit.iuh.repository.form.FormTemplateRepository.class);
+        org.mockito.Mockito.when(mockTplRepo.existsById("tpl1")).thenReturn(true);
+
+        fit.iuh.service.storage.FileStorageService mockStorage = org.mockito.Mockito.mock(fit.iuh.service.storage.FileStorageService.class);
+        fit.iuh.repository.form.TemplateVersionRepository mockVerRepo = org.mockito.Mockito.mock(fit.iuh.repository.form.TemplateVersionRepository.class);
+        fit.iuh.entity.TemplateVersion ver = new fit.iuh.entity.TemplateVersion();
+        ver.setFileKey("dummy.docx");
+        org.mockito.Mockito.when(mockVerRepo.findTopByFormTemplateIdOrderByVersionNumberDesc("tpl1")).thenReturn(java.util.Optional.of(ver));
+        org.mockito.Mockito.when(mockStorage.loadAsResource("dummy.docx")).thenReturn(new org.springframework.core.io.FileSystemResource(file));
+
+        fit.iuh.service.form.impl.TemplateFieldServiceImpl service = new fit.iuh.service.form.impl.TemplateFieldServiceImpl(
+                mockTplRepo, null, mockVerRepo, null, null, null, mockStorage, null, null
+        );
+
+        String html = service.renderPreviewHtml("tpl1");
+        assertNotNull(html);
+        assertTrue(html.contains("docx-table-bordered"), "HTML must contain docx-table-bordered for table with LiBang style");
+        assertTrue(html.contains("data-borderless=\"false\""), "Data table must not be marked borderless");
+        System.out.println("testMau01TableAndPageBreakRendering PASSED! HTML contains bordered table!");
+    }
     private void findDocxFiles(java.io.File dir, java.util.List<java.io.File> list) {
         if (dir == null || !dir.exists()) return;
         java.io.File[] files = dir.listFiles();

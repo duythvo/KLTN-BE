@@ -50,6 +50,35 @@ public class InnovationController {
                 .build();
     }
 
+    @GetMapping("/department")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    public ApiResponse<PageResponse<InnovationResponse>> getDepartmentInnovations(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String roundId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword) {
+        Pageable pageable = PageRequest.of(page, size);
+        return ApiResponse.<PageResponse<InnovationResponse>>builder()
+                .result(innovationService.getDepartmentInnovations(pageable, roundId, status, keyword))
+                .build();
+    }
+
+    @GetMapping("/all")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    public ApiResponse<PageResponse<InnovationResponse>> getAllInnovations(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String departmentId,
+            @RequestParam(required = false) String roundId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword) {
+        Pageable pageable = PageRequest.of(page, size);
+        return ApiResponse.<PageResponse<InnovationResponse>>builder()
+                .result(innovationService.getAllInnovations(pageable, departmentId, roundId, status, keyword))
+                .build();
+    }
+
     @GetMapping("/{innovationId}")
     public ApiResponse<InnovationResponse> getInnovation(@PathVariable String innovationId) {
         return ApiResponse.<InnovationResponse>builder()

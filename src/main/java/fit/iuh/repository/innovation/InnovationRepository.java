@@ -80,4 +80,68 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         ORDER BY month
                         """, nativeQuery = true)
         List<Object[]> countNewPerMonth();
+
+        @Query(value = """
+                        select i.*
+                        from innovations i
+                        join users u on i.user_id = u.user_id
+                        where u.department_id = :departmentId
+                            and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
+                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:keyword is null or :keyword = ''
+                             or i.innovation_name ilike concat('%', :keyword, '%')
+                             or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
+                             or u.full_name ilike concat('%', :keyword, '%'))
+                        order by i.created_at desc
+                        """,
+                        countQuery = """
+                        select count(*)
+                        from innovations i
+                        join users u on i.user_id = u.user_id
+                        where u.department_id = :departmentId
+                            and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
+                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:keyword is null or :keyword = ''
+                             or i.innovation_name ilike concat('%', :keyword, '%')
+                             or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
+                             or u.full_name ilike concat('%', :keyword, '%'))
+                        """,
+                        nativeQuery = true)
+        Page<Innovation> searchDepartmentInnovations(@Param("departmentId") String departmentId,
+                                                    @Param("roundId") String roundId,
+                                                    @Param("status") String status,
+                                                    @Param("keyword") String keyword,
+                                                    Pageable pageable);
+
+        @Query(value = """
+                        select i.*
+                        from innovations i
+                        left join users u on i.user_id = u.user_id
+                        where (:departmentId is null or :departmentId = '' or u.department_id = :departmentId)
+                            and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
+                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:keyword is null or :keyword = ''
+                             or i.innovation_name ilike concat('%', :keyword, '%')
+                             or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
+                             or u.full_name ilike concat('%', :keyword, '%'))
+                        order by i.created_at desc
+                        """,
+                        countQuery = """
+                        select count(*)
+                        from innovations i
+                        left join users u on i.user_id = u.user_id
+                        where (:departmentId is null or :departmentId = '' or u.department_id = :departmentId)
+                            and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
+                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:keyword is null or :keyword = ''
+                             or i.innovation_name ilike concat('%', :keyword, '%')
+                             or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
+                             or u.full_name ilike concat('%', :keyword, '%'))
+                        """,
+                        nativeQuery = true)
+        Page<Innovation> searchAllInnovations(@Param("departmentId") String departmentId,
+                                             @Param("roundId") String roundId,
+                                             @Param("status") String status,
+                                             @Param("keyword") String keyword,
+                                             Pageable pageable);
 }

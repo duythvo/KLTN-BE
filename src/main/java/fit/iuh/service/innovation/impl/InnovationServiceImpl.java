@@ -120,6 +120,23 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     @Override
+    public PageResponse<InnovationResponse> getDepartmentInnovations(Pageable pageable, String roundId, String status, String keyword) {
+        User currentUser = getCurrentUser();
+        String departmentId = currentUser.getDepartment() != null ? currentUser.getDepartment().getId() : null;
+        if (departmentId == null) {
+            return PageResponse.from(Page.empty(pageable));
+        }
+        Page<Innovation> page = innovationRepository.searchDepartmentInnovations(departmentId, roundId, status, keyword, pageable);
+        return PageResponse.from(page.map(innovationMapper::toInnovationResponse));
+    }
+
+    @Override
+    public PageResponse<InnovationResponse> getAllInnovations(Pageable pageable, String departmentId, String roundId, String status, String keyword) {
+        Page<Innovation> page = innovationRepository.searchAllInnovations(departmentId, roundId, status, keyword, pageable);
+        return PageResponse.from(page.map(innovationMapper::toInnovationResponse));
+    }
+
+    @Override
     @Cacheable(value = "innovation", key = "#innovationId")
     public InnovationResponse getInnovationById(String innovationId) {
         Innovation innovation = innovationRepository.findById(innovationId)

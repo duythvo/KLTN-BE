@@ -67,4 +67,14 @@ public class TemplateFieldPositionUpdateRequest {
     public void setTableRowIndex(Integer tableRowIndex) {
         this.tableRowIndex = tableRowIndex;
     }
+
+    private String tableColumns;
+
+    public String getTableColumns() {
+        return tableColumns;
+    }
+
+    public void setTableColumns(String tableColumns) {
+        this.tableColumns = tableColumns;
+    }
 }
