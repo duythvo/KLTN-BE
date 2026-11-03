@@ -12,7 +12,6 @@ import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializ
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
-import tools.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.time.Duration;
 
@@ -34,7 +33,6 @@ public class RedisConfig {
                 .build();
 
         GenericJacksonJsonRedisSerializer jsonSerializer = GenericJacksonJsonRedisSerializer.builder()
-                .customize(builder -> builder.addModule(new JavaTimeModule()))
                 .enableDefaultTyping(ptv)
                 .build();
 

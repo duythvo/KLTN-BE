@@ -7,8 +7,6 @@ import fit.iuh.dto.request.user.UserUpdateRequest;
 import fit.iuh.dto.response.PageResponse;
 import fit.iuh.dto.response.auth.UserResponse;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.access.prepost.PostAuthorize;
-import org.springframework.security.access.prepost.PreAuthorize;
 
 public interface UserService {
     UserResponse createUser(UserCreationRequest request);
@@ -17,16 +15,12 @@ public interface UserService {
 
     void createPassword(PasswordCreationRequest request);
 
-    @PostAuthorize("returnObject.personalId == authentication.name")
     UserResponse updateUser(String userId, UserUpdateRequest request);
 
-    @PreAuthorize("hasRole('ADMIN')")
     void deleteUser(String id);
 
-    @PreAuthorize("hasRole('ADMIN')")
     PageResponse<UserResponse> getUsers(String keyword, String departmentId, String roleName, Pageable pageable);
 
-    @PreAuthorize("hasRole('ADMIN')")
     UserResponse getUser(String id);
 
     void changePassword(String personalId, ChangePasswordRequest request);

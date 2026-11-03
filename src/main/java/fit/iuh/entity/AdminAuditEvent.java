@@ -1,0 +1,22 @@
+package fit.iuh.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import java.time.Instant;
+
+@Entity
+@Getter @Setter @NoArgsConstructor
+public class AdminAuditEvent {
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    private String id;
+    private Instant createdAt = Instant.now();
+    private String actor;
+    private String action;
+    private String target;
+
+    public AdminAuditEvent(String actor, String action, String target) {
+        this.actor = actor;
+        this.action = action;
+        this.target = target;
+    }
+}

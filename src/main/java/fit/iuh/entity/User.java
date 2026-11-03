@@ -31,7 +31,7 @@ public class User {
     @Column(name = "user_id")
     String id;
 
-    @Column(name = "personal_id")
+    @Column(name = "personal_id", unique = true)
     String personalId;
 
     @Column(name = "full_name")
@@ -43,6 +43,14 @@ public class User {
     String phoneNumber;
 
     String password;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    boolean disabled = false;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    long tokenVersion = 0;
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

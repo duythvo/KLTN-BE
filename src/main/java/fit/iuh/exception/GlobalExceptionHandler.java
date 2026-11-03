@@ -15,6 +15,12 @@ import java.util.Map;
 @ControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<ApiResponse<?>> handleDataConflict(org.springframework.dao.DataIntegrityViolationException exception) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT).body(ApiResponse.builder()
+                .code(ErrorCode.CONCURRENT_MODIFICATION.getCode())
+                .message("Dữ liệu trùng lặp hoặc đang được sử dụng. Vui lòng kiểm tra lại.").build());
+    }
     private static final String MIN_ATTRIBUTE = "min";
 
     @ExceptionHandler(value = Exception.class)
@@ -84,8 +90,7 @@ public class GlobalExceptionHandler {
                 .map(err -> {
                     String field = err.getField();
                     String message = err.getDefaultMessage();
-                    Object rejectedValue = err.getRejectedValue();
-                    return String.format("%s: %s (rejected value: %s)", field, message, rejectedValue);
+                    return String.format("%s: %s", field, message);
                 })
                 .reduce((first, second) -> first + "; " + second)
                 .orElse("Invalid request");
@@ -93,9 +98,8 @@ public class GlobalExceptionHandler {
         // Log chi tiết
         log.error("Validation error - {} field(s) failed: {}", fieldErrors.size(), errorMessage);
         fieldErrors.forEach(err -> log.error(
-                "  Field '{}': rejected value '{}', message: '{}'",
+                "  Field '{}': message: '{}'",
                 err.getField(),
-                err.getRejectedValue(),
                 err.getDefaultMessage()));
 
         // Trả về error message từ field đầu tiên (để đơn giản)

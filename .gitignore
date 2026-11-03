@@ -38,3 +38,7 @@ build/
 # Ignore .env files
 .env
 .env.*
+
+/backups/
+
+/target-admin-*.log

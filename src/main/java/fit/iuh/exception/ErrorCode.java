@@ -7,6 +7,12 @@ import org.springframework.http.HttpStatusCode;
 @Getter
 public enum ErrorCode {
 
+    ADMIN_SELF_MODIFICATION(4001, "Không thể khóa hoặc thay đổi quyền quản trị của chính mình", HttpStatus.CONFLICT),
+    ADMIN_INVALID_ROLE(4002, "Vai trò không hợp lệ hoặc danh sách vai trò trống", HttpStatus.BAD_REQUEST),
+    BACKUP_FAILED(4003, "Sao lưu thất bại. Kiểm tra cấu hình và nhật ký máy chủ", HttpStatus.SERVICE_UNAVAILABLE),
+    BACKUP_NOT_FOUND(4004, "Bản sao lưu không tồn tại", HttpStatus.NOT_FOUND),
+    BACKUP_BUSY(4005, "Đang có tác vụ sao lưu, vui lòng thử lại sau", HttpStatus.CONFLICT),
+
     UNCATEGORIZED_EXCEPTION(9999, "Lỗi không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_KEY(1001, "Lỗi không xác định", HttpStatus.BAD_REQUEST),
     USER_EXISTED(1002, "Người dùng đã tồn tại", HttpStatus.BAD_REQUEST),

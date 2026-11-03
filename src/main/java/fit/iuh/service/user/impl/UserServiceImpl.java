@@ -9,6 +9,9 @@ import fit.iuh.dto.response.PageResponse;
 import fit.iuh.dto.response.auth.UserResponse;
 import fit.iuh.entity.Role;
 import fit.iuh.entity.User;
+import fit.iuh.entity.AdminAuditEvent;
+import fit.iuh.repository.AdminAuditRepository;
+import fit.iuh.repository.department.DepartmentRepository;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
 import fit.iuh.mapper.user.UserMapper;
@@ -23,11 +26,11 @@ import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.HashSet;
@@ -41,8 +44,12 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
     UserMapper userMapper;
     PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
+    AdminAuditRepository audit;
+    DepartmentRepository departments;
 
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @Transactional
     @Caching(
             evict = {
                     @CacheEvict(value = "users", allEntries = true)
@@ -52,17 +59,26 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
             }
     )
     public UserResponse createUser(UserCreationRequest request) {
-        if (userRepository.existsByPersonalId(request.personalId())) throw new AppException(ErrorCode.USER_EXISTED);
+        if (userRepository.existsByPersonalId(request.personalId()) ||
+                (StringUtils.hasText(request.email()) && userRepository.existsByEmail(request.email()))) {
+            throw new AppException(ErrorCode.USER_EXISTED);
+        }
 
         User user = userMapper.toUser(request);
         user.setPassword(passwordEncoder.encode(request.password()));
 
         HashSet<Role> roles = new HashSet<>();
-        roleRepository.findById(PredefinedRole.USER_ROLE).ifPresent(roles::add);
+        var names = request.roles() == null ? java.util.List.of(PredefinedRole.USER_ROLE) : request.roles();
+        roles.addAll(roleRepository.findAllById(names));
+        if (roles.isEmpty() || roles.size() != new HashSet<>(names).size()) throw new AppException(ErrorCode.ADMIN_INVALID_ROLE);
+        if (StringUtils.hasText(request.departmentId())) user.setDepartment(departments.findById(request.departmentId())
+                .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED)));
 
         user.setRoles(roles);
 
-        return userMapper.toUserResponse(userRepository.save(user));
+        var saved = userRepository.save(user);
+        audit.save(new AdminAuditEvent(SecurityContextHolder.getContext().getAuthentication().getName(), "ACCOUNT_CREATED", saved.getId()));
+        return userMapper.toUserResponse(saved);
     }
 
     @Override
@@ -94,7 +110,6 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
         userRepository.save(user);
     }
 
-    @PostAuthorize("returnObject.personalId == authentication.name or hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
     @Override
     @Caching(
             evict = {
@@ -105,17 +120,33 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
                     @CachePut(value = "user", key = "'detail:' + #userId")
             }
     )
+    @Transactional
     public UserResponse updateUser(String userId, UserUpdateRequest request) {
         User user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-
-        userMapper.updateUser(user, request);
-
-        if (request.roles() != null) {
-            var roles = roleRepository.findAllById(request.roles());
-            user.setRoles(new HashSet<>(roles));
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = auth.getAuthorities().stream().anyMatch(a ->
+                a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_QUAN_TRI_VIEN_HE_THONG"));
+        if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
-        return userMapper.toUserResponse(userRepository.save(user));
+        if (request.roles() != null) {
+            var names = new HashSet<>(request.roles());
+            if (names.isEmpty()) throw new AppException(ErrorCode.ADMIN_INVALID_ROLE);
+            var roles = roleRepository.findAllById(request.roles());
+            if (roles.size() != names.size()) throw new AppException(ErrorCode.ADMIN_INVALID_ROLE);
+            var currentNames = user.getRoles().stream().map(Role::getName).collect(java.util.stream.Collectors.toSet());
+            if (user.getPersonalId().equals(auth.getName()) && !currentNames.equals(names)) {
+                throw new AppException(ErrorCode.ADMIN_SELF_MODIFICATION);
+            }
+            user.setRoles(new HashSet<>(roles));
+            if (!currentNames.equals(names)) user.setTokenVersion(user.getTokenVersion() + 1);
+        }
+        userMapper.updateUser(user, request);
+
+        var saved = userRepository.save(user);
+        audit.save(new AdminAuditEvent(auth.getName(), request.roles() == null ? "ACCOUNT_UPDATED" : "ACCOUNT_ROLES_UPDATED", userId));
+        return userMapper.toUserResponse(saved);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
@@ -124,8 +155,17 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
             @CacheEvict(value = "users", allEntries = true),
             @CacheEvict(value = "user", key = "'detail:' + #id")
     })
+    @Transactional
     public void deleteUser(String id) {
-        userRepository.deleteById(id);
+        User user = userRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        if (user.getPersonalId().equals(SecurityContextHolder.getContext().getAuthentication().getName())) {
+            throw new AppException(ErrorCode.ADMIN_SELF_MODIFICATION);
+        }
+        // Keep research records and signatures linked to the account.
+        user.setDisabled(true);
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
+        audit.save(new AdminAuditEvent(SecurityContextHolder.getContext().getAuthentication().getName(), "ACCOUNT_DISABLED", id));
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
@@ -151,6 +191,10 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
                 .or(() -> userRepository.findById(identifier))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
+        if (!user.getPersonalId().equals(SecurityContextHolder.getContext().getAuthentication().getName())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
         if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
             throw new AppException(ErrorCode.OLD_PASSWORD_INCORRECT);
         }
@@ -160,6 +204,7 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
         }
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
     }
 }

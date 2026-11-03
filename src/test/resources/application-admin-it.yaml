@@ -1,0 +1,50 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:55438/kltn_admin_test
+    username: postgres
+    password: admin-test-only
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 14
+app:
+  cors:
+    allowed-origins: http://localhost:15173
+jwt:
+  signerKey: admin-integration-test-key-only-01234567890123456789012345678901234567890123456789
+  valid-duration: 3600
+  refreshable-duration: 7200
+storage:
+  provider: local
+  base-path: ./target/admin-it-storage
+minio:
+  endpoint: http://localhost:9000
+  access-key: test-only
+  secret-key: test-only-secret
+  bucket-name: admin-it
+migration:
+  minio:
+    enabled: false
+admin:
+  backup:
+    directory: ./target/admin-it-backups
+    timeout-seconds: 30
+    command-prefix:
+      - docker
+      - exec
+      - -e
+      - PGHOST=localhost
+      - -e
+      - PGPORT=5432
+      - -e
+      - PGUSER
+      - -e
+      - PGPASSWORD
+      - -e
+      - PGDATABASE
+      - kltn-admin-test-db
