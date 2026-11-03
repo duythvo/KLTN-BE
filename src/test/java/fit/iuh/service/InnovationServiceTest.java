@@ -20,6 +20,8 @@ import fit.iuh.repository.user.UserRepository;
 import fit.iuh.service.innovation.impl.InnovationServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -44,6 +46,7 @@ import static org.mockito.ArgumentMatchers.any;
 
 @ExtendWith(MockitoExtension.class)
 class InnovationServiceTest {
+    private InnovationRound boundRound;
 
     @Mock
     private InnovationRepository innovationRepository;
@@ -136,18 +139,7 @@ class InnovationServiceTest {
         User user = new User();
         user.setPersonalId("teacher");
         when(userRepository.findByPersonalId("teacher")).thenReturn(Optional.of(user));
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-        InnovationPhase phase = new InnovationPhase();
-        phase.setPhaseType(PhaseTypeEnum.SUBMISSION);
-        phase.setStartDate(asDate(today.minusDays(10)));
-        phase.setEndDate(asDate(today.minusDays(1)));
-        phase.setDeadline(true);
-        InnovationRound round = new InnovationRound();
-        round.setInnovationRoundStatus(InnovationRoundStatus.OPEN);
-        round.setStartDate(asDate(today.minusDays(10)));
-        round.setEndDate(asDate(today.plusDays(10)));
-        round.setInnovationPhases(Set.of(phase));
-        when(innovationRoundRepository.findAll()).thenReturn(List.of(round));
+        boundRound = InnovationRoundTestFixtures.scoring(fit.iuh.entity.enums.ReviewCouncilLevelEnum.KHOA);
     }
 
     private Date asDate(LocalDate day) {
@@ -158,13 +150,15 @@ class InnovationServiceTest {
         Innovation draft = new Innovation();
         draft.setCreatedBy("teacher");
         draft.setStatus(InnovationStatus.DRAFT);
+        draft.setInnovationRound(boundRound);
         when(innovationRepository.findById("inn-1")).thenReturn(Optional.of(draft));
         return draft;
     }
 
     @Test void createWithSubmitCannotBypassDeadline() {
         prepareExpiredSubmissionWindow();
-        var request = new InnovationCreateRequest("Sáng kiến", "", "SUBMIT", false, null, List.of(), List.of(), List.of());
+        when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(boundRound));
+        var request = new InnovationCreateRequest("Sáng kiến", "", "SUBMIT", false, null, List.of(), List.of(), List.of(), "round-1");
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
                 () -> innovationService.createInnovation(request)).getErrorCode());
         verify(innovationRepository, never()).save(any());
@@ -186,5 +180,64 @@ class InnovationServiceTest {
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
                 () -> innovationService.submitInnovation("inn-1")).getErrorCode());
         assertEquals(InnovationStatus.DRAFT, draft.getStatus());
+    }
+
+    private void login() {
+        when(userRepository.findByPersonalId("teacher")).thenReturn(Optional.of(User.builder().personalId("teacher").build()));
+    }
+    private InnovationCreateRequest request(String roundId, String action) {
+        return new InnovationCreateRequest("Sáng kiến", "", action, true, null, List.of(), List.of(), List.of(), roundId);
+    }
+    @Test void creationRequiresExplicitRoundEvenForDraft() {
+        login();
+        for (String action : List.of("DRAFT", "SUBMIT")) {
+            assertEquals(ErrorCode.INNOVATION_ROUND_REQUIRED, assertThrows(AppException.class,
+                    () -> innovationService.createInnovation(request(null, action))).getErrorCode());
+        }
+        verify(innovationRepository, never()).save(any());
+        verify(innovationRoundRepository, never()).findAll();
+    }
+    @Test void creationRejectsUnknownRound() {
+        login();
+        when(innovationRoundRepository.findById("missing")).thenReturn(Optional.empty());
+        assertEquals(ErrorCode.INNOVATION_ROUND_NOT_FOUND, assertThrows(AppException.class,
+                () -> innovationService.createInnovation(request("missing", "DRAFT"))).getErrorCode());
+        verify(innovationRepository, never()).save(any());
+    }
+    @ParameterizedTest @EnumSource(value = InnovationRoundStatus.class, names = {"DRAFT", "CANCELLED", "COMPLETED", "INACTIVE"})
+    void creationRejectsClosedOrUnpublishedRound(InnovationRoundStatus status) {
+        login();
+        var round = InnovationRoundTestFixtures.accepting();
+        round.setInnovationRoundStatus(status);
+        when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(round));
+        assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> innovationService.createInnovation(request("round-1", "DRAFT"))).getErrorCode());
+        verify(innovationRepository, never()).save(any());
+    }
+    @Test void boundDraftCannotSwitchToAnotherRound() {
+        login();
+        boundRound = InnovationRoundTestFixtures.accepting();
+        var draft = draft();
+        assertEquals(ErrorCode.INVALID_INNOVATION_ROUND, assertThrows(AppException.class,
+                () -> innovationService.updateInnovation("inn-1", request("another-round", "SUBMIT"))).getErrorCode());
+        assertEquals(boundRound, draft.getInnovationRound());
+        verify(innovationRepository, never()).save(any());
+    }
+    @Test void legacyUnboundDraftCannotImplicitlyChooseAnOpenRound() {
+        login();
+        draft();
+        assertEquals(ErrorCode.INNOVATION_ROUND_REQUIRED, assertThrows(AppException.class,
+                () -> innovationService.submitInnovation("inn-1")).getErrorCode());
+        verify(innovationRoundRepository, never()).findAll();
+    }
+    @Test void activeRoundLookupRejectsAmbiguousSelection() {
+        when(innovationRoundRepository.findAll()).thenReturn(List.of(InnovationRoundTestFixtures.accepting(), InnovationRoundTestFixtures.accepting()));
+        assertEquals(ErrorCode.INNOVATION_ROUND_AMBIGUOUS, assertThrows(AppException.class,
+                () -> innovationService.checkInnovationRound()).getErrorCode());
+    }
+    @Test void activeRoundLookupRejectsScoringRound() {
+        when(innovationRoundRepository.findAll()).thenReturn(List.of(InnovationRoundTestFixtures.scoring(fit.iuh.entity.enums.ReviewCouncilLevelEnum.KHOA)));
+        assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> innovationService.checkInnovationRound()).getErrorCode());
     }
 }

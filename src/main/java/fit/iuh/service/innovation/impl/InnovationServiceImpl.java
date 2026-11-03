@@ -75,15 +75,9 @@ public class InnovationServiceImpl implements InnovationService {
                 .user(currentUser)
                 .build();
 
-        if (request.innovationRoundId() != null && !request.innovationRoundId().isBlank()) {
-            innovation.setInnovationRound(innovationRoundRepository.findById(request.innovationRoundId())
-                    .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND)));
-        }
-        if (innovation.getStatus() == InnovationStatus.SUBMITTED) {
-            InnovationRound round = innovation.getInnovationRound() != null ? innovation.getInnovationRound() : getActiveRound();
-            InnovationSchedule.requireSubmission(round, today());
-            innovation.setInnovationRound(round);
-        }
+        InnovationRound round = resolveRound(null, request.innovationRoundId());
+        InnovationSchedule.requireSubmission(round, today());
+        innovation.setInnovationRound(round);
         innovation = innovationRepository.save(innovation);
 
         //saveFormData(innovation, request.formData());
@@ -112,7 +106,7 @@ public class InnovationServiceImpl implements InnovationService {
             throw new AppException(ErrorCode.INVALID_KEY);
         }
 
-        InnovationRound activeRound = innovation.getInnovationRound() != null ? innovation.getInnovationRound() : getActiveRound();
+        InnovationRound activeRound = resolveRound(innovation.getInnovationRound(), null);
         InnovationSchedule.requireSubmission(activeRound, today());
         innovation.setInnovationRound(activeRound);
 
@@ -170,20 +164,9 @@ public class InnovationServiceImpl implements InnovationService {
             throw new AppException(ErrorCode.INVALID_KEY);
         }
         if (!isValidAction(request.action())) throw new AppException(ErrorCode.INVALID_KEY);
-        if (request.innovationRoundId() != null && !request.innovationRoundId().isBlank()) {
-            if (innovation.getInnovationRound() != null && !request.innovationRoundId().equals(innovation.getInnovationRound().getId())) {
-                throw new AppException(ErrorCode.INVALID_KEY);
-            }
-            if (innovation.getInnovationRound() == null) {
-                innovation.setInnovationRound(innovationRoundRepository.findById(request.innovationRoundId())
-                        .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND)));
-            }
-        }
-        if ("SUBMIT".equalsIgnoreCase(request.action())) {
-            InnovationRound round = innovation.getInnovationRound() != null ? innovation.getInnovationRound() : getActiveRound();
-            InnovationSchedule.requireSubmission(round, today());
-            innovation.setInnovationRound(round);
-        }
+        InnovationRound round = resolveRound(innovation.getInnovationRound(), request.innovationRoundId());
+        InnovationSchedule.requireSubmission(round, today());
+        innovation.setInnovationRound(round);
         innovation.setInnovationName(request.innovationName());
         innovation.setBasicText(request.basicText());
         innovation.setScore(Boolean.TRUE.equals(request.isScore()));
@@ -298,12 +281,24 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     private InnovationRound getActiveRound() {
-        return innovationRoundRepository.findAll().stream()
-                .filter(round -> InnovationSchedule.isOpen(round, today()))
-                .sorted(Comparator.comparing(InnovationRound::getStartDate).reversed()
-                        .thenComparing(InnovationRound::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                .findFirst()
-                .orElseThrow(() -> new AppException(ErrorCode.SUBMISSION_WINDOW_CLOSED));
+        var today = today();
+        var accepting = innovationRoundRepository.findAll().stream()
+                .filter(round -> InnovationSchedule.canSubmit(round, today)).toList();
+        if (accepting.isEmpty()) throw new AppException(ErrorCode.SUBMISSION_WINDOW_CLOSED);
+        if (accepting.size() > 1) throw new AppException(ErrorCode.INNOVATION_ROUND_AMBIGUOUS);
+        return accepting.getFirst();
+    }
+
+    private InnovationRound resolveRound(InnovationRound bound, String requestedId) {
+        if (bound != null) {
+            if (requestedId != null && !requestedId.isBlank() && !requestedId.equals(bound.getId())) {
+                throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
+            }
+            return bound;
+        }
+        if (requestedId == null || requestedId.isBlank()) throw new AppException(ErrorCode.INNOVATION_ROUND_REQUIRED);
+        return innovationRoundRepository.findById(requestedId)
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
     }
 
     private boolean isValidAction(String action) {

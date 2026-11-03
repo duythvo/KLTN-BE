@@ -12,6 +12,7 @@ import fit.iuh.repository.form.FormTemplateRepository;
 import fit.iuh.repository.form.GeneratedDocumentRepository;
 import fit.iuh.repository.innovation.InnovationRepository;
 import fit.iuh.service.form.DocumentGenerationService;
+import fit.iuh.service.innovation.InnovationSchedule;
 import fit.iuh.service.storage.FileStorageService;
 import fit.iuh.util.DocxGenerator;
 import lombok.AccessLevel;
@@ -57,27 +58,18 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     @Transactional
     public String generateDocument(DocumentGenerateRequest request) {
         Innovation innovation = innovationRepository.findById(request.getInnovationId())
-                .orElse(null);
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
 
         FormTemplate template = formTemplateRepository.findById(request.getFormTemplateId())
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
 
-        if (innovation == null) {
-            String userId = getCurrentUserId();
-            fit.iuh.entity.User user = null;
-            if (userId != null) {
-                user = userRepository.findByPersonalId(userId).orElse(null);
-            }
-
-            innovation = Innovation.builder()
-                    .innovationName("Sáng kiến: " + template.getName())
-                    .status(fit.iuh.entity.enums.InnovationStatus.DRAFT)
-                    .innovationRound(template.getInnovationRound())
-                    .createdBy(userId)
-                    .user(user)
-                    .build();
-            innovation = innovationRepository.save(innovation);
+        if (innovation.getInnovationRound() == null) throw new AppException(ErrorCode.INNOVATION_ROUND_REQUIRED);
+        if (template.getInnovationRound() != null
+                && !template.getInnovationRound().getId().equals(innovation.getInnovationRound().getId())) {
+            throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
         }
+        if (innovation.getStatus() != fit.iuh.entity.enums.InnovationStatus.DRAFT) throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
+        InnovationSchedule.requireSubmission(innovation.getInnovationRound(), InnovationSchedule.today());
 
         if (template.getTemplateFilePath() == null) {
             throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);

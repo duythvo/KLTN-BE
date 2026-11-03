@@ -1,0 +1,32 @@
+package fit.iuh.service;
+
+import fit.iuh.entity.InnovationPhase;
+import fit.iuh.entity.InnovationRound;
+import fit.iuh.entity.enums.InnovationRoundStatus;
+import fit.iuh.entity.enums.PhaseTypeEnum;
+import fit.iuh.entity.enums.ReviewCouncilLevelEnum;
+import fit.iuh.service.innovation.InnovationSchedule;
+
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Date;
+import java.util.Set;
+
+final class InnovationRoundTestFixtures {
+    private InnovationRoundTestFixtures() {}
+    static Date date(LocalDate date) { return Date.from(date.atStartOfDay(ZoneOffset.UTC).toInstant()); }
+    static InnovationPhase phase(PhaseTypeEnum type, int order, LocalDate start, LocalDate end, ReviewCouncilLevelEnum level) {
+        return InnovationPhase.builder().name(type.name()).phaseType(type).phaseOrder(order)
+                .startDate(date(start)).endDate(date(end)).reviewCouncilLevel(level).build();
+    }
+    static InnovationRound accepting() { return round(0, ReviewCouncilLevelEnum.KHOA); }
+    static InnovationRound scoring(ReviewCouncilLevelEnum level) { return round(-5, level); }
+    private static InnovationRound round(int shift, ReviewCouncilLevelEnum level) {
+        LocalDate start = InnovationSchedule.today().plusDays(shift - 2);
+        return InnovationRound.builder().id("round-1").name("Test round").innovationRoundStatus(InnovationRoundStatus.OPEN)
+                .startDate(date(start)).endDate(date(start.plusDays(14)))
+                .innovationPhases(Set.of(phase(PhaseTypeEnum.SUBMISSION, 1, start, start.plusDays(4), null),
+                        phase(PhaseTypeEnum.SCORING, 2, start.plusDays(5), start.plusDays(9), level),
+                        phase(PhaseTypeEnum.ANNOUNCEMENT, 3, start.plusDays(10), start.plusDays(14), null))).build();
+    }
+}

@@ -15,17 +15,21 @@ Ngày xác minh: 04/11/2026, múi giờ `Asia/Ho_Chi_Minh`.
 - Cờ nộp quá hạn chỉ áp dụng trước khi bắt đầu chấm điểm/công bố, không vượt deadline ràng buộc hoặc ngày kết thúc đợt.
 - Deadline ràng buộc và nộp quá hạn không được bật cùng lúc trên một giai đoạn.
 - Lịch phải theo thứ tự tiếp nhận, chấm điểm, công bố; các giai đoạn không chồng ngày.
+- Bắt buộc đủ cả ba loại khi tạo hoặc cập nhật đợt, kể cả lưu nháp. Có thể có nhiều giai đoạn chấm điểm để tách cấp Khoa và cấp Trường. Đợt cũ có lịch thiếu hoặc sai cũng không được dùng để nộp/chấm.
+- Tạo mới và sửa bản nháp sáng kiến chỉ được thực hiện trong thời gian tiếp nhận. Tạo mới phải truyền rõ `innovationRoundId`; bản nháp cũ chưa gắn đợt phải chọn đợt qua thao tác cập nhật trước khi nộp. Không tự chọn đợt thay người dùng khi có nhiều đợt mở.
 - Backend kiểm tra mọi đường nộp: tạo mới với `SUBMIT`, cập nhật với `SUBMIT`, nộp bản nháp. Cả ba đường tạo/sửa/xóa điểm cũng kiểm tra giai đoạn.
 - `innovationRoundId` được gửi và lưu theo lựa chọn khi tạo. Hồ sơ đã gắn đợt không được chuyển sang đợt khác để vượt hạn.
+- Phân công hội đồng yêu cầu cả hồ sơ và hội đồng cùng có đợt và cùng ID đợt. API tạo tài liệu từ hồ sơ không tự sinh sáng kiến nếu ID không tồn tại; không cho sửa dữ liệu hồ sơ ngoài kỳ tiếp nhận hoặc dùng mẫu riêng của đợt khác. Mẫu dùng chung và API thử biểu mẫu V2 vẫn được giữ.
+- API tạo đợt chỉ dành cho ADMIN, quản trị viên hệ thống hoặc quản trị viên phòng QLKH & HTQT; giảng viên không thể tự mở đợt để vượt hạn.
 - `GET /api/innovation-rounds/{id}/operation-window` trả ngày máy chủ và quyền nộp/chấm theo từng cấp, không cache. FE cập nhật định kỳ và kiểm tra lại trước khi gửi thao tác.
 
 ## Kết quả
 
-123 ca kiểm thử BE đạt: 116 ca unit/regression và 7 ca tích hợp database PostgreSQL được cấu hình trong dự án. Dữ liệu tạm của các ca tích hợp được rollback; các runner khởi tạo tài khoản và sửa constraint được mock trong bài test.
+150 ca kiểm thử BE đạt: 136 ca unit/regression và 14 ca tích hợp database PostgreSQL được cấu hình trong dự án. Dữ liệu tạm của các ca tích hợp được rollback; các runner khởi tạo tài khoản và sửa constraint được mock trong bài test.
 
-Ca tích hợp xác minh lưu hồ sơ đúng đợt khi có nhiều đợt mở, nộp hồ sơ qua cả ba API nghiệp vụ, tạo/sửa/xóa điểm, giữ nguyên phiếu khi thao tác bị chặn và kiểm tra lịch hai đợt mẫu đang lưu.
+Ca tích hợp xác minh lưu hồ sơ đúng đợt khi có nhiều đợt mở, nộp hồ sơ qua cả ba API nghiệp vụ, tạo/sửa/xóa điểm, giữ nguyên phiếu khi thao tác bị chặn và kiểm tra lịch hai đợt mẫu đang lưu. Bổ sung các ca bỏ thiếu từng loại giai đoạn khi tạo/cập nhật đợt nháp hoặc mở, chặn đổi đợt của hồ sơ và gắn rõ đợt cho bản nháp cũ.
 
-FE build đạt. Kiểm thử trình duyệt với API giả lập xác minh khóa nộp ở đợt đang chấm, truyền đúng ID đợt khi nộp, khóa nút chấm khi công bố và chặn lưu khi giai đoạn đổi trong lúc đang mở hộp thoại chấm điểm.
+FE build đạt. Kiểm thử trình duyệt với API giả lập xác minh mặc định đủ ba giai đoạn, thiếu từng loại sẽ khóa lưu/chuyển bước, phục hồi giai đoạn bị xóa vào đúng vị trí và thêm chấm Trường trước công bố trong khoảng ngày trống. Đồng thời xác minh khóa nộp ở đợt đang chấm, truyền đúng ID đợt khi nộp, khóa nút chấm khi công bố và chặn lưu khi giai đoạn đổi trong lúc đang mở hộp thoại chấm điểm.
 
 ## Hai đợt đang giữ trong database
 
@@ -45,7 +49,7 @@ Cả hai đợt đều `OPEN`, dùng quyết định và bộ tiêu chí 100 đi
 Unit/regression, không chạy bài tích hợp database:
 
 ```powershell
-.\mvnw.cmd '-Dtest=InnovationScheduleTest,InnovationRoundScheduleValidationTest,InnovationServiceTest,CouncilServiceStage*Test' test
+.\mvnw.cmd '-Dtest=InnovationScheduleTest,InnovationRoundScheduleValidationTest,InnovationServiceTest,DocumentRoundValidationTest,CouncilServiceStage*Test' test
 ```
 
 Tích hợp database thật, dữ liệu ca kiểm thử được rollback:

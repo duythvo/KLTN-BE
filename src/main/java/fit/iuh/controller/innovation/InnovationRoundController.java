@@ -43,7 +43,8 @@ public class InnovationRoundController {
     }
 
     @PostMapping
-    ApiResponse<InnovationRoundCreationResponse> createInnovationRound(@RequestBody InnovationRoundCreationRequest request){
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    public ApiResponse<InnovationRoundCreationResponse> createInnovationRound(@RequestBody InnovationRoundCreationRequest request){
         return ApiResponse.<InnovationRoundCreationResponse>builder()
                 .result(innovationRoundService.createInnovationRound(request))
                 .build();

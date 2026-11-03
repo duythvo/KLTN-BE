@@ -324,10 +324,9 @@ public class CouncilServiceImpl implements CouncilService {
                 throw new AppException(ErrorCode.COUNCIL_INNOVATION_ASSIGNED_ELSEWHERE);
             }
 
-            if (council.getInnovationRound() != null && innovation.getInnovationRound() != null) {
-                if (!council.getInnovationRound().getId().equals(innovation.getInnovationRound().getId())) {
-                    throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
-                }
+            if (council.getInnovationRound() == null || innovation.getInnovationRound() == null
+                    || !council.getInnovationRound().getId().equals(innovation.getInnovationRound().getId())) {
+                throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
             }
 
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) {

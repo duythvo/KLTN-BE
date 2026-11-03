@@ -11,6 +11,8 @@ import fit.iuh.exception.ErrorCode;
 import fit.iuh.mapper.InnovationPhaseMapper;
 import fit.iuh.service.innovation.InnovationSchedule;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mapstruct.factory.Mappers;
 
 import java.time.Instant;
@@ -40,13 +42,17 @@ class InnovationScheduleTest {
         round.setStartDate(date("2026-11-01"));
         round.setEndDate(date("2026-11-30"));
         round.setInnovationRoundStatus(InnovationRoundStatus.OPEN);
-        round.setInnovationPhases(Set.of(p));
+        var mapper = Mappers.getMapper(InnovationPhaseMapper.class);
+        round.setInnovationPhases(Set.of(p,
+                mapper.toInnovationPhase(phase("2026-11-15", "2026-11-20", 2, PhaseTypeEnum.SCORING, false, false)),
+                mapper.toInnovationPhase(phase("2026-11-21", "2026-11-30", 3, PhaseTypeEnum.ANNOUNCEMENT, false, false))));
         return round;
     }
 
     @Test void acceptsSingleDayPhaseAndConsecutiveDays() {
         validate(List.of(phase("2026-11-01", "2026-11-01", 1, PhaseTypeEnum.SUBMISSION, true, false),
-                phase("2026-11-02", "2026-11-30", 2, PhaseTypeEnum.SCORING, false, false)));
+                phase("2026-11-02", "2026-11-29", 2, PhaseTypeEnum.SCORING, false, false),
+                phase("2026-11-30", "2026-11-30", 3, PhaseTypeEnum.ANNOUNCEMENT, false, false)));
     }
     @Test void rejectsMissingAndReversedRoundDates() {
         assertEquals(ErrorCode.ROUND_DATES_INVALID, assertThrows(AppException.class,
@@ -81,7 +87,7 @@ class InnovationScheduleTest {
     }
     @Test void mapperPersistsDeadlineAndRoundTripsResponse() {
         var mapper = Mappers.getMapper(InnovationPhaseMapper.class);
-        var entity = round(true, false).getInnovationPhases().iterator().next();
+        var entity = round(true, false).getInnovationPhases().stream().filter(p -> p.getPhaseType() == PhaseTypeEnum.SUBMISSION).findFirst().orElseThrow();
         assertTrue(entity.isDeadline());
         assertTrue(mapper.toResponse(entity).deadline());
         assertTrue(mapper.toResponse(entity).isDeadline());
@@ -103,9 +109,10 @@ class InnovationScheduleTest {
         assertThrows(AppException.class, () -> InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-11-11")));
         assertThrows(AppException.class, () -> InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-10-31")));
     }
-    @Test void lateSubmissionStopsAtRoundEnd() {
+    @Test void lateSubmissionStopsAtScoringAndNeverExceedsRoundEnd() {
         var round = round(false, true);
-        InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-11-30"));
+        InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-11-14"));
+        assertThrows(AppException.class, () -> InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-11-15")));
         assertThrows(AppException.class, () -> InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-12-01")));
     }
     @Test void hardDeadlineOverridesLateFlagOnLegacyData() {
@@ -122,42 +129,42 @@ class InnovationScheduleTest {
         var round = round(false, true);
         InnovationPhase later = new InnovationPhase();
         later.setPhaseType(PhaseTypeEnum.SUBMISSION);
+        later.setName("Second submission");
+        later.setPhaseOrder(2);
         later.setStartDate(date("2026-11-15"));
         later.setEndDate(date("2026-11-20"));
-        round.setInnovationPhases(Set.of(round.getInnovationPhases().iterator().next(), later));
+        var mapper = Mappers.getMapper(InnovationPhaseMapper.class);
+        round.setInnovationPhases(Set.of(round.getInnovationPhases().stream().filter(p -> p.getPhaseType() == PhaseTypeEnum.SUBMISSION).findFirst().orElseThrow(), later,
+                mapper.toInnovationPhase(phase("2026-11-23", "2026-11-25", 3, PhaseTypeEnum.SCORING, false, false)),
+                mapper.toInnovationPhase(phase("2026-11-26", "2026-11-30", 4, PhaseTypeEnum.ANNOUNCEMENT, false, false))));
         InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-11-15"));
         assertThrows(AppException.class, () -> InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-11-21")));
     }
 
     @Test void lateSubmissionCannotCarryIntoScoringOrAnnouncement() {
-        for (var type : List.of(PhaseTypeEnum.SCORING, PhaseTypeEnum.ANNOUNCEMENT)) {
-            var round = round(false, true);
-            var next = InnovationPhase.builder().phaseType(type).startDate(date("2026-11-15")).endDate(date("2026-11-20")).build();
-            round.setInnovationPhases(Set.of(round.getInnovationPhases().iterator().next(), next));
-            assertTrue(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-14")));
-            assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-15")));
-            assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-21")));
-        }
+        var round = round(false, true);
+        assertTrue(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-14")));
+        assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-15")));
+        assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-21")));
     }
     @Test void scoringIsLimitedToDatesAndCouncilLevel() {
         var round = round(false, false);
-        var scoring = InnovationPhase.builder().phaseType(PhaseTypeEnum.SCORING).reviewCouncilLevel(ReviewCouncilLevelEnum.KHOA)
-                .startDate(date("2026-11-11")).endDate(date("2026-11-20")).build();
-        round.setInnovationPhases(Set.of(round.getInnovationPhases().iterator().next(), scoring));
+        var scoring = round.getInnovationPhases().stream().filter(p -> p.getPhaseType() == PhaseTypeEnum.SCORING).findFirst().orElseThrow();
+        scoring.setStartDate(date("2026-11-11"));
         assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-10")));
         assertTrue(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-11")));
         assertTrue(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-20")));
         assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-21")));
         assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.TRUONG, LocalDate.parse("2026-11-15")));
     }
-    @Test void publicationLocksScoringEvenForOverlappingLegacyData() {
+    @Test void malformedLegacySchedulesNeverAllowScoring() {
         var round = round(false, false);
         round.setInnovationPhases(Set.of(
                 InnovationPhase.builder().phaseType(PhaseTypeEnum.SCORING).reviewCouncilLevel(ReviewCouncilLevelEnum.KHOA)
                         .startDate(date("2026-11-11")).endDate(date("2026-11-30")).build(),
                 InnovationPhase.builder().phaseType(PhaseTypeEnum.ANNOUNCEMENT)
                         .startDate(date("2026-11-21")).endDate(date("2026-11-25")).build()));
-        assertTrue(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-20")));
+        assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-20")));
         assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-21")));
         assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-26")));
     }
@@ -166,5 +173,28 @@ class InnovationScheduleTest {
                 phase("2026-11-01", "2026-11-05", 1, PhaseTypeEnum.SUBMISSION, false, false),
                 phase("2026-11-06", "2026-11-10", 2, PhaseTypeEnum.SCORING, false, false),
                 phase("2026-11-11", "2026-11-20", 3, PhaseTypeEnum.SUBMISSION, false, false)));
+    }
+
+    @ParameterizedTest @EnumSource(PhaseTypeEnum.class)
+    void missingAnyRequiredPhaseRejectsBothConfigurationAndRuntimeOperations(PhaseTypeEnum missing) {
+        var mapper = Mappers.getMapper(InnovationPhaseMapper.class);
+        var phases = List.of(phase("2026-11-01", "2026-11-10", 1, PhaseTypeEnum.SUBMISSION, false, false),
+                phase("2026-11-15", "2026-11-20", 2, PhaseTypeEnum.SCORING, false, false),
+                phase("2026-11-21", "2026-11-30", 3, PhaseTypeEnum.ANNOUNCEMENT, false, false));
+        var filtered = new java.util.ArrayList<InnovationPhaseRequest>();
+        for (var p : phases) if (p.phaseTypeEnum() != missing) filtered.add(new InnovationPhaseRequest(
+                p.name(), p.phaseTypeEnum(), p.startDate(), p.endDate(), p.description(), p.reviewCouncilLevel(), filtered.size() + 1, false, false));
+        rejects(ErrorCode.ROUND_PHASES_REQUIRED, filtered);
+        var round = round(false, false);
+        round.setInnovationPhases(new java.util.HashSet<>(mapper.toInnovationPhase(filtered)));
+        assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-05")));
+        assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-16")));
+    }
+
+    @Test void allowsSeparateKhoaAndTruongScoringPhases() {
+        validate(List.of(phase("2026-11-01", "2026-11-10", 1, PhaseTypeEnum.SUBMISSION, true, false),
+                phase("2026-11-11", "2026-11-15", 2, PhaseTypeEnum.SCORING, false, false),
+                new InnovationPhaseRequest("Chấm Trường", PhaseTypeEnum.SCORING, date("2026-11-16"), date("2026-11-20"), "", ReviewCouncilLevelEnum.TRUONG, 3, false, false),
+                phase("2026-11-21", "2026-11-30", 4, PhaseTypeEnum.ANNOUNCEMENT, false, false)));
     }
 }

@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -48,6 +49,7 @@ class InnovationPhaseDatabaseIT {
     @MockitoBean AdminUserInitializer initializer;
     @MockitoBean DatabaseConstraintMigrator constraintMigrator;
     @Autowired InnovationRoundService roundService;
+    @Autowired fit.iuh.controller.innovation.InnovationRoundController roundController;
     @Autowired InnovationService innovationService;
     @Autowired CouncilService councilService;
     @Autowired InnovationRoundRepository rounds;
@@ -58,6 +60,8 @@ class InnovationPhaseDatabaseIT {
     @Autowired ReviewScoreRepository scores;
     @Autowired UserRepository users;
     @Autowired EntityManager em;
+    @Autowired org.springframework.cache.CacheManager cacheManager;
+    final java.util.List<String> cachedIds = new java.util.ArrayList<>();
     User actor;
 
     @BeforeEach void login() {
@@ -66,7 +70,11 @@ class InnovationPhaseDatabaseIT {
                 .email(login + "@example.invalid").roles(Set.of()).build());
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(login, "test"));
     }
-    @AfterEach void logout() { SecurityContextHolder.clearContext(); }
+    @AfterEach void logout() {
+        var cache = cacheManager.getCache("innovation");
+        if (cache != null) cachedIds.forEach(cache::evict);
+        SecurityContextHolder.clearContext();
+    }
     Date date(int offset) {
         return Date.from(InnovationSchedule.today().plusDays(offset).atStartOfDay(ZoneOffset.UTC).toInstant());
     }
@@ -109,16 +117,21 @@ class InnovationPhaseDatabaseIT {
     @ParameterizedTest @ValueSource(ints = {-7, -12})
     void everySubmissionRouteRejectsScoringAndPublicationEvenWithLateFlag(int shift) {
         var round = round(shift, true);
-        var draftResponse = innovationService.createInnovation(request(round, "DRAFT"));
+        var draft = innovations.save(Innovation.builder().innovationName("PHASE_IT_ExpiredDraft")
+                .status(InnovationStatus.DRAFT).innovationRound(round).createdBy(actor.getPersonalId()).user(actor).build());
         assertFalse(roundService.getOperationWindow(round.getId()).submissionAllowed());
+        assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> innovationService.createInnovation(request(round, "DRAFT"))).getErrorCode());
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
                 () -> innovationService.createInnovation(request(round, "SUBMIT"))).getErrorCode());
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
-                () -> innovationService.updateInnovation(draftResponse.id(), request(round, "SUBMIT"))).getErrorCode());
+                () -> innovationService.updateInnovation(draft.getId(), request(round, "SUBMIT"))).getErrorCode());
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
-                () -> innovationService.submitInnovation(draftResponse.id())).getErrorCode());
+                () -> innovationService.updateInnovation(draft.getId(), request(round, "DRAFT"))).getErrorCode());
+        assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> innovationService.submitInnovation(draft.getId())).getErrorCode());
         em.flush();
-        assertEquals(InnovationStatus.DRAFT, innovations.findById(draftResponse.id()).orElseThrow().getStatus());
+        assertEquals(InnovationStatus.DRAFT, innovations.findById(draft.getId()).orElseThrow().getStatus());
     }
 
     @Test void scoreCreateUpdateDeletePersistOnlyInScoringPhase() {
@@ -170,5 +183,76 @@ class InnovationPhaseDatabaseIT {
         }
         assertEquals(1, accepting);
         assertEquals(1, scoring);
+    }
+
+    @ParameterizedTest @EnumSource(PhaseTypeEnum.class)
+    void creatingOrUpdatingRoundCannotOmitAnyRequiredPhase(PhaseTypeEnum missing) {
+        var existing = round(-2, false);
+        existing.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
+        em.flush();
+        var filtered = new java.util.ArrayList<InnovationPhaseRequest>();
+        existing.getInnovationPhases().stream().sorted(java.util.Comparator.comparing(InnovationPhase::getPhaseOrder))
+                .filter(p -> p.getPhaseType() != missing).forEach(p -> filtered.add(new InnovationPhaseRequest(p.getName(), p.getPhaseType(),
+                        p.getStartDate(), p.getEndDate(), p.getDescription(), p.getReviewCouncilLevel(), filtered.size() + 1, false, false)));
+        for (var status : List.of(InnovationRoundStatus.DRAFT, InnovationRoundStatus.OPEN)) {
+            var incomplete = new InnovationRoundCreationRequest("PHASE_IT_Incomplete", existing.getStartDate(), existing.getEndDate(), "", "2026-2027", status, null, filtered);
+            assertEquals(ErrorCode.ROUND_PHASES_REQUIRED, assertThrows(AppException.class,
+                    () -> roundService.createInnovationRound(incomplete)).getErrorCode());
+            assertEquals(ErrorCode.ROUND_PHASES_REQUIRED, assertThrows(AppException.class,
+                    () -> roundService.updateInnovationRound(existing.getId(), incomplete)).getErrorCode());
+        }
+        em.flush();
+        assertEquals(3, rounds.findById(existing.getId()).orElseThrow().getInnovationPhases().size());
+        assertEquals(InnovationRoundStatus.DRAFT, existing.getInnovationRoundStatus());
+    }
+
+    @Test void explicitRoundBindingDraftSaveAndSubmissionStayInTheSameRound() {
+        var selected = round(-2, false);
+        var other = round(-2, false);
+        var created = innovationService.createInnovation(request(selected, "DRAFT"));
+        cachedIds.add(created.id());
+        var saved = innovations.findById(created.id()).orElseThrow();
+        assertEquals(selected.getId(), saved.getInnovationRound().getId());
+        assertEquals(ErrorCode.INVALID_INNOVATION_ROUND, assertThrows(AppException.class,
+                () -> innovationService.updateInnovation(created.id(), request(other, "DRAFT"))).getErrorCode());
+        innovationService.updateInnovation(created.id(), request(selected, "DRAFT"));
+        innovationService.submitInnovation(created.id());
+        em.flush();
+        assertEquals(InnovationStatus.SUBMITTED, saved.getStatus());
+        assertEquals(selected.getId(), saved.getInnovationRound().getId());
+    }
+
+    @Test void orphanDraftMustChooseRoundBeforeItCanBeSavedOrSubmitted() {
+        var selected = round(-2, false);
+        var orphan = innovations.save(Innovation.builder().innovationName("PHASE_IT_Orphan").status(InnovationStatus.DRAFT)
+                .createdBy(actor.getPersonalId()).user(actor).build());
+        cachedIds.add(orphan.getId());
+        assertEquals(ErrorCode.INNOVATION_ROUND_REQUIRED, assertThrows(AppException.class,
+                () -> innovationService.submitInnovation(orphan.getId())).getErrorCode());
+        innovationService.updateInnovation(orphan.getId(), request(selected, "DRAFT"));
+        em.flush();
+        assertEquals(selected.getId(), orphan.getInnovationRound().getId());
+    }
+
+    InnovationRoundCreationRequest copySchedule(InnovationRound round) {
+        var phases = round.getInnovationPhases().stream().sorted(java.util.Comparator.comparing(InnovationPhase::getPhaseOrder))
+                .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(), p.getDescription(),
+                        p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission())).toList();
+        return new InnovationRoundCreationRequest("PHASE_IT_AuthorizedRound", round.getStartDate(), round.getEndDate(), "", "2026-2027",
+                InnovationRoundStatus.OPEN, null, phases);
+    }
+    @Test void teacherCannotCreateAnOpenRoundToBypassSubmissionRestrictions() {
+        var request = copySchedule(round(-2, false));
+        long before = rounds.count();
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(actor.getPersonalId(), "test", "ROLE_GIANG_VIEN"));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> roundController.createInnovationRound(request));
+        assertEquals(before, rounds.count());
+    }
+    @Test void roundAdministratorCanCreateACompleteRound() {
+        var request = copySchedule(round(-2, false));
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(actor.getPersonalId(), "test", "ROLE_QUAN_TRI_VIEN_QLKH_HTQT"));
+        var response = roundController.createInnovationRound(request);
+        assertNotNull(response.getResult().innovationRound().id());
+        assertEquals(3, response.getResult().innovationPhases().size());
     }
 }

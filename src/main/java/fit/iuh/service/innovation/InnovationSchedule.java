@@ -2,6 +2,7 @@ package fit.iuh.service.innovation;
 
 import fit.iuh.dto.request.innovation.InnovationPhaseRequest;
 import fit.iuh.entity.InnovationRound;
+import fit.iuh.entity.InnovationPhase;
 import fit.iuh.entity.enums.InnovationRoundStatus;
 import fit.iuh.entity.enums.PhaseTypeEnum;
 import fit.iuh.entity.enums.ReviewCouncilLevelEnum;
@@ -14,6 +15,7 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.EnumSet;
 
 /** API dates represent calendar days, serialized as UTC dates, with inclusive end days. */
 public final class InnovationSchedule {
@@ -31,10 +33,7 @@ public final class InnovationSchedule {
         if (start == null || end == null || !day(end).isAfter(day(start))) {
             throw new AppException(ErrorCode.ROUND_DATES_INVALID);
         }
-        if (phases == null || phases.isEmpty()
-                || phases.stream().noneMatch(p -> p != null && p.phaseTypeEnum() == PhaseTypeEnum.SUBMISSION)) {
-            throw new AppException(ErrorCode.ROUND_PHASES_REQUIRED);
-        }
+        if (phases == null || phases.isEmpty()) throw new AppException(ErrorCode.ROUND_PHASES_REQUIRED);
         LocalDate previousEnd = null;
         int previousStage = -1;
         int deadlines = 0;
@@ -67,6 +66,24 @@ public final class InnovationSchedule {
             }
             previousEnd = day(phase.endDate());
         }
+        var types = EnumSet.noneOf(PhaseTypeEnum.class);
+        phases.forEach(p -> types.add(p.phaseTypeEnum()));
+        if (!types.containsAll(EnumSet.allOf(PhaseTypeEnum.class))) throw new AppException(ErrorCode.ROUND_PHASES_REQUIRED);
+    }
+
+    public static boolean hasValidSchedule(InnovationRound round) {
+        if (round == null || round.getInnovationPhases() == null) return false;
+        var phases = round.getInnovationPhases().stream()
+                .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
+                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission()))
+                .toList();
+        try {
+            validate(round.getStartDate(), round.getEndDate(), phases);
+            return true;
+        } catch (AppException invalidSchedule) {
+            return false;
+        }
     }
 
     public static boolean isOpen(InnovationRound round, LocalDate today) {
@@ -81,7 +98,7 @@ public final class InnovationSchedule {
     }
 
     public static boolean canSubmit(InnovationRound round, LocalDate today) {
-        if (!isOpen(round, today) || round.getInnovationPhases() == null) {
+        if (!isOpen(round, today) || !hasValidSchedule(round)) {
             return false;
         }
         var phases = round.getInnovationPhases();
@@ -100,7 +117,7 @@ public final class InnovationSchedule {
     }
 
     public static boolean canScore(InnovationRound round, ReviewCouncilLevelEnum level, LocalDate today) {
-        if (!isOpen(round, today) || level == null || round.getInnovationPhases() == null) return false;
+        if (!isOpen(round, today) || level == null || !hasValidSchedule(round)) return false;
         var phases = round.getInnovationPhases();
         if (phases.stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT && p.getStartDate() != null
                 && !today.isBefore(day(p.getStartDate())))) return false;

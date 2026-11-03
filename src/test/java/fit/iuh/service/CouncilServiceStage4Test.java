@@ -18,6 +18,8 @@ import fit.iuh.repository.user.UserRepository;
 import fit.iuh.service.council.impl.CouncilServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -115,6 +117,20 @@ class CouncilServiceStage4Test {
                 .department(department)
                 .roles(Set.of(Role.builder().name(roleName).build()))
                 .build();
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"COUNCIL", "INNOVATION"})
+    void assignmentRequiresBothCouncilAndInnovationToHaveARound(String missing) {
+        var council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound("COUNCIL".equals(missing) ? null : openRound());
+        var innovation = Innovation.builder().id("i1").status(InnovationStatus.SUBMITTED)
+                .innovationRound("INNOVATION".equals(missing) ? null : openRound()).build();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(innovationRepository.findAllById(List.of("i1"))).thenReturn(List.of(innovation));
+        assertEquals(ErrorCode.INVALID_INNOVATION_ROUND, assertThrows(AppException.class,
+                () -> councilService.assignInnovationsToCouncil("c1", new CouncilAssignInnovationRequest(List.of("i1")))).getErrorCode());
+        verify(councilInnovationRepository, never()).saveAll(any());
+        assertEquals(InnovationStatus.SUBMITTED, innovation.getStatus());
     }
 
     // ── T4.2: Bảng case state machine qua updateCouncil ───────────────────────
@@ -435,15 +451,17 @@ class CouncilServiceStage4Test {
     @Test
     void assign_rejectsInnovationWithWrongStatus() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound(openRound());
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
 
         Innovation innovation = Innovation.builder()
                 .id("i1")
                 .status(InnovationStatus.KHOA_APPROVED)
+                .innovationRound(council.getInnovationRound())
                 .build();
         when(innovationRepository.findAllById(List.of("i1"))).thenReturn(List.of(innovation));
         when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(false);
-        when(councilInnovationRepository.existsElsewhere(eq("i1"), any(), isNull(), eq("c1"))).thenReturn(false);
+        when(councilInnovationRepository.existsElsewhere(eq("i1"), any(), eq("round-1"), eq("c1"))).thenReturn(false);
 
         AppException ex = assertThrows(AppException.class, () -> councilService.assignInnovationsToCouncil("c1",
                 new CouncilAssignInnovationRequest(List.of("i1"))));
@@ -454,6 +472,7 @@ class CouncilServiceStage4Test {
     @Test
     void assign_rejectsInnovationFromOtherDepartment() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound(openRound());
         council.setDepartment(dept("d1"));
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
 
@@ -462,10 +481,11 @@ class CouncilServiceStage4Test {
                 .id("i1")
                 .status(InnovationStatus.SUBMITTED)
                 .user(author)
+                .innovationRound(council.getInnovationRound())
                 .build();
         when(innovationRepository.findAllById(List.of("i1"))).thenReturn(List.of(innovation));
         when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(false);
-        when(councilInnovationRepository.existsElsewhere(eq("i1"), any(), isNull(), eq("c1"))).thenReturn(false);
+        when(councilInnovationRepository.existsElsewhere(eq("i1"), any(), eq("round-1"), eq("c1"))).thenReturn(false);
 
         AppException ex = assertThrows(AppException.class, () -> councilService.assignInnovationsToCouncil("c1",
                 new CouncilAssignInnovationRequest(List.of("i1"))));
