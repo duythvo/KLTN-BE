@@ -31,6 +31,28 @@ public class GlobalExceptionHandler {
     }
 
     //Xu ly custom exception
+    @ExceptionHandler(value = InvalidFieldValueException.class)
+    ResponseEntity<ApiResponse<?>> handlingInvalidFieldValueException(InvalidFieldValueException exception) {
+        log.warn("Invalid field value for key '{}': {}", exception.getFieldKey(), exception.getMessage());
+        ApiResponse<?> apiResponse = ApiResponse.builder()
+                .code(400)
+                .message("Giá trị không hợp lệ cho trường '" + exception.getFieldKey() + "': " + exception.getMessage())
+                .result(Map.of("field", exception.getFieldKey(), "invalidValue", String.valueOf(exception.getInvalidValue())))
+                .build();
+        return ResponseEntity.badRequest().body(apiResponse);
+    }
+
+    @ExceptionHandler(value = TemplateFieldMismatchException.class)
+    ResponseEntity<ApiResponse<?>> handlingTemplateFieldMismatchException(TemplateFieldMismatchException exception) {
+        log.warn("Template field mismatch in template '{}' for key '{}': {}", exception.getTemplateId(), exception.getFieldKey(), exception.getMessage());
+        ApiResponse<?> apiResponse = ApiResponse.builder()
+                .code(400)
+                .message("Vị trí trường '" + exception.getFieldKey() + "' không khớp với mẫu văn bản: " + exception.getMessage())
+                .result(Map.of("field", exception.getFieldKey(), "templateId", String.valueOf(exception.getTemplateId())))
+                .build();
+        return ResponseEntity.badRequest().body(apiResponse);
+    }
+
     @ExceptionHandler(value = AppException.class)
     ResponseEntity<ApiResponse<?>> handlingAppException(AppException exception) {
         ErrorCode errorCode = exception.getErrorCode();

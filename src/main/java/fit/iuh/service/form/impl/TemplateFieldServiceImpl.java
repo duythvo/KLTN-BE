@@ -1316,6 +1316,10 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                         String cListClass = (cNumPrefix != null && !cNumPrefix.isEmpty()) ? " docx-list-item" : "";
                         html.append("<div class=\"").append(cListClass)
                             .append("\" data-docx-ppr=\"").append(paragraphProperties(cp))
+                            .append("\" data-t=\"").append(ti)
+                            .append("\" data-row=\"").append(ri)
+                            .append("\" data-cell=\"").append(ci)
+                            .append("\" data-p=\"").append(cpi)
                             .append("\" style=\"text-align: ").append(cpTextAlign).append("; ")
                             .append(paragraphLayoutStyle(cp))
                             .append("\">");
@@ -1390,7 +1394,12 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                                 String crColor = cr.getColor();
                                 if (crColor != null && !crColor.isEmpty() && !crColor.equalsIgnoreCase("auto")) crStyle.append("color: #").append(crColor).append(";");
 
-                                html.append("<span style=\"").append(crStyle).append("\">")
+                                html.append("<span data-t=\"").append(ti)
+                                    .append("\" data-row=\"").append(ri)
+                                    .append("\" data-cell=\"").append(ci)
+                                    .append("\" data-p=\"").append(cpi)
+                                    .append("\" data-r=\"").append(cri)
+                                    .append("\" style=\"").append(crStyle).append("\">")
                                     .append(renderRunContent(cr))
                                     .append("</span>");
                             }
