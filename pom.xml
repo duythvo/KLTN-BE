@@ -178,6 +178,14 @@
             <version>1.3.0</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- jqwik for Property-Based Testing of Rules Engine -->
+        <dependency>
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <version>1.9.2</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
