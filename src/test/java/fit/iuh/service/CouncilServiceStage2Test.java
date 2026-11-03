@@ -75,12 +75,19 @@ class CouncilServiceStage2Test {
     }
 
     private Council council(CouncilStatus status, ReviewCouncilLevelEnum level) {
+        var today = fit.iuh.service.innovation.InnovationSchedule.today();
+        var start = java.util.Date.from(today.minusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+        var end = java.util.Date.from(today.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+        var round = InnovationRound.builder().id("r1").innovationRoundStatus(InnovationRoundStatus.OPEN)
+                .startDate(start).endDate(end).innovationPhases(Set.of(InnovationPhase.builder()
+                        .phaseType(PhaseTypeEnum.SCORING).reviewCouncilLevel(level).startDate(start).endDate(end).build())).build();
         return Council.builder()
                 .id("c1")
                 .code("HD-01")
                 .name("Hội đồng")
                 .status(status)
                 .reviewCouncilLevelEnum(level)
+                .innovationRound(round)
                 .councilMembers(new java.util.HashSet<>())
                 .councilInnovations(new java.util.HashSet<>())
                 .build();

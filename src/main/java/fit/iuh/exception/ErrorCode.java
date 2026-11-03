@@ -75,6 +75,16 @@ public enum ErrorCode {
     INNOVATION_NOT_FOUND(2011, "Sáng kiến không tồn tại", HttpStatus.NOT_FOUND),
     INNOVATION_ROUND_CANNOT_BE_EDITED(2012, "Đợt sáng kiến đã được mở/kích hoạt, chỉ đợt ở trạng thái Bản nháp mới được phép chỉnh sửa", HttpStatus.BAD_REQUEST),
 
+    ROUND_DATES_INVALID(2013, "Ngày bắt đầu và kết thúc đợt là bắt buộc; ngày kết thúc phải sau ngày bắt đầu", HttpStatus.BAD_REQUEST),
+    ROUND_PHASES_REQUIRED(2014, "Đợt sáng kiến cần có ít nhất một giai đoạn nộp hồ sơ", HttpStatus.BAD_REQUEST),
+    PHASE_DETAILS_INVALID(2015, "Giai đoạn phải có tên, loại, thứ tự liên tiếp và cấp hội đồng khi chấm điểm", HttpStatus.BAD_REQUEST),
+    PHASE_DATES_INVALID(2016, "Ngày giai đoạn phải đầy đủ, bắt đầu không sau kết thúc và nằm trong thời gian của đợt", HttpStatus.BAD_REQUEST),
+    PHASE_DATES_OVERLAP(2017, "Giai đoạn kế tiếp phải bắt đầu sau ngày kết thúc giai đoạn trước", HttpStatus.BAD_REQUEST),
+    PHASE_DEADLINE_INVALID(2018, "Chỉ giai đoạn nộp hồ sơ được đặt deadline hoặc cho nộp quá hạn; chỉ được có một deadline và deadline không cho phép nộp quá hạn", HttpStatus.BAD_REQUEST),
+    SUBMISSION_WINDOW_CLOSED(2019, "Đợt chưa mở, chưa đến thời gian nộp hoặc đã hết hạn nộp hồ sơ", HttpStatus.BAD_REQUEST),
+    SCORING_WINDOW_CLOSED(2020, "Chỉ được tạo, sửa hoặc xóa phiếu chấm trong giai đoạn chấm điểm đúng cấp hội đồng; giai đoạn công bố đã khóa chấm điểm", HttpStatus.BAD_REQUEST),
+    PHASE_SEQUENCE_INVALID(2021, "Thứ tự giai đoạn phải là nộp hồ sơ, chấm điểm, sau đó công bố", HttpStatus.BAD_REQUEST),
+
     // ── MinIO / Storage error codes (2050+) ─────────────────────────────────
     MINIO_UPLOAD_FAILED(2050, "Lỗi lưu file lên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
     MINIO_OBJECT_NOT_FOUND(2051, "File không tìm thấy trong object storage", HttpStatus.NOT_FOUND),

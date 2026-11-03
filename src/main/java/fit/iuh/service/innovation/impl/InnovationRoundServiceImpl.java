@@ -1,6 +1,7 @@
 package fit.iuh.service.innovation.impl;
 
 import fit.iuh.dto.request.innovation.InnovationRoundCreationRequest;
+import fit.iuh.dto.request.innovation.InnovationPhaseRequest;
 import fit.iuh.dto.response.PageResponse;
 import fit.iuh.dto.response.InnovationRoundCreationResponse;
 import fit.iuh.dto.response.InnovationRoundResponse;
@@ -10,6 +11,7 @@ import fit.iuh.repository.innovation.InnovationDecisionRepository;
 import fit.iuh.repository.innovation.InnovationPhaseRepository;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.service.innovation.InnovationRoundService;
+import fit.iuh.service.innovation.InnovationSchedule;
 import fit.iuh.entity.enums.InnovationStatus;
 import fit.iuh.exception.AppException;
 import fit.iuh.exception.ErrorCode;
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Pageable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 
@@ -50,9 +53,22 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private final ScoringCriteriaMapper scoringCriteriaMapper;
 
     @Override
+    @Transactional(readOnly = true)
+    public fit.iuh.dto.response.InnovationOperationWindowResponse getOperationWindow(String innovationRoundId) {
+        var round = innovationRoundRepository.findById(innovationRoundId)
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        var today = InnovationSchedule.today();
+        return new fit.iuh.dto.response.InnovationOperationWindowResponse(round.getId(), today,
+                InnovationSchedule.canSubmit(round, today),
+                InnovationSchedule.canScore(round, fit.iuh.entity.enums.ReviewCouncilLevelEnum.KHOA, today),
+                InnovationSchedule.canScore(round, fit.iuh.entity.enums.ReviewCouncilLevelEnum.TRUONG, today));
+    }
+
+    @Override
     @Transactional
     @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
     public InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request) {
+        InnovationSchedule.validate(request.startDate(), request.endDate(), request.innovationPhaseRequests());
         InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
         if (innovationRound.getInnovationRoundStatus() == null) {
             innovationRound.setInnovationRoundStatus(fit.iuh.entity.enums.InnovationRoundStatus.DRAFT);
@@ -180,6 +196,16 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         if (round.getInnovationRoundStatus() != fit.iuh.entity.enums.InnovationRoundStatus.DRAFT) {
             throw new fit.iuh.exception.AppException(fit.iuh.exception.ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED);
         }
+
+        var effectivePhases = request.innovationPhaseRequests() != null ? request.innovationPhaseRequests()
+                : innovationPhaseRepository.findByInnovationRound_Id(round.getId()).stream()
+                    .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(),
+                            p.getStartDate(), p.getEndDate(), p.getDescription(), p.getReviewCouncilLevel(),
+                            p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission())).toList();
+        InnovationSchedule.validate(
+                request.startDate() != null ? request.startDate() : round.getStartDate(),
+                request.endDate() != null ? request.endDate() : round.getEndDate(), effectivePhases);
 
         if (request.name() != null) round.setName(request.name());
         if (request.startDate() != null) round.setStartDate(request.startDate());

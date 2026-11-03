@@ -1,0 +1,115 @@
+package fit.iuh.service.innovation;
+
+import fit.iuh.dto.request.innovation.InnovationPhaseRequest;
+import fit.iuh.entity.InnovationRound;
+import fit.iuh.entity.enums.InnovationRoundStatus;
+import fit.iuh.entity.enums.PhaseTypeEnum;
+import fit.iuh.entity.enums.ReviewCouncilLevelEnum;
+import fit.iuh.exception.AppException;
+import fit.iuh.exception.ErrorCode;
+
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+
+/** API dates represent calendar days, serialized as UTC dates, with inclusive end days. */
+public final class InnovationSchedule {
+    private InnovationSchedule() {}
+
+    public static LocalDate today() {
+        return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+    }
+
+    public static LocalDate day(Date date) {
+        return java.time.Instant.ofEpochMilli(date.getTime()).atZone(ZoneOffset.UTC).toLocalDate();
+    }
+
+    public static void validate(Date start, Date end, List<InnovationPhaseRequest> phases) {
+        if (start == null || end == null || !day(end).isAfter(day(start))) {
+            throw new AppException(ErrorCode.ROUND_DATES_INVALID);
+        }
+        if (phases == null || phases.isEmpty()
+                || phases.stream().noneMatch(p -> p != null && p.phaseTypeEnum() == PhaseTypeEnum.SUBMISSION)) {
+            throw new AppException(ErrorCode.ROUND_PHASES_REQUIRED);
+        }
+        LocalDate previousEnd = null;
+        int previousStage = -1;
+        int deadlines = 0;
+        for (int i = 0; i < phases.size(); i++) {
+            var phase = phases.get(i);
+            if (phase == null || phase.name() == null || phase.name().isBlank()
+                    || phase.phaseTypeEnum() == null || phase.phaseOrer() == null || phase.phaseOrer() != i + 1
+                    || (phase.phaseTypeEnum() == PhaseTypeEnum.SCORING && phase.reviewCouncilLevel() == null)) {
+                throw new AppException(ErrorCode.PHASE_DETAILS_INVALID);
+            }
+            if (phase.startDate() == null || phase.endDate() == null
+                    || day(phase.startDate()).isAfter(day(phase.endDate()))
+                    || day(phase.startDate()).isBefore(day(start)) || day(phase.endDate()).isAfter(day(end))) {
+                throw new AppException(ErrorCode.PHASE_DATES_INVALID);
+            }
+            if (previousEnd != null && !day(phase.startDate()).isAfter(previousEnd)) {
+                throw new AppException(ErrorCode.PHASE_DATES_OVERLAP);
+            }
+            int stage = switch (phase.phaseTypeEnum()) {
+                case SUBMISSION -> 0;
+                case SCORING -> 1;
+                case ANNOUNCEMENT -> 2;
+            };
+            if (stage < previousStage) throw new AppException(ErrorCode.PHASE_SEQUENCE_INVALID);
+            previousStage = stage;
+            if (phase.isDeadline()) deadlines++;
+            if (deadlines > 1 || (phase.isDeadline() && phase.allowLateSubmission())
+                    || ((phase.isDeadline() || phase.allowLateSubmission()) && phase.phaseTypeEnum() != PhaseTypeEnum.SUBMISSION)) {
+                throw new AppException(ErrorCode.PHASE_DEADLINE_INVALID);
+            }
+            previousEnd = day(phase.endDate());
+        }
+    }
+
+    public static boolean isOpen(InnovationRound round, LocalDate today) {
+        return round != null && (round.getInnovationRoundStatus() == InnovationRoundStatus.OPEN
+                || round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE)
+                && round.getStartDate() != null && round.getEndDate() != null
+                && !today.isBefore(day(round.getStartDate())) && !today.isAfter(day(round.getEndDate()));
+    }
+
+    public static void requireSubmission(InnovationRound round, LocalDate today) {
+        if (!canSubmit(round, today)) throw new AppException(ErrorCode.SUBMISSION_WINDOW_CLOSED);
+    }
+
+    public static boolean canSubmit(InnovationRound round, LocalDate today) {
+        if (!isOpen(round, today) || round.getInnovationPhases() == null) {
+            return false;
+        }
+        var phases = round.getInnovationPhases();
+        // Late submission must never carry over into scoring or publication, including legacy schedules.
+        if (phases.stream().anyMatch(p -> p.getPhaseType() != null && p.getPhaseType() != PhaseTypeEnum.SUBMISSION
+                && p.getStartDate() != null && !today.isBefore(day(p.getStartDate())))) return false;
+        boolean pastDeadline = phases.stream().anyMatch(p -> p.isDeadline() && p.getEndDate() != null
+                && today.isAfter(day(p.getEndDate())));
+        // The latest submission phase that has started governs late submission between phases.
+        var submission = phases.stream()
+                .filter(p -> p.getPhaseType() == PhaseTypeEnum.SUBMISSION && p.getStartDate() != null && p.getEndDate() != null)
+                .filter(p -> !today.isBefore(day(p.getStartDate())))
+                .max(Comparator.comparing(p -> day(p.getStartDate())));
+        boolean allowed = submission.map(p -> !today.isAfter(day(p.getEndDate())) || p.isAllowLateSubmission()).orElse(false);
+        return !pastDeadline && allowed;
+    }
+
+    public static boolean canScore(InnovationRound round, ReviewCouncilLevelEnum level, LocalDate today) {
+        if (!isOpen(round, today) || level == null || round.getInnovationPhases() == null) return false;
+        var phases = round.getInnovationPhases();
+        if (phases.stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT && p.getStartDate() != null
+                && !today.isBefore(day(p.getStartDate())))) return false;
+        return phases.stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.SCORING
+                && p.getReviewCouncilLevel() == level && p.getStartDate() != null && p.getEndDate() != null
+                && !today.isBefore(day(p.getStartDate())) && !today.isAfter(day(p.getEndDate())));
+    }
+
+    public static void requireScoring(InnovationRound round, ReviewCouncilLevelEnum level, LocalDate today) {
+        if (!canScore(round, level, today)) throw new AppException(ErrorCode.SCORING_WINDOW_CLOSED);
+    }
+}

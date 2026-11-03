@@ -20,5 +20,12 @@ public record InnovationCreateRequest (
 
         List<InnovationAttachmentRequest> attachments,
 
-        List<InnovationCoInnovationRequest> coInnovations// Người đồng sáng kiến
-){}
+        List<InnovationCoInnovationRequest> coInnovations,// Người đồng sáng kiến
+        String innovationRoundId
+){
+    public InnovationCreateRequest(String innovationName, String basicText, String action, Boolean isScore,
+                                   String sourceType, List<InnovationFormDataRequest> formData,
+                                   List<InnovationAttachmentRequest> attachments, List<InnovationCoInnovationRequest> coInnovations) {
+        this(innovationName, basicText, action, isScore, sourceType, formData, attachments, coInnovations, null);
+    }
+}

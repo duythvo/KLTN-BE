@@ -18,6 +18,7 @@ import fit.iuh.repository.innovation.InnovationRepository;
 import fit.iuh.repository.innovation.InnovationRoundRepository;
 import fit.iuh.repository.user.UserRepository;
 import fit.iuh.service.council.CouncilService;
+import fit.iuh.service.innovation.InnovationSchedule;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -539,6 +540,8 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.INNOVATION_ALREADY_SCORING);
         }
 
+        InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
+
         ReviewScore reviewScore = ReviewScore.builder()
                 .content(request.content())
                 .actualScore(request.actualScore())
@@ -821,6 +824,7 @@ public class CouncilServiceImpl implements CouncilService {
         if (!belongs) {
             throw new AppException(ErrorCode.SCORE_NOT_EXISTED);
         }
+        InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
         return score;
     }
 

@@ -1,0 +1,174 @@
+package fit.iuh.service;
+
+import fit.iuh.dto.request.council.CouncilScoreRequest;
+import fit.iuh.dto.request.innovation.InnovationCreateRequest;
+import fit.iuh.dto.request.innovation.InnovationPhaseRequest;
+import fit.iuh.dto.request.innovation.InnovationRoundCreationRequest;
+import fit.iuh.entity.*;
+import fit.iuh.entity.enums.*;
+import fit.iuh.exception.AppException;
+import fit.iuh.exception.ErrorCode;
+import fit.iuh.repository.council.*;
+import fit.iuh.repository.innovation.*;
+import fit.iuh.repository.user.UserRepository;
+import fit.iuh.runner.AdminUserInitializer;
+import fit.iuh.runner.DatabaseConstraintMigrator;
+import fit.iuh.service.council.CouncilService;
+import fit.iuh.service.innovation.InnovationRoundService;
+import fit.iuh.service.innovation.InnovationService;
+import fit.iuh.service.innovation.InnovationSchedule;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Date;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Opt in with -Dkltn.database.tests=true. All fixture writes are rolled back. */
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "spring.jpa.show-sql=false", "migration.minio.enabled=false"})
+@Transactional
+@EnabledIfSystemProperty(named = "kltn.database.tests", matches = "true")
+class InnovationPhaseDatabaseIT {
+    @MockitoBean AdminUserInitializer initializer;
+    @MockitoBean DatabaseConstraintMigrator constraintMigrator;
+    @Autowired InnovationRoundService roundService;
+    @Autowired InnovationService innovationService;
+    @Autowired CouncilService councilService;
+    @Autowired InnovationRoundRepository rounds;
+    @Autowired InnovationRepository innovations;
+    @Autowired CouncilRepository councils;
+    @Autowired CouncilMemberRepository members;
+    @Autowired CouncilInnovationRepository assignments;
+    @Autowired ReviewScoreRepository scores;
+    @Autowired UserRepository users;
+    @Autowired EntityManager em;
+    User actor;
+
+    @BeforeEach void login() {
+        String login = "phase-it-" + UUID.randomUUID();
+        actor = users.save(User.builder().personalId(login).fullName("Phase integration fixture")
+                .email(login + "@example.invalid").roles(Set.of()).build());
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(login, "test"));
+    }
+    @AfterEach void logout() { SecurityContextHolder.clearContext(); }
+    Date date(int offset) {
+        return Date.from(InnovationSchedule.today().plusDays(offset).atStartOfDay(ZoneOffset.UTC).toInstant());
+    }
+    InnovationRound round(int shift, boolean late) {
+        var phases = List.of(
+                new InnovationPhaseRequest("Submission", PhaseTypeEnum.SUBMISSION, date(shift), date(shift + 4), "", null, 1, !late, late),
+                new InnovationPhaseRequest("Scoring", PhaseTypeEnum.SCORING, date(shift + 5), date(shift + 9), "", ReviewCouncilLevelEnum.KHOA, 2, false, false),
+                new InnovationPhaseRequest("Publication", PhaseTypeEnum.ANNOUNCEMENT, date(shift + 10), date(shift + 14), "", null, 3, false, false));
+        var saved = roundService.createInnovationRound(new InnovationRoundCreationRequest("PHASE_IT_" + UUID.randomUUID(),
+                date(shift), date(shift + 14), "Rollback test fixture", "2026-2027", InnovationRoundStatus.OPEN, null, phases));
+        em.flush();
+        return rounds.findById(saved.innovationRound().id()).orElseThrow();
+    }
+    InnovationCreateRequest request(InnovationRound round, String action) {
+        return new InnovationCreateRequest("PHASE_IT_Innovation", "", action, true, null, List.of(), List.of(), List.of(), round.getId());
+    }
+    record ScoringFixture(Council council, Innovation innovation, CouncilMember member) {}
+    ScoringFixture scoringFixture(InnovationRound round) {
+        var council = councils.save(Council.builder().code("PHASE_IT_" + UUID.randomUUID()).name("Phase integration council")
+                .status(CouncilStatus.IN_PROGRESS).reviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA).innovationRound(round).build());
+        var member = members.save(CouncilMember.builder().council(council).user(actor).role(CouncilRole.UY_VIEN).build());
+        var innovation = innovations.save(Innovation.builder().innovationName("PHASE_IT_Assigned")
+                .status(InnovationStatus.PENDING_KHOA_REVIEW).innovationRound(round).user(actor).createdBy(actor.getPersonalId()).build());
+        assignments.save(CouncilInnovation.builder().council(council).innovation(innovation).build());
+        em.flush();
+        return new ScoringFixture(council, innovation, member);
+    }
+
+    @Test void submissionPersistsInSelectedRoundDuringSubmissionPhase() {
+        var selected = round(-2, false);
+        round(-7, false); // Another open round is scoring; it must not replace the selected round.
+        var response = innovationService.createInnovation(request(selected, "SUBMIT"));
+        em.flush();
+        var saved = innovations.findById(response.id()).orElseThrow();
+        assertEquals(InnovationStatus.SUBMITTED, saved.getStatus());
+        assertEquals(selected.getId(), saved.getInnovationRound().getId());
+        assertTrue(roundService.getOperationWindow(selected.getId()).submissionAllowed());
+    }
+
+    @ParameterizedTest @ValueSource(ints = {-7, -12})
+    void everySubmissionRouteRejectsScoringAndPublicationEvenWithLateFlag(int shift) {
+        var round = round(shift, true);
+        var draftResponse = innovationService.createInnovation(request(round, "DRAFT"));
+        assertFalse(roundService.getOperationWindow(round.getId()).submissionAllowed());
+        assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> innovationService.createInnovation(request(round, "SUBMIT"))).getErrorCode());
+        assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> innovationService.updateInnovation(draftResponse.id(), request(round, "SUBMIT"))).getErrorCode());
+        assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> innovationService.submitInnovation(draftResponse.id())).getErrorCode());
+        em.flush();
+        assertEquals(InnovationStatus.DRAFT, innovations.findById(draftResponse.id()).orElseThrow().getStatus());
+    }
+
+    @Test void scoreCreateUpdateDeletePersistOnlyInScoringPhase() {
+        var fixture = scoringFixture(round(-7, false));
+        var score = councilService.scoreInnovation(fixture.council().getId(), fixture.innovation().getId(), new CouncilScoreRequest(80, null, null));
+        em.flush();
+        assertEquals(80, scores.findById(score.id()).orElseThrow().getActualScore());
+        councilService.updateScore(fixture.council().getId(), fixture.innovation().getId(), score.id(), new CouncilScoreRequest(90, null, null));
+        em.flush();
+        assertEquals(90, scores.findById(score.id()).orElseThrow().getActualScore());
+        councilService.deleteScore(fixture.council().getId(), fixture.innovation().getId(), score.id());
+        em.flush();
+        assertFalse(scores.existsById(score.id()));
+    }
+
+    @ParameterizedTest @ValueSource(ints = {-2, -12})
+    void scoreMutationsRejectSubmissionAndPublicationAndPreserveExistingScore(int shift) {
+        var fixture = scoringFixture(round(shift, false));
+        assertEquals(ErrorCode.SCORING_WINDOW_CLOSED, assertThrows(AppException.class, () -> councilService.scoreInnovation(
+                fixture.council().getId(), fixture.innovation().getId(), new CouncilScoreRequest(80, null, null))).getErrorCode());
+        var score = scores.save(ReviewScore.builder().councilMember(fixture.member()).innovation(fixture.innovation()).actualScore(75).build());
+        em.flush();
+        assertEquals(ErrorCode.SCORING_WINDOW_CLOSED, assertThrows(AppException.class, () -> councilService.updateScore(
+                fixture.council().getId(), fixture.innovation().getId(), score.getId(), new CouncilScoreRequest(90, null, null))).getErrorCode());
+        assertEquals(ErrorCode.SCORING_WINDOW_CLOSED, assertThrows(AppException.class, () -> councilService.deleteScore(
+                fixture.council().getId(), fixture.innovation().getId(), score.getId())).getErrorCode());
+        em.flush();
+        assertEquals(75, scores.findById(score.getId()).orElseThrow().getActualScore());
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "kltn.seeded.round.tests", matches = "true")
+    void retainedDemoRoundsHaveValidSchedulesAndDistinctOperationWindows() {
+        var retained = rounds.findAll();
+        assertEquals(2, retained.size());
+        int accepting = 0;
+        int scoring = 0;
+        for (var round : retained) {
+            var phases = round.getInnovationPhases().stream().sorted(java.util.Comparator.comparing(InnovationPhase::getPhaseOrder))
+                    .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(), p.getDescription(),
+                            p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission())).toList();
+            assertEquals(4, phases.size());
+            InnovationSchedule.validate(round.getStartDate(), round.getEndDate(), phases);
+            var window = roundService.getOperationWindow(round.getId());
+            assertFalse(window.submissionAllowed() && window.khoaScoringAllowed());
+            assertFalse(window.truongScoringAllowed());
+            accepting += window.submissionAllowed() ? 1 : 0;
+            scoring += window.khoaScoringAllowed() ? 1 : 0;
+        }
+        assertEquals(1, accepting);
+        assertEquals(1, scoring);
+    }
+}
