@@ -6,3 +6,4 @@ public enum AnnualEvaluationRating {
     HOAN_THANH_NHIEM_VU,
     KHONG_HOAN_THANH_NHIEM_VU
 }
+

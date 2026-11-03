@@ -21,3 +21,4 @@ public enum DisciplineSeverity {
         return this.level >= other.level;
     }
 }
+

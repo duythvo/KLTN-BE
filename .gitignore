@@ -38,3 +38,5 @@ build/
 # Ignore .env files
 .env
 .env.*
+
+.jqwik-database

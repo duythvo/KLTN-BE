@@ -6,3 +6,4 @@ public enum MonthlyRatingGrade {
     C,
     D
 }
+

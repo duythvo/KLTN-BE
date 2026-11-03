@@ -99,3 +99,4 @@ class EligibilityEnginePropertyTest {
         return Arbitraries.of(MonthlyRatingGrade.C, MonthlyRatingGrade.D);
     }
 }
+

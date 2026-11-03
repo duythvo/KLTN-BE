@@ -22,3 +22,4 @@ public record EligibilityResult(
         return new EligibilityResult(title, false, reasons, metrics);
     }
 }
+
