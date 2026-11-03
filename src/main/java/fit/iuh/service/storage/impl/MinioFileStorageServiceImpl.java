@@ -78,12 +78,11 @@ public class MinioFileStorageServiceImpl implements FileStorageService {
 
     @Override
     public Resource loadAsResource(String relativePath) {
-        try {
-            GetObjectResponse response = minioClient.getObject(
-                    GetObjectArgs.builder()
-                            .bucket(minioProperties.getBucketName())
-                            .object(relativePath)
-                            .build());
+        try (GetObjectResponse response = minioClient.getObject(
+                GetObjectArgs.builder()
+                        .bucket(minioProperties.getBucketName())
+                        .object(relativePath)
+                        .build())) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             byte[] chunk = new byte[8192];
             int read;
