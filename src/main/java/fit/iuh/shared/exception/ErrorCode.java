@@ -84,7 +84,17 @@ public enum ErrorCode {
     TEMPLATE_VERSION_NOT_FOUND(2060, "Phiên bản template không tồn tại", HttpStatus.NOT_FOUND),
     TEMPLATE_FIELD_INVALID_OFFSET(2061, "Offset trường vượt quá độ dài văn bản trong run", HttpStatus.BAD_REQUEST),
     TEMPLATE_FIELD_OVERLAP(2062, "Trường mới chồng lấp với trường đã tồn tại", HttpStatus.BAD_REQUEST),
-    TEMPLATE_RUN_NOT_FOUND(2063, "Run hoặc đoạn văn bản không tồn tại tại vị trí đã chỉ định", HttpStatus.BAD_REQUEST);
+    TEMPLATE_RUN_NOT_FOUND(2063, "Run hoặc đoạn văn bản không tồn tại tại vị trí đã chỉ định", HttpStatus.BAD_REQUEST),
+
+    // ── Evaluation & Emulation error codes (3000+) ───────────────────────────
+    PERIOD_NOT_FOUND(3001, "Đợt đánh giá không tồn tại", HttpStatus.NOT_FOUND),
+    PERIOD_ALREADY_OPEN(3002, "Đã có đợt đánh giá đang mở", HttpStatus.BAD_REQUEST),
+    PERIOD_STATUS_INVALID(3003, "Chuyển trạng thái đợt đánh giá không hợp lệ", HttpStatus.BAD_REQUEST),
+    PERIOD_DEADLINE_EXCEEDED(3004, "Đã quá hạn chót nộp hồ sơ đánh giá", HttpStatus.BAD_REQUEST),
+    USER_NOT_FOUND(3005, "Không tìm thấy người dùng", HttpStatus.NOT_FOUND),
+    INVALID_REQUEST(3006, "Yêu cầu không hợp lệ", HttpStatus.BAD_REQUEST),
+    INTERNAL_SERVER_ERROR(3007, "Lỗi xử lý nội bộ hệ thống", HttpStatus.INTERNAL_SERVER_ERROR),
+    RULE_SET_NOT_FOUND(3008, "Không tìm thấy bộ quy tắc của đợt đánh giá", HttpStatus.NOT_FOUND);
 
 
 

@@ -1,0 +1,69 @@
+package fit.iuh.evaluation.entity;
+
+import fit.iuh.evaluation.entity.enums.PeriodStatus;
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.util.Date;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Entity
+@Table(
+        name = "ees_evaluation_periods",
+        indexes = {
+                @Index(name = "idx_period_academic_year", columnList = "academic_year", unique = true)
+        }
+)
+@EntityListeners(AuditingEntityListener.class)
+public class EvaluationPeriod {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    String id;
+
+    @Column(name = "academic_year", nullable = false, unique = true)
+    String academicYear; // Ví dụ: "2026-2027"
+
+    @Column(name = "name", nullable = false)
+    String name;
+
+    @Column(name = "start_date", nullable = false)
+    Date startDate;
+
+    @Column(name = "personal_deadline", nullable = false)
+    Date personalDeadline; // Mốc 10/7
+
+    @Column(name = "unit_deadline", nullable = false)
+    Date unitDeadline; // Mốc 20/7 16h00
+
+    @Column(name = "end_date", nullable = false)
+    Date endDate; // Mốc 31/7
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    @Builder.Default
+    PeriodStatus status = PeriodStatus.OPEN;
+
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    Date createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    Date updatedAt;
+
+    @Column(name = "created_by")
+    String createdBy;
+
+    @Column(name = "updated_by")
+    String updatedBy;
+}

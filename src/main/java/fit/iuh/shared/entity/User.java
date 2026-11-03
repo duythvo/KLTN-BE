@@ -63,4 +63,19 @@ public class User {
     @ManyToOne
     @JoinColumn(name = "department_id")
     Department department;
+
+    @Column(name = "is_manager")
+    @Builder.Default
+    Boolean isManager = false;
+
+    @Column(name = "is_party_member")
+    @Builder.Default
+    Boolean isPartyMember = false;
+
+    @Column(name = "is_hazardous_job")
+    @Builder.Default
+    Boolean isHazardousJob = false;
+
+    @Column(name = "party_cell_id")
+    String partyCellId;
 }
