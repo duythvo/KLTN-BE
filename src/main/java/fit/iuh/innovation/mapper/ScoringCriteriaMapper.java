@@ -1,0 +1,41 @@
+package fit.iuh.innovation.mapper;
+
+import fit.iuh.innovation.dto.request.innovation.ScoringCriteriaRequest;
+import fit.iuh.innovation.dto.response.ScoringCriteriaResponse;
+import fit.iuh.innovation.dto.response.SubCriteriaResponse;
+import fit.iuh.innovation.entity.ScoringCriteria;
+import fit.iuh.innovation.entity.SubCriteria;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+@Mapper(componentModel = "spring")
+public interface ScoringCriteriaMapper {
+    @Mapping(
+            target = "subCriteria",
+            source = "subCriteriaRequests"
+    )
+    ScoringCriteria toScoringCriteria(ScoringCriteriaRequest request);
+
+    List<ScoringCriteria> toScoringCriteria(List<ScoringCriteriaRequest> requests);
+
+    @Mapping(target = "subCriteria", expression = "java(toSortedSubCriteriaResponses(entity.getSubCriteria()))")
+    ScoringCriteriaResponse toResponse(ScoringCriteria entity);
+
+    List<ScoringCriteriaResponse> toResponseList(Collection<ScoringCriteria> entities);
+
+    default List<SubCriteriaResponse> toSortedSubCriteriaResponses(Collection<SubCriteria> subCriteria) {
+        if (subCriteria == null || subCriteria.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return subCriteria.stream()
+                .sorted(Comparator.comparing(SubCriteria::getMaxScore, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(SubCriteria::getName, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(sc -> new SubCriteriaResponse(sc.getId(), sc.getName(), sc.getMaxScore()))
+                .toList();
+    }
+}

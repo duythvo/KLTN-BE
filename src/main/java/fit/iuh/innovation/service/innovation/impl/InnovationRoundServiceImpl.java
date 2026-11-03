@@ -1,0 +1,277 @@
+package fit.iuh.innovation.service.innovation.impl;
+import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
+
+import fit.iuh.innovation.dto.request.innovation.InnovationRoundCreationRequest;
+import fit.iuh.shared.dto.response.PageResponse;
+import fit.iuh.innovation.dto.response.InnovationRoundCreationResponse;
+import fit.iuh.innovation.dto.response.InnovationRoundResponse;
+import fit.iuh.innovation.entity.*;
+import fit.iuh.innovation.mapper.*;
+import fit.iuh.innovation.repository.innovation.InnovationDecisionRepository;
+import fit.iuh.innovation.repository.innovation.InnovationPhaseRepository;
+import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
+import fit.iuh.innovation.service.innovation.InnovationRoundService;
+import fit.iuh.innovation.entity.enums.InnovationStatus;
+import fit.iuh.shared.exception.AppException;
+import fit.iuh.shared.exception.ErrorCode;
+import fit.iuh.innovation.repository.council.CouncilInnovationRepository;
+import fit.iuh.innovation.repository.council.CouncilRepository;
+import fit.iuh.innovation.repository.form.TemplateFieldRepository;
+import fit.iuh.innovation.repository.form.TemplateVersionRepository;
+import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.shared.service.storage.FileStorageService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Pageable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class InnovationRoundServiceImpl implements InnovationRoundService {
+    private final InnovationRoundRepository innovationRoundRepository;
+    private final InnovationRoundMapper innovationRoundMapper;
+    private final InnovationDecisionMapper innovationDecisionMapper;
+    private final InnovationPhaseMapper innovationPhaseMapper;
+    private final InnovationDecisionRepository innovationDecisionRepository;
+    private final CouncilRepository councilRepository;
+    private final CouncilInnovationRepository councilInnovationRepository;
+    private final InnovationRepository innovationRepository;
+    private final TemplateVersionRepository templateVersionRepository;
+    private final TemplateFieldRepository templateFieldRepository;
+    private final FileStorageService fileStorageService;
+    private final InnovationPhaseRepository innovationPhaseRepository;
+    private final ScoringCriteriaMapper scoringCriteriaMapper;
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
+    public InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request) {
+        InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
+        if (innovationRound.getInnovationRoundStatus() == null) {
+            innovationRound.setInnovationRoundStatus(fit.iuh.innovation.entity.enums.InnovationRoundStatus.DRAFT);
+        }
+
+        if (request.innovationDecisionRequest() != null) {
+            InnovationDecision innovationDecision = innovationDecisionMapper.toInnovationDecision(request.innovationDecisionRequest());
+            innovationRound.setInnovationDecision(innovationDecision);
+            innovationDecision.getInnovationRounds().add(innovationRound);
+
+            if (innovationDecision.getScoringCriteria() != null) {
+                innovationDecision.getScoringCriteria().forEach(criteria -> {
+                    criteria.setInnovationDecision(innovationDecision);
+                    if (criteria.getSubCriteria() == null) {
+                        criteria.setSubCriteria(new HashSet<>());
+                    } else {
+                        criteria.getSubCriteria().forEach(sub -> sub.setScoringCriteria(criteria));
+                    }
+                });
+            }
+            innovationDecisionRepository.save(innovationDecision);
+        }
+
+        final InnovationRound roundToSave = innovationRound;
+        List<InnovationPhase> innovationPhases = new ArrayList<>();
+        if (request.innovationPhaseRequests() != null && !request.innovationPhaseRequests().isEmpty()) {
+            innovationPhases = innovationPhaseMapper.toInnovationPhase(request.innovationPhaseRequests());
+            roundToSave.setInnovationPhases(new HashSet<>(innovationPhases));
+            final InnovationRound boundRound = roundToSave;
+            innovationPhases.forEach(phase -> phase.setInnovationRound(boundRound));
+        }
+
+        InnovationRound savedRound = innovationRoundRepository.save(roundToSave);
+        if (!innovationPhases.isEmpty()) {
+            innovationPhaseRepository.saveAll(innovationPhases);
+            savedRound.setInnovationPhases(new HashSet<>(innovationPhases));
+        }
+
+        return innovationRoundMapper.toInnovationRoundCreationResponse(savedRound);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
+    public void deleteInnovationRound(String innovationRoundId) {
+        InnovationRound round = innovationRoundRepository.findById(innovationRoundId)
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+
+        // Kiểm tra xem đợt sáng kiến có hồ sơ sáng kiến đã nộp hoặc đang thẩm định hay không
+        if (round.getInnovations() != null && !round.getInnovations().isEmpty()) {
+            boolean hasActiveInnovations = round.getInnovations().stream()
+                    .anyMatch(i -> i.getStatus() != null && i.getStatus() != InnovationStatus.DRAFT);
+            if (hasActiveInnovations) {
+                throw new AppException(ErrorCode.ROLE_NOT_ALLOWED);
+            }
+            // Dọn dẹp các hồ sơ sáng kiến nháp thuộc đợt này
+            for (Innovation inv : new ArrayList<>(round.getInnovations())) {
+                councilInnovationRepository.deleteByInnovation_Id(inv.getId());
+                innovationRepository.delete(inv);
+            }
+            round.getInnovations().clear();
+        }
+
+        // Gỡ liên kết hội đồng đang gắn với đợt sáng kiến này
+        List<Council> tiedCouncils = councilRepository.findByInnovationRound_Id(round.getId());
+        for (Council council : tiedCouncils) {
+            council.setInnovationRound(null);
+            councilRepository.save(council);
+        }
+
+        // Dọn dẹp các FormTemplates và các version, field, file đính kèm trong MinIO
+        if (round.getFormTemplates() != null && !round.getFormTemplates().isEmpty()) {
+            for (FormTemplate ft : new ArrayList<>(round.getFormTemplates())) {
+                List<TemplateVersion> versions = templateVersionRepository
+                        .findByFormTemplateIdOrderByVersionNumberDesc(ft.getId());
+                for (TemplateVersion v : versions) {
+                    templateFieldRepository.deleteByTemplateVersionId(v.getId());
+                    if (v.getFileKey() != null) {
+                        try {
+                            fileStorageService.delete(v.getFileKey());
+                        } catch (Exception e) {
+                            log.warn("Không thể xóa file template version: {}", v.getFileKey());
+                        }
+                    }
+                    templateVersionRepository.delete(v);
+                }
+                if (ft.getTemplateFilePath() != null) {
+                    try {
+                        fileStorageService.delete(ft.getTemplateFilePath());
+                    } catch (Exception e) {
+                        log.warn("Không thể xóa file template: {}", ft.getTemplateFilePath());
+                    }
+                }
+            }
+        }
+
+        // Gỡ liên kết quyết định ban hành và xóa quyết định nếu không còn đợt nào dùng chung
+        InnovationDecision decision = round.getInnovationDecision();
+        if (decision != null) {
+            round.setInnovationDecision(null);
+            decision.getInnovationRounds().remove(round);
+            if (decision.getInnovationRounds().isEmpty()) {
+                innovationDecisionRepository.delete(decision);
+            }
+        }
+
+        // Xóa các giai đoạn (phases) thuộc đợt sáng kiến này
+        innovationPhaseRepository.deleteByInnovationRound_Id(round.getId());
+        if (round.getInnovationPhases() != null) {
+            round.getInnovationPhases().clear();
+        }
+
+        innovationRoundRepository.delete(round);
+        log.info("Innovation round deleted successfully: {}", innovationRoundId);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
+    public InnovationRoundCreationResponse updateInnovationRound(String innovationRoundId, InnovationRoundCreationRequest request) {
+        InnovationRound round = innovationRoundRepository.findById(innovationRoundId)
+                .orElseThrow(() -> new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+
+        // Chỉ đợt ở trạng thái Bản nháp (DRAFT) mới được phép chỉnh sửa
+        if (round.getInnovationRoundStatus() != fit.iuh.innovation.entity.enums.InnovationRoundStatus.DRAFT) {
+            throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED);
+        }
+
+        if (request.name() != null) round.setName(request.name());
+        if (request.startDate() != null) round.setStartDate(request.startDate());
+        if (request.endDate() != null) round.setEndDate(request.endDate());
+        if (request.description() != null) round.setDescription(request.description());
+        if (request.academicYear() != null) {
+            round.setAcedamicYear(request.academicYear());
+        }
+        if (request.innovationRoundStatus() != null) round.setInnovationRoundStatus(request.innovationRoundStatus());
+
+        // Update Decision & Scoring Criteria if provided
+        if (request.innovationDecisionRequest() != null) {
+            var dReq = request.innovationDecisionRequest();
+            InnovationDecision decision = round.getInnovationDecision();
+            if (decision == null) {
+                decision = innovationDecisionMapper.toInnovationDecision(dReq);
+                round.setInnovationDecision(decision);
+                decision.getInnovationRounds().add(round);
+            } else {
+                if (dReq.decisionNumber() != null) decision.setDecisionNumber(dReq.decisionNumber());
+                if (dReq.title() != null) decision.setTitle(dReq.title());
+                if (dReq.yearDecision() != null) decision.setYearDecision(dReq.yearDecision());
+                if (dReq.issuedDate() != null) decision.setIssuedDate(dReq.issuedDate());
+                if (dReq.contentGuide() != null) decision.setContentGuide(dReq.contentGuide());
+
+                if (dReq.scoringCriteriaRequests() != null) {
+                    decision.getScoringCriteria().clear();
+                    List<ScoringCriteria> newCriteria = scoringCriteriaMapper.toScoringCriteria(dReq.scoringCriteriaRequests());
+                    if (newCriteria != null) {
+                        decision.getScoringCriteria().addAll(newCriteria);
+                    }
+                }
+            }
+            if (decision.getScoringCriteria() != null) {
+                final InnovationDecision finalDecision = decision;
+                decision.getScoringCriteria().forEach(criteria -> {
+                    criteria.setInnovationDecision(finalDecision);
+                    if (criteria.getSubCriteria() == null) {
+                        criteria.setSubCriteria(new HashSet<>());
+                    } else {
+                        criteria.getSubCriteria().forEach(sub -> sub.setScoringCriteria(criteria));
+                    }
+                });
+            }
+            innovationDecisionRepository.save(decision);
+        }
+
+        // Update Phases if provided
+        if (request.innovationPhaseRequests() != null) {
+            innovationPhaseRepository.deleteByInnovationRound_Id(round.getId());
+            if (round.getInnovationPhases() != null) {
+                round.getInnovationPhases().clear();
+            } else {
+                round.setInnovationPhases(new HashSet<>());
+            }
+            if (!request.innovationPhaseRequests().isEmpty()) {
+                List<InnovationPhase> newPhases = innovationPhaseMapper.toInnovationPhase(request.innovationPhaseRequests());
+                final InnovationRound finalRound = round;
+                newPhases.forEach(phase -> phase.setInnovationRound(finalRound));
+                innovationPhaseRepository.saveAll(newPhases);
+                round.getInnovationPhases().addAll(newPhases);
+            }
+        }
+
+        round = innovationRoundRepository.save(round);
+        return innovationRoundMapper.toInnovationRoundCreationResponse(round);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @Cacheable(value = "innovation-rounds", key = "'list:' + #keyword + ':' + #status + ':' + #year + ':' + #active + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
+    public PageResponse<InnovationRoundResponse> getAll(String keyword, String status, String year, Boolean active, Pageable pageable) {
+        var page = innovationRoundRepository.searchInnovationRounds(keyword, status, year, active, pageable)
+                .map(innovationRoundMapper::toInnovationRoundResponse);
+        return PageResponse.from(page);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InnovationRoundCreationResponse getInnovationRoundDetail(String innovationRoundId) {
+        InnovationRound innovationRound = innovationRoundRepository.findById(innovationRoundId)
+                .orElseThrow(() -> new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        List<InnovationPhase> phases = innovationPhaseRepository.findByInnovationRound_Id(innovationRoundId);
+        if (phases != null) {
+            innovationRound.setInnovationPhases(new HashSet<>(phases));
+        }
+        if (innovationRound.getInnovationDecision() != null && innovationRound.getInnovationDecision().getScoringCriteria() != null) {
+            innovationRound.getInnovationDecision().getScoringCriteria().forEach(c -> {
+                if (c.getSubCriteria() != null) c.getSubCriteria().size();
+            });
+        }
+        return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRound);
+    }
+}

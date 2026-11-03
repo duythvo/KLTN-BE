@@ -1,0 +1,66 @@
+package fit.iuh.shared.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.util.Date;
+import java.util.Set;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Entity
+@Table(
+        name = "users",
+        indexes = {
+                @Index(name = "idx_users_personal_id", columnList = "personal_id"),
+                @Index(name = "idx_users_email", columnList = "email")
+        }
+)
+@EntityListeners(AuditingEntityListener.class)
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "user_id")
+    String id;
+
+    @Column(name = "personal_id")
+    String personalId;
+
+    @Column(name = "full_name")
+    String fullName;
+
+    String email;
+
+    @Column(name = "phone_number")
+    String phoneNumber;
+
+    String password;
+
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    Date createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    Date updatedAt;
+
+    @ManyToMany
+    @JoinTable(
+            name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id", referencedColumnName = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_name", referencedColumnName = "name")
+    )
+    Set<Role> roles;
+
+    @ManyToOne
+    @JoinColumn(name = "department_id")
+    Department department;
+}

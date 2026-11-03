@@ -1,4 +1,5 @@
 package fit.iuh.evaluation.audit;
+import fit.iuh.innovation.entity.enums.ActionType;
 
 public interface AuditLogService {
 

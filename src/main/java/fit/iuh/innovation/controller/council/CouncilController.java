@@ -1,0 +1,270 @@
+package fit.iuh.innovation.controller.council;
+import fit.iuh.shared.entity.Department;
+
+import fit.iuh.innovation.dto.request.council.*;
+import fit.iuh.shared.dto.response.ApiResponse;
+import fit.iuh.shared.dto.response.PageResponse;
+import fit.iuh.innovation.dto.response.council.*;
+import fit.iuh.innovation.service.council.CouncilService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/councils")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@Tag(name = "Council & Assignment API", description = "APIs quản lý Hội đồng thẩm định và Phân công Sáng kiến (Cấp Khoa & Cấp Trường)")
+@SecurityRequirement(name = "bearer-key")
+public class CouncilController {
+    CouncilService councilService;
+
+    @PostMapping("/department")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Thành lập Hội đồng thẩm định cấp Khoa", description = "Tạo mới Hội đồng thẩm định Cấp Khoa với tối thiểu 3 thành viên (Chủ tịch, Thư ký, Ủy viên).")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Tạo thành công hội đồng cấp Khoa"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ hoặc không đủ số lượng thành viên"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền thực hiện")
+    })
+    public ApiResponse<CouncilResponse> createDepartmentCouncil(@RequestBody @Valid CouncilCreateRequest request) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.createDepartmentCouncil(request))
+                .build();
+    }
+
+    @PostMapping("/university")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Thành lập Hội đồng thẩm định cấp Trường", description = "Tạo mới Hội đồng thẩm định Cấp Trường với tối thiểu 3 thành viên.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Tạo thành công hội đồng cấp Trường"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Không có quyền thực hiện")
+    })
+    public ApiResponse<CouncilResponse> createSchoolCouncil(@RequestBody @Valid CouncilCreateRequest request) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.createSchoolCouncil(request))
+                .build();
+    }
+
+    @PutMapping("/{councilId}")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Cập nhật thông tin Hội đồng", description = "Cập nhật tên, thời gian kết thúc hoặc trạng thái của Hội đồng.")
+    public ApiResponse<CouncilResponse> updateCouncil(@PathVariable String councilId,
+                                                      @RequestBody @Valid CouncilUpdateRequest request) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.updateCouncil(councilId, request))
+                .build();
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Danh sách Hội đồng thẩm định", description = "Tra cứu danh sách Hội đồng phân trang có lọc theo cấp, khoa, đợt, trạng thái và từ khóa.")
+    public ApiResponse<PageResponse<CouncilResponse>> getCouncils(@RequestParam(required = false) String level,
+                                                                   @RequestParam(required = false) String departmentId,
+                                                                   @RequestParam(required = false) String roundId,
+                                                                   @RequestParam(required = false) String status,
+                                                                   @RequestParam(required = false) String keyword,
+                                                                   @RequestParam(required = false) Boolean active,
+                                                                   @RequestParam(defaultValue = "0") int page,
+                                                                   @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = buildPageable(page, size);
+        return ApiResponse.<PageResponse<CouncilResponse>>builder()
+                .result(councilService.getCouncils(level, departmentId, roundId, status, keyword, active, pageable))
+                .build();
+    }
+
+    @GetMapping("/my-councils")
+    @PreAuthorize("hasAnyRole('TV_HOI_DONG','THU_KY','TRUONG_KHOA','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Danh sách Hội đồng của tôi", description = "Lấy danh sách các Hội đồng thẩm định mà người dùng hiện tại được phân công là thành viên.")
+    public ApiResponse<PageResponse<CouncilResponse>> getMyCouncils(@RequestParam(defaultValue = "0") int page,
+                                                                    @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = buildPageable(page, size);
+        return ApiResponse.<PageResponse<CouncilResponse>>builder()
+                .result(councilService.getMyCouncils(pageable))
+                .build();
+    }
+
+    @GetMapping("/{councilId}")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Xem chi tiết Hội đồng", description = "Lấy chi tiết Hội đồng kèm danh sách thành viên và thông tin liên quan.")
+    public ApiResponse<CouncilResponse> getCouncil(@PathVariable String councilId) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.getCouncil(councilId))
+                .build();
+    }
+
+    @PostMapping("/{councilId}/members")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Thêm Thành viên vào Hội đồng", description = "Gán thêm thành viên với vai trò xác định vào Hội đồng.")
+    public ApiResponse<CouncilResponse> addMember(@PathVariable String councilId,
+                                                   @RequestBody @Valid CouncilMemberCreateRequest request) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.addMember(councilId, request))
+                .build();
+    }
+
+    @DeleteMapping("/{councilId}/members/{userId}")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Xóa Thành viên khỏi Hội đồng", description = "Gỡ bỏ một thành viên ra khỏi Hội đồng thẩm định.")
+    public ApiResponse<CouncilResponse> removeMember(@PathVariable String councilId,
+                                                      @PathVariable String userId) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.removeMember(councilId, userId))
+                .build();
+    }
+
+    @PostMapping("/{councilId}/innovations/assign")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Phân công Sáng kiến vào Hội đồng", description = "Gán danh sách Sáng kiến vào Hội đồng thẩm định, kiểm tra ràng buộc xung đột lợi ích (COI) và tự động chuyển trạng thái Sáng kiến.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Phân công thành công sáng kiến"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Vi phạm ràng buộc xung đột lợi ích hoặc trạng thái sáng kiến không hợp lệ"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Hội đồng hoặc sáng kiến không tồn tại")
+    })
+    public ApiResponse<List<CouncilInnovationResponse>> assignInnovations(@PathVariable String councilId,
+                                                                          @RequestBody @Valid CouncilAssignInnovationRequest request) {
+        return ApiResponse.<List<CouncilInnovationResponse>>builder()
+                .result(councilService.assignInnovationsToCouncil(councilId, request))
+                .build();
+    }
+
+    @DeleteMapping("/{councilId}/innovations/{innovationId}")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Hủy phân công Sáng kiến khỏi Hội đồng", description = "Gỡ bỏ phân công sáng kiến ra khỏi Hội đồng.")
+    public ApiResponse<Void> removeInnovationAssignment(@PathVariable String councilId,
+                                                         @PathVariable String innovationId) {
+        councilService.removeInnovationFromCouncil(councilId, innovationId);
+        return ApiResponse.<Void>builder()
+                .message("Hủy phân công sáng kiến thành công")
+                .build();
+    }
+
+    @GetMapping("/{councilId}/innovations")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Danh sách Sáng kiến đã phân công", description = "Lấy danh sách phân trang các Sáng kiến đã được giao cho Hội đồng này thẩm định.")
+    public ApiResponse<PageResponse<CouncilInnovationResponse>> getCouncilInnovations(@PathVariable String councilId,
+                                                                                       @RequestParam(defaultValue = "0") int page,
+                                                                                       @RequestParam(defaultValue = "10") int size,
+                                                                                       @RequestParam(required = false) String keyword) {
+        Pageable pageable = buildPageable(page, size);
+        return ApiResponse.<PageResponse<CouncilInnovationResponse>>builder()
+                .result(councilService.getCouncilInnovations(councilId, pageable, keyword))
+                .build();
+    }
+
+    @GetMapping("/{councilId}/results")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Tổng hợp Kết quả Chấm điểm của Hội đồng", description = "Tổng hợp kết quả đánh giá, điểm trung bình và số lượt chấm cho từng sáng kiến trong Hội đồng.")
+    public ApiResponse<List<CouncilResultResponse>> getCouncilResults(@PathVariable String councilId) {
+        return ApiResponse.<List<CouncilResultResponse>>builder()
+                .result(councilService.getCouncilResults(councilId))
+                .build();
+    }
+
+    @PostMapping("/{councilId}/innovations/{innovationId}/scores")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Nhập điểm và Nhận xét Sáng kiến", description = "Thành viên Hội đồng thực hiện chấm điểm và nhận xét cho Sáng kiến được phân công.")
+    public ApiResponse<CouncilScoreResponse> scoreInnovation(@PathVariable String councilId,
+                                                              @PathVariable String innovationId,
+                                                              @RequestBody @Valid CouncilScoreRequest request) {
+        return ApiResponse.<CouncilScoreResponse>builder()
+                .result(councilService.scoreInnovation(councilId, innovationId, request))
+                .build();
+    }
+
+    @PutMapping("/{councilId}/innovations/{innovationId}/scores/{scoreId}")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Sửa phiếu chấm điểm", description = "Thành viên hội đồng sửa phiếu chấm của chính mình (trước khi hội đồng kết thúc).")
+    public ApiResponse<CouncilScoreResponse> updateScore(@PathVariable String councilId,
+                                                          @PathVariable String innovationId,
+                                                          @PathVariable String scoreId,
+                                                          @RequestBody @Valid CouncilScoreRequest request) {
+        return ApiResponse.<CouncilScoreResponse>builder()
+                .result(councilService.updateScore(councilId, innovationId, scoreId, request))
+                .build();
+    }
+
+    @DeleteMapping("/{councilId}/innovations/{innovationId}/scores/{scoreId}")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Xóa phiếu chấm điểm", description = "Chủ phiếu được xóa phiếu của mình; Thư ký/Chủ tịch hội đồng được xóa phiếu của thành viên khác.")
+    public ApiResponse<Void> deleteScore(@PathVariable String councilId,
+                                          @PathVariable String innovationId,
+                                          @PathVariable String scoreId) {
+        councilService.deleteScore(councilId, innovationId, scoreId);
+        return ApiResponse.<Void>builder()
+                .message("Xóa phiếu chấm điểm thành công")
+                .build();
+    }
+
+    @GetMapping("/{councilId}/innovations/{innovationId}/scores")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Danh sách phiếu chấm của 1 sáng kiến", description = "Lấy toàn bộ phiếu chấm điểm mà các thành viên hội đồng đã nhập cho sáng kiến này.")
+    public ApiResponse<List<CouncilScoreResponse>> getInnovationScores(@PathVariable String councilId,
+                                                                        @PathVariable String innovationId) {
+        return ApiResponse.<List<CouncilScoreResponse>>builder()
+                .result(councilService.getInnovationScores(councilId, innovationId))
+                .build();
+    }
+
+    @PostMapping("/{councilId}/complete")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Kết thúc hội đồng", description = "Chuyển hội đồng sang trạng thái đã kết thúc khi mọi sáng kiến đều đã được tất cả thành viên chấm điểm.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Kết thúc hội đồng thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Chưa đủ lượt chấm điểm hoặc trạng thái không hợp lệ")
+    })
+    public ApiResponse<CouncilResponse> completeCouncil(@PathVariable String councilId) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.completeCouncil(councilId))
+                .build();
+    }
+
+    @PostMapping("/{councilId}/innovations/{innovationId}/decision")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Ra quyết định cho sáng kiến", description = "Trưởng khoa (cấp Khoa) hoặc Chủ tịch HĐ Trường quyết định Thông qua/Từ chối cho sáng kiến sau khi hội đồng đã kết thúc.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Ra quyết định thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Hội đồng chưa kết thúc hoặc sáng kiến đã được quyết định")
+    })
+    public ApiResponse<CouncilDecisionResponse> decideInnovation(@PathVariable String councilId,
+                                                                  @PathVariable String innovationId,
+                                                                  @RequestBody @Valid CouncilDecisionRequest request) {
+        return ApiResponse.<CouncilDecisionResponse>builder()
+                .result(councilService.decideInnovation(councilId, innovationId, request))
+                .build();
+    }
+
+    @DeleteMapping("/{councilId}")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Hủy hội đồng (soft delete)",
+            description = "Chuyển hội đồng sang trạng thái CANCELLED. Toàn bộ thành viên, phân công và phiếu chấm được GIỮ NGUYÊN để đối chiếu lịch sử.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Hủy hội đồng thành công (dữ liệu được giữ lại)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Hội đồng đã kết thúc hoặc đã bị hủy trước đó")
+    })
+    public ApiResponse<CouncilResponse> deleteCouncil(@PathVariable String councilId) {
+        return ApiResponse.<CouncilResponse>builder()
+                .message("Hội đồng đã được hủy, dữ liệu thành viên và điểm chấm được giữ nguyên")
+                .result(councilService.deleteCouncil(councilId))
+                .build();
+    }
+
+    private Pageable buildPageable(int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        return PageRequest.of(safePage, safeSize);
+    }
+}
