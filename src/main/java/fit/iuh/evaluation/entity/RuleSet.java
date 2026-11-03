@@ -52,3 +52,4 @@ public class RuleSet {
     @Column(name = "created_by")
     String createdBy;
 }
+

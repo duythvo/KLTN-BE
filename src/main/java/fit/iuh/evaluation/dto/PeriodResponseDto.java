@@ -22,3 +22,4 @@ public class PeriodResponseDto {
     PeriodStatus status;
     Date createdAt;
 }
+

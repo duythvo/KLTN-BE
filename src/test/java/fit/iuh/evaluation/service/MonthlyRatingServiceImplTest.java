@@ -181,3 +181,4 @@ class MonthlyRatingServiceImplTest {
         verify(monthlyRatingRepository, times(3)).save(any(MonthlyRating.class));
     }
 }
+

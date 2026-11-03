@@ -62,3 +62,4 @@ public class DisciplineRecord {
     @Column(name = "created_by")
     String createdBy;
 }
+

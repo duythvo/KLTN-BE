@@ -29,3 +29,4 @@ public class MonthlyRatingImportResultDto {
         String reason;
     }
 }
+

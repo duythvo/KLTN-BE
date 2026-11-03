@@ -1,0 +1,117 @@
+package fit.iuh.evaluation.entity;
+
+import fit.iuh.evaluation.engine.enums.AnnualEvaluationRating;
+import fit.iuh.evaluation.entity.enums.EvaluationFormType;
+import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.util.Date;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Entity
+@Table(
+        name = "ees_personal_evaluations",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_personal_eval_period_user", columnNames = {"period_id", "user_id"})
+        },
+        indexes = {
+                @Index(name = "idx_personal_eval_period_status", columnList = "period_id, status"),
+                @Index(name = "idx_personal_eval_user", columnList = "user_id"),
+                @Index(name = "idx_personal_eval_party_cell", columnList = "party_cell_id, status")
+        }
+)
+@EntityListeners(AuditingEntityListener.class)
+public class PersonalEvaluation {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    String id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "period_id", nullable = false)
+    EvaluationPeriod period;
+
+    @Column(name = "user_id", nullable = false)
+    String userId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "form_type", nullable = false, length = 30)
+    EvaluationFormType formType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    @Builder.Default
+    PersonalEvaluationStatus status = PersonalEvaluationStatus.DRAFT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "self_rating", nullable = false, length = 50)
+    AnnualEvaluationRating selfRating;
+
+    @Column(name = "registered_titles_json", columnDefinition = "jsonb")
+    String registeredTitlesJson; // Mảng JSON: ["TITLE_LDTT_CN", "TITLE_CSTDCS"]
+
+    @Column(name = "strengths", columnDefinition = "text")
+    String strengths;
+
+    @Column(name = "weaknesses", columnDefinition = "text")
+    String weaknesses;
+
+    @Column(name = "remedies", columnDefinition = "text")
+    String remedies;
+
+    @Column(name = "criteria_scores_json", columnDefinition = "jsonb")
+    String criteriaScoresJson;
+
+    @Column(name = "is_proxy")
+    @Builder.Default
+    Boolean isProxy = false;
+
+    @Column(name = "proxy_user_id")
+    String proxyUserId;
+
+    @Column(name = "proxy_signature_scan_url", length = 500)
+    String proxySignatureScanUrl;
+
+    @Column(name = "is_manager")
+    @Builder.Default
+    Boolean isManager = false;
+
+    @Column(name = "is_party_member")
+    @Builder.Default
+    Boolean isPartyMember = false;
+
+    @Column(name = "party_cell_id")
+    String partyCellId;
+
+    @Column(name = "return_reason", columnDefinition = "text")
+    String returnReason;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "submitted_at")
+    Date submittedAt;
+
+    @CreatedDate
+    @Column(name = "created_at", updatable = false)
+    Date createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    Date updatedAt;
+
+    @Column(name = "created_by")
+    String createdBy;
+
+    @Column(name = "updated_by")
+    String updatedBy;
+}
+

@@ -21,3 +21,4 @@ public class PersonalEligibilitySummaryDto {
     EligibilityResult cstdcsResult;
     AwardTitle highestEligibleTitle;
 }
+

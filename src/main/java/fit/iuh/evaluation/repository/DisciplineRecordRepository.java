@@ -21,3 +21,4 @@ public interface DisciplineRecordRepository extends JpaRepository<DisciplineReco
             @Param("endDate") LocalDate endDate
     );
 }
+

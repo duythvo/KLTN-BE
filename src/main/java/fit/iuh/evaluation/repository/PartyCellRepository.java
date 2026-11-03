@@ -10,3 +10,4 @@ import java.util.Optional;
 public interface PartyCellRepository extends JpaRepository<PartyCell, String> {
     Optional<PartyCell> findByCode(String code);
 }
+

@@ -49,3 +49,4 @@ public class PartyCell {
     @Column(name = "updated_at")
     Date updatedAt;
 }
+

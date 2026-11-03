@@ -15,3 +15,4 @@ public interface MonthlyRatingService {
     List<MonthlyRatingResponseDto> getRatingsByPeriod(String periodId);
     MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId);
 }
+

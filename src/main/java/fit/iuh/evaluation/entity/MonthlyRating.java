@@ -64,3 +64,4 @@ public class MonthlyRating {
     @Column(name = "created_by")
     String createdBy;
 }
+

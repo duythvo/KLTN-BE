@@ -5,3 +5,4 @@ import fit.iuh.evaluation.engine.dto.RuleSetConfigSnapshot;
 public interface RuleSetService {
     RuleSetConfigSnapshot getActiveRuleSetSnapshot(String periodId);
 }
+

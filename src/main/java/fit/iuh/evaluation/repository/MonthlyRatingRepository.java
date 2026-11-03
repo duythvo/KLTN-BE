@@ -14,3 +14,4 @@ public interface MonthlyRatingRepository extends JpaRepository<MonthlyRating, St
     boolean existsByUserIdAndPeriodIdAndMonthAndYear(String userId, String periodId, Integer month, Integer year);
     Optional<MonthlyRating> findByUserIdAndPeriodIdAndMonthAndYear(String userId, String periodId, Integer month, Integer year);
 }
+
