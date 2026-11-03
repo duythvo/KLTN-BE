@@ -219,7 +219,11 @@ public class DocxTextIndexer {
                 if (str.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
                     LocalDate ld = LocalDate.parse(str);
                     return ld.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                } else {
+                    throw new InvalidFieldValueException(fieldKey, value, "Ngày không đúng định dạng yyyy-MM-dd");
                 }
+            } catch (InvalidFieldValueException ife) {
+                throw ife;
             } catch (Exception e) {
                 throw new InvalidFieldValueException(fieldKey, value, "Ngày không đúng định dạng yyyy-MM-dd");
             }
@@ -232,7 +236,11 @@ public class DocxTextIndexer {
                     } else {
                         return NumberFormat.getInstance(Locale.of("vi", "VN")).format(d);
                     }
+                } else {
+                    throw new InvalidFieldValueException(fieldKey, value, "Số không đúng định dạng số hợp lệ");
                 }
+            } catch (InvalidFieldValueException ife) {
+                throw ife;
             } catch (Exception e) {
                 throw new InvalidFieldValueException(fieldKey, value, "Số không đúng định dạng số hợp lệ");
             }
