@@ -33,7 +33,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import java.nio.charset.StandardCharsets;
+import org.springframework.core.io.ByteArrayResource;
+import fr.opensagres.poi.xwpf.converter.pdf.PdfConverter;
+import fr.opensagres.poi.xwpf.converter.pdf.PdfOptions;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
@@ -243,74 +248,68 @@ public class FormTemplateController {
 
         Resource resource = fileStorageService.loadAsResource(fileKey);
 
-        // Ensure latest edited Word HTML and IMAGE variables are synchronized into docx upon download
-        if (latest != null) {
-            String customHtmlKey = latest.getFileKey() + ".custom.html";
-            try {
-                Resource customRes = fileStorageService.loadAsResource(customHtmlKey);
-                if (customRes != null && customRes.exists()) {
-                    try (InputStream cin = customRes.getInputStream();
-                         XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
-                        String customHtml = new String(cin.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                        if (customHtml != null && !customHtml.isBlank()) {
-                            List<TemplateField> allFields = templateFieldRepository
-                                    .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(latest.getId());
-                            DocxGenerator.syncHtmlToDocx(doc, customHtml, fileStorageService, allFields);
-                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                            doc.write(baos);
-                            byte[] updatedBytes = baos.toByteArray();
-                            fileStorageService.store(new ByteArrayInputStream(updatedBytes), "", fileKey);
-                            resource = new org.springframework.core.io.ByteArrayResource(updatedBytes);
-                            log.info("Synced custom Word HTML into template file {} upon download", fileKey);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("Could not sync custom HTML on download for template {}: {}", id, e.getMessage());
-            }
-
-            List<TemplateField> imageFields = templateFieldRepository
-                    .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(latest.getId())
-                    .stream()
-                    .filter(f -> f.getDataType() == TemplateFieldDataType.IMAGE && f.getTableColumns() != null)
-                    .toList();
-
-            if (!imageFields.isEmpty()) {
-                try (XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
-                    boolean modified = false;
-                    for (TemplateField imgField : imageFields) {
-                        try {
-                            if (DocxGenerator.replaceFieldTokenEverywhere(doc, imgField, java.util.Collections.emptyMap(), fileStorageService)) {
-                                modified = true;
-                            }
-                        } catch (Exception ignored) {}
-                    }
-                    if (modified) {
-                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                        doc.write(baos);
-                        byte[] updatedBytes = baos.toByteArray();
-                        fileStorageService.store(new ByteArrayInputStream(updatedBytes), "", fileKey);
-                        resource = new org.springframework.core.io.ByteArrayResource(updatedBytes);
-                        log.info("Embedded {} image variables into template file {} upon download", imageFields.size(), fileKey);
-                    }
-                } catch (Exception e) {
-                    log.warn("Could not check/embed image fields in downloadTemplate for {}: {}", id, e.getMessage());
-                }
-            }
-        }
-
         long contentLength = -1;
         try {
             contentLength = resource.contentLength();
         } catch (Exception ignored) {}
 
+        String docxName = template.getOriginalFileName() != null ? template.getOriginalFileName() : "template.docx";
+        String disposition = ContentDisposition.attachment()
+                .filename(docxName, StandardCharsets.UTF_8)
+                .build().toString();
+
         var builder = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + template.getOriginalFileName() + "\"");
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition);
 
         if (contentLength > 0) {
             builder.contentLength(contentLength);
         }
         return builder.body(resource);
+    }
+
+    /**
+     * Download the .docx template converted to PDF.
+     */
+    @GetMapping("/{id}/download-pdf")
+    @Operation(summary = "Download .docx template converted to PDF")
+    public ResponseEntity<Resource> downloadTemplatePdf(@PathVariable String id) {
+        FormTemplate template = formTemplateRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
+
+        String fileKey = template.getTemplateFilePath();
+        if (template.getVersions() != null && !template.getVersions().isEmpty()) {
+            TemplateVersion latest = template.getVersions().stream()
+                    .max(java.util.Comparator.comparingInt(TemplateVersion::getVersionNumber))
+                    .orElse(null);
+            if (latest != null && latest.getFileKey() != null && !latest.getFileKey().isBlank()) {
+                fileKey = latest.getFileKey();
+            }
+        }
+
+        Resource resource = fileStorageService.loadAsResource(fileKey);
+        try (InputStream is = resource.getInputStream();
+             XWPFDocument document = new XWPFDocument(is);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+
+            PdfOptions options = PdfOptions.create();
+            PdfConverter.getInstance().convert(document, out, options);
+
+            ByteArrayResource pdfResource = new ByteArrayResource(out.toByteArray());
+            String pdfFileName = (template.getOriginalFileName() != null ? template.getOriginalFileName() : "template.docx")
+                    .replaceAll("(?i)\\.docx$", ".pdf");
+
+            String disposition = ContentDisposition.attachment()
+                    .filename(pdfFileName, StandardCharsets.UTF_8)
+                    .build().toString();
+
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
+                    .body(pdfResource);
+        } catch (Exception e) {
+            log.error("Failed to convert template {} to PDF: {}", id, e.getMessage(), e);
+            throw new AppException(ErrorCode.DOCUMENT_GENERATION_FAILED);
+        }
     }
 }
