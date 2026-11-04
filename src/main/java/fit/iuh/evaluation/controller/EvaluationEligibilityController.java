@@ -33,6 +33,7 @@ public class EvaluationEligibilityController {
     public ApiResponse<PersonalEligibilitySummaryDto> getMyEligibility(@RequestParam String periodId) {
         String personalId = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByPersonalId(personalId)
+                .or(() -> userRepository.findById(personalId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
         PersonalEligibilitySummaryDto result = eligibilityService.evaluatePersonalEligibility(currentUser.getId(), periodId);

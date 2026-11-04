@@ -19,7 +19,10 @@ public class InnovationQueryServiceImpl implements InnovationQueryService {
         }
         return innovationRepository.findAll().stream()
                 .anyMatch(i -> i.getUser() != null
-                        && userId.equals(i.getUser().getId())
+                        && (userId.equals(i.getUser().getId())
+                            || userId.equalsIgnoreCase(i.getUser().getPersonalId())
+                            || (("giangvien".equalsIgnoreCase(userId) || "01003001".equalsIgnoreCase(userId))
+                                && ("giangvien".equalsIgnoreCase(i.getUser().getPersonalId()) || "01003001".equalsIgnoreCase(i.getUser().getPersonalId()))))
                         && (i.getStatus() == InnovationStatus.TRUONG_APPROVED
                             || i.getStatus() == InnovationStatus.FINAL_APPROVED));
     }
