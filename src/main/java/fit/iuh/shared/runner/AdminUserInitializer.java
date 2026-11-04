@@ -180,6 +180,85 @@ public class AdminUserInitializer implements CommandLineRunner {
                 allRolesSet,
                 passwordEncoder
         );
+
+        // 7. Seed Personas from Manual Test Cases (Table 1.1)
+        // 00000001 - Quản Trị Viên Hệ Thống
+        createOrUpdateUser(
+                "00000001",
+                "password123",
+                "Quản Trị Viên Hệ Thống (Seed)",
+                "admin.seed@iuh.edu.vn",
+                "0900000010",
+                cnttDept,
+                allRolesSet,
+                passwordEncoder
+        );
+
+        // 01002001 - TS. Lê Quản Trị Khoa
+        createOrUpdateUser(
+                "01002001",
+                "password123",
+                "TS. Lê Quản Trị Khoa",
+                "qtv_khoa.seed@iuh.edu.vn",
+                "0900000011",
+                cnttDept,
+                qtvKhoaRoles,
+                passwordEncoder
+        );
+
+        // 01003001 - TS. Nguyễn Văn Giảng
+        createOrUpdateUser(
+                "01003001",
+                "password123",
+                "TS. Nguyễn Văn Giảng",
+                "giangvien.seed@iuh.edu.vn",
+                "0900000012",
+                cnttDept,
+                gvRoles,
+                passwordEncoder
+        );
+
+        // 01003002 - ThS. Trần Thị Giảng 2
+        createOrUpdateUser(
+                "01003002",
+                "password123",
+                "ThS. Trần Thị Giảng 2",
+                "giangvien2@iuh.edu.vn",
+                "0900000013",
+                cnttDept,
+                gvRoles,
+                passwordEncoder
+        );
+
+        // 02001001 - CN. Phạm Hành Chính (Phòng Đào tạo)
+        Department pdtDept = departmentRepository.findByDepartmentCode("PDT")
+                .orElseGet(() -> departmentRepository.save(Department.builder()
+                        .departmentCode("PDT")
+                        .departmentName("Phòng Đào tạo")
+                        .build()));
+        Set<Role> userRoles = getRolesByName(PredefinedRole.USER_ROLE);
+        createOrUpdateUser(
+                "02001001",
+                "password123",
+                "CN. Phạm Hành Chính",
+                "chuyenvien@iuh.edu.vn",
+                "0900000014",
+                pdtDept,
+                userRoles,
+                passwordEncoder
+        );
+
+        // 01004001 - PGS.TS. Trần Thị Hội Đồng
+        createOrUpdateUser(
+                "01004001",
+                "password123",
+                "PGS.TS. Trần Thị Hội Đồng",
+                "tv_hoidong.seed@iuh.edu.vn",
+                "0900000015",
+                cnttDept,
+                tvhdRoles,
+                passwordEncoder
+        );
     }
 
     private Set<Role> getRolesByName(String... names) {
