@@ -99,7 +99,11 @@ public enum ErrorCode {
     EMULATION_DOSSIER_NOT_FOUND(3010, "Không tìm thấy hồ sơ thi đua của đơn vị", HttpStatus.NOT_FOUND),
     CEILING_15_PERCENT_EXCEEDED(3011, "Vượt quá chỉ tiêu trần 15% CSTĐCS khi chưa có văn bản giải trình", HttpStatus.BAD_REQUEST),
     RATING_CAP_VIOLATED(3012, "Mức tự xếp loại của đơn vị vượt quá trần do có nhân sự bị kỷ luật", HttpStatus.BAD_REQUEST),
-    PERIOD_ACADEMIC_YEAR_EXISTED(3013, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại", HttpStatus.BAD_REQUEST);
+    PERIOD_ACADEMIC_YEAR_EXISTED(3013, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại", HttpStatus.BAD_REQUEST),
+    DECISION_ALREADY_ISSUED(3014, "Đợt đánh giá này đã có quyết định khen thưởng được ban hành", HttpStatus.BAD_REQUEST),
+    COUNCIL_REVIEW_NOT_FOUND(3015, "Không tìm thấy kết quả thẩm định của Hội đồng cấp Trường", HttpStatus.NOT_FOUND),
+    EMULATION_DECISION_NOT_FOUND(3016, "Không tìm thấy quyết định khen thưởng của đợt đánh giá", HttpStatus.NOT_FOUND),
+    SCHOOL_CEILING_20_PERCENT_EXCEEDED(3017, "Tổng số lượng Chiến sĩ thi đua cơ sở vượt quá trần 20% toàn trường theo quy chế CV 882", HttpStatus.BAD_REQUEST);
 
 
 
