@@ -6,6 +6,8 @@ import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -57,6 +59,7 @@ public class PersonalEvaluation {
     @Column(name = "self_rating", nullable = false, length = 50)
     AnnualEvaluationRating selfRating;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "registered_titles_json", columnDefinition = "jsonb")
     String registeredTitlesJson; // Mảng JSON: ["TITLE_LDTT_CN", "TITLE_CSTDCS"]
 
@@ -69,6 +72,7 @@ public class PersonalEvaluation {
     @Column(name = "remedies", columnDefinition = "text")
     String remedies;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "criteria_scores_json", columnDefinition = "jsonb")
     String criteriaScoresJson;
 

@@ -58,14 +58,28 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         Optional<PersonalEvaluation> existing = evaluationRepository.findByPeriodIdAndUserId(periodId, user.getId());
         if (existing.isPresent()) {
-            return toResponseDto(existing.get(), user);
+            PersonalEvaluation existingEval = existing.get();
+            // Chuẩn hóa legacy enum sang biểu mẫu chuẩn IUH (docs/vienchuc/bieumau)
+            if (existingEval.getFormType() == EvaluationFormType.MAU_02_VIEN_CHUC) {
+                existingEval.setFormType(EvaluationFormType.MAU_01_VIEN_CHUC);
+                existingEval = evaluationRepository.save(existingEval);
+            } else if (existingEval.getFormType() == EvaluationFormType.MAU_06_NGUOI_LAO_DONG) {
+                existingEval.setFormType(EvaluationFormType.MAU_02_NGUOI_LAO_DONG);
+                existingEval = evaluationRepository.save(existingEval);
+            }
+            return toResponseDto(existingEval, user);
         }
+
+        // Xác định biểu mẫu mặc định theo đối tượng: Người lao động dùng Mẫu 02, Viên chức dùng Mẫu 01
+        boolean isNld = user.getRoles() != null && user.getRoles().stream()
+                .anyMatch(r -> r.getName() != null && (r.getName().contains("NGUOI_LAO_DONG") || r.getName().contains("NLD")));
+        EvaluationFormType defaultForm = isNld ? EvaluationFormType.MAU_02_NGUOI_LAO_DONG : EvaluationFormType.MAU_01_VIEN_CHUC;
 
         // Tạo bản nháp mặc định (DRAFT) với thông tin sẵn có từ User
         PersonalEvaluation draft = PersonalEvaluation.builder()
                 .period(period)
                 .userId(user.getId())
-                .formType(EvaluationFormType.MAU_02_VIEN_CHUC)
+                .formType(defaultForm)
                 .status(PersonalEvaluationStatus.DRAFT)
                 .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
                 .isManager(Boolean.TRUE.equals(user.getIsManager()))
@@ -310,7 +324,13 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     }
 
     private void updateEvaluationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request, User actor, User targetUser) {
-        eval.setFormType(request.getFormType() != null ? request.getFormType() : EvaluationFormType.MAU_02_VIEN_CHUC);
+        EvaluationFormType requestedForm = request.getFormType();
+        if (requestedForm == EvaluationFormType.MAU_02_VIEN_CHUC) {
+            requestedForm = EvaluationFormType.MAU_01_VIEN_CHUC;
+        } else if (requestedForm == EvaluationFormType.MAU_06_NGUOI_LAO_DONG) {
+            requestedForm = EvaluationFormType.MAU_02_NGUOI_LAO_DONG;
+        }
+        eval.setFormType(requestedForm != null ? requestedForm : EvaluationFormType.MAU_01_VIEN_CHUC);
         eval.setSelfRating(request.getSelfRating() != null ? request.getSelfRating() : AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU);
         eval.setStrengths(request.getStrengths());
         eval.setWeaknesses(request.getWeaknesses());
