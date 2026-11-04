@@ -104,7 +104,7 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
         for (MonthlyRating r : ratings) {
             if (r.getMonth() != null && r.getRating() != null) {
                 monthToGrade.merge(r.getMonth(), r.getRating(), (oldG, newG) ->
-                        oldG.getLevel() >= newG.getLevel() ? oldG : newG);
+                        (oldG != null && newG != null && oldG.getLevel() >= newG.getLevel()) ? oldG : newG);
             }
         }
         // Sắp xếp theo chu kỳ năm học: Tháng 8 -> 12, Tháng 1 -> 7
