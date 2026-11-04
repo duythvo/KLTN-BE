@@ -12,3 +12,4 @@ public interface EmulationDecisionRepository extends JpaRepository<EmulationDeci
     Optional<EmulationDecision> findByDecisionNumber(String decisionNumber);
     boolean existsByPeriodId(String periodId);
 }
+

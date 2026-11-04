@@ -29,3 +29,4 @@ public class PaperBallotResultDto {
     String note;
     Date createdAt;
 }
+

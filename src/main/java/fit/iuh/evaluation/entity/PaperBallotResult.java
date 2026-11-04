@@ -92,3 +92,4 @@ public class PaperBallotResult {
     @Column(name = "created_by", length = 36)
     String createdBy;
 }
+

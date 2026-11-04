@@ -94,3 +94,4 @@ public class EmulationDecision {
     @Column(name = "updated_by", length = 36)
     String updatedBy;
 }
+

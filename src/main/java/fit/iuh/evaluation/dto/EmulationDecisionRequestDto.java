@@ -32,3 +32,4 @@ public class EmulationDecisionRequestDto {
 
     String summary; // Trích yếu nội dung quyết định
 }
+

@@ -25,3 +25,4 @@ public class CouncilReviewResponseDto {
     Date reviewedAt;
     Date createdAt;
 }
+

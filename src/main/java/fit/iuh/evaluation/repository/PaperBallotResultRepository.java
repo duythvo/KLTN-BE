@@ -13,3 +13,4 @@ public interface PaperBallotResultRepository extends JpaRepository<PaperBallotRe
     List<PaperBallotResult> findByPeriodIdAndDepartmentId(String periodId, String departmentId);
     Optional<PaperBallotResult> findByNominationId(String nominationId);
 }
+

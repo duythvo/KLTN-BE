@@ -13,3 +13,4 @@ public interface CouncilReviewRepository extends JpaRepository<CouncilReview, St
     List<CouncilReview> findByPeriodIdAndDepartmentId(String periodId, String departmentId);
     Optional<CouncilReview> findByDossierId(String dossierId);
 }
+

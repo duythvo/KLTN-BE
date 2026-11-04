@@ -36,3 +36,4 @@ public interface CouncilAppraisalService {
      */
     EmulationDecisionResponseDto getEmulationDecision(String periodId);
 }
+

@@ -5,3 +5,4 @@ public enum EmulationDecisionStatus {
     ARCHIVED,
     AMENDED
 }
+
