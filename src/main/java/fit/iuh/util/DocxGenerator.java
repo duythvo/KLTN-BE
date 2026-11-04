@@ -9,6 +9,9 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTRPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTrPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr;
+import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTAnchor;
+import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.STRelFromH;
+import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.STRelFromV;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -538,7 +541,16 @@ public class DocxGenerator {
                     if (matchingToken != null) {
                         DocxTextIndexer.replaceTokenInParagraphRuns(targetPara, matchingToken, formattedVal);
                     } else if (rawValue != null || dataCopy.containsKey(field.getFieldKey())) {
-                        applyTextFieldToDoc(doc, field, dataCopy, fileStorageService);
+                        boolean handled = false;
+                        if (pText != null && (pText.contains("…") || pText.contains("..."))) {
+                            handled = replaceDotsInParagraphRuns(targetPara, formattedVal);
+                        }
+                        if (!handled && pText != null && pText.contains(":")) {
+                            handled = appendValueAfterColonInParagraph(targetPara, formattedVal);
+                        }
+                        if (!handled) {
+                            applyTextFieldToDoc(doc, field, dataCopy, fileStorageService);
+                        }
                     }
                 }
             } else {
@@ -563,6 +575,80 @@ public class DocxGenerator {
     public static void ensureTableFullBorders(XWPFTable table) {
         // Fidelity rule (Finding B4): Preserve table properties and borders untouched.
         // Do not force black borders or override row 0 styling so borderless administrative layout tables remain intact.
+    }
+
+    public static boolean appendValueAfterColonInParagraph(XWPFParagraph para, String val) {
+        if (para == null || val == null || val.isBlank()) return false;
+        List<XWPFRun> runs = para.getRuns();
+        if (runs.isEmpty()) {
+            XWPFRun newRun = para.createRun();
+            newRun.setText(val);
+            applyRunFont(newRun, "Times New Roman", 13.0);
+            return true;
+        }
+
+        XWPFRun lastRun = runs.get(runs.size() - 1);
+        String lastText = DocxTextIndexer.getRunFullText(lastRun);
+        String spacing = (lastText != null && (lastText.endsWith(" ") || lastText.endsWith("\u00A0"))) ? "" : " ";
+        lastRun.setText((lastText != null ? lastText : "") + spacing + val, 0);
+        return true;
+    }
+
+    public static boolean isLayoutTable(XWPFTable table) {
+        if (table == null) return false;
+        int rowCount = table.getRows().size();
+        if (rowCount == 0) return true;
+        int colCount = table.getRow(0).getTableCells().size();
+
+        // 1. Table with 1-3 rows and <= 5 columns containing administrative keywords (header or signature)
+        if (rowCount <= 3 && colCount <= 5) {
+            String fullText = table.getText().toLowerCase();
+            if (fullText.contains("đại học") || fullText.contains("cộng hòa") || fullText.contains("bộ công thương")
+                    || fullText.contains("ban giám hiệu") || fullText.contains("hiệu trưởng")
+                    || fullText.contains("trưởng đơn vị") || fullText.contains("người báo cáo")
+                    || fullText.contains("nơi nhận") || fullText.contains("thủ trưởng")
+                    || fullText.contains("tác giả") || fullText.contains("chủ tịch")
+                    || fullText.contains("xác nhận") || fullText.contains("chủ trì")
+                    || fullText.contains("thư ký") || fullText.contains("tổ trưởng")
+                    || fullText.contains("công đoàn") || fullText.contains("thành viên")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean replaceDotsInParagraphRuns(XWPFParagraph para, String replacement) {
+        if (para == null || replacement == null) return false;
+        List<XWPFRun> runs = para.getRuns();
+        if (runs.isEmpty()) return false;
+
+        boolean replaced = false;
+        for (int i = 0; i < runs.size(); i++) {
+            XWPFRun r = runs.get(i);
+            String t = DocxTextIndexer.getRunFullText(r);
+            if (t == null) continue;
+
+            if (!replaced && (t.contains("\u2026") || t.contains("...") || t.matches(".*\\.{2,}.*"))) {
+                String val = replacement;
+                if (!val.startsWith(" ") && i > 0) {
+                    String prev = DocxTextIndexer.getRunFullText(runs.get(i - 1));
+                    if (prev != null && prev.trim().endsWith(":")) {
+                        val = " " + val;
+                    }
+                }
+                String newText = t.replaceFirst("[\u2026]+|\\.{2,}", java.util.regex.Matcher.quoteReplacement(val));
+                newText = newText.replaceAll("[\u2026]+|\\.{2,}", "");
+                r.setText(newText, 0);
+                replaced = true;
+            } else if (replaced) {
+                if (t.matches("^[\\s\\.\u2026]+$")) {
+                    r.setText("", 0);
+                } else if (t.contains("...") || t.contains("\u2026")) {
+                    r.setText(t.replaceAll("[\u2026]+|\\.{2,}", ""), 0);
+                }
+            }
+        }
+        return replaced;
     }
 
     public static void cleanDocumentParagraphWhitespace(XWPFDocument doc) {
@@ -614,23 +700,46 @@ public class DocxGenerator {
 
     public static void cleanParagraphRunsWhitespace(XWPFParagraph p) {
         if (p == null || p.getRuns().isEmpty()) return;
+
+        // Preserve intentional indentation in signature blocks and indented paragraphs
+        String fullPText = null;
+        try {
+            fullPText = p.getText();
+        } catch (Exception ignored) {}
+
+        boolean preserveLeadingIndent = false;
+        if (fullPText != null) {
+            String norm = fullPText.toLowerCase();
+            int leadSpaces = 0;
+            while (leadSpaces < fullPText.length() && fullPText.charAt(leadSpaces) == ' ') {
+                leadSpaces++;
+            }
+            if (leadSpaces >= 15 || norm.contains("tác giả") || norm.contains("ký và ghi rõ")
+                    || norm.contains("ký, ghi rõ") || norm.contains("chủ trì") || norm.contains("thư ký")
+                    || norm.contains("xác nhận của đơn vị") || norm.contains("người làm đơn")) {
+                preserveLeadingIndent = true;
+            }
+        }
+
         List<XWPFRun> runs = p.getRuns();
 
         // 1. Strip leading whitespace (tabs, spaces, newlines) from the beginning of paragraph
-        for (int i = 0; i < runs.size(); i++) {
-            XWPFRun r = runs.get(i);
-            String txt = r.text();
-            if (txt == null) txt = r.toString();
-            if (txt == null || txt.isEmpty()) continue;
+        if (!preserveLeadingIndent) {
+            for (int i = 0; i < runs.size(); i++) {
+                XWPFRun r = runs.get(i);
+                String txt = r.text();
+                if (txt == null) txt = r.toString();
+                if (txt == null || txt.isEmpty()) continue;
 
-            String stripped = txt.replaceFirst("^[\\t\\r\\n ]+", "");
-            if (stripped.isEmpty()) {
-                r.setText("", 0);
-            } else {
-                if (!stripped.equals(txt)) {
-                    r.setText(stripped, 0);
+                String stripped = txt.replaceFirst("^[\\t\\r\\n ]+", "");
+                if (stripped.isEmpty()) {
+                    r.setText("", 0);
+                } else {
+                    if (!stripped.equals(txt)) {
+                        r.setText(stripped, 0);
+                    }
+                    break;
                 }
-                break;
             }
         }
 
@@ -867,6 +976,185 @@ public class DocxGenerator {
         XWPFTableCell targetCell = null;
         XWPFParagraph targetPara = null;
 
+        // Floating image support: check wrapMode, pageIndex, and coordinates in tableColumns
+        boolean isFloating = false;
+        String wrapMode = "inline";
+        Integer pageIndex = null;
+        Double xPt = null;
+        Double yPt = null;
+        if (field.getTableColumns() != null && !field.getTableColumns().isBlank()) {
+            try {
+                tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                if (n.has("wrapMode")) wrapMode = n.get("wrapMode").asText("inline");
+                if (n.has("pageIndex")) pageIndex = n.get("pageIndex").asInt();
+                if (n.has("xPt")) xPt = n.get("xPt").asDouble();
+                else if (n.has("left")) xPt = n.get("left").asDouble() * 72.0 / 96.0;
+                if (n.has("yPt")) yPt = n.get("yPt").asDouble();
+                else if (n.has("top")) yPt = (n.get("top").asDouble() % 1155) * 72.0 / 96.0;
+                if ("front".equalsIgnoreCase(wrapMode) || "behind".equalsIgnoreCase(wrapMode)) {
+                    isFloating = true;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (isFloating && imageBytes != null && imageBytes.length > 0) {
+            try {
+                imageBytes = ensureSupportedPictureBytes(imageBytes);
+                int[] dims = parseImageDimensions(field);
+                int picType = detectPictureType(imageBytes);
+
+                // 1. Locate the anchor paragraph dynamically so the image moves when tables expand
+                String tokenClean = "[" + field.getFieldKey() + "]";
+                XWPFParagraph anchorPara = null;
+                for (XWPFParagraph p : doc.getParagraphs()) {
+                    for (XWPFRun r : p.getRuns()) {
+                        String txt = r.text();
+                        if (txt != null && txt.contains(tokenClean)) {
+                            anchorPara = p;
+                            r.setText(txt.replace(tokenClean, ""), 0);
+                            clearRunHighlight(r);
+                        }
+                    }
+                }
+
+                List<XWPFParagraph> paragraphs = doc.getParagraphs();
+                // 1a. Prioritize explicit anchorParagraphIndex from tableColumns config
+                if (anchorPara == null && field.getTableColumns() != null) {
+                    try {
+                        tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                        if (n.has("anchorParagraphIndex")) {
+                            int api = n.get("anchorParagraphIndex").asInt();
+                            if (api >= 0 && api < paragraphs.size()) {
+                                anchorPara = paragraphs.get(api);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+                // 1b. Use field.paragraphIndex if explicitly positive (> 0)
+                if (anchorPara == null && field.getParagraphIndex() > 0 && field.getParagraphIndex() < paragraphs.size()) {
+                    anchorPara = paragraphs.get(field.getParagraphIndex());
+                }
+                // 1c. Signature-aware fallback: search bottom paragraphs for signature blocks
+                if (anchorPara == null || (field.getParagraphIndex() <= 0 && (field.getTableColumns() == null || !field.getTableColumns().contains("anchorParagraphIndex")))) {
+                    for (int i = paragraphs.size() - 1; i >= 0; i--) {
+                        XWPFParagraph p = paragraphs.get(i);
+                        String pText = p.getText();
+                        if (pText != null) {
+                            String norm = pText.toLowerCase();
+                            if (norm.contains("ký và ghi rõ") || norm.contains("ký, ghi rõ") || norm.contains("tác giả")
+                                    || norm.contains("chủ trì") || norm.contains("thư ký") || norm.contains("người làm đơn")
+                                    || norm.contains("trưởng đơn vị") || norm.contains("thủ trưởng") || norm.contains("xác nhận")) {
+                                anchorPara = p;
+                                break;
+                            }
+                        }
+                    }
+                }
+                // 1d. Final fallback to paragraph 0 if still unanchored
+                if (anchorPara == null && field.getParagraphIndex() == 0 && !paragraphs.isEmpty()) {
+                    anchorPara = paragraphs.get(0);
+                }
+                // Ultimate fallback: first paragraph of target page
+                if (anchorPara == null && !paragraphs.isEmpty()) {
+                    List<Integer> pageParagraphIndices = findPageParagraphIndices(doc);
+                    int targetPIdx = 0;
+                    int targetPage = pageIndex != null ? Math.max(0, Math.min(pageIndex, pageParagraphIndices.size() - 1)) : 0;
+                    if (targetPage < pageParagraphIndices.size()) {
+                        targetPIdx = pageParagraphIndices.get(targetPage);
+                    }
+                    anchorPara = paragraphs.get(Math.min(targetPIdx, paragraphs.size() - 1));
+                }
+
+                if (anchorPara != null) {
+                    XWPFRun picRun = anchorPara.createRun();
+                    clearRunHighlight(picRun);
+                    picRun.addPicture(
+                            new java.io.ByteArrayInputStream(imageBytes),
+                            picType,
+                            "signature." + getPictureExtension(picType),
+                            org.apache.poi.util.Units.toEMU(dims[0]),
+                            org.apache.poi.util.Units.toEMU(dims[1])
+                    );
+
+                    var drawings = picRun.getCTR().getDrawingList();
+                    if (!drawings.isEmpty()) {
+                        var drawing = drawings.get(drawings.size() - 1);
+                        if (drawing.sizeOfInlineArray() == 1) {
+                            var inline = drawing.getInlineArray(0);
+                            double finalXPt = xPt != null ? xPt : 380.0;
+                            double paraOffsetYPt = 15.0; // Default ~15pt relative to anchor paragraph
+                            if (field.getTableColumns() != null) {
+                                try {
+                                    tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                                    if (n.has("paraOffsetYPt")) {
+                                        paraOffsetYPt = n.get("paraOffsetYPt").asDouble();
+                                    } else if (n.has("paraOffsetY")) {
+                                        paraOffsetYPt = n.get("paraOffsetY").asDouble() * 72.0 / 96.0;
+                                    }
+                                } catch (Exception ignored) {}
+                            }
+                            int widthEmu = org.apache.poi.util.Units.toEMU(dims[0]);
+                            int heightEmu = org.apache.poi.util.Units.toEMU(dims[1]);
+
+                            inline.getExtent().setCx(widthEmu);
+                            inline.getExtent().setCy(heightEmu);
+
+                            CTAnchor anchor = CTAnchor.Factory.newInstance();
+                            anchor.setSimplePos2(false);
+                            anchor.addNewSimplePos().setX(0);
+                            anchor.getSimplePos().setY(0);
+
+                            anchor.addNewPositionH().setRelativeFrom(STRelFromH.PAGE);
+                            anchor.getPositionH().setPosOffset((int) Math.round(finalXPt * 12700));
+
+                            // Check whether positioning is relative to PARAGRAPH (for table-push flow) or fixed to PAGE
+                            boolean anchorToParagraph = false;
+                            if (field.getTableColumns() != null) {
+                                try {
+                                    tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
+                                    if (n.has("paraOffsetY") || n.has("paraOffsetYPt")
+                                            || "paragraph".equalsIgnoreCase(n.path("relativeTo").asText())
+                                            || n.has("anchorParagraphIndex")) {
+                                        anchorToParagraph = true;
+                                    }
+                                } catch (Exception ignored) {}
+                            }
+
+                            if (anchorToParagraph) {
+                                anchor.addNewPositionV().setRelativeFrom(STRelFromV.PARAGRAPH);
+                                anchor.getPositionV().setPosOffset((int) Math.round(paraOffsetYPt * 12700));
+                            } else {
+                                double finalYPt = yPt != null ? yPt : 100.0;
+                                anchor.addNewPositionV().setRelativeFrom(STRelFromV.PAGE);
+                                anchor.getPositionV().setPosOffset((int) Math.round(finalYPt * 12700));
+                            }
+
+                            anchor.setExtent(inline.getExtent());
+                            anchor.addNewWrapNone();
+                            anchor.setDocPr(inline.getDocPr());
+                            anchor.setCNvGraphicFramePr(inline.getCNvGraphicFramePr());
+                            anchor.setGraphic(inline.getGraphic());
+                            anchor.setRelativeHeight(251658240L);
+                            anchor.setBehindDoc("behind".equalsIgnoreCase(wrapMode));
+                            anchor.setLocked(false);
+                            anchor.setLayoutInCell(false);
+                            anchor.setAllowOverlap(true);
+                            anchor.setDistT(0);
+                            anchor.setDistB(0);
+                            anchor.setDistL(0);
+                            anchor.setDistR(0);
+
+                            drawing.removeInline(0);
+                            drawing.addNewAnchor().set(anchor);
+                            return;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Failed to insert floating signature image for field {}", field.getFieldKey(), e);
+            }
+        }
+
         // 1. If in a table
         if (field.getTableIndex() != null && field.getTableIndex() >= 0 && field.getTableIndex() < doc.getTables().size()) {
             XWPFTable tbl = doc.getTables().get(field.getTableIndex());
@@ -999,25 +1287,69 @@ public class DocxGenerator {
         }
 
         // 3. Fallback for body paragraphs (outside table)
-        List<XWPFParagraph> paragraphs = doc.getParagraphs();
-        if (paragraphs.isEmpty()) return;
-        int pIdx = Math.min(Math.max(0, field.getParagraphIndex()), paragraphs.size() - 1);
-        XWPFParagraph bodyPara = paragraphs.get(pIdx);
+        XWPFParagraph bodyPara = DocxTextIndexer.findParagraph(doc, field);
+        if (bodyPara == null) {
+            List<XWPFParagraph> paragraphs = doc.getParagraphs();
+            if (paragraphs.isEmpty()) return;
+            int pIdx = Math.min(Math.max(0, field.getParagraphIndex()), paragraphs.size() - 1);
+            bodyPara = paragraphs.get(pIdx);
+        }
 
         if (imageBytes != null && imageBytes.length > 0) {
             try {
                 imageBytes = ensureSupportedPictureBytes(imageBytes);
                 int[] dims = parseImageDimensions(field);
                 int picType = detectPictureType(imageBytes);
-                XWPFRun imgRun = bodyPara.createRun();
-                clearRunHighlight(imgRun);
-                imgRun.addPicture(
-                        new java.io.ByteArrayInputStream(imageBytes),
-                        picType,
-                        "signature." + getPictureExtension(picType),
-                        org.apache.poi.util.Units.toEMU(dims[0]),
-                        org.apache.poi.util.Units.toEMU(dims[1])
-                );
+
+                String tokenImg = "[" + field.getFieldKey() + "]";
+                boolean tokenReplaced = false;
+                for (XWPFRun r : bodyPara.getRuns()) {
+                    String rText = DocxTextIndexer.getRunFullText(r);
+                    if (rText != null && rText.contains(tokenImg)) {
+                        r.setText(rText.replace(tokenImg, ""), 0);
+                        clearRunHighlight(r);
+                        r.addPicture(
+                                new java.io.ByteArrayInputStream(imageBytes),
+                                picType,
+                                "signature." + getPictureExtension(picType),
+                                org.apache.poi.util.Units.toEMU(dims[0]),
+                                org.apache.poi.util.Units.toEMU(dims[1])
+                        );
+                        tokenReplaced = true;
+                        break;
+                    }
+                }
+                if (!tokenReplaced) {
+                    XWPFRun imgRun = bodyPara.createRun();
+                    clearRunHighlight(imgRun);
+                    imgRun.addPicture(
+                            new java.io.ByteArrayInputStream(imageBytes),
+                            picType,
+                            "signature." + getPictureExtension(picType),
+                            org.apache.poi.util.Units.toEMU(dims[0]),
+                            org.apache.poi.util.Units.toEMU(dims[1])
+                    );
+                }
+
+                // Collapse empty placeholder paragraphs immediately following bodyPara before "(Ký và ghi rõ họ tên)"
+                int bodyParaIdx = doc.getParagraphs().indexOf(bodyPara);
+                if (bodyParaIdx >= 0) {
+                    int checkIdx = bodyParaIdx + 1;
+                    int removedCount = 0;
+                    while (checkIdx < doc.getParagraphs().size() && removedCount < 4) {
+                        XWPFParagraph nextP = doc.getParagraphs().get(checkIdx);
+                        String nextTxt = nextP.getText();
+                        if (nextTxt == null || nextTxt.trim().isEmpty()) {
+                            int posInBody = doc.getBodyElements().indexOf(nextP);
+                            if (posInBody >= 0) {
+                                doc.removeBodyElement(posInBody);
+                                removedCount++;
+                                continue;
+                            }
+                        }
+                        break;
+                    }
+                }
             } catch (Exception e) {
                 log.error("Failed to insert signature image into body paragraph for field {}", field.getFieldKey(), e);
             }
@@ -1280,6 +1612,27 @@ public class DocxGenerator {
             } catch (Exception ignored) {}
         }
         return new int[]{width, height};
+    }
+
+    private static List<Integer> findPageParagraphIndices(XWPFDocument doc) {
+        List<Integer> result = new ArrayList<>();
+        List<XWPFParagraph> ps = doc.getParagraphs();
+        if (ps.isEmpty()) return result;
+        result.add(0);
+        for (int i = 0; i < ps.size(); i++) {
+            XWPFParagraph p = ps.get(i);
+            if (i > 0 && p.isPageBreak()) {
+                result.add(i);
+            }
+            for (XWPFRun r : p.getRuns()) {
+                for (org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBr br : r.getCTR().getBrList()) {
+                    if (br.getType() == org.openxmlformats.schemas.wordprocessingml.x2006.main.STBrType.PAGE) {
+                        result.add(Math.min(i + 1, ps.size() - 1));
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     private static int detectPictureType(byte[] data) {
@@ -1564,10 +1917,10 @@ public class DocxGenerator {
                         isLayout = true;
                     }
                 }
-                // Safety guard: Table 0 with <= 2 columns (letterhead/administrative header) is always a layout table
-                if (!isLayout && f.getTableIndex() == 0 && !doc.getTables().isEmpty()) {
-                    XWPFTable t0 = doc.getTables().get(0);
-                    if (t0.getRows().size() <= 2 && !t0.getRows().isEmpty() && t0.getRow(0).getTableCells().size() <= 2) {
+                // Safety guard: Layout tables (letterhead Table 0 or signature tables at bottom) are never multi-row data tables
+                if (!isLayout && f.getTableIndex() < doc.getTables().size()) {
+                    XWPFTable targetT = doc.getTables().get(f.getTableIndex());
+                    if (isLayoutTable(targetT)) {
                         isLayout = true;
                     }
                 }
@@ -1701,13 +2054,37 @@ public class DocxGenerator {
                         }
                     }
                     String cellText = cellVal != null ? cellVal.toString() : "";
-                    newCell.setText(cellText);
+
+                    // Maintain paragraph styling (alignment, spacing, line height) from sampleCell
+                    XWPFParagraph newPara = newCell.getParagraphs().isEmpty() ? newCell.addParagraph() : newCell.getParagraphs().get(0);
+                    if (!sampleCell.getParagraphs().isEmpty()) {
+                        XWPFParagraph samplePara = sampleCell.getParagraphs().get(0);
+                        if (samplePara.getCTP().isSetPPr()) {
+                            newPara.getCTP().setPPr((org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr) samplePara.getCTP().getPPr().copy());
+                        }
+                    }
+
+                    XWPFRun newRun = newPara.createRun();
+                    newRun.setText(cellText);
+
                     if (!sampleCell.getParagraphs().isEmpty() && !sampleCell.getParagraphs().get(0).getRuns().isEmpty()) {
                         XWPFRun sampleRun = sampleCell.getParagraphs().get(0).getRuns().get(0);
-                        if (!newCell.getParagraphs().isEmpty() && !newCell.getParagraphs().get(0).getRuns().isEmpty()) {
-                            XWPFRun newRun = newCell.getParagraphs().get(0).getRuns().get(0);
-                            applyRunFontFormatting(newRun, sampleRun, sampleCell.getParagraphs().get(0));
+                        applyRunFontFormatting(newRun, sampleRun, sampleCell.getParagraphs().get(0));
+                    } else if (table.getRows().size() > 0 && !table.getRow(0).getTableCells().isEmpty()) {
+                        int hCi = Math.min(ci, table.getRow(0).getTableCells().size() - 1);
+                        XWPFTableCell hCell = table.getRow(0).getCell(hCi);
+                        if (!hCell.getParagraphs().isEmpty() && !hCell.getParagraphs().get(0).getRuns().isEmpty()) {
+                            XWPFRun hRun = hCell.getParagraphs().get(0).getRuns().get(0);
+                            double hSz = hRun.getFontSizeAsDouble() != null ? hRun.getFontSizeAsDouble() : 12.0;
+                            newRun.setFontSize(hSz);
+                            newRun.setFontFamily(hRun.getFontFamily() != null ? hRun.getFontFamily() : "Times New Roman");
+                        } else {
+                            newRun.setFontSize(12.0);
+                            newRun.setFontFamily("Times New Roman");
                         }
+                    } else {
+                        newRun.setFontSize(12.0);
+                        newRun.setFontFamily("Times New Roman");
                     }
                 }
             }
@@ -2204,7 +2581,49 @@ public class DocxGenerator {
                 }
             }
 
-            // Paragraphs are faithfully created from HTML above; avoid CTP snapshot restore which corrupts paragraph alignment
+            // Restore original CTP for untouched paragraphs to maintain exact OpenXML fidelity
+
+            List<SimpleHtmlNode> htmlParas = root.findByTag("p");
+
+            for (int i = 0; i < Math.min(htmlParas.size(), doc.getParagraphs().size()); i++) {
+
+                SimpleHtmlNode pNode = htmlParas.get(i);
+
+                String srcPStr = pNode.getAttr("data-docx-source-p");
+
+                if (srcPStr.isBlank()) srcPStr = pNode.getAttr("data-p");
+
+                int srcIdx = -1;
+
+                try {
+
+                    if (!srcPStr.isBlank()) srcIdx = Integer.parseInt(srcPStr);
+
+                } catch (Exception ignored) {}
+
+                if (srcIdx < 0 && htmlParas.size() == sourceParagraphs.size()) {
+
+                    srcIdx = i;
+
+                }
+
+                if (srcIdx >= 0 && srcIdx < sourceParagraphs.size()) {
+
+                    var originalCTP = sourceParagraphs.get(srcIdx);
+
+                    XWPFParagraph currP = doc.getParagraphs().get(i);
+
+                    String origText = originalCTP.xmlText().replaceAll("<[^>]+>", "");
+
+                    if (currP.getText().equals(origText)) {
+
+                        currP.getCTP().set(originalCTP);
+
+                    }
+
+                }
+
+            }
             List<SimpleHtmlNode> htmlTables = root.findByTag("table");
             for (int i = 0; i < Math.min(htmlTables.size(), doc.getTables().size()); i++) {
                 SimpleHtmlNode node = htmlTables.get(i);

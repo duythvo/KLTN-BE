@@ -111,6 +111,12 @@ public class DocxTextIndexer {
     public static XWPFParagraph findParagraph(XWPFDocument doc, TemplateField field) {
         if (doc == null || field == null) return null;
 
+        String token1 = "[" + field.getFieldKey() + "]";
+        String token2 = "{{" + field.getFieldKey() + "}}";
+        String token3 = "${" + field.getFieldKey() + "}";
+        String tokenLabel = (field.getLabel() != null && !field.getLabel().isBlank()) ? "[" + field.getLabel().trim() + "]" : null;
+        String rawLabel = (field.getLabel() != null && !field.getLabel().isBlank()) ? field.getLabel().trim() : null;
+
         // 1. Direct Table Cell addressing
         if (field.getTableIndex() != null && field.getTableIndex() >= 0 && field.getTableIndex() < doc.getTables().size()) {
             XWPFTable table = doc.getTables().get(field.getTableIndex());
@@ -119,17 +125,17 @@ public class DocxTextIndexer {
                 XWPFTableRow row = table.getRow(rowIdx);
                 int cellIdx = 0;
                 if (field.getTableColumns() != null) {
-                    try {
-                        tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
-                        if (n.has("cellIndex")) {
-                            cellIdx = n.get("cellIndex").asInt();
-                        }
-                    } catch (Exception ignored) {}
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("['\"]cellIndex['\"]\\s*:\\s*(\\d+)").matcher(field.getTableColumns());
+                    if (m.find()) {
+                        try {
+                            cellIdx = Integer.parseInt(m.group(1));
+                        } catch (Exception ignored) {}
+                    }
                 }
                 // Check if any cell in row matches token
                 for (int ci = 0; ci < row.getTableCells().size(); ci++) {
                     String ct = row.getTableCells().get(ci).getText();
-                    if (ct != null && (ct.contains("[" + field.getFieldKey() + "]") || ct.contains("{{" + field.getFieldKey() + "}}"))) {
+                    if (ct != null && (ct.contains(token1) || ct.contains(token2) || ct.contains(token3) || (tokenLabel != null && ct.contains(tokenLabel)))) {
                         cellIdx = ci;
                         break;
                     }
@@ -137,6 +143,22 @@ public class DocxTextIndexer {
                 if (cellIdx >= 0 && cellIdx < row.getTableCells().size()) {
                     XWPFTableCell cell = row.getCell(cellIdx);
                     if (cell != null && !cell.getParagraphs().isEmpty()) {
+                        // First: Search for placeholder token in any paragraph of this cell
+                        for (XWPFParagraph cp : cell.getParagraphs()) {
+                            String cpt = cp.getText();
+                            if (cpt != null && (cpt.contains(token1) || cpt.contains(token2) || cpt.contains(token3) || (tokenLabel != null && cpt.contains(tokenLabel)))) {
+                                return cp;
+                            }
+                        }
+                        // Second: Search for label match in any paragraph of this cell (e.g. "KHOA/VIỆN")
+                        if (rawLabel != null) {
+                            for (XWPFParagraph cp : cell.getParagraphs()) {
+                                String cpt = cp.getText();
+                                if (cpt != null && cpt.contains(rawLabel)) {
+                                    return cp;
+                                }
+                            }
+                        }
                         int pIdx = Math.min(Math.max(0, field.getParagraphIndex()), cell.getParagraphs().size() - 1);
                         return cell.getParagraphs().get(pIdx);
                     }
@@ -148,27 +170,54 @@ public class DocxTextIndexer {
         if (field.getParagraphIndex() >= 0 && field.getParagraphIndex() < doc.getParagraphs().size()) {
             XWPFParagraph candidate = doc.getParagraphs().get(field.getParagraphIndex());
             String text = candidate.getText();
-            if (text != null && (text.contains("[" + field.getFieldKey() + "]")
-                    || text.contains("{{" + field.getFieldKey() + "}}")
-                    || text.contains("${" + field.getFieldKey() + "}"))) {
+            if (text != null && (text.contains(token1) || text.contains(token2) || text.contains(token3) || (tokenLabel != null && text.contains(tokenLabel)))) {
                 return candidate;
             }
         }
 
-        // 3. Fallback: Search all indexed paragraphs for the placeholder token
-        String token1 = "[" + field.getFieldKey() + "]";
-        String token2 = "{{" + field.getFieldKey() + "}}";
-        String token3 = "${" + field.getFieldKey() + "}";
+        // 3. Fallback: Search all indexed paragraphs for the placeholder token or label token
         for (IndexedParagraph ip : indexDocument(doc)) {
             String txt = ip.getText();
-            if (txt != null && (txt.contains(token1) || txt.contains(token2) || txt.contains(token3))) {
+            if (txt != null && (txt.contains(token1) || txt.contains(token2) || txt.contains(token3) || (tokenLabel != null && txt.contains(tokenLabel)))) {
                 return ip.paragraph;
             }
         }
 
-        // 4. Default: Return body paragraph if valid index
+        // 3b. Fallback: Search body paragraphs matching raw label or field key (flexible Vietnamese match)
+        if (rawLabel != null && !rawLabel.isBlank()) {
+            String normLabel = rawLabel.toLowerCase().trim();
+            for (XWPFParagraph p : doc.getParagraphs()) {
+                String txt = p.getText();
+                if (txt != null && txt.toLowerCase().contains(normLabel)) {
+                    if (!txt.startsWith("Mẫu ") && !txt.contains("ĐƠN ĐỀ NGHỊ") && !txt.contains("BÁO CÁO MÔ TẢ")) {
+                        return p;
+                    }
+                }
+            }
+        }
+
+        // 3c. Specific known Vietnamese administrative/innovation fields fallback
+        String k = field.getFieldKey() != null ? field.getFieldKey().toLowerCase() : "";
+        for (XWPFParagraph p : doc.getParagraphs()) {
+            String txt = p.getText();
+            if (txt == null) continue;
+            String lower = txt.toLowerCase();
+            if (k.contains("chu_dau_tu") && lower.contains("chủ đầu tư")) return p;
+            if ((k.contains("linh_vuc") || k.contains("linh_vua")) && (lower.contains("lĩnh vực") || lower.contains("lĩnh vựa"))) return p;
+            if (k.contains("bao_mat") && lower.contains("bảo mật")) return p;
+            if (k.contains("dieu_kien") && lower.contains("điều kiện")) return p;
+            if (k.contains("loi_ich") && lower.contains("lợi ích")) return p;
+            if ((k.contains("ten_sang_kien") || k.contains("tac_gia")) && (lower.contains("sáng kiến 2") || (lower.contains("đồng tác giả") && lower.contains(":")))) return p;
+        }
+
+        // 4. Default: Return body paragraph if valid index (protecting date/signature paragraphs)
         if (field.getParagraphIndex() >= 0 && field.getParagraphIndex() < doc.getParagraphs().size()) {
-            return doc.getParagraphs().get(field.getParagraphIndex());
+            XWPFParagraph p = doc.getParagraphs().get(field.getParagraphIndex());
+            String t = p.getText();
+            if (t != null && (t.contains("Thành phố Hồ Chí Minh, ngày") || t.contains("Tôi (chúng tôi) xin cam đoan"))) {
+                return null;
+            }
+            return p;
         }
 
         return null;
@@ -257,14 +306,27 @@ public class DocxTextIndexer {
         List<XWPFRun> runs = p.getRuns();
         if (runs.isEmpty()) return false;
 
+        String effectiveReplacement = replacementValue;
+
         // 1. Check if token is contained entirely within a single run
-        for (XWPFRun r : runs) {
+        for (int ri = 0; ri < runs.size(); ri++) {
+            XWPFRun r = runs.get(ri);
             String fullText = getRunFullText(r);
             if (fullText.contains(token)) {
                 int idx = fullText.indexOf(token);
                 String before = fullText.substring(0, idx);
                 String after = fullText.substring(idx + token.length());
-                setRunTextPreserving(r, before + replacementValue + after);
+                boolean precededByColon = before.endsWith(":");
+                if (!precededByColon && idx == 0 && ri > 0) {
+                    String prevText = getRunFullText(runs.get(ri - 1));
+                    if (prevText != null && prevText.endsWith(":")) {
+                        precededByColon = true;
+                    }
+                }
+                if (precededByColon && !effectiveReplacement.startsWith(" ")) {
+                    effectiveReplacement = " " + effectiveReplacement;
+                }
+                setRunTextPreserving(r, before + effectiveReplacement + after);
                 return true;
             }
         }
@@ -285,6 +347,10 @@ public class DocxTextIndexer {
         int tokenStart = pText.indexOf(token);
         if (tokenStart < 0) return false;
         int tokenEnd = tokenStart + token.length();
+
+        if (tokenStart > 0 && pText.charAt(tokenStart - 1) == ':' && !effectiveReplacement.startsWith(" ")) {
+            effectiveReplacement = " " + effectiveReplacement;
+        }
 
         int startRunIdx = -1;
         int endRunIdx = -1;
@@ -313,7 +379,7 @@ public class DocxTextIndexer {
         String after = endRunText.substring(endCut);
 
         // Put replacement into startRun (keeping its exact formatting CTRPr)
-        setRunTextPreserving(startRun, before + replacementValue);
+        setRunTextPreserving(startRun, before + effectiveReplacement);
 
         // For runs between startRun and endRun, clear their text
         for (int i = startRunIdx + 1; i < endRunIdx; i++) {

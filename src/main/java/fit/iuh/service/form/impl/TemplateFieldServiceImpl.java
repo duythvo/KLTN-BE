@@ -743,29 +743,8 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 docxBytesToProcess = in.readAllBytes();
             }
 
-            // Check if there is a saved custom edited HTML for this template version
-            String customHtmlKey = version.getFileKey() + ".custom.html";
-            try {
-                Resource customRes = fileStorageService.loadAsResource(customHtmlKey);
-                if (customRes != null && customRes.exists()) {
-                    try (InputStream cin = customRes.getInputStream()) {
-                        String customHtml = new String(cin.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                        if (customHtml != null && !customHtml.isBlank()) {
-                            String sanitizedHtml = sanitizeWordHtml(customHtml);
-                            try (XWPFDocument tempDoc = new XWPFDocument(new ByteArrayInputStream(docxBytesToProcess))) {
-                                DocxGenerator.syncHtmlToDocx(tempDoc, sanitizedHtml, fileStorageService, allFields);
-                                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                                tempDoc.write(baos);
-                                docxBytesToProcess = baos.toByteArray();
-                                // Immutability: do NOT store back over version.getFileKey(). docxBytesToProcess is used in-memory for this generation run only.
-                                log.debug("Using customized HTML in-memory for template generation {}", templateId);
-                            }
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("Could not sync custom HTML for template {} during generateDocumentV2: {}", templateId, e.getMessage());
-            }
+            // Document generation is always derived directly from the immutable original docx template.
+            // This preserves 100% of the document styles, tables, section properties, margins, and headers.
 
             try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(docxBytesToProcess))) {
             DocxGenerator.applyFieldsToDoc(doc, allFields, data, fileStorageService);
@@ -1881,7 +1860,27 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     }
 
     private String escapeHtmlPreservingSpaces(String s) {
-        return s == null ? "" : escapeHtml(s);
+        if (s == null) return "";
+        String escaped = escapeHtml(s);
+        if (!escaped.contains(" ")) return escaped;
+
+        StringBuilder sb = new StringBuilder(escaped.length() + 32);
+        boolean inSpaceRun = false;
+        for (int i = 0; i < escaped.length(); i++) {
+            char c = escaped.charAt(i);
+            if (c == ' ') {
+                if (inSpaceRun || i == 0 || i == escaped.length() - 1) {
+                    sb.append("&nbsp;");
+                } else {
+                    sb.append(' ');
+                }
+                inSpaceRun = true;
+            } else {
+                sb.append(c);
+                inSpaceRun = false;
+            }
+        }
+        return sb.toString();
     }
 
     private static String getParagraphNumberingPrefix(XWPFParagraph p, Map<BigInteger, int[]> numCounters) {

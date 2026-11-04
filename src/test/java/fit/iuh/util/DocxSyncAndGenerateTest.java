@@ -19,6 +19,169 @@ import static org.junit.jupiter.api.Assertions.*;
 public class DocxSyncAndGenerateTest {
 
     @Test
+    void previewAndDownloadPreserveSoftBreakOrderAndEmptyParagraph() throws Exception {
+        try (var source = new XWPFDocument(); var bytes = new ByteArrayOutputStream()) {
+            var p = source.createParagraph();
+            p.setSpacingBefore(240);
+            p.setSpacingAfter(240);
+            p.setSpacingBetween(1.0);
+            var run = p.createRun();
+            run.setText("First");
+            run.addBreak();
+            run.setText("Second");
+            source.createParagraph();
+            var reference = source.createParagraph().createRun();
+            reference.setSubscript(org.apache.poi.xwpf.usermodel.VerticalAlign.SUPERSCRIPT);
+            reference.setText("1");
+            source.write(bytes);
+            String html = preview(bytes.toByteArray());
+            var parsed = org.jsoup.Jsoup.parse(html);
+            assertEquals(1, parsed.select("p[data-p='0'] br").size());
+            assertTrue(parsed.select("p[data-p='0']").html().matches("(?s).*First.*<br>.*Second.*"));
+            assertTrue(html.contains("<sup>1</sup>"));
+            try (var target = new XWPFDocument()) {
+                DocxGenerator.syncHtmlToDocx(target, html);
+                assertEquals(3, target.getParagraphs().size());
+                assertEquals("First\nSecond", target.getParagraphs().get(0).getText());
+                assertEquals(240, target.getParagraphs().get(0).getSpacingBefore());
+                assertEquals("", target.getParagraphs().get(1).getText().trim());
+                assertTrue(target.getParagraphs().get(2).getCTP().xmlText().contains("superscript"));
+            }
+        }
+    }
+
+    @Test
+    void downloadEmptyEditableParagraphAndPixelSpacingDoNotAddLines() throws Exception {
+        try (var doc = new XWPFDocument()) {
+            DocxGenerator.syncHtmlToDocx(doc, "<p style='margin-top: 8px; margin-bottom: 4px; line-height: 15pt'>Text</p><p><br></p><p>Next</p>");
+            assertEquals(3, doc.getParagraphs().size());
+            assertEquals(15.0, doc.getParagraphs().get(0).getSpacingBetween());
+            assertEquals(org.apache.poi.xwpf.usermodel.LineSpacingRule.EXACT, doc.getParagraphs().get(0).getSpacingLineRule());
+            assertEquals(120, doc.getParagraphs().get(0).getSpacingBefore());
+            assertEquals(60, doc.getParagraphs().get(0).getSpacingAfter());
+            assertEquals(0, doc.getParagraphs().get(1).getRuns().size());
+        }
+    }
+
+    @Test
+    void previewAllLocalTemplatesWithSourcePageLayout() throws Exception {
+        var root = java.nio.file.Path.of("D:/Doc");
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.isDirectory(root));
+        var output = java.nio.file.Path.of("target/docx-corpus");
+        java.nio.file.Files.createDirectories(output);
+        var manifest = new StringBuilder("[");
+        try (var files = java.nio.file.Files.walk(root)) {
+            int index = 0;
+            for (var path : files.filter(p -> p.toString().endsWith(".docx") && !p.getFileName().toString().startsWith("~$")).sorted().toList()) {
+                byte[] bytes = java.nio.file.Files.readAllBytes(path);
+                String html = preview(bytes);
+                assertFalse(html.isBlank(), path.toString());
+                var parsed = org.jsoup.Jsoup.parse(html);
+                assertEquals(1, parsed.select("[data-docx-layout]").size(), path.toString());
+                java.nio.file.Files.writeString(output.resolve(index + ".html"), html);
+                try (var source = new XWPFDocument(new ByteArrayInputStream(bytes))) {
+                    if (index > 0) manifest.append(",");
+                    manifest.append("{\"file\":\"").append(index).append(".html\",\"name\":\"")
+                        .append(path.getFileName().toString()).append("\",\"pages\":")
+                        .append(Math.max(1, source.getProperties().getExtendedProperties().getPages())).append("}");
+                }
+                index++;
+            }
+            assertTrue(index >= 22, "Expected at least 22 local templates");
+        }
+        java.nio.file.Files.writeString(output.resolve("manifest.json"), manifest.append("]").toString());
+    }
+
+    @Test
+    void unchangedSourceParagraphIsPreservedButContentEditsAreApplied() throws Exception {
+        try (var source = new XWPFDocument(); var bytes = new ByteArrayOutputStream()) {
+            var paragraph = source.createParagraph();
+            paragraph.setSpacingBefore(73);
+            paragraph.createRun().setText("Original content");
+            source.write(bytes);
+            String html = preview(bytes.toByteArray());
+            try (var target = new XWPFDocument(new ByteArrayInputStream(bytes.toByteArray()))) {
+                DocxGenerator.syncHtmlToDocx(target, html);
+                try (var reloaded = new XWPFDocument(new ByteArrayInputStream(bytes.toByteArray()))) {
+                    assertEquals(reloaded.getParagraphs().get(0).getCTP().xmlText(), target.getParagraphs().get(0).getCTP().xmlText());
+                }
+            }
+            try (var target = new XWPFDocument(new ByteArrayInputStream(bytes.toByteArray()))) {
+                DocxGenerator.syncHtmlToDocx(target, html.replace("Original content", "Edited content"));
+                assertEquals("Edited content", target.getParagraphs().get(0).getText());
+            }
+        }
+    }
+
+    private String preview(byte[] bytes) {
+        var templates = org.mockito.Mockito.mock(fit.iuh.repository.form.FormTemplateRepository.class);
+        var versions = org.mockito.Mockito.mock(fit.iuh.repository.form.TemplateVersionRepository.class);
+        var storage = org.mockito.Mockito.mock(fit.iuh.service.storage.FileStorageService.class);
+        org.mockito.Mockito.when(templates.existsById("test")).thenReturn(true);
+        org.mockito.Mockito.when(versions.findTopByFormTemplateIdOrderByVersionNumberDesc("test"))
+                .thenReturn(Optional.of(fit.iuh.entity.TemplateVersion.builder().fileKey("test.docx").build()));
+        org.mockito.Mockito.when(storage.loadAsResource("test.docx"))
+                .thenReturn(new org.springframework.core.io.ByteArrayResource(bytes));
+        var service = new fit.iuh.service.form.impl.TemplateFieldServiceImpl(
+                templates, null, versions, null, null, null, storage, null, null);
+        return service.renderPreviewHtml("test");
+    }
+
+    @Test
+    void previewDoesNotBreakAtSignatureAndMarksOverflowAsAutomatic() throws Exception {
+        try (var doc = new XWPFDocument(); var out = new ByteArrayOutputStream()) {
+            doc.getProperties().getExtendedProperties().setPages(2);
+            for (int i = 0; i < 15; i++) doc.createParagraph().createRun().setText("Nội dung");
+            doc.createParagraph().createRun().setText("Ngày 03 tháng 11 năm 2026");
+            doc.write(out);
+            assertFalse(preview(out.toByteArray()).contains("docx-page-break"));
+            for (int i = 0; i < 12; i++) doc.createParagraph().createRun().setText("Nội dung");
+            out.reset();
+            doc.write(out);
+            assertTrue(preview(out.toByteArray()).contains("data-auto-break=\"true\""));
+        }
+    }
+
+    @Test
+    void previewPreservesExplicitPageBreak() throws Exception {
+        try (var doc = new XWPFDocument(); var out = new ByteArrayOutputStream()) {
+            doc.createParagraph().createRun().setText("Trang 1");
+            var p = doc.createParagraph();
+            p.setPageBreak(true);
+            p.createRun().setText("Trang 2");
+            doc.write(out);
+            String html = preview(out.toByteArray());
+            assertTrue(html.contains("docx-page-break"));
+            assertFalse(html.contains("data-auto-break=\"true\""));
+        }
+    }
+
+    @Test
+    void previewMau01PreservesBothHeaderLines() throws Exception {
+        var path = java.nio.file.Path.of("D:/Doc/Mẫu biểu/Mau_01. Đơn đề nghị xét sáng kiến.docx");
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.exists(path), "Local Mau_01 fixture unavailable");
+        String html = preview(java.nio.file.Files.readAllBytes(path));
+        var table = org.jsoup.Jsoup.parse(html).selectFirst("table");
+        assertNotNull(table);
+        var lines = table.select(".docx-vml-line");
+        assertEquals(2, lines.size());
+        double left = Double.parseDouble(lines.get(0).attr("data-line-width-pt"));
+        double right = Double.parseDouble(lines.get(1).attr("data-line-width-pt"));
+        assertTrue(left >= 70 && left <= 90, "Agency line: " + left);
+        assertTrue(right >= 150 && right <= 165, "Motto line: " + right);
+        java.nio.file.Files.writeString(java.nio.file.Path.of("target/mau01-preview.html"), html);
+        try (var source = new XWPFDocument(java.nio.file.Files.newInputStream(path));
+             var target = new XWPFDocument(java.nio.file.Files.newInputStream(path))) {
+            DocxGenerator.syncHtmlToDocx(target, html);
+            assertEquals(source.getParagraphs().size(), target.getParagraphs().size(),
+                    "Round trip must not insert extra body paragraphs");
+            try (var output = java.nio.file.Files.newOutputStream(java.nio.file.Path.of("target/mau01-roundtrip.docx"))) {
+                target.write(output);
+            }
+        }
+    }
+
+    @Test
     public void testSyncHtmlToDocxWithBadgesAndFormatting() throws Exception {
         // Sample HTML from VisualTemplateEditor containing:
         // - Paragraph with bold, italic, color
@@ -215,7 +378,7 @@ public class DocxSyncAndGenerateTest {
             DocxGenerator.applyFieldsToDoc(doc, fields, data, null);
 
             // Must have space after colon: "Sinh ngày, tháng, năm: 2026-10-21"
-            assertEquals("Sinh ngày, tháng, năm: 2026-10-21", p2.getText());
+            assertEquals("Sinh ngày, tháng, năm: 21/10/2026", p2.getText());
 
             // 4. Test cleanDocumentParagraphWhitespace on arbitrary docx with tabs/spaces
             XWPFParagraph dirtyP = doc.createParagraph();
@@ -499,26 +662,10 @@ public class DocxSyncAndGenerateTest {
         try (XWPFDocument doc = new XWPFDocument()) {
             DocxGenerator.syncHtmlToDocx(doc, multiPageHtml);
 
-            assertEquals(3, doc.getParagraphs().size());
-
-            XWPFParagraph p1 = doc.getParagraphs().get(0);
-            assertTrue(p1.getText().contains("Nội dung ở Trang 1"));
-
-            XWPFParagraph pBreak = doc.getParagraphs().get(1);
-            boolean hasPageBreak = false;
-            for (XWPFRun r : pBreak.getRuns()) {
-                if (r.getCTR() != null && r.getCTR().getBrList() != null) {
-                    for (org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBr br : r.getCTR().getBrList()) {
-                        if (br.getType() != null && "page".equalsIgnoreCase(br.getType().toString())) {
-                            hasPageBreak = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            assertTrue(hasPageBreak, "Paragraph 1 should have a BreakType.PAGE");
-
-            XWPFParagraph p2 = doc.getParagraphs().get(2);
+            assertEquals(2, doc.getParagraphs().size(), "Page break must not add an empty paragraph");
+            assertTrue(doc.getParagraphs().get(0).getText().contains("Nội dung ở Trang 1"));
+            XWPFParagraph p2 = doc.getParagraphs().get(1);
+            assertTrue(p2.isPageBreak());
             assertTrue(p2.getText().contains("Nội dung ở Trang 2 với biến [bien_trang_2]"));
         }
     }
