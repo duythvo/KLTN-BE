@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS ees_paper_ballot_results (
     id VARCHAR(36) PRIMARY KEY,
     period_id VARCHAR(36) NOT NULL REFERENCES ees_evaluation_periods(id) ON DELETE CASCADE,
     nomination_id VARCHAR(36) REFERENCES ees_emulation_nominations(id) ON DELETE CASCADE,
-    user_id VARCHAR(36) REFERENCES users(id) ON DELETE SET NULL,
+    user_id VARCHAR(36) REFERENCES users(user_id) ON DELETE SET NULL,
     department_id VARCHAR(36) REFERENCES departments(department_id) ON DELETE SET NULL,
     nominee_name VARCHAR(255) NOT NULL,
     award_title VARCHAR(64) NOT NULL,
