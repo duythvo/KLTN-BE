@@ -2,6 +2,9 @@ package fit.iuh.shared.exception;
 
 import fit.iuh.shared.dto.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -30,7 +33,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(apiResponse);
     }
 
-    //Xu ly custom exception
+    // Xu ly custom exception
     @ExceptionHandler(value = AppException.class)
     ResponseEntity<ApiResponse<?>> handlingAppException(AppException exception) {
         ErrorCode errorCode = exception.getErrorCode();
@@ -41,9 +44,13 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 exception);
 
+        String message = (exception.getMessage() != null && !exception.getMessage().isBlank())
+                ? exception.getMessage()
+                : errorCode.getMessage();
+
         ApiResponse<?> apiResponse = ApiResponse.builder()
                 .code(errorCode.getCode())
-                .message(errorCode.getMessage())
+                .message(message)
                 .result(null)
                 .build();
 
@@ -76,10 +83,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiResponse<?>> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        // Lấy tất cả các field errors
         var fieldErrors = ex.getBindingResult().getFieldErrors();
 
-        // Tạo error message từ tất cả các errors
         String errorMessage = fieldErrors.stream()
                 .map(err -> {
                     String field = err.getField();
@@ -90,7 +95,6 @@ public class GlobalExceptionHandler {
                 .reduce((first, second) -> first + "; " + second)
                 .orElse("Invalid request");
 
-        // Log chi tiết
         log.error("Validation error - {} field(s) failed: {}", fieldErrors.size(), errorMessage);
         fieldErrors.forEach(err -> log.error(
                 "  Field '{}': rejected value '{}', message: '{}'",
@@ -98,7 +102,6 @@ public class GlobalExceptionHandler {
                 err.getRejectedValue(),
                 err.getDefaultMessage()));
 
-        // Trả về error message từ field đầu tiên (để đơn giản)
         String firstErrorMessage = fieldErrors.stream()
                 .findFirst()
                 .map(err -> err.getDefaultMessage())
@@ -126,7 +129,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(apiResponse);
     }
 
-    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+    @ExceptionHandler({OptimisticLockingFailureException.class,
             jakarta.persistence.OptimisticLockException.class})
     ResponseEntity<ApiResponse<?>> handleOptimisticLocking(Exception ex) {
         log.error("Optimistic locking failure: ", ex);
@@ -139,6 +142,21 @@ public class GlobalExceptionHandler {
                         .message(errorCode.getMessage())
                         .result(null)
                         .build());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiResponse<?>> handlingDataIntegrityViolationException(DataIntegrityViolationException exception) {
+        log.error("DataIntegrityViolationException: ", exception);
+        String msg = "Dữ liệu đã tồn tại hoặc vi phạm ràng buộc dữ liệu trên hệ thống";
+        if (exception.getMessage() != null && (exception.getMessage().contains("academic_year") || exception.getMessage().contains("idx_period_academic_year"))) {
+            msg = "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại";
+        }
+        ApiResponse<?> apiResponse = ApiResponse.builder()
+                .code(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED.getCode())
+                .message(msg)
+                .result(null)
+                .build();
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(apiResponse);
     }
 
     private String mapAttribute(String message, Map<String, Object> attributes) {

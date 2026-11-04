@@ -1,8 +1,10 @@
 package fit.iuh.evaluation.audit;
-import fit.iuh.innovation.entity.enums.ActionType;
+// AuditLog Entity
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.util.Date;
 
@@ -49,6 +51,7 @@ public class AuditLog {
     @Builder.Default
     private String status = "SUCCESS";
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "details_json", columnDefinition = "jsonb")
     private String detailsJson; // JSON metadata, tuyệt đối không chứa PII dạng rõ
 

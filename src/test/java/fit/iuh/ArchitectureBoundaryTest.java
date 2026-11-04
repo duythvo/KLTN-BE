@@ -47,5 +47,5 @@ public class ArchitectureBoundaryTest {
     public static final ArchRule evaluation_audit_should_be_independent =
             classes().that().resideInAPackage("fit.iuh.evaluation.audit..")
                     .should().onlyDependOnClassesThat()
-                    .resideInAnyPackage("fit.iuh.evaluation.audit..", "java..", "jakarta..", "org.springframework..", "org.slf4j..", "lombok..");
+                    .resideInAnyPackage("fit.iuh.evaluation.audit..", "java..", "jakarta..", "org.springframework..", "org.slf4j..", "lombok..", "org.hibernate..");
 }

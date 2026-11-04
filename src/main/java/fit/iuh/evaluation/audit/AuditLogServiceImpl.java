@@ -23,6 +23,9 @@ public class AuditLogServiceImpl implements AuditLogService {
                            String targetEntityType, String targetEntityId,
                            String ipAddress, String userAgent, String detailsJson) {
         try {
+            // Chuẩn hóa JSON: nếu null, rỗng hoặc chỉ toàn khoảng trắng thì set null để tránh lỗi Postgres 22P02
+            String normalizedDetails = (detailsJson == null || detailsJson.trim().isEmpty()) ? null : detailsJson.trim();
+
             AuditLog auditLog = AuditLog.builder()
                     .actorId(actorId != null ? actorId : "ANONYMOUS")
                     .actorRole(actorRole)
@@ -32,7 +35,7 @@ public class AuditLogServiceImpl implements AuditLogService {
                     .ipAddress(ipAddress)
                     .userAgent(userAgent)
                     .status("SUCCESS")
-                    .detailsJson(detailsJson)
+                    .detailsJson(normalizedDetails)
                     .createdAt(new Date())
                     .build();
 

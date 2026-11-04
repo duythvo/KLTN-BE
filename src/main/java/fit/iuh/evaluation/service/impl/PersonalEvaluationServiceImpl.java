@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fit.iuh.evaluation.audit.AuditLog;
 import fit.iuh.evaluation.audit.AuditLogRepository;
+import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.PartyCellReviewRequestDto;
 import fit.iuh.evaluation.dto.PartyCellReviewResponseDto;
 import fit.iuh.evaluation.dto.PersonalEvaluationRequestDto;
@@ -88,7 +89,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 : actor.getId();
 
         User targetUser = userRepository.findById(targetUserId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                .or(() -> userRepository.findByPersonalId(targetUserId))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
 
         PersonalEvaluation evaluation = evaluationRepository
                 .findByPeriodIdAndUserId(period.getId(), targetUser.getId())
@@ -139,7 +141,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         }
 
         User targetUser = userRepository.findById(targetUserId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                .or(() -> userRepository.findByPersonalId(targetUserId))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
 
         PersonalEvaluation evaluation = evaluationRepository
                 .findByPeriodIdAndUserId(period.getId(), targetUser.getId())
@@ -167,7 +170,11 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .targetEntityType("PersonalEvaluation")
                     .targetEntityId(saved.getId())
                     .status("SUCCESS")
-                    .detailsJson("{\"userId\": \"" + targetUser.getPersonalId() + "\", \"selfRating\": \"" + saved.getSelfRating().name() + "\", \"isProxy\": " + isProxy + "}")
+                    .detailsJson(JsonUtils.mapToJson(
+                            "userId", targetUser != null ? targetUser.getPersonalId() : null,
+                            "selfRating", saved.getSelfRating() != null ? saved.getSelfRating().name() : null,
+                            "isProxy", isProxy
+                    ))
                     .build());
         } catch (Exception logEx) {
             log.warn("Lỗi ghi audit log: {}", logEx.getMessage());
@@ -226,7 +233,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .targetEntityType("PersonalEvaluation")
                     .targetEntityId(eval.getId())
                     .status("SUCCESS")
-                    .detailsJson("{\"suggestedRating\": \"" + request.getSuggestedRating().name() + "\"}")
+                    .detailsJson(JsonUtils.mapToJson("suggestedRating", request.getSuggestedRating() != null ? request.getSuggestedRating().name() : null))
                     .build());
         } catch (Exception logEx) {
             log.warn("Lỗi ghi audit log: {}", logEx.getMessage());
@@ -267,7 +274,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .targetEntityType("PersonalEvaluation")
                     .targetEntityId(eval.getId())
                     .status("SUCCESS")
-                    .detailsJson("{\"reason\": \"" + reason + "\"}")
+                    .detailsJson(JsonUtils.mapToJson("reason", reason))
                     .build());
         } catch (Exception logEx) {
             log.warn("Lỗi ghi audit log: {}", logEx.getMessage());
@@ -407,7 +414,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
     private User getUserByPersonalId(String personalId) {
         return userRepository.findByPersonalId(personalId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                .or(() -> userRepository.findById(personalId))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + personalId + "] không tồn tại trong hệ thống IUH"));
     }
 
     private EvaluationPeriod getPeriodById(String id) {

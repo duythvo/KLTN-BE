@@ -65,7 +65,7 @@ public class EvaluationPeriodController {
                 .build();
     }
 
-    @PatchMapping("/{periodId}/status")
+    @RequestMapping(value = "/{periodId}/status", method = {RequestMethod.PATCH, RequestMethod.PUT})
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
     @Operation(summary = "Cập nhật trạng thái đợt đánh giá")
     public ApiResponse<PeriodResponseDto> updateStatus(

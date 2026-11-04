@@ -47,7 +47,8 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
     @Transactional(readOnly = true)
     public PersonalEvaluationSnapshot buildPersonalSnapshot(String userId, String periodId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+                .or(() -> userRepository.findByPersonalId(userId))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED, "Mã nhân sự [" + userId + "] không tồn tại trong hệ thống IUH"));
 
         EvaluationPeriod period = periodService.getPeriodById(periodId);
 

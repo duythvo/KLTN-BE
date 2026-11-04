@@ -2,6 +2,7 @@ package fit.iuh.evaluation.service.impl;
 
 import fit.iuh.evaluation.audit.AuditLog;
 import fit.iuh.evaluation.audit.AuditLogRepository;
+import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.EmulationDossierRequestDto;
 import fit.iuh.evaluation.dto.EmulationDossierResponseDto;
 import fit.iuh.evaluation.dto.EmulationNominationDto;
@@ -173,7 +174,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                     .actionType("SUBMIT_EMULATION_DOSSIER")
                     .targetEntityType("ees_emulation_dossiers")
                     .targetEntityId(saved.getId())
-                    .detailsJson("{\"departmentName\":\"" + dept.getDepartmentName() + "\",\"status\":\"" + saved.getStatus() + "\"}")
+                    .detailsJson(JsonUtils.mapToJson(
+                            "departmentName", dept != null ? dept.getDepartmentName() : null,
+                            "status", saved.getStatus() != null ? saved.getStatus().name() : null
+                    ))
                     .build());
         } catch (Exception ignored) {}
 

@@ -2,6 +2,7 @@ package fit.iuh.evaluation.service.impl;
 
 import fit.iuh.evaluation.audit.AuditLog;
 import fit.iuh.evaluation.audit.AuditLogRepository;
+import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.MonthlyRatingImportResultDto;
 import fit.iuh.evaluation.dto.MonthlyRatingRequestDto;
 import fit.iuh.evaluation.dto.MonthlyRatingResponseDto;
@@ -147,7 +148,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
                             .rowNumber(currentRowNum)
                             .personalId(rawPersonalId)
-                            .reason("Mã cán bộ/nhân sự không tồn tại trong hệ thống")
+                            .reason("Mã cán bộ/nhân sự [" + rawPersonalId + "] không tồn tại trong hệ thống IUH")
                             .build());
                     continue;
                 }
@@ -244,7 +245,11 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                         .targetEntityType("EvaluationPeriod")
                         .targetEntityId(periodId)
                         .status("SUCCESS")
-                        .detailsJson("{\"totalRows\": " + totalRows + ", \"successCount\": " + successCount + ", \"errorCount\": " + result.getErrorCount() + "}")
+                        .detailsJson(JsonUtils.mapToJson(
+                                "totalRows", totalRows,
+                                "successCount", successCount,
+                                "errorCount", result.getErrorCount()
+                        ))
                         .build());
             } catch (Exception logEx) {
                 log.warn("Không thể ghi audit log: {}", logEx.getMessage());
@@ -350,7 +355,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     @Transactional(readOnly = true)
     public List<MonthlyRatingResponseDto> getRatingsByPeriodAndUser(String periodId, String userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                .or(() -> userRepository.findByPersonalId(userId))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + userId + "] không tồn tại trong hệ thống IUH"));
 
         List<MonthlyRating> ratings = monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc(userId, periodId);
         return ratings.stream().map(r -> MonthlyRatingResponseDto.builder()
@@ -396,7 +402,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
 
         User user = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                .or(() -> userRepository.findByPersonalId(request.getUserId()))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + request.getUserId() + "] không tồn tại trong hệ thống IUH"));
 
         MonthlyRating rating = monthlyRatingRepository
                 .findByUserIdAndPeriodIdAndMonthAndYear(user.getId(), period.getId(), request.getMonth(), request.getYear())

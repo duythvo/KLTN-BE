@@ -2,6 +2,7 @@ package fit.iuh.evaluation.service.impl;
 
 import fit.iuh.evaluation.audit.AuditLog;
 import fit.iuh.evaluation.audit.AuditLogRepository;
+import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.CreatePeriodRequest;
 import fit.iuh.evaluation.dto.PeriodResponseDto;
 import fit.iuh.evaluation.engine.dto.RuleSetConfigSnapshot;
@@ -60,7 +61,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     @Transactional
     public PeriodResponseDto createPeriod(CreatePeriodRequest request, String actorId) {
         if (periodRepository.existsByAcademicYear(request.getAcademicYear())) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá cho năm học " + request.getAcademicYear() + " đã tồn tại");
+            throw new AppException(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại");
         }
 
         if (request.getEndDate().before(request.getStartDate())) {
@@ -105,7 +106,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                     .targetEntityType("EvaluationPeriod")
                     .targetEntityId(saved.getId())
                     .status("SUCCESS")
-                    .detailsJson("{\"academicYear\": \"" + saved.getAcademicYear() + "\"}")
+                    .detailsJson(JsonUtils.mapToJson("academicYear", saved.getAcademicYear()))
                     .build());
         } catch (Exception logEx) {
             log.warn("Không thể ghi audit log: {}", logEx.getMessage());
@@ -129,7 +130,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                     .targetEntityType("EvaluationPeriod")
                     .targetEntityId(updated.getId())
                     .status("SUCCESS")
-                    .detailsJson("{\"status\": \"" + status.name() + "\"}")
+                    .detailsJson(JsonUtils.mapToJson("status", status != null ? status.name() : null))
                     .build());
         } catch (Exception logEx) {
             log.warn("Không thể ghi audit log: {}", logEx.getMessage());

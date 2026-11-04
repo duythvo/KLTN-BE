@@ -98,7 +98,8 @@ public enum ErrorCode {
     UNIT_EVALUATION_NOT_FOUND(3009, "Không tìm thấy hồ sơ đánh giá chất lượng đơn vị", HttpStatus.NOT_FOUND),
     EMULATION_DOSSIER_NOT_FOUND(3010, "Không tìm thấy hồ sơ thi đua của đơn vị", HttpStatus.NOT_FOUND),
     CEILING_15_PERCENT_EXCEEDED(3011, "Vượt quá chỉ tiêu trần 15% CSTĐCS khi chưa có văn bản giải trình", HttpStatus.BAD_REQUEST),
-    RATING_CAP_VIOLATED(3012, "Mức tự xếp loại của đơn vị vượt quá trần do có nhân sự bị kỷ luật", HttpStatus.BAD_REQUEST);
+    RATING_CAP_VIOLATED(3012, "Mức tự xếp loại của đơn vị vượt quá trần do có nhân sự bị kỷ luật", HttpStatus.BAD_REQUEST),
+    PERIOD_ACADEMIC_YEAR_EXISTED(3013, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại", HttpStatus.BAD_REQUEST);
 
 
 

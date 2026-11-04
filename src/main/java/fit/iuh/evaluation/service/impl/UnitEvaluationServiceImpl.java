@@ -2,6 +2,7 @@ package fit.iuh.evaluation.service.impl;
 
 import fit.iuh.evaluation.audit.AuditLog;
 import fit.iuh.evaluation.audit.AuditLogRepository;
+import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.UnitEvaluationRequestDto;
 import fit.iuh.evaluation.dto.UnitEvaluationResponseDto;
 import fit.iuh.evaluation.dto.UnitPrecheckSummaryDto;
@@ -149,7 +150,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                     .actionType("SUBMIT_UNIT_EVALUATION")
                     .targetEntityType("ees_unit_evaluations")
                     .targetEntityId(saved.getId())
-                    .detailsJson("{\"departmentName\":\"" + dept.getDepartmentName() + "\"}")
+                    .detailsJson(JsonUtils.mapToJson("departmentName", dept != null ? dept.getDepartmentName() : null))
                     .build());
         } catch (Exception ignored) {}
 

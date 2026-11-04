@@ -69,6 +69,13 @@ public class UserController {
                 .build();
     }
 
+    @GetMapping("/by-personal-id/{personalId}")
+    ApiResponse<UserResponse> getUserByPersonalId(@PathVariable("personalId") String personalId) {
+        return ApiResponse.<UserResponse>builder()
+                .result(userService.getUser(personalId))
+                .build();
+    }
+
     @DeleteMapping("/{userId}")
     ApiResponse<String> deleteUser(@PathVariable String userId) {
         userService.deleteUser(userId);

@@ -118,7 +118,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         return userMapper.toUserResponse(userRepository.save(user));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Override
     @Caching(evict = {
             @CacheEvict(value = "users", allEntries = true),
@@ -128,7 +128,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         userRepository.deleteById(id);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("isAuthenticated()")
     @Override
     @Cacheable(value = "users", key = "'list:' + (#keyword != null ? #keyword : '') + ':' + (#departmentId != null ? #departmentId : '') + ':' + (#roleName != null ? #roleName : '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<UserResponse> getUsers(String keyword, String departmentId, String roleName, Pageable pageable) {
@@ -136,12 +136,14 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         return PageResponse.from(page);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("isAuthenticated()")
     @Override
     @Cacheable(value = "user", key = "'detail:' + #id")
     public UserResponse getUser(String id) {
         return userMapper.toUserResponse(
-                userRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED)));
+                userRepository.findById(id)
+                        .or(() -> userRepository.findByPersonalId(id))
+                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED, "Mã nhân sự [" + id + "] không tồn tại trong hệ thống IUH")));
     }
 
     @Override
