@@ -94,7 +94,11 @@ public enum ErrorCode {
     USER_NOT_FOUND(3005, "Không tìm thấy người dùng", HttpStatus.NOT_FOUND),
     INVALID_REQUEST(3006, "Yêu cầu không hợp lệ", HttpStatus.BAD_REQUEST),
     INTERNAL_SERVER_ERROR(3007, "Lỗi xử lý nội bộ hệ thống", HttpStatus.INTERNAL_SERVER_ERROR),
-    RULE_SET_NOT_FOUND(3008, "Không tìm thấy bộ quy tắc của đợt đánh giá", HttpStatus.NOT_FOUND);
+    RULE_SET_NOT_FOUND(3008, "Không tìm thấy bộ quy tắc của đợt đánh giá", HttpStatus.NOT_FOUND),
+    UNIT_EVALUATION_NOT_FOUND(3009, "Không tìm thấy hồ sơ đánh giá chất lượng đơn vị", HttpStatus.NOT_FOUND),
+    EMULATION_DOSSIER_NOT_FOUND(3010, "Không tìm thấy hồ sơ thi đua của đơn vị", HttpStatus.NOT_FOUND),
+    CEILING_15_PERCENT_EXCEEDED(3011, "Vượt quá chỉ tiêu trần 15% CSTĐCS khi chưa có văn bản giải trình", HttpStatus.BAD_REQUEST),
+    RATING_CAP_VIOLATED(3012, "Mức tự xếp loại của đơn vị vượt quá trần do có nhân sự bị kỷ luật", HttpStatus.BAD_REQUEST);
 
 
 

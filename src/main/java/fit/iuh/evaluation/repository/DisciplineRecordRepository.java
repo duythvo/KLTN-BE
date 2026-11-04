@@ -20,5 +20,13 @@ public interface DisciplineRecordRepository extends JpaRepository<DisciplineReco
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    @Query("SELECT d FROM DisciplineRecord d WHERE d.userId IN :userIds AND " +
+           "(d.effectiveFrom <= :endDate AND (d.effectiveTo IS NULL OR d.effectiveTo >= :startDate))")
+    List<DisciplineRecord> findActiveDisciplinesForUsersInPeriod(
+            @Param("userIds") List<String> userIds,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }
 
