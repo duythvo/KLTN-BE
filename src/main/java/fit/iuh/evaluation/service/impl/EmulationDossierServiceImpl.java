@@ -15,6 +15,7 @@ import fit.iuh.evaluation.entity.PersonalEvaluation;
 import fit.iuh.evaluation.entity.enums.EmulationDossierStatus;
 import fit.iuh.evaluation.entity.enums.NominationType;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
+import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import fit.iuh.evaluation.repository.EmulationDossierRepository;
 import fit.iuh.evaluation.repository.EmulationNominationRepository;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
@@ -273,56 +274,85 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setTotalEligibleLdtt(totalLdtt);
         dossier.setCstdcsQuota(quota);
 
+        List<User> staff = userRepository.findByDepartment_Id(dept.getId());
+        List<String> userIds = staff.stream().map(User::getId).toList();
+        List<PersonalEvaluation> evals = userIds.isEmpty() ? List.of() :
+                personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds);
+
+        Map<String, PersonalEvaluationStatus> statusMap = new HashMap<>();
+        for (PersonalEvaluation ev : evals) {
+            statusMap.put(ev.getUserId(), ev.getStatus());
+        }
+
+        // Bỏ các đề xuất thuộc về nhân sự đang có hồ sơ DRAFT hoặc RETURNED hoặc chưa nộp
+        if (dossier.getNominations() != null && !dossier.getNominations().isEmpty()) {
+            dossier.getNominations().removeIf(n -> {
+                if (n.getUserId() == null) return false;
+                PersonalEvaluationStatus st = statusMap.get(n.getUserId());
+                return st == null || st == PersonalEvaluationStatus.DRAFT || st == PersonalEvaluationStatus.RETURNED;
+            });
+        }
+
+        // Tự động nạp đề xuất cho các bản đánh giá hợp lệ (SUBMITTED, PARTY_REVIEWED, UNIT_REVIEWED, FINAL_APPROVED)
+        // mà chưa có trong danh sách đề xuất
+        if (!userIds.isEmpty()) {
+            Set<String> existingNominatedUserIds = new HashSet<>();
+            if (dossier.getNominations() != null) {
+                for (EmulationNomination n : dossier.getNominations()) {
+                    if (n.getUserId() != null) {
+                        existingNominatedUserIds.add(n.getUserId());
+                    }
+                }
+            }
+
+            List<PersonalEvaluation> validEvals = evals.stream()
+                    .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
+                    .filter(e -> !existingNominatedUserIds.contains(e.getUserId()))
+                    .toList();
+
+            List<EmulationNomination> newNoms = new ArrayList<>();
+            for (PersonalEvaluation ev : validEvals) {
+                User u = userRepository.findById(ev.getUserId()).orElse(null);
+                if (u == null) continue;
+                if (ev.getRegisteredTitlesJson() != null) {
+                    if (ev.getRegisteredTitlesJson().contains("TITLE_LDTT_CN")) {
+                        newNoms.add(EmulationNomination.builder()
+                                .dossier(dossier)
+                                .userId(u.getId())
+                                .nominationType(NominationType.INDIVIDUAL)
+                                .awardTitle("TITLE_LDTT_CN")
+                                .isRecommended(true)
+                                .voteCount(10)
+                                .voteTotal(10)
+                                .votePercentage(100.0)
+                                .build());
+                    }
+                    if (ev.getRegisteredTitlesJson().contains("TITLE_CSTĐCS")) {
+                        newNoms.add(EmulationNomination.builder()
+                                .dossier(dossier)
+                                .userId(u.getId())
+                                .nominationType(NominationType.INDIVIDUAL)
+                                .awardTitle("TITLE_CSTĐCS")
+                                .isRecommended(true)
+                                .voteCount(10)
+                                .voteTotal(10)
+                                .votePercentage(100.0)
+                                .build());
+                    }
+                }
+            }
+            if (!newNoms.isEmpty()) {
+                nominationRepository.saveAll(newNoms);
+                dossier.getNominations().addAll(newNoms);
+            }
+        }
+
         long cstdcsCount = dossier.getNominations().stream()
                 .filter(n -> "TITLE_CSTĐCS".equalsIgnoreCase(n.getAwardTitle()) || "TITLE_CSTDCS".equalsIgnoreCase(n.getAwardTitle()))
                 .filter(n -> Boolean.TRUE.equals(n.getIsRecommended()))
                 .count();
         dossier.setCstdcsNominatedCount((int) cstdcsCount);
         dossier.setIsCeilingExceeded(cstdcsCount > quota || (totalLdtt < 7 && cstdcsCount > 0));
-
-        // Nếu hồ sơ chưa có nominations nào, tự động nạp danh sách đề xuất từ các bản đánh giá cá nhân đã nộp
-        if (dossier.getNominations().isEmpty()) {
-            List<User> staff = userRepository.findByDepartment_Id(dept.getId());
-            List<String> userIds = staff.stream().map(User::getId).toList();
-            if (!userIds.isEmpty()) {
-                List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds);
-                List<EmulationNomination> defaultNoms = new ArrayList<>();
-                for (PersonalEvaluation ev : evals) {
-                    User u = userRepository.findById(ev.getUserId()).orElse(null);
-                    if (u == null) continue;
-                    if (ev.getRegisteredTitlesJson() != null) {
-                        if (ev.getRegisteredTitlesJson().contains("TITLE_LDTT_CN")) {
-                            defaultNoms.add(EmulationNomination.builder()
-                                    .dossier(dossier)
-                                    .userId(u.getId())
-                                    .nominationType(NominationType.INDIVIDUAL)
-                                    .awardTitle("TITLE_LDTT_CN")
-                                    .isRecommended(true)
-                                    .voteCount(10)
-                                    .voteTotal(10)
-                                    .votePercentage(100.0)
-                                    .build());
-                        }
-                        if (ev.getRegisteredTitlesJson().contains("TITLE_CSTĐCS")) {
-                            defaultNoms.add(EmulationNomination.builder()
-                                    .dossier(dossier)
-                                    .userId(u.getId())
-                                    .nominationType(NominationType.INDIVIDUAL)
-                                    .awardTitle("TITLE_CSTĐCS")
-                                    .isRecommended(true)
-                                    .voteCount(10)
-                                    .voteTotal(10)
-                                    .votePercentage(100.0)
-                                    .build());
-                        }
-                    }
-                }
-                if (!defaultNoms.isEmpty()) {
-                    nominationRepository.saveAll(defaultNoms);
-                    dossier.getNominations().addAll(defaultNoms);
-                }
-            }
-        }
     }
 
     private int calculateEligibleLdtt(EvaluationPeriod period, Department dept) {
@@ -332,6 +362,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds);
         return (int) evals.stream()
+                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
                 .filter(e -> e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU ||
                              e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU)
                 .filter(e -> e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains("TITLE_LDTT_CN"))

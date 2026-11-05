@@ -16,6 +16,7 @@ import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.PersonalEvaluation;
 import fit.iuh.evaluation.entity.UnitEvaluation;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
+import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import fit.iuh.evaluation.entity.enums.UnitEvaluationStatus;
 import fit.iuh.evaluation.repository.DisciplineRecordRepository;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
@@ -209,11 +210,12 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds);
 
         int submittedCount = (int) evaluations.stream()
-                .filter(e -> e.getStatus() != null && e.getStatus().name().contains("SUBMITTED"))
+                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
                 .count();
 
-        // Đếm số người đạt LĐTT (có tự xếp loại HTTNV hoặc HTXSNV và registeredTitles chứa TITLE_LDTT_CN)
+        // Đếm số người đạt LĐTT (có tự xếp loại HTTNV hoặc HTXSNV, registeredTitles chứa TITLE_LDTT_CN và hồ sơ đã nộp/duyệt, không phải nháp hoặc bị trả về)
         long ldttCount = evaluations.stream()
+                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
                 .filter(e -> e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU ||
                              e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU)
                 .filter(e -> e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains("TITLE_LDTT_CN"))
@@ -239,9 +241,11 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
         // Đánh giá danh hiệu Tập thể
         long completedStaffCount = evaluations.stream()
+                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
                 .filter(e -> e.getSelfRating() != AnnualEvaluationRating.KHONG_HOAN_THANH_NHIEM_VU)
                 .count();
         long cstdcsCount = evaluations.stream()
+                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
                 .filter(e -> e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU)
                 .filter(e -> e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains("TITLE_CSTĐCS"))
                 .count();
