@@ -30,3 +30,4 @@ public class VoteCandidateDto {
     private Boolean isPassed;
     private Integer orderIndex;
 }
+

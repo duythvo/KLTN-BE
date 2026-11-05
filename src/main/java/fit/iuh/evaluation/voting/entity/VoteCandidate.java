@@ -68,3 +68,4 @@ public class VoteCandidate {
     @Builder.Default
     private Integer orderIndex = 0;
 }
+

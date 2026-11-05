@@ -31,3 +31,4 @@ public class VotingResultsSummaryDto {
     private List<VoteCandidateDto> passedCandidates;
     private List<VoteCandidateDto> failedCandidates;
 }
+

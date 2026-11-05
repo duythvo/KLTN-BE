@@ -79,3 +79,4 @@ public class VoteSession {
     @OrderBy("orderIndex ASC")
     private List<VoteCandidate> candidates = new ArrayList<>();
 }
+

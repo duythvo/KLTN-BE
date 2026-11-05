@@ -103,4 +103,15 @@ public class VoteSessionController {
                 .result(votingService.getResultsSummary(id, actorId))
                 .build();
     }
+
+    @PostMapping("/sessions/{id}/simulate-votes")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')")
+    @Operation(summary = "Mô phỏng bỏ phiếu tự động của 15 thành viên Hội đồng TĐ-KT")
+    public ApiResponse<VoteSessionResponseDto> simulateVotes(@PathVariable String id) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VoteSessionResponseDto>builder()
+                .result(votingService.simulateCouncilVotes(id, actorId))
+                .build();
+    }
 }
+

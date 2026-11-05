@@ -11,3 +11,4 @@ public interface VoteCandidateRepository extends JpaRepository<VoteCandidate, St
 
     List<VoteCandidate> findBySessionIdOrderByOrderIndexAsc(String sessionId);
 }
+

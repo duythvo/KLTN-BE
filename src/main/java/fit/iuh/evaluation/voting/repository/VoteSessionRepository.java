@@ -17,3 +17,4 @@ public interface VoteSessionRepository extends JpaRepository<VoteSession, String
 
     List<VoteSession> findAllByOrderByCreatedAtDesc();
 }
+

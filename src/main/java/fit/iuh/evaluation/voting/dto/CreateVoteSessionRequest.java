@@ -30,3 +30,4 @@ public class CreateVoteSessionRequest {
     // Optional manual candidate IDs (if null, auto-imported from period's approved CSTĐCS nominations)
     private List<String> nominationIds;
 }
+

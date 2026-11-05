@@ -36,3 +36,4 @@ public class Ballot {
 
     // STRICTLY NO voterId and NO createdAt timestamp (ADR-010 Physical Anonymity)
 }
+

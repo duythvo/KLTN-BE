@@ -34,3 +34,4 @@ public class VoteSessionResponseDto {
 
     private List<VoteCandidateDto> candidates;
 }
+

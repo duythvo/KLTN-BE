@@ -369,6 +369,80 @@ public class VotingServiceImpl implements VotingService {
                 .build();
     }
 
+    @Override
+    @Transactional
+    public VoteSessionResponseDto simulateCouncilVotes(String sessionId, String actorId) {
+        VoteSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
+
+        if (session.getStatus() == VoteSessionStatus.CREATED) {
+            session.setStatus(VoteSessionStatus.OPENED);
+            session.setOpenedAt(new Date());
+            sessionRepository.save(session);
+        }
+
+        List<VoteCandidate> candidates = candidateRepository.findBySessionIdOrderByOrderIndexAsc(sessionId);
+        if (candidates.isEmpty()) {
+            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Phiên bỏ phiếu chưa có ứng viên.");
+        }
+
+        // Xóa phiếu bầu và điểm danh cũ của phiên nếu có (để làm mới mô phỏng)
+        ballotRepository.deleteBySessionId(sessionId);
+        participationRepository.deleteBySessionId(sessionId);
+
+        int totalVoters = session.getTotalEligibleVoters() != null ? session.getTotalEligibleVoters() : 15;
+
+        // Tạo danh sách 15 cử tri Hội đồng tham gia bỏ phiếu
+        List<VoteParticipation> parts = new ArrayList<>();
+        for (int i = 1; i <= totalVoters; i++) {
+            parts.add(VoteParticipation.builder()
+                    .sessionId(sessionId)
+                    .voterId(String.format("HDTV_%02d", i))
+                    .voterName(String.format("Thành viên Hội đồng %02d", i))
+                    .votedAt(new Date())
+                    .build());
+        }
+        participationRepository.saveAll(parts);
+        session.setTotalParticipatedVoters(totalVoters);
+
+        // Sinh 15 phiếu bầu ẩn danh cho từng ứng viên theo tỷ lệ thực tế
+        List<Ballot> ballots = new ArrayList<>();
+        for (int candIdx = 0; candIdx < candidates.size(); candIdx++) {
+            VoteCandidate cand = candidates.get(candIdx);
+            int agreeTarget;
+            if (candIdx == 0) agreeTarget = 14;      // 14/15 = 93.33% (ĐẠT CSTĐCS)
+            else if (candIdx == 1) agreeTarget = 13; // 13/15 = 86.67% (ĐẠT CSTĐCS)
+            else if (candIdx == 2) agreeTarget = 12; // 12/15 = 80.00% (KHÔNG ĐẠT vì < 84%)
+            else agreeTarget = 14;                   // 14/15 = 93.33% (ĐẠT CSTĐCS)
+
+            for (int v = 0; v < totalVoters; v++) {
+                VoteChoice choice = (v < agreeTarget) ? VoteChoice.AGREE : VoteChoice.DISAGREE;
+                ballots.add(Ballot.builder()
+                        .sessionId(sessionId)
+                        .candidateId(cand.getId())
+                        .nomineeId(cand.getNomineeId())
+                        .voteChoice(choice)
+                        .build());
+            }
+        }
+
+        Collections.shuffle(ballots);
+        ballotRepository.saveAll(ballots);
+
+        // Đóng hòm phiếu và kiểm phiếu tự động
+        session.setStatus(VoteSessionStatus.PUBLISHED);
+        session.setClosedAt(new Date());
+        session.setPublishedAt(new Date());
+        tallyVotesForSession(session);
+        VoteSession saved = sessionRepository.save(session);
+
+        auditLogService.logAction(actorId, "COUNCIL_CHAIR", "SIMULATE_COUNCIL_VOTES",
+                "ees_vote_sessions", saved.getId(), null, null,
+                String.format("{\"totalVoters\":%d,\"candidates\":%d,\"status\":\"PUBLISHED\"}", totalVoters, candidates.size()));
+
+        return toResponseDto(saved, actorId);
+    }
+
     /**
      * Tự động tổng hợp và kiểm phiếu khi đóng phiên
      */

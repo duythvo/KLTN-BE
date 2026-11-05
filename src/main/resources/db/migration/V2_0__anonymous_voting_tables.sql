@@ -59,3 +59,4 @@ CREATE INDEX IF NOT EXISTS idx_vote_session_period ON ees_vote_sessions(period_i
 CREATE INDEX IF NOT EXISTS idx_vote_candidates_session ON ees_vote_candidates(session_id);
 CREATE INDEX IF NOT EXISTS idx_ballots_session ON ees_ballots(session_id);
 CREATE INDEX IF NOT EXISTS idx_ballots_candidate ON ees_ballots(candidate_id);
+

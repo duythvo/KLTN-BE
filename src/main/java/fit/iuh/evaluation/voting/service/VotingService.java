@@ -20,5 +20,8 @@ public interface VotingService {
 
     void submitBallot(String sessionId, SubmitBallotRequest request, String voterId);
 
+    VoteSessionResponseDto simulateCouncilVotes(String sessionId, String actorId);
+
     VotingResultsSummaryDto getResultsSummary(String sessionId, String actorId);
 }
+

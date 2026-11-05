@@ -35,3 +35,4 @@ public class VoteParticipation {
     @Builder.Default
     private Date votedAt = new Date();
 }
+

@@ -17,3 +17,4 @@ public class CandidateVoteItem {
     @NotNull(message = "voteChoice không được để trống")
     private VoteChoice voteChoice; // AGREE, DISAGREE, ABSTAIN
 }
+

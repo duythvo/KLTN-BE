@@ -16,5 +16,8 @@ public interface VoteParticipationRepository extends JpaRepository<VoteParticipa
 
     long countBySessionId(String sessionId);
 
+    void deleteBySessionId(String sessionId);
+
     List<VoteParticipation> findBySessionId(String sessionId);
 }
+

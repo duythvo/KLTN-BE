@@ -6,3 +6,4 @@ public enum VoteSessionStatus {
     CLOSED,
     PUBLISHED
 }
+

@@ -16,6 +16,9 @@ public interface BallotRepository extends JpaRepository<Ballot, String> {
 
     long countByCandidateIdAndVoteChoice(String candidateId, VoteChoice voteChoice);
 
+    void deleteBySessionId(String sessionId);
+
     @Query("SELECT b.candidateId, b.voteChoice, COUNT(b) FROM Ballot b WHERE b.sessionId = :sessionId GROUP BY b.candidateId, b.voteChoice")
     List<Object[]> countVotesGroupedByCandidateAndChoice(@Param("sessionId") String sessionId);
 }
+
