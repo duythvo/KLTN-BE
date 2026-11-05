@@ -1,9 +1,9 @@
 package fit.iuh.evaluation.audit;
-import fit.iuh.innovation.entity.enums.ActionType;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,5 +52,10 @@ public class AuditLogServiceImpl implements AuditLogService {
         String details = String.format("{\"formCode\":\"%s\",\"targetUserId\":\"%s\"}", formCode, targetUserId);
         logAction(actorId, null, "VIEW_SENSITIVE_PII", "USER_PROFILE", targetUserId, ipAddress, null, details);
     }
-}
 
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AuditLog> getAuditLogs(String actionType, String actorId, String status, Pageable pageable) {
+        return auditLogRepository.searchLogs(actionType, actorId, status, pageable);
+    }
+}

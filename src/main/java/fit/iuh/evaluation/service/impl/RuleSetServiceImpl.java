@@ -31,8 +31,18 @@ public class RuleSetServiceImpl implements RuleSetService {
     }
 
     private RuleSetConfigSnapshot parseJsonToSnapshot(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            return RuleSetConfigSnapshot.defaultCv882();
+        }
         try {
-            return objectMapper.readValue(json, RuleSetConfigSnapshot.class);
+            RuleSetConfigSnapshot snapshot = objectMapper.readValue(json, RuleSetConfigSnapshot.class);
+            // Cạm bẫy: Nếu JSON chỉ chứa các trường rác/cũ và không parse được giá trị hợp lệ nào
+            // (ví dụ minMonthsANormal = 0 và unitCeilingPercentage = 0), fallback về chuẩn CV 882
+            if (snapshot.minMonthsANormal() == 0 && snapshot.unitCeilingPercentage() == 0) {
+                log.warn("[RuleSetService] parameters_json không khớp schema snapshot chuẩn. Áp dụng defaultCv882()");
+                return RuleSetConfigSnapshot.defaultCv882();
+            }
+            return snapshot;
         } catch (Exception e) {
             log.warn("Lỗi khi parse parameters_json của RuleSet, fallback sang RuleSetConfigSnapshot.defaultCv882()", e);
             return RuleSetConfigSnapshot.defaultCv882();

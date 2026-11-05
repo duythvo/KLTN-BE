@@ -1,5 +1,7 @@
 package fit.iuh.evaluation.audit;
-import fit.iuh.innovation.entity.enums.ActionType;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface AuditLogService {
 
@@ -8,5 +10,6 @@ public interface AuditLogService {
                    String ipAddress, String userAgent, String detailsJson);
 
     void logSensitivePiiAccess(String actorId, String targetUserId, String formCode, String ipAddress);
-}
 
+    Page<AuditLog> getAuditLogs(String actionType, String actorId, String status, Pageable pageable);
+}

@@ -263,10 +263,10 @@ ON CONFLICT (id) DO UPDATE SET
 -- ------------------------------------------------------------------------------
 INSERT INTO ees_rule_sets (id, rule_version, period_id, parameters_json, description, is_active, created_by) VALUES
 ('d502fb90-335c-443a-aafe-2906c7294751', 'CV882-V1', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 
- '{"max_cstdcs_percentage": 15, "min_ldtt_for_cstdcs_quota": 7, "min_months_a_for_cstdcs": 11, "require_innovation": true, "discipline_caps": {"CANH_CAO": "HOAN_THANH_NHIEM_VU", "KHIEN_TRACH": "HOAN_THANH_TOT_NHIEM_VU"}}'::jsonb, 
+ '{"minMonthsANormal": 10, "maxMonthsBNormal": 2, "allowAnyMonthCOrD": false, "requireTeachingQuotaMet": true, "requireNckhQuotaMet": true, "maxAllowedDisciplinePersonalLdtt": "NONE", "unitCeilingPercentage": 15, "universityCeilingPercentage": 20, "minLdttForOneCstdcs": 7, "requireApprovedInnovationForCstdcs": true, "collectiveMinCompletedStaffPercent": 100.0, "collectiveLdttMinLdttStaffPercent": 70.0, "maxAllowedDisciplineCollectiveLdtt": "REPRIMAND", "collectiveLdxsMinLdttStaffPercent": 70.0, "collectiveLdxsMinCstdcsCount": 1, "maxAllowedDisciplineCollectiveLdxs": "NONE"}'::jsonb, 
  'Bộ quy tắc đánh giá thi đua chuẩn theo Công văn 882/ĐHCN-TCHC năm học 2026-2027', true, 'admin'),
 ('ruleset-2025-v0', 'CV882-V0', 'period-2025-2026-uuid', 
- '{"max_cstdcs_percentage": 15, "min_ldtt_for_cstdcs_quota": 7, "min_months_a_for_cstdcs": 11, "require_innovation": true}'::jsonb, 
+ '{"minMonthsANormal": 10, "maxMonthsBNormal": 2, "allowAnyMonthCOrD": false, "requireTeachingQuotaMet": true, "requireNckhQuotaMet": true, "maxAllowedDisciplinePersonalLdtt": "NONE", "unitCeilingPercentage": 15, "universityCeilingPercentage": 20, "minLdttForOneCstdcs": 7, "requireApprovedInnovationForCstdcs": true, "collectiveMinCompletedStaffPercent": 100.0, "collectiveLdttMinLdttStaffPercent": 70.0, "maxAllowedDisciplineCollectiveLdtt": "REPRIMAND", "collectiveLdxsMinLdttStaffPercent": 70.0, "collectiveLdxsMinCstdcsCount": 1, "maxAllowedDisciplineCollectiveLdxs": "NONE"}'::jsonb, 
  'Bộ quy tắc đánh giá thi đua năm học 2025-2026', false, 'admin')
 ON CONFLICT (period_id, rule_version) DO UPDATE SET 
     parameters_json = EXCLUDED.parameters_json,

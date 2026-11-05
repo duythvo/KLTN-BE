@@ -3,6 +3,8 @@ package fit.iuh.evaluation.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -35,7 +37,8 @@ public class RuleSet {
     @JoinColumn(name = "period_id", nullable = false)
     EvaluationPeriod period;
 
-    @Column(name = "parameters_json", nullable = false, columnDefinition = "text")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "parameters_json", nullable = false, columnDefinition = "jsonb")
     String parametersJson;
 
     @Column(name = "description")

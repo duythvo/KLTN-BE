@@ -1,33 +1,36 @@
 package fit.iuh.evaluation.engine.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import fit.iuh.evaluation.engine.enums.DisciplineSeverity;
 
 /**
  * Snapshot cấu hình bộ quy tắc (RuleSet) cho một năm học/kỳ đánh giá cụ thể.
  * Được ánh xạ từ JSON trong bảng ees_rule_sets.parameters.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record RuleSetConfigSnapshot(
         // Tiêu chí cá nhân LĐTT
-        int minMonthsANormal,
-        int maxMonthsBNormal,
-        boolean allowAnyMonthCOrD,
-        boolean requireTeachingQuotaMet,
-        boolean requireNckhQuotaMet,
-        DisciplineSeverity maxAllowedDisciplinePersonalLdtt,
+        @JsonProperty("minMonthsANormal") int minMonthsANormal,
+        @JsonProperty("maxMonthsBNormal") int maxMonthsBNormal,
+        @JsonProperty("allowAnyMonthCOrD") boolean allowAnyMonthCOrD,
+        @JsonProperty("requireTeachingQuotaMet") boolean requireTeachingQuotaMet,
+        @JsonProperty("requireNckhQuotaMet") boolean requireNckhQuotaMet,
+        @JsonProperty("maxAllowedDisciplinePersonalLdtt") DisciplineSeverity maxAllowedDisciplinePersonalLdtt,
 
         // Tiêu chí CSTĐCS
-        int unitCeilingPercentage,
-        int universityCeilingPercentage,
-        int minLdttForOneCstdcs,
-        boolean requireApprovedInnovationForCstdcs,
+        @JsonProperty("unitCeilingPercentage") int unitCeilingPercentage,
+        @JsonProperty("universityCeilingPercentage") int universityCeilingPercentage,
+        @JsonProperty("minLdttForOneCstdcs") int minLdttForOneCstdcs,
+        @JsonProperty("requireApprovedInnovationForCstdcs") boolean requireApprovedInnovationForCstdcs,
 
         // Tiêu chí Tập thể LĐTT & LĐXS
-        double collectiveMinCompletedStaffPercent,
-        double collectiveLdttMinLdttStaffPercent,
-        DisciplineSeverity maxAllowedDisciplineCollectiveLdtt,
-        double collectiveLdxsMinLdttStaffPercent,
-        int collectiveLdxsMinCstdcsCount,
-        DisciplineSeverity maxAllowedDisciplineCollectiveLdxs
+        @JsonProperty("collectiveMinCompletedStaffPercent") double collectiveMinCompletedStaffPercent,
+        @JsonProperty("collectiveLdttMinLdttStaffPercent") double collectiveLdttMinLdttStaffPercent,
+        @JsonProperty("maxAllowedDisciplineCollectiveLdtt") DisciplineSeverity maxAllowedDisciplineCollectiveLdtt,
+        @JsonProperty("collectiveLdxsMinLdttStaffPercent") double collectiveLdxsMinLdttStaffPercent,
+        @JsonProperty("collectiveLdxsMinCstdcsCount") int collectiveLdxsMinCstdcsCount,
+        @JsonProperty("maxAllowedDisciplineCollectiveLdxs") DisciplineSeverity maxAllowedDisciplineCollectiveLdxs
 ) {
     /**
      * Cấu hình mặc định chuẩn theo Công văn 882/ĐHCN-TCHC.
