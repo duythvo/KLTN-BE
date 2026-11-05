@@ -1,0 +1,81 @@
+package fit.iuh.evaluation.voting.entity;
+
+import fit.iuh.evaluation.voting.entity.enums.VoteSessionStatus;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+@Entity
+@Table(name = "ees_vote_sessions", indexes = {
+        @Index(name = "idx_vote_session_period", columnList = "period_id")
+})
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class VoteSession {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(length = 36)
+    private String id;
+
+    @Column(name = "period_id", nullable = false, length = 36)
+    private String periodId;
+
+    @Column(nullable = false, length = 255)
+    private String title;
+
+    @Column(name = "academic_year", length = 20)
+    private String academicYear;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 50)
+    @Builder.Default
+    private VoteSessionStatus status = VoteSessionStatus.CREATED;
+
+    @Column(name = "total_eligible_voters")
+    @Builder.Default
+    private Integer totalEligibleVoters = 0;
+
+    @Column(name = "total_participated_voters")
+    @Builder.Default
+    private Integer totalParticipatedVoters = 0;
+
+    @Column(name = "passing_ratio", precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal passingRatio = new BigDecimal("84.00");
+
+    @Column(name = "created_by", length = 100)
+    private String createdBy;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "created_at", nullable = false, updatable = false)
+    @Builder.Default
+    private Date createdAt = new Date();
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "opened_at")
+    private Date openedAt;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "closed_at")
+    private Date closedAt;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "published_at")
+    private Date publishedAt;
+
+    @Column(columnDefinition = "TEXT")
+    private String note;
+
+    @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    @OrderBy("orderIndex ASC")
+    private List<VoteCandidate> candidates = new ArrayList<>();
+}
