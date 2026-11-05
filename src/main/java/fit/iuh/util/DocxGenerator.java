@@ -844,9 +844,11 @@ public class DocxGenerator {
     public static void cleanDocumentParagraphWhitespace(XWPFDocument doc) {
         if (doc == null) return;
 
-        // Remove any unwanted table caption bar paragraphs (e.g. "Bảng 1 (5 cột × 3 dòng) Bấm vào đây để lọc danh sách biến")
+        // 1. Remove unwanted table caption bars and collapse consecutive empty body paragraphs
         List<Integer> parasToRemove = new ArrayList<>();
         List<XWPFParagraph> paras = doc.getParagraphs();
+        boolean prevWasEmpty = false;
+
         for (int i = 0; i < paras.size(); i++) {
             XWPFParagraph p = paras.get(i);
             String txt = null;
@@ -855,9 +857,15 @@ public class DocxGenerator {
             } catch (Exception ignored) {
                 continue;
             }
-            if (txt != null && (txt.contains("Bấm vào đây để lọc danh sách biến")
+
+            boolean isCaptionBar = txt != null && (txt.contains("Bấm vào đây để lọc danh sách biến")
                     || txt.contains("lọc danh sách biến")
-                    || (txt.contains("Bảng ") && txt.contains("cột × ") && txt.contains("dòng")))) {
+                    || (txt.contains("Bảng ") && txt.contains("cột × ") && txt.contains("dòng")));
+
+            boolean hasDrawings = p.getRuns().stream().anyMatch(r -> !r.getEmbeddedPictures().isEmpty());
+            boolean isEmpty = (txt == null || txt.trim().isEmpty()) && !hasDrawings;
+
+            if (isCaptionBar || (isEmpty && prevWasEmpty)) {
                 try {
                     int bodyPos = doc.getPosOfParagraph(p);
                     if (bodyPos >= 0) {
@@ -865,9 +873,17 @@ public class DocxGenerator {
                     }
                 } catch (Exception ignored) {}
             } else {
-                try {
-                    cleanParagraphRunsWhitespace(p);
-                } catch (Exception ignored) {}
+                if (isEmpty) {
+                    prevWasEmpty = true;
+                    // Reset excessive spacing on solitary empty paragraphs
+                    p.setSpacingBefore(0);
+                    p.setSpacingAfter(60);
+                } else {
+                    prevWasEmpty = false;
+                    try {
+                        cleanParagraphRunsWhitespace(p);
+                    } catch (Exception ignored) {}
+                }
             }
         }
         parasToRemove.sort(Collections.reverseOrder());
@@ -877,11 +893,37 @@ public class DocxGenerator {
             } catch (Exception ignored) {}
         }
 
+        // 2. Clean table cells: strip redundant empty paragraphs and excessive line breaks
         for (XWPFTable tbl : doc.getTables()) {
             for (XWPFTableRow row : tbl.getRows()) {
                 for (XWPFTableCell cell : row.getTableCells()) {
-                    for (XWPFParagraph p : cell.getParagraphs()) {
-                        cleanParagraphRunsWhitespace(p);
+                    List<XWPFParagraph> cellParas = cell.getParagraphs();
+                    boolean hasContentInCell = cellParas.stream().anyMatch(cp ->
+                            (cp.getText() != null && !cp.getText().trim().isEmpty())
+                                    || cp.getRuns().stream().anyMatch(r -> !r.getEmbeddedPictures().isEmpty()));
+
+                    for (int cpi = cellParas.size() - 1; cpi >= 0; cpi--) {
+                        XWPFParagraph cp = cellParas.get(cpi);
+                        String cpText = cp.getText();
+                        boolean cpEmpty = (cpText == null || cpText.trim().isEmpty())
+                                && cp.getRuns().stream().noneMatch(r -> !r.getEmbeddedPictures().isEmpty());
+
+                        if (cpEmpty && hasContentInCell && cellParas.size() > 1) {
+                            cell.removeParagraph(cpi);
+                            continue;
+                        }
+
+                        // Remove excessive <w:br/> inside cell runs
+                        for (XWPFRun r : cp.getRuns()) {
+                            var ctr = r.getCTR();
+                            if (ctr != null && ctr.sizeOfBrArray() > 0) {
+                                int keepBr = cpEmpty ? 1 : 0;
+                                for (int b = ctr.sizeOfBrArray() - 1; b >= keepBr; b--) {
+                                    ctr.removeBr(b);
+                                }
+                            }
+                        }
+                        cleanParagraphRunsWhitespace(cp);
                     }
                 }
             }
@@ -1410,6 +1452,17 @@ public class DocxGenerator {
         // Check if there is an explicit token in targetCell
         String token = "[" + field.getFieldKey() + "]";
         if (targetCell != null) {
+            // Strip any lingering <br> from targetCell to avoid signature pushdown
+            for (XWPFParagraph p : targetCell.getParagraphs()) {
+                for (XWPFRun r : p.getRuns()) {
+                    var ctr = r.getCTR();
+                    if (ctr != null && ctr.sizeOfBrArray() > 0) {
+                        for (int b = ctr.sizeOfBrArray() - 1; b >= 0; b--) {
+                            ctr.removeBr(b);
+                        }
+                    }
+                }
+            }
             // First look for token in any paragraph of the cell
             for (XWPFParagraph p : targetCell.getParagraphs()) {
                 if (p.getText().contains(token)) {
