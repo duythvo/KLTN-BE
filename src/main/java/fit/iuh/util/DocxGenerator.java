@@ -284,7 +284,7 @@ public class DocxGenerator {
         if (run == null) return;
         String f = (fontName != null && !fontName.isBlank()) ? fontName : "Times New Roman";
         run.setFontFamily(f);
-        double size = (fontSize != null && fontSize >= 12.0) ? fontSize : 13.0;
+        double size = (fontSize != null && fontSize > 0) ? fontSize : 13.0;
         run.setFontSize(size);
         org.openxmlformats.schemas.wordprocessingml.x2006.main.CTRPr rPr =
                 run.getCTR().isSetRPr() ? run.getCTR().getRPr() : run.getCTR().addNewRPr();
@@ -536,6 +536,8 @@ public class DocxGenerator {
 
                 if (field.getDataType() == TemplateFieldDataType.IMAGE || isImageLikeValue(rawValue)) {
                     applyImageFieldToDoc(doc, field, dataCopy, fileStorageService);
+                } else if (field.getDataType() == TemplateFieldDataType.FILE) {
+                    applyFileFieldToDoc(doc, targetPara, field, rawValue);
                 } else {
                     String formattedVal = DocxTextIndexer.formatFieldValue(field.getFieldKey(), rawValue, field.getDataType());
                     if (matchingToken != null) {
@@ -545,7 +547,7 @@ public class DocxGenerator {
                         if (pText != null && (pText.contains("…") || pText.contains("..."))) {
                             handled = replaceDotsInParagraphRuns(targetPara, formattedVal);
                         }
-                        if (!handled && pText != null && pText.contains(":")) {
+                        if (!handled && pText != null && pText.contains(":") && canAppendAfterColon(targetPara, pText)) {
                             handled = appendValueAfterColonInParagraph(targetPara, formattedVal);
                         }
                         if (!handled) {
@@ -561,7 +563,195 @@ public class DocxGenerator {
                 }
             }
         }
+        applyAcademicFormatting(doc);
         cleanDocumentParagraphWhitespace(doc);
+    }
+
+    public static boolean canAppendAfterColon(XWPFParagraph p, String pText) {
+        if (pText == null || !pText.contains(":")) return false;
+        if (p.getCTP().isSetPPr() && p.getCTP().getPPr().isSetNumPr()) return false;
+        String style = p.getStyle();
+        if (style != null && style.toLowerCase().contains("heading")) return false;
+        String trimmed = pText.trim();
+        if (trimmed.matches("^\\d+(\\.\\d+)*\\.?\\s+.*")) return false;
+        if (trimmed.contains("(") && trimmed.contains(")") && trimmed.length() > 50) return false;
+        int colonIdx = trimmed.indexOf(":");
+        if (colonIdx > 60) return false;
+        return true;
+    }
+
+    public static void applyFileFieldToDoc(XWPFDocument doc, XWPFParagraph targetPara, TemplateField field, Object rawValue) {
+        if (targetPara == null || rawValue == null) return;
+        String fileName = "Tệp đính kèm";
+        String fileUrl = null;
+
+        if (rawValue instanceof java.util.Map<?, ?> map) {
+            if (map.containsKey("fileName")) fileName = String.valueOf(map.get("fileName"));
+            else if (map.containsKey("name")) fileName = String.valueOf(map.get("name"));
+            if (map.containsKey("fileUrl")) fileUrl = String.valueOf(map.get("fileUrl"));
+            else if (map.containsKey("url")) fileUrl = String.valueOf(map.get("url"));
+            else if (map.containsKey("fileKey")) fileUrl = String.valueOf(map.get("fileKey"));
+        } else {
+            String str = rawValue.toString().trim();
+            if (str.startsWith("{") && str.endsWith("}")) {
+                try {
+                    tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(str);
+                    if (n.has("fileName")) fileName = n.get("fileName").asText();
+                    else if (n.has("name")) fileName = n.get("name").asText();
+                    if (n.has("fileUrl")) fileUrl = n.get("fileUrl").asText();
+                    else if (n.has("fileKey")) fileUrl = n.get("fileKey").asText();
+                } catch (Exception ignored) {
+                    fileName = str;
+                }
+            } else {
+                fileName = str;
+                if (str.startsWith("http://") || str.startsWith("https://")) {
+                    fileUrl = str;
+                    int slash = str.lastIndexOf('/');
+                    if (slash >= 0 && slash < str.length() - 1) {
+                        fileName = str.substring(slash + 1);
+                    }
+                }
+            }
+        }
+
+        String token1 = "[" + field.getFieldKey() + "]";
+        String token2 = "{{" + field.getFieldKey() + "}}";
+        String token3 = "${" + field.getFieldKey() + "}";
+        String tokenLabel = (field.getLabel() != null && !field.getLabel().isBlank()) ? "[" + field.getLabel().trim() + "]" : null;
+
+        for (XWPFRun r : targetPara.getRuns()) {
+            String txt = r.text();
+            if (txt != null) {
+                String newTxt = txt.replace(token1, "").replace(token2, "").replace(token3, "");
+                if (tokenLabel != null) newTxt = newTxt.replace(tokenLabel, "");
+                if (!newTxt.equals(txt)) {
+                    r.setText(newTxt, 0);
+                }
+            }
+        }
+
+        if (fileUrl != null && !fileUrl.isBlank()) {
+            try {
+                org.apache.poi.xwpf.usermodel.XWPFHyperlinkRun linkRun = targetPara.createHyperlinkRun(fileUrl);
+                linkRun.setText("📎 " + fileName + " (Nhấn để mở tệp đính kèm)");
+                linkRun.setColor("0563C1");
+                linkRun.setUnderline(org.apache.poi.xwpf.usermodel.UnderlinePatterns.SINGLE);
+                linkRun.setFontFamily("Times New Roman");
+                linkRun.setFontSize(13.0);
+                return;
+            } catch (Exception e) {
+                log.warn("Could not create hyperlink run for file {}: {}", field.getFieldKey(), e.getMessage());
+            }
+        }
+
+        XWPFRun run = targetPara.createRun();
+        run.setText("📎 " + fileName + (fileUrl != null && !fileUrl.isBlank() ? " (" + fileUrl + ")" : ""));
+        run.setFontFamily("Times New Roman");
+        run.setFontSize(13.0);
+        run.setColor("0563C1");
+        run.setUnderline(org.apache.poi.xwpf.usermodel.UnderlinePatterns.SINGLE);
+    }
+
+    public static void applyAcademicFormatting(XWPFDocument doc) {
+        if (doc == null) return;
+        for (XWPFParagraph p : doc.getParagraphs()) {
+            String pText = p.getText();
+            if (pText == null || pText.trim().isEmpty()) {
+                continue;
+            }
+            String trimmed = pText.trim();
+
+            // Strip redundant numPr if paragraph text already contains hardcoded numbering prefix (e.g. "3.1. ", "4. ")
+            if (trimmed.matches("^(?:\\d+\\.)+\\s+.*")) {
+                if (p.getCTP() != null && p.getCTP().getPPr() != null && p.getCTP().getPPr().isSetNumPr()) {
+                    p.getCTP().getPPr().unsetNumPr();
+                }
+            }
+
+            if (trimmed.startsWith("Mẫu ") || trimmed.startsWith("Mau ")) {
+                p.setAlignment(ParagraphAlignment.RIGHT);
+                continue;
+            }
+            if (trimmed.contains("CỘNG HÒA XÃ HỘI CHỦ NGHĨA") || trimmed.contains("Độc lập - Tự do - Hạnh phúc")
+                    || trimmed.contains("TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP")) {
+                p.setAlignment(ParagraphAlignment.CENTER);
+                continue;
+            }
+            if (trimmed.equals(trimmed.toUpperCase()) && (trimmed.contains("BÁO CÁO") || trimmed.contains("ĐƠN ĐỀ NGHỊ") || trimmed.contains("BIÊN BẢN"))) {
+                p.setAlignment(ParagraphAlignment.CENTER);
+                p.setSpacingBefore(120);
+                p.setSpacingAfter(240);
+                p.setSpacingBetween(1.15, LineSpacingRule.AUTO);
+                for (XWPFRun r : p.getRuns()) {
+                    r.setBold(true);
+                    r.setFontFamily("Times New Roman");
+                    r.setFontSize(14.0);
+                }
+                continue;
+            }
+            if (trimmed.contains("Thành phố Hồ Chí Minh, ngày") || trimmed.contains("ngày ... tháng ... năm")) {
+                p.setAlignment(ParagraphAlignment.RIGHT);
+                p.setSpacingBetween(1.15, LineSpacingRule.AUTO);
+                for (XWPFRun r : p.getRuns()) {
+                    r.setItalic(true);
+                    r.setFontFamily("Times New Roman");
+                    r.setFontSize(13.0);
+                }
+                continue;
+            }
+
+            boolean isLevel1Heading = trimmed.matches("^[1-9]\\.\\s+.*") && !trimmed.matches("^[1-9]\\.[0-9].*");
+            boolean isLevel2Heading = trimmed.matches("^[1-9]\\.[0-9]+(\\.[0-9]+)*\\.?\\s+.*");
+
+            if (isLevel1Heading) {
+                p.setAlignment(ParagraphAlignment.LEFT);
+                p.setSpacingBefore(180);
+                p.setSpacingAfter(80);
+                p.setSpacingBetween(1.2, LineSpacingRule.AUTO);
+                p.setKeepNext(true);
+                for (XWPFRun r : p.getRuns()) {
+                    r.setBold(true);
+                    r.setFontFamily("Times New Roman");
+                    r.setFontSize(13.0);
+                }
+                continue;
+            }
+
+            if (isLevel2Heading) {
+                p.setAlignment(ParagraphAlignment.LEFT);
+                p.setSpacingBefore(120);
+                p.setSpacingAfter(60);
+                p.setSpacingBetween(1.2, LineSpacingRule.AUTO);
+                p.setKeepNext(true);
+                for (XWPFRun r : p.getRuns()) {
+                    r.setFontFamily("Times New Roman");
+                    r.setFontSize(13.0);
+                }
+                continue;
+            }
+
+            // Body content paragraphs: Justify & 1.5 line spacing
+            p.setAlignment(ParagraphAlignment.BOTH);
+            p.setSpacingBetween(1.5, LineSpacingRule.AUTO);
+            p.setSpacingBefore(40);
+            p.setSpacingAfter(80);
+
+            if (p.getIndentationFirstLine() <= 0 && p.getIndentationHanging() <= 0 && !trimmed.startsWith("-") && !trimmed.startsWith("+")) {
+                p.setIndentationFirstLine(720);
+            }
+
+            for (XWPFRun r : p.getRuns()) {
+                String f = r.getFontFamily();
+                if (f == null || f.isBlank()) {
+                    r.setFontFamily("Times New Roman");
+                }
+                Double sz = r.getFontSizeAsDouble();
+                if (sz == null || sz <= 0) {
+                    r.setFontSize(13.0);
+                }
+            }
+        }
     }
 
     public static void setSingleBorder(org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBorder border) {
@@ -995,6 +1185,9 @@ public class DocxGenerator {
                     isFloating = true;
                 }
             } catch (Exception ignored) {}
+        }
+        if (field.getTableIndex() != null && field.getTableIndex() >= 0) {
+            isFloating = false;
         }
 
         if (isFloating && imageBytes != null && imageBytes.length > 0) {
@@ -2134,7 +2327,7 @@ public class DocxGenerator {
     public static class SimpleHtmlNode {
         public String tag; // null if text node
         public String text;
-        public Map<String, String> attributes = new HashMap<>();
+        public Map<String, String> attributes = new java.util.LinkedHashMap<>();
         public List<SimpleHtmlNode> children = new ArrayList<>();
         public SimpleHtmlNode parent;
 
@@ -2186,6 +2379,30 @@ public class DocxGenerator {
                 if (found != null) return found;
             }
             return null;
+        }
+
+        public String innerHtml() {
+            StringBuilder sb = new StringBuilder();
+            for (SimpleHtmlNode child : children) {
+                child.appendHtml(sb);
+            }
+            return sb.toString();
+        }
+
+        public void appendHtml(StringBuilder sb) {
+            if (isText()) {
+                sb.append(escapeHtml(text));
+                return;
+            }
+            sb.append("<").append(tag);
+            for (Map.Entry<String, String> e : attributes.entrySet()) {
+                sb.append(" ").append(e.getKey()).append("=\"").append(escapeHtml(e.getValue())).append("\"");
+            }
+            sb.append(">");
+            for (SimpleHtmlNode child : children) {
+                child.appendHtml(sb);
+            }
+            sb.append("</").append(tag).append(">");
         }
     }
 
@@ -2256,6 +2473,14 @@ public class DocxGenerator {
             String val = m.group(2) != null ? m.group(2) : (m.group(3) != null ? m.group(3) : (m.group(4) != null ? m.group(4) : ""));
             attrs.put(key, val);
         }
+    }
+
+    private static String escapeHtml(String text) {
+        if (text == null || text.isEmpty()) return "";
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;")
+                   .replace("\"", "&quot;");
     }
 
     private static String unescapeHtml(String text) {
@@ -2514,6 +2739,58 @@ public class DocxGenerator {
         syncHtmlParaToDocx(doc, node, fileStorageService);
     }
 
+    private static String normalizeInnerHtml(String html) {
+        if (html == null) return "";
+        return unescapeHtml(html).replaceAll("\\s+", " ").replace("'", "\"").replace("; ", ";").replace(": ", ":").trim();
+    }
+
+    private static String normalizeStyle(String style) {
+        if (style == null) return "";
+        return style.replaceAll("\\s+", " ").replace("; ", ";").replace(": ", ":").trim();
+    }
+
+    private static boolean paragraphHasCustomFormatting(SimpleHtmlNode pNode) {
+        if (pNode == null) return false;
+        String origStyle = pNode.getAttr("data-docx-original-style");
+        String currStyle = pNode.getAttr("style");
+        String origInnerB64 = pNode.getAttr("data-docx-original-inner");
+
+        if (!origInnerB64.isBlank()) {
+            try {
+                String origInner = new String(java.util.Base64.getDecoder().decode(origInnerB64), java.nio.charset.StandardCharsets.UTF_8).trim();
+                String currInner = pNode.innerHtml().trim();
+                boolean innerMatch = origInner.equals(currInner) || normalizeInnerHtml(origInner).equals(normalizeInnerHtml(currInner));
+                boolean styleMatch = origStyle.isBlank() || origStyle.equals(currStyle) || normalizeStyle(origStyle).equals(normalizeStyle(currStyle));
+                if (innerMatch && styleMatch) {
+                    return false;
+                }
+                return true;
+            } catch (Exception ignored) {}
+        }
+        if (!origStyle.isBlank() && !origStyle.equals(currStyle)) {
+            return true;
+        }
+        return hasFormattedDescendants(pNode);
+    }
+
+    public static boolean hasFormattedDescendants(SimpleHtmlNode node) {
+        if (node == null || node.isText()) return false;
+        String tag = node.tag != null ? node.tag.toLowerCase() : "";
+        if ("font".equals(tag) || "b".equals(tag) || "strong".equals(tag) || "i".equals(tag)
+                || "em".equals(tag) || "u".equals(tag) || "mark".equals(tag) || "sub".equals(tag) || "sup".equals(tag)) {
+            return true;
+        }
+        String style = node.getAttr("style").toLowerCase();
+        if (style.contains("color:") || style.contains("font-family:") || style.contains("font-size:")
+                || style.contains("font-weight:") || style.contains("background") || style.contains("text-decoration:")) {
+            return true;
+        }
+        for (SimpleHtmlNode child : node.children) {
+            if (hasFormattedDescendants(child)) return true;
+        }
+        return false;
+    }
+
     public static void syncHtmlToDocx(XWPFDocument doc, String htmlContent) {
         syncHtmlToDocx(doc, htmlContent, null, Collections.emptyList());
     }
@@ -2615,7 +2892,7 @@ public class DocxGenerator {
 
                     String origText = originalCTP.xmlText().replaceAll("<[^>]+>", "");
 
-                    if (currP.getText().equals(origText)) {
+                    if (!paragraphHasCustomFormatting(pNode) && currP.getText().equals(origText)) {
 
                         currP.getCTP().set(originalCTP);
 
@@ -2629,7 +2906,8 @@ public class DocxGenerator {
                 SimpleHtmlNode node = htmlTables.get(i);
                 if (!node.getAttr("data-docx-original-style").equals(node.getAttr("style"))) continue;
                 if (node.findByTag("td").stream().anyMatch(cell ->
-                        !cell.getAttr("data-docx-original-style").equals(cell.getAttr("style")))) continue;
+                        !cell.getAttr("data-docx-original-style").equals(cell.getAttr("style"))
+                        || hasFormattedDescendants(cell))) continue;
                 try {
                     int index = Integer.parseInt(node.getAttr("data-docx-source-t").isBlank() ? node.getAttr("data-t") : node.getAttr("data-docx-source-t"));
                     if (index < 0 || index >= sourceTables.size()) continue;
@@ -2708,7 +2986,7 @@ public class DocxGenerator {
         defaultStyle.font = "Times New Roman";
         defaultStyle.fontSize = 13.0;
         parseElementStyle(el, defaultStyle);
-        if (defaultStyle.fontSize == null || defaultStyle.fontSize < 12.0) {
+        if (defaultStyle.fontSize == null || defaultStyle.fontSize <= 0) {
             defaultStyle.fontSize = 13.0;
         }
         if (defaultStyle.font == null || defaultStyle.font.isBlank()) {
@@ -2724,7 +3002,15 @@ public class DocxGenerator {
                 String xml = new String(java.util.Base64.getDecoder().decode(originalProperties), java.nio.charset.StandardCharsets.UTF_8);
                 p.getCTP().setPPr(org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr.Factory.parse(xml));
                 if (!el.getAttr("data-docx-original-style").isBlank()
-                        && el.getAttr("data-docx-original-style").equals(el.getAttr("style"))) return;
+                        && el.getAttr("data-docx-original-style").equals(el.getAttr("style"))) {
+                    String s = el.getAttr("style").toLowerCase();
+                    if (s.contains("text-align: right") && p.getAlignment() != ParagraphAlignment.RIGHT) {
+                        p.setAlignment(ParagraphAlignment.RIGHT);
+                    } else if (s.contains("text-align: center") && p.getAlignment() != ParagraphAlignment.CENTER) {
+                        p.setAlignment(ParagraphAlignment.CENTER);
+                    }
+                    return;
+                }
             } catch (Exception e) {
                 log.warn("Could not restore paragraph properties", e);
             }
@@ -2844,6 +3130,10 @@ public class DocxGenerator {
     }
 
     private static void collectRunsFromNodes(List<SimpleHtmlNode> nodes, InlineStyle parentStyle, List<HtmlRunData> out, FileStorageService fileStorageService) {
+        collectRunsFromNodes(nodes, parentStyle, out, fileStorageService, false);
+    }
+
+    private static void collectRunsFromNodes(List<SimpleHtmlNode> nodes, InlineStyle parentStyle, List<HtmlRunData> out, FileStorageService fileStorageService, boolean skipListMarker) {
         if (nodes == null) return;
         for (SimpleHtmlNode node : nodes) {
             if (node.isText()) {
@@ -2893,6 +3183,9 @@ public class DocxGenerator {
                     }
                 }
 
+                if (skipListMarker && "span".equalsIgnoreCase(childTag) && node.getAttr("class") != null && node.getAttr("class").contains("docx-list-marker")) {
+                    continue;
+                }
                 InlineStyle currentStyle = parentStyle.copy();
                 if ("b".equals(childTag) || "strong".equals(childTag) || "th".equals(childTag)) {
                     currentStyle.bold = true;
@@ -2917,14 +3210,23 @@ public class DocxGenerator {
                 }
                 parseElementStyle(node, currentStyle);
 
-                collectRunsFromNodes(node.children, currentStyle, out, fileStorageService);
+                collectRunsFromNodes(node.children, currentStyle, out, fileStorageService, skipListMarker);
             }
         }
     }
 
     private static void appendNodesToParagraph(XWPFParagraph p, List<SimpleHtmlNode> nodes, InlineStyle parentStyle, FileStorageService fileStorageService) {
         List<HtmlRunData> collected = new ArrayList<>();
-        collectRunsFromNodes(nodes, parentStyle, collected, fileStorageService);
+        boolean paragraphHasNumPr = p.getCTP().isSetPPr() && p.getCTP().getPPr().isSetNumPr();
+        collectRunsFromNodes(nodes, parentStyle, collected, fileStorageService, paragraphHasNumPr);
+        if (paragraphHasNumPr) {
+            for (HtmlRunData rd : collected) {
+                if (rd.text != null && !rd.text.trim().isEmpty()) {
+                    rd.text = rd.text.replaceFirst("^\\s*\\d+(\\.\\d+)*\\.?\\s+", "");
+                    break;
+                }
+            }
+        }
 
         // HTML indentation is whitespace, whereas Word's intentional spaces use NBSP.
         for (HtmlRunData rd : collected) {
@@ -3279,9 +3581,6 @@ public class DocxGenerator {
                         num = num * 0.75;
                     }
                     if (num > 0) {
-                        if (num < 12.0) {
-                            num = 13.0;
-                        }
                         style.fontSize = num;
                     }
                 }
@@ -3308,7 +3607,7 @@ public class DocxGenerator {
             } catch (Exception ignored) {}
         }
         applyRunFont(run, style.font != null && !style.font.isBlank() ? style.font : "Times New Roman",
-                style.fontSize != null && style.fontSize >= 12.0 ? style.fontSize : 13.0);
+                style.fontSize != null && style.fontSize > 0 ? style.fontSize : 13.0);
     }
 
     public static void addVmlLineToRun(XWPFRun r, double wPt) {
@@ -3519,7 +3818,7 @@ public class DocxGenerator {
                             cp.setAlignment(ParagraphAlignment.CENTER);
                         }
                         parseElementStyle(cellEl, cellDefaultStyle);
-                        if (cellDefaultStyle.fontSize == null || cellDefaultStyle.fontSize < 12.0) {
+                        if (cellDefaultStyle.fontSize == null || cellDefaultStyle.fontSize <= 0) {
                             cellDefaultStyle.fontSize = 13.0;
                         }
                         if (cellDefaultStyle.font == null || cellDefaultStyle.font.isBlank()) {
@@ -3565,7 +3864,7 @@ public class DocxGenerator {
                                 cp.setAlignment(ParagraphAlignment.CENTER);
                             }
                             parseElementStyle(pEl, pStyle);
-                            if (pStyle.fontSize == null || pStyle.fontSize < 12.0) {
+                            if (pStyle.fontSize == null || pStyle.fontSize <= 0) {
                                 pStyle.fontSize = 13.0;
                             }
                             if (pStyle.font == null || pStyle.font.isBlank()) {

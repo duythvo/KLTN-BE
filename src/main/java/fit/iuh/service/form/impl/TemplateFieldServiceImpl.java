@@ -141,6 +141,13 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                     String tbAlign = extractTextBoxAlignment(p);
                     if (tbAlign != null) {
                         textAlign = tbAlign;
+                        if ("right".equals(tbAlign)) {
+                            p.setAlignment(ParagraphAlignment.RIGHT);
+                        } else if ("center".equals(tbAlign)) {
+                            p.setAlignment(ParagraphAlignment.CENTER);
+                        } else if ("left".equals(tbAlign)) {
+                            p.setAlignment(ParagraphAlignment.LEFT);
+                        }
                     }
 
                     // Spacing & Indentation
@@ -651,9 +658,18 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
                 DocxGenerator.syncHtmlToDocx(doc, sanitizedHtml, fileStorageService, allFields);
 
-                // Immutability: do NOT overwrite the original template file in storage.
-                // The edited HTML preview remains stored at customHtmlKey for the visual editor.
-                log.info("Saved custom Word HTML for template {}; template docx preserved immutably", templateId);
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                doc.write(baos);
+                byte[] updatedDocxBytes = baos.toByteArray();
+                fileStorageService.store(new ByteArrayInputStream(updatedDocxBytes), "", version.getFileKey());
+
+                FormTemplate formTemplate = version.getFormTemplate();
+                if (formTemplate != null) {
+                    formTemplate.setTemplateFilePath(version.getFileKey());
+                    formTemplateRepository.save(formTemplate);
+                }
+
+                log.info("Saved custom Word HTML and updated underlying docx for template {}", templateId);
             }
         } catch (Throwable e) {
             log.error("Could not sync HTML edits into docx for template {}: {}", templateId, e.getMessage(), e);

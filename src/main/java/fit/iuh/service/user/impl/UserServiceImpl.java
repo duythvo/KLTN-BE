@@ -168,7 +168,7 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
         audit.save(new AdminAuditEvent(SecurityContextHolder.getContext().getAuthentication().getName(), "ACCOUNT_DISABLED", id));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("isAuthenticated()")
     @Override
     @Cacheable(value = "users", key = "'list:' + (#keyword != null ? #keyword : '') + ':' + (#departmentId != null ? #departmentId : '') + ':' + (#roleName != null ? #roleName : '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<UserResponse> getUsers(String keyword, String departmentId, String roleName, Pageable pageable) {
@@ -176,7 +176,7 @@ public class UserServiceImpl implements fit.iuh.service.user.UserService {
         return PageResponse.from(page);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("isAuthenticated()")
     @Override
     @Cacheable(value = "user", key = "'detail:' + #id")
     public UserResponse getUser(String id) {

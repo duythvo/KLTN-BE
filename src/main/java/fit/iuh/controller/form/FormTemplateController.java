@@ -110,6 +110,28 @@ public class FormTemplateController {
                 .build();
     }
 
+    @PostMapping(value = {"/upload-file", "/{id}/upload-file"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload attachment file to object storage (MinIO)")
+    public ApiResponse<java.util.Map<String, String>> uploadAttachmentFile(
+            @RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new AppException(ErrorCode.TEMPLATE_INVALID_FILE);
+        }
+        String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.pdf";
+        String subDir = "attachments/" + java.util.UUID.randomUUID();
+        String fileKey = fileStorageService.store(file, subDir, originalFilename);
+        String presignedUrl = fileStorageService.getPresignedUrl(fileKey, 60 * 24 * 7); // 7 days
+
+        return ApiResponse.<java.util.Map<String, String>>builder()
+                .message("Tải tệp đính kèm lên thành công")
+                .result(java.util.Map.of(
+                        "fileName", originalFilename,
+                        "fileKey", fileKey,
+                        "fileUrl", presignedUrl
+                ))
+                .build();
+    }
+
     @PutMapping("/{templateId}/toggle-library")
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Toggle whether a template belongs to the system Template Library")

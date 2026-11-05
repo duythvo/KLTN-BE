@@ -15,5 +15,7 @@ public enum TemplateFieldDataType {
     /** Repeating table — value is List&lt;Map&lt;String, Object&gt;&gt; */
     TABLE,
     /** Digital signature or image file (e.g. 3x4 cm standard) */
-    IMAGE
+    IMAGE,
+    /** Attached document file (PDF, DOCX, ZIP, etc.) */
+    FILE
 }

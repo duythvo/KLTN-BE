@@ -173,6 +173,9 @@ public class DocxTextIndexer {
             if (text != null && (text.contains(token1) || text.contains(token2) || text.contains(token3) || (tokenLabel != null && text.contains(tokenLabel)))) {
                 return candidate;
             }
+            if (text == null || text.trim().isEmpty()) {
+                return candidate;
+            }
         }
 
         // 3. Fallback: Search all indexed paragraphs for the placeholder token or label token
@@ -186,10 +189,18 @@ public class DocxTextIndexer {
         // 3b. Fallback: Search body paragraphs matching raw label or field key (flexible Vietnamese match)
         if (rawLabel != null && !rawLabel.isBlank()) {
             String normLabel = rawLabel.toLowerCase().trim();
-            for (XWPFParagraph p : doc.getParagraphs()) {
+            for (int pi = 0; pi < doc.getParagraphs().size(); pi++) {
+                XWPFParagraph p = doc.getParagraphs().get(pi);
                 String txt = p.getText();
                 if (txt != null && txt.toLowerCase().contains(normLabel)) {
                     if (!txt.startsWith("Mẫu ") && !txt.contains("ĐƠN ĐỀ NGHỊ") && !txt.contains("BÁO CÁO MÔ TẢ")) {
+                        // If this paragraph is a heading and the next paragraph is empty, return the empty paragraph below!
+                        if (pi + 1 < doc.getParagraphs().size()) {
+                            XWPFParagraph nextP = doc.getParagraphs().get(pi + 1);
+                            if (nextP.getText() == null || nextP.getText().trim().isEmpty() || nextP.getText().contains(token1)) {
+                                return nextP;
+                            }
+                        }
                         return p;
                     }
                 }
@@ -276,6 +287,27 @@ public class DocxTextIndexer {
             } catch (Exception e) {
                 throw new InvalidFieldValueException(fieldKey, value, "Ngày không đúng định dạng yyyy-MM-dd");
             }
+        } else if (dataType == TemplateFieldDataType.FILE) {
+            String fileName = "Tệp đính kèm";
+            if (value instanceof java.util.Map<?, ?> map) {
+                if (map.containsKey("fileName")) fileName = String.valueOf(map.get("fileName"));
+                else if (map.containsKey("name")) fileName = String.valueOf(map.get("name"));
+            } else if (str.startsWith("{") && str.endsWith("}")) {
+                try {
+                    tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(str);
+                    if (n.has("fileName")) fileName = n.get("fileName").asText();
+                    else if (n.has("name")) fileName = n.get("name").asText();
+                } catch (Exception ignored) {
+                    fileName = str;
+                }
+            } else {
+                fileName = str;
+                int slash = str.lastIndexOf('/');
+                if (slash >= 0 && slash < str.length() - 1) {
+                    fileName = str.substring(slash + 1);
+                }
+            }
+            return "📎 " + fileName + " (Nhấn để mở tệp đính kèm)";
         } else if (dataType == TemplateFieldDataType.NUMBER) {
             try {
                 if (str.matches("^-?\\d+(\\.\\d+)?$")) {
