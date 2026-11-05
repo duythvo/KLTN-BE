@@ -3124,12 +3124,23 @@ public class DocxGenerator {
             }
         }
         if (styleAttr.contains("margin-left:")) {
-            Matcher m = Pattern.compile("margin-left:\\s*([0-9.]+)(pt|px)").matcher(styleAttr);
+            Matcher m = Pattern.compile("margin-left:\\s*([0-9.]+)(pt|px)?").matcher(styleAttr);
             if (m.find()) {
                 double val = Double.parseDouble(m.group(1));
                 String unit = m.group(2);
                 int dxa = "px".equalsIgnoreCase(unit) ? (int) Math.round(val * 15.0) : (int) Math.round(val * 20.0);
                 p.setIndentationLeft(dxa);
+                if (dxa == 0 && p.getCTP().isSetPPr() && p.getCTP().getPPr().isSetInd()) {
+                    p.getCTP().getPPr().getInd().unsetLeft();
+                    p.getCTP().getPPr().getInd().unsetHanging();
+                    p.getCTP().getPPr().getInd().unsetFirstLine();
+                }
+            }
+        } else if (!originalProperties.isBlank() && !el.getAttr("data-docx-original-style").equals(el.getAttr("style"))) {
+            p.setIndentationLeft(0);
+            if (p.getCTP().isSetPPr() && p.getCTP().getPPr().isSetInd()) {
+                p.getCTP().getPPr().getInd().unsetLeft();
+                p.getCTP().getPPr().getInd().unsetHanging();
             }
         }
         if (styleAttr.contains("margin-right:")) {
