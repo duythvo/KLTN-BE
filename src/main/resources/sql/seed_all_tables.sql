@@ -5,6 +5,58 @@
 
 BEGIN;
 
+-- ==============================================================================
+-- 0. XÓA SẠCH TOÀN BỘ DỮ LIỆU CŨ (TRUNCATE ALL 46 TABLES CASCADE, GIỮ FLYWAY)
+-- ==============================================================================
+TRUNCATE TABLE
+    attachments,
+    co_innovation,
+    council_innovations,
+    council_member,
+    councils,
+    departments,
+    digital_signature,
+    ees_audit_logs,
+    ees_council_reviews,
+    ees_discipline_records,
+    ees_emulation_decisions,
+    ees_emulation_dossiers,
+    ees_emulation_nominations,
+    ees_evaluation_periods,
+    ees_monthly_ratings,
+    ees_paper_ballot_results,
+    ees_party_cell_reviews,
+    ees_party_cells,
+    ees_personal_cvs,
+    ees_personal_evaluations,
+    ees_rule_sets,
+    ees_unit_evaluations,
+    form_data,
+    form_field,
+    form_template,
+    generated_documents,
+    "innovation-phase",
+    innovation_decision,
+    innovation_rounds,
+    innovations,
+    permissions,
+    regulation,
+    report_innovation_detail,
+    reports,
+    review_comment,
+    review_score,
+    reviews,
+    role_permissions,
+    roles,
+    scoring_criteria,
+    sub_criteria,
+    template_field,
+    template_version,
+    user_roles,
+    user_signature_profile,
+    users
+RESTART IDENTITY CASCADE;
+
 -- ------------------------------------------------------------------------------
 -- 1. BẢNG ROLES (Insert Sequence: 1)
 -- ------------------------------------------------------------------------------
@@ -499,6 +551,30 @@ INSERT INTO ees_audit_logs (id, actor_id, actor_role, action_type, target_entity
 ('audit-004', 'qtv_khoa', 'TRUONG_KHOA', 'SUBMIT_EMULATION_DOSSIER', 'EmulationDossier', 'dossier-cntt-001', '118.69.182.11', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'SUCCESS', '{"quota": 3, "nominated": 4, "isCeilingExceeded": true, "hasException": true}'::jsonb, '2027-07-19 14:00:00'),
 ('audit-005', 'admin', 'ADMIN_TCHC', 'COUNCIL_APPRAISE_EXCEPTION', 'EmulationDossier', 'dossier-cntt-001', '192.168.1.10', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'SUCCESS', '{"status": "PENDING_COUNCIL_EXCEPTION", "action": "Chuyển Hội đồng Trường xem xét đặc cách"}'::jsonb, '2027-07-21 09:00:00')
 ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status;
+
+-- ------------------------------------------------------------------------------
+-- 18.1. BẢNG EES_COUNCIL_REVIEWS (Phase 4 - Thẩm định cấp Trường)
+-- ------------------------------------------------------------------------------
+INSERT INTO ees_council_reviews (id, dossier_id, period_id, department_id, reviewer_id, reviewer_name, review_status, comments, is_exception_accepted, exception_reason, reviewed_at) VALUES
+('review-qtkd-001', 'dossier-qtkd-002', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '07d76785-ced2-44f0-97f1-6d837d40954e', '07a8d074-e7cd-4e12-bb7a-05f78f196401', 'Quản Trị Viên Hệ Thống (Phòng TC-HC)', 'APPROVED', 'Hội đồng Trường thông qua hồ sơ đề xuất Khoa Quản trị kinh doanh đúng trần 15%.', false, null, '2027-07-22 10:00:00'),
+('review-cntt-002', 'a6162566-d8f3-4910-97af-62146cbd112d', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', '07a8d074-e7cd-4e12-bb7a-05f78f196401', 'Quản Trị Viên Hệ Thống (Phòng TC-HC)', 'PENDING', 'Hồ sơ Khoa CNTT đề xuất 4/3 CSTĐCS, có đơn giải trình đặc cách - chờ Hội đồng xem xét tại phiên họp.', false, null, null)
+ON CONFLICT (id) DO UPDATE SET review_status = EXCLUDED.review_status, comments = EXCLUDED.comments;
+
+-- ------------------------------------------------------------------------------
+-- 18.2. BẢNG EES_PAPER_BALLOT_RESULTS (Phase 4 - Kết quả bỏ phiếu giấy)
+-- ------------------------------------------------------------------------------
+INSERT INTO ees_paper_ballot_results (id, period_id, nomination_id, user_id, department_id, nominee_name, award_title, total_votes, agree_votes, disagree_votes, vote_ratio, is_passed, ballot_scan_url, meeting_date, note) VALUES
+('ballot-001', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'nom-cntt-001', '1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 'TS. Nguyễn Văn Giảng', 'CHIEN_SI_THI_DUA_CO_SO', 15, 15, 0, 100.0, true, 'https://storage.iuh.edu.vn/ballots/2027/bb_kiem_phieu_cstdcs.pdf', '2027-07-25', 'Đạt tín nhiệm tuyệt đối 100%'),
+('ballot-002', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'nom-cntt-002', '18545166-b3a5-4ec3-98e4-5858d4127772', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 'TS. Lê Quản Trị Khoa', 'CHIEN_SI_THI_DUA_CO_SO', 15, 14, 1, 93.3, true, 'https://storage.iuh.edu.vn/ballots/2027/bb_kiem_phieu_cstdcs.pdf', '2027-07-25', 'Đạt tỷ lệ tín nhiệm 93.3%'),
+('ballot-003', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'nom-cntt-003', 'b2222222-2222-2222-2222-222222222222', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 'ThS. Trần Thị Thư Ký', 'CHIEN_SI_THI_DUA_CO_SO', 15, 13, 2, 86.7, true, 'https://storage.iuh.edu.vn/ballots/2027/bb_kiem_phieu_cstdcs.pdf', '2027-07-25', 'Đạt tỷ lệ tín nhiệm 86.7%')
+ON CONFLICT (id) DO UPDATE SET total_votes = EXCLUDED.total_votes, agree_votes = EXCLUDED.agree_votes;
+
+-- ------------------------------------------------------------------------------
+-- 18.3. BẢNG EES_EMULATION_DECISIONS (Phase 4 - Quyết định khen thưởng mẫu cho đợt cũ)
+-- ------------------------------------------------------------------------------
+INSERT INTO ees_emulation_decisions (id, period_id, decision_number, sign_date, signer_name, signer_title, document_url, summary, total_ldtt_count, total_cstdcs_count, total_collective_count, status, issued_at) VALUES
+('decision-2025-2026', 'period-2025-2026-uuid', '1050/QĐ-ĐHCN', '2026-07-30', 'GS.TS. Phan Hồng Hải', 'Hiệu trưởng', 'https://storage.iuh.edu.vn/decisions/2026/QD-1050-DHCN-KhenThuong.pdf', 'Quyết định công nhận danh hiệu thi đua và khen thưởng năm học 2025-2026', 42, 6, 3, 'ARCHIVED', '2026-07-30 15:00:00')
+ON CONFLICT (period_id) DO UPDATE SET decision_number = EXCLUDED.decision_number, status = EXCLUDED.status;
 
 -- ------------------------------------------------------------------------------
 -- 19. BẢNG REGULATION (Insert Sequence: 19)
