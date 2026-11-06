@@ -11,3 +11,4 @@ ADD COLUMN IF NOT EXISTS scanned_collective_report_url VARCHAR(512),
 ADD COLUMN IF NOT EXISTS scanned_individual_minutes_url VARCHAR(512),
 ADD COLUMN IF NOT EXISTS scanned_summary_list_url VARCHAR(512),
 ADD COLUMN IF NOT EXISTS collective_report_json TEXT;
+
