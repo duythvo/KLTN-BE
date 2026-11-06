@@ -32,7 +32,7 @@ public class SystemBackupService {
     private final AtomicBoolean running = new AtomicBoolean();
 
     @PostConstruct
-    void recoverInterruptedJobs() {
+    public void recoverInterruptedJobs() {
         for (var job : backups.findByStatus(SystemBackup.Status.IN_PROGRESS)) {
             job.setStatus(SystemBackup.Status.FAILED);
             job.setError("Máy chủ khởi động lại khi đang sao lưu");
@@ -65,7 +65,7 @@ public class SystemBackupService {
         }
     }
 
-    void execute(SystemBackup job) {
+    public void execute(SystemBackup job) {
         Path temporary = null;
         Path dump = null;
         try {

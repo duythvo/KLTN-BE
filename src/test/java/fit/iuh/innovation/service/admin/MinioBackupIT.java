@@ -1,6 +1,7 @@
 package fit.iuh.innovation.service.admin;
 
 import fit.iuh.shared.configuration.MinioProperties;
+import fit.iuh.shared.service.admin.StorageBackupWriter;
 import io.minio.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;

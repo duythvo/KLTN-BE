@@ -1,6 +1,6 @@
 package fit.iuh.innovation.util;
 
-import fit.iuh.entity.TemplateField;
+import fit.iuh.innovation.entity.TemplateField;
 import fit.iuh.innovation.entity.enums.TemplateFieldDataType;
 import org.apache.poi.xwpf.usermodel.*;
 import org.junit.jupiter.api.Test;

@@ -1,9 +1,10 @@
 package fit.iuh.innovation.service.admin;
 
-import fit.iuh.entity.*;
+import fit.iuh.innovation.entity.*;
+import fit.iuh.shared.entity.*;
 import fit.iuh.shared.repository.user.*;
 import fit.iuh.shared.repository.department.DepartmentRepository;
-import fit.iuh.runner.AdminUserInitializer;
+import fit.iuh.shared.runner.AdminUserInitializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;

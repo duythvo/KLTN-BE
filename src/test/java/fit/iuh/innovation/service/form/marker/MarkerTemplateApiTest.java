@@ -2,7 +2,8 @@ package fit.iuh.innovation.service.form.marker;
 
 import fit.iuh.shared.configuration.StorageProperties;
 import fit.iuh.innovation.controller.form.*;
-import fit.iuh.entity.*;
+import fit.iuh.innovation.entity.*;
+import fit.iuh.shared.entity.*;
 import fit.iuh.shared.exception.GlobalExceptionHandler;
 import fit.iuh.innovation.repository.form.*;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;

@@ -1,8 +1,9 @@
 package fit.iuh.innovation.service.admin;
 
-import fit.iuh.entity.*;
+import fit.iuh.innovation.entity.*;
+import fit.iuh.shared.entity.*;
 import fit.iuh.shared.repository.user.*;
-import fit.iuh.runner.*;
+import fit.iuh.shared.runner.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
