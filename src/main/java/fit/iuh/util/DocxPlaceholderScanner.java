@@ -30,6 +30,9 @@ public class DocxPlaceholderScanner {
     /** Pattern for {{placeholder}} syntax */
     private static final Pattern CURLY_PATTERN = Pattern.compile("\\{\\{([^}]+)}}");
 
+    /** Pattern for ${placeholder} syntax */
+    private static final Pattern DOLLAR_CURLY_PATTERN = Pattern.compile("\\$\\{([^}]+)}");
+
     /** Pattern for [placeholder] syntax — avoids matching empty brackets */
     private static final Pattern BRACKET_PATTERN = Pattern.compile("\\[([^\\[\\]]+)]");
 
@@ -50,13 +53,7 @@ public class DocxPlaceholderScanner {
 
             // Scan tables (including nested table cells)
             for (XWPFTable table : document.getTables()) {
-                for (XWPFTableRow row : table.getRows()) {
-                    for (XWPFTableCell cell : row.getTableCells()) {
-                        for (XWPFParagraph paragraph : cell.getParagraphs()) {
-                            extractFromText(paragraph.getText(), "TABLE_CELL", found);
-                        }
-                    }
-                }
+                scanTableRecursive(table, found);
             }
 
             // Scan headers
@@ -79,12 +76,35 @@ public class DocxPlaceholderScanner {
     }
 
     /**
-     * Extract placeholders from a text string using both pattern syntaxes.
+     * Recursively scan a table and any nested tables for placeholders.
+     */
+    private static void scanTableRecursive(XWPFTable table, Map<String, PlaceholderInfo> found) {
+        if (table == null) return;
+        for (XWPFTableRow row : table.getRows()) {
+            if (row == null) continue;
+            for (XWPFTableCell cell : row.getTableCells()) {
+                if (cell == null) continue;
+                for (XWPFParagraph paragraph : cell.getParagraphs()) {
+                    extractFromText(paragraph.getText(), "TABLE_CELL", found);
+                }
+                // Recursively check any nested tables inside this cell
+                List<XWPFTable> nestedTables = cell.getTables();
+                if (nestedTables != null && !nestedTables.isEmpty()) {
+                    for (XWPFTable nestedTable : nestedTables) {
+                        scanTableRecursive(nestedTable, found);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Extract placeholders from a text string using supported pattern syntaxes.
      */
     private static void extractFromText(String text, String contextType, Map<String, PlaceholderInfo> found) {
         if (text == null || text.isBlank()) return;
 
-        // Try curly braces first: {{key}}
+        // 1. Try curly braces: {{key}}
         Matcher curlyMatcher = CURLY_PATTERN.matcher(text);
         while (curlyMatcher.find()) {
             String rawPlaceholder = curlyMatcher.group(0); // e.g. "{{ideaName}}"
@@ -92,12 +112,22 @@ public class DocxPlaceholderScanner {
             addPlaceholder(found, rawPlaceholder, cleanKey, "CURLY_BRACES", contextType);
         }
 
-        // Try square brackets: [key]
+        // 2. Try dollar curly braces: ${key}
+        Matcher dollarCurlyMatcher = DOLLAR_CURLY_PATTERN.matcher(text);
+        while (dollarCurlyMatcher.find()) {
+            String rawPlaceholder = dollarCurlyMatcher.group(0); // e.g. "${ideaName}"
+            String cleanKey = dollarCurlyMatcher.group(1).trim(); // e.g. "ideaName"
+            String normalizedKey = normalizeKey(cleanKey);
+            if (!found.containsKey(normalizedKey)) {
+                addPlaceholder(found, rawPlaceholder, cleanKey, "DOLLAR_CURLY", contextType);
+            }
+        }
+
+        // 3. Try square brackets: [key]
         Matcher bracketMatcher = BRACKET_PATTERN.matcher(text);
         while (bracketMatcher.find()) {
             String rawPlaceholder = bracketMatcher.group(0); // e.g. "[Tên sáng kiến]"
             String cleanKey = bracketMatcher.group(1).trim(); // e.g. "Tên sáng kiến"
-            // Skip if already matched as curly brace (unlikely but safe)
             String normalizedKey = normalizeKey(cleanKey);
             if (!found.containsKey(normalizedKey)) {
                 addPlaceholder(found, rawPlaceholder, cleanKey, "SQUARE_BRACKETS", contextType);

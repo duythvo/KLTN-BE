@@ -1,0 +1,125 @@
+package fit.iuh.service.form.marker;
+
+import fit.iuh.configuration.StorageProperties;
+import fit.iuh.dto.request.form.MarkerTemplateUploadRequest;
+import fit.iuh.entity.*;
+import fit.iuh.exception.*;
+import fit.iuh.repository.form.*;
+import fit.iuh.repository.innovation.InnovationRoundRepository;
+import fit.iuh.service.storage.FileStorageService;
+import org.junit.jupiter.api.*;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.*;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class MarkerTemplateServiceTest {
+    final FormTemplateRepository templates = mock(FormTemplateRepository.class);
+    final TemplateVersionRepository versions = mock(TemplateVersionRepository.class);
+    final FileStorageService storage = mock(FileStorageService.class);
+    final List<TemplateVersion> saved = new ArrayList<>();
+    final Map<String, byte[]> objects = new HashMap<>();
+    final TemplateFieldRepository legacyFields=mock(TemplateFieldRepository.class);
+    final MarkerTemplateService service = new MarkerTemplateService(templates, versions, mock(InnovationRoundRepository.class), storage, new StorageProperties(), new ObjectMapper(), new MarkerTemplateValidator(), legacyFields);
+    FormTemplate template;
+
+    @BeforeEach void setup() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused"));
+        when(templates.save(any())).thenAnswer(i -> { template = i.getArgument(0); if (template.getId() == null) template.setId("template-1"); return template; });
+        when(templates.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+        when(templates.findForMarkerUpdate("template-1")).thenAnswer(i -> Optional.ofNullable(template));
+        when(templates.existsById("template-1")).thenReturn(true);
+        when(versions.saveAndFlush(any())).thenAnswer(i -> { TemplateVersion v = i.getArgument(0); v.setId("version-" + (saved.size() + 1)); saved.add(v); return v; });
+        when(versions.findTopByFormTemplateIdOrderByVersionNumberDesc("template-1")).thenAnswer(i -> saved.isEmpty() ? Optional.empty() : Optional.of(saved.getLast()));
+        when(versions.findByFormTemplateIdOrderByVersionNumberDesc("template-1")).thenAnswer(i -> saved.reversed());
+        when(versions.findById(anyString())).thenAnswer(i -> saved.stream().filter(v -> v.getId().equals(i.getArgument(0))).findFirst());
+        when(storage.store(any(InputStream.class), eq(""), anyString())).thenAnswer(i -> { String key=i.getArgument(2); objects.put(key, ((InputStream)i.getArgument(0)).readAllBytes()); return key; });
+        when(storage.loadAsResource(anyString())).thenAnswer(i -> new ByteArrayResource(objects.get(i.getArgument(0))));
+        doAnswer(i -> { objects.remove(i.getArgument(0)); return null; }).when(storage).delete(anyString());
+    }
+    @AfterEach void cleanup() {
+        SecurityContextHolder.clearContext();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) TransactionSynchronizationManager.clearSynchronization();
+    }
+    MarkerTemplateUploadRequest metadata() throws Exception {
+        return new MarkerTemplateUploadRequest("Two signatures", null, null, null, null, "v2", 1, MarkerTemplateValidatorTest.fields("two-signatures"));
+    }
+    MockMultipartFile file(String name, String kind) throws Exception {
+        return new MockMultipartFile(kind, name + ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", MarkerTemplateValidatorTest.fixture("two-signatures", kind + ".docx"));
+    }
+    @Test void savesOriginalBytesHashesSchemaAndBothImmutableVersions() throws Exception {
+        var first = service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
+        assertEquals("v2", first.version().engineVersion());
+        byte[] original = file("source", "original").getBytes();
+        assertArrayEquals(original, objects.get(first.version().originalFilePath()));
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(original)), first.version().originalSha256());
+        assertEquals("signature", first.version().fieldsV2Json().get(0).path("type").asText());
+        var second = service.addVersion("template-1", metadata(), file("source", "original"), file("compiled", "compiled"));
+        assertEquals(2, second.version().versionNumber());
+        assertNotEquals(first.version().originalFilePath(), second.version().originalFilePath());
+        assertEquals(4, objects.size());
+        assertArrayEquals(original, service.download("template-1", first.version().id(), "original").getInputStream().readAllBytes());
+        assertEquals(2, service.listVersions("template-1").size());
+    }
+    @Test void rejectsSchemaBeforeCreatingRowsOrObjects() throws Exception {
+        var invalid = new MarkerTemplateUploadRequest("Invalid", null, null, null, null, "v2", 1, List.of(MarkerTemplateValidatorTest.field("missing", "text")));
+        assertThrows(MarkerTemplateValidationException.class, () -> service.create(invalid, file("source", "original"), file("compiled", "compiled")));
+        verifyNoInteractions(templates, storage);
+    }
+    @Test void removesBothNewObjectsOnStorageFailure() throws Exception {
+        when(storage.store(any(InputStream.class), eq(""), endsWith("/compiled.docx"))).thenThrow(new AppException(ErrorCode.MINIO_UPLOAD_FAILED));
+        assertThrows(AppException.class, () -> service.create(metadata(), file("source", "original"), file("compiled", "compiled")));
+        assertTrue(objects.isEmpty()); verify(versions, never()).saveAndFlush(any());
+    }
+    @Test void rollbackCleansFilesButCommitKeepsThem() throws Exception {
+        TransactionSynchronizationManager.initSynchronization();
+        service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
+        assertEquals(2, objects.size());
+        var rollback = TransactionSynchronizationManager.getSynchronizations();
+        rollback.forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+        assertTrue(objects.isEmpty());
+        TransactionSynchronizationManager.clearSynchronization();
+        TransactionSynchronizationManager.initSynchronization();
+        service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
+        TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
+        assertEquals(2, objects.size());
+    }
+    @Test void versionDownloadCannotCrossTemplateBoundary() throws Exception {
+        var created = service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
+        assertThrows(AppException.class, () -> service.download("other-template", created.version().id(), "original"));
+        assertThrows(MarkerTemplateValidationException.class, () -> service.download("template-1", created.version().id(), "other"));
+    }
+    @Test void historicalNullEngineRemainsV1AndCannotBeUpgradedImplicitly() throws Exception {
+        var historical = TemplateVersion.builder().engineVersion(null).build();
+        assertEquals("v1", TemplateEngines.resolve(historical));
+        assertDoesNotThrow(() -> TemplateEngines.requireLegacy(historical));
+        template = FormTemplate.builder().id("template-1").build();
+        saved.add(historical);
+        assertThrows(MarkerTemplateValidationException.class, () -> service.addVersion("template-1", metadata(), file("source", "original"), file("compiled", "compiled")));
+        verifyNoInteractions(storage);
+    }
+    @Test void explicitUpgradePreservesOldFileFieldsAndRecordsIgnoredNames()throws Exception{
+        template=FormTemplate.builder().id("template-1").name("Legacy").build();
+        template.getFields().add(FormField.builder().fieldKey("nguoi_lap").label("Người lập").build());
+        template.getFields().add(FormField.builder().fieldKey("old_unused").label("Old").build());
+        var old=TemplateVersion.builder().id("legacy-version").versionNumber(1).formTemplate(template).fileKey("legacy.docx").engineVersion(null).build();saved.add(old);
+        byte[] legacy=file("source","original").getBytes();objects.put("legacy.docx",legacy);
+        assertThrows(MarkerTemplateValidationException.class,()->service.upgrade("template-1",metadata(),file("source","original"),file("compiled","compiled"),false,List.of()));
+        assertThrows(MarkerTemplateValidationException.class,()->service.upgrade("template-1",metadata(),file("source","original"),file("compiled","compiled"),true,List.of()));
+        var result=service.upgrade("template-1",metadata(),file("source","original"),file("compiled","compiled"),true,List.of("old_unused"));
+        assertEquals(2,result.version().versionNumber());assertTrue(old.getArchived());assertEquals("legacy.docx",old.getFileKey());assertArrayEquals(legacy,objects.get("legacy.docx"));
+        assertEquals(2,template.getFields().size());assertEquals("nguoi_lap",result.version().migrationReport().path("preservedNames").get(0).asText());
+        assertEquals("old_unused",result.version().migrationReport().path("ignoredNames").get(0).asText());
+        assertArrayEquals(legacy,service.download("template-1","legacy-version","legacy").getInputStream().readAllBytes());
+    }
+}

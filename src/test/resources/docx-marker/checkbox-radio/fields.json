@@ -1,0 +1,22 @@
+[
+  {
+    "name": "dong_y",
+    "label": "Đồng ý",
+    "type": "checkbox",
+    "confidence": 0.9
+  },
+  {
+    "name": "gioi_tinh",
+    "label": "Giới tính",
+    "type": "radio",
+    "confidence": 0.7,
+    "options": [
+      "Nam",
+      "Nữ"
+    ],
+    "optionKeys": [
+      "nam",
+      "nu"
+    ]
+  }
+]

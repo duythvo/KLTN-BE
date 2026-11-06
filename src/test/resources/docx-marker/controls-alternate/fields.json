@@ -1,0 +1,20 @@
+[
+  {
+    "name": "choice",
+    "label": "choice",
+    "type": "text",
+    "confidence": 1
+  },
+  {
+    "name": "email",
+    "label": "Email",
+    "type": "email",
+    "confidence": 0.98
+  },
+  {
+    "name": "ho_ten",
+    "label": "Ho ten",
+    "type": "text",
+    "confidence": 0.95
+  }
+]

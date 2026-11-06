@@ -7,6 +7,8 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.Date;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Tracks an immutable snapshot of a {@link FormTemplate}'s .docx file in MinIO.
@@ -52,6 +54,39 @@ public class TemplateVersion {
      */
     @Column(name = "file_key", nullable = false)
     String fileKey;
+
+    /** Null on historical rows means v1. Marker versions are immutable. */
+    @Column(name = "engine_version")
+    @Builder.Default
+    String engineVersion = "v1";
+
+    @Column(name = "schema_version")
+    Integer schemaVersion;
+
+    @Column(name = "original_file_path")
+    String originalFilePath;
+
+    @Column(name = "compiled_file_path")
+    String compiledFilePath;
+
+    @Column(name = "original_sha256", length = 64)
+    String originalSha256;
+
+    @Column(name = "compiled_sha256", length = 64)
+    String compiledSha256;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "fields_v2_json", columnDefinition = "jsonb")
+    // Raw JSON avoids coupling this JSONB column to Hibernate's Jackson 2 mapper.
+    String fieldsV2Json;
+
+    @Column(name = "archived")
+    @Builder.Default
+    Boolean archived = false;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "migration_report_json", columnDefinition = "jsonb")
+    String migrationReportJson;
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

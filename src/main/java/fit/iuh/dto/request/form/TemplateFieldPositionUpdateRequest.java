@@ -1,5 +1,7 @@
 package fit.iuh.dto.request.form;
 
+import fit.iuh.entity.enums.TemplateFieldDataType;
+
 public class TemplateFieldPositionUpdateRequest {
     private Integer paragraphIndex;
     private Integer runIndex;
@@ -7,6 +9,7 @@ public class TemplateFieldPositionUpdateRequest {
     private Integer endOffset;
     private Integer tableIndex;
     private Integer tableRowIndex;
+    private TemplateFieldDataType dataType;
 
     public TemplateFieldPositionUpdateRequest() {
     }
@@ -76,5 +79,13 @@ public class TemplateFieldPositionUpdateRequest {
 
     public void setTableColumns(String tableColumns) {
         this.tableColumns = tableColumns;
+    }
+
+    public TemplateFieldDataType getDataType() {
+        return dataType;
+    }
+
+    public void setDataType(TemplateFieldDataType dataType) {
+        this.dataType = dataType;
     }
 }

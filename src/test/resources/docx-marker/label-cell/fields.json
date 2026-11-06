@@ -1,0 +1,8 @@
+[
+  {
+    "name": "email",
+    "label": "Email",
+    "type": "email",
+    "confidence": 0.75
+  }
+]

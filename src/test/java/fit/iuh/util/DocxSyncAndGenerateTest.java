@@ -19,6 +19,146 @@ import static org.junit.jupiter.api.Assertions.*;
 public class DocxSyncAndGenerateTest {
 
     @Test
+    void generationUsesSavedLayoutAndPreservesCaptionSpacingAndInlineImageOrder() throws Exception {
+        String html = "<table><tr><td><p style='margin-bottom:12pt'>Unit caption</p><p><span data-field-key='unit_image' class='template-variable-badge'><img src='stale-upload.png'></span></p><p>Unit note</p></td>"
+                + "<td><p style='margin-bottom:12pt'>Author caption [author_image]</p><p>Author note</p></td></tr></table>";
+        var storage = org.mockito.Mockito.mock(fit.iuh.service.storage.FileStorageService.class);
+        org.mockito.Mockito.when(storage.loadAsResource("template.docx.custom.html"))
+                .thenReturn(new org.springframework.core.io.ByteArrayResource(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        var inline = TemplateField.builder().fieldKey("unit_image").label("Unit caption").dataType(TemplateFieldDataType.IMAGE)
+                .tableIndex(0).tableRowIndex(0).paragraphIndex(1).runIndex(0).tableColumns("{\"cellIndex\":0,\"width\":100,\"height\":64,\"wrapMode\":\"inline\"}").build();
+        var floating = TemplateField.builder().fieldKey("author_image").label("Author caption").dataType(TemplateFieldDataType.IMAGE)
+                .tableIndex(-1).paragraphIndex(0).runIndex(0)
+                .tableColumns("{\"width\":100,\"height\":64,\"wrapMode\":\"front\",\"relativeTo\":\"paragraph\",\"anchorTableIndex\":0,\"anchorRowIndex\":0,\"anchorCellIndex\":1,\"anchorCellParagraphIndex\":0,\"anchorOffsetXPt\":10,\"paraOffsetYPt\":18}").build();
+        String png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        try (var doc = new XWPFDocument()) {
+            doc.createParagraph().createRun().setText("Outdated source layout");
+            DocxGenerator.applySavedEditorLayout(doc, "template.docx", storage, List.of(inline, floating));
+            assertTrue(doc.getParagraphs().isEmpty());
+            DocxGenerator.applyFieldsToDoc(doc, List.of(inline, floating), Map.of("unit_image", png, "author_image", png), storage);
+            var left = doc.getTables().get(0).getRow(0).getCell(0);
+            assertEquals(3, left.getParagraphs().size());
+            assertEquals("Unit caption", left.getParagraphs().get(0).getText());
+            assertEquals(1, left.getParagraphs().get(1).getRuns().stream().mapToInt(r -> r.getCTR().sizeOfDrawingArray()).sum());
+            assertEquals("Unit note", left.getParagraphs().get(2).getText());
+            var right = doc.getTables().get(0).getRow(0).getCell(1);
+            assertEquals(240, right.getParagraphs().get(0).getSpacingAfter(), "Floating pictures must not change the caption's paragraph spacing");
+            assertEquals("Author note", right.getParagraphs().get(1).getText());
+            var samplePath = java.nio.file.Path.of("target/signature-layout/edited-layout.docx");
+            java.nio.file.Files.createDirectories(samplePath.getParent());
+            try (var stream = java.nio.file.Files.newOutputStream(samplePath)) { doc.write(stream); }
+        }
+    }
+
+    @Test
+    void twoFloatingSignaturesStayInTheirSecondPageCellsDespiteStaleBodyIndex() throws Exception {
+        try (var doc = new XWPFDocument(); var output = new ByteArrayOutputStream()) {
+            doc.createParagraph().createRun().setText("First page body");
+            var nextPage = doc.createParagraph();
+            nextPage.setPageBreak(true);
+            nextPage.createRun().setText("Second page");
+            var table = doc.createTable(1, 2);
+            var fields = new ArrayList<TemplateField>();
+            var data = new HashMap<String, Object>();
+            for (int cell = 0; cell < 2; cell++) {
+                String key = "signature_" + cell;
+                table.getRow(0).getCell(cell).setText("(Ký ghi rõ họ tên)[" + key + "]");
+                fields.add(TemplateField.builder().fieldKey(key).label(key).dataType(TemplateFieldDataType.IMAGE)
+                        .paragraphIndex(0).runIndex(0).tableIndex(-1)
+                        .tableColumns("{\"width\":180,\"height\":80,\"wrapMode\":\"front\",\"relativeTo\":\"paragraph\","
+                            + "\"anchorParagraphIndex\":0,\"anchorTableIndex\":0,\"anchorRowIndex\":0,\"anchorCellIndex\":" + cell
+                            + ",\"anchorCellParagraphIndex\":0,\"paraOffsetYPt\":18,\"xPt\":" + (90 + cell * 250) + "}").build());
+                data.put(key, "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+            }
+            DocxGenerator.applyFieldsToDoc(doc, fields, data, null);
+            doc.write(output);
+            try (var reopened = new XWPFDocument(new ByteArrayInputStream(output.toByteArray()))) {
+                assertTrue(reopened.getParagraphs().stream().flatMap(p -> p.getRuns().stream()).allMatch(r -> r.getCTR().sizeOfDrawingArray() == 0));
+                for (var cell : reopened.getTables().get(0).getRow(0).getTableCells()) {
+                    var anchors = cell.getParagraphs().stream().flatMap(p -> p.getRuns().stream())
+                            .flatMap(r -> r.getCTR().getDrawingList().stream()).flatMap(d -> d.getAnchorList().stream()).toList();
+                    assertEquals(1, anchors.size());
+                    assertEquals(org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.STRelFromV.PARAGRAPH, anchors.get(0).getPositionV().getRelativeFrom());
+                    assertEquals(18 * 12700, anchors.get(0).getPositionV().getPosOffset());
+                    assertFalse(cell.getText().contains("[signature_"));
+                }
+            }
+        }
+    }
+
+    @Test
+    void headerLinesRemainValidVmlAfterCleanupAndRepeatedDownload() throws Exception {
+        String html = "<table><tr><td><p>KHOA/VIỆN</p><div class='docx-vml-line' data-vml-line='true' data-line-width-pt='72'></div></td>"
+                + "<td><p>Độc lập - Tự do - Hạnh phúc</p><div class='docx-vml-line' data-vml-line='true' data-line-width-pt='156'></div></td></tr></table>";
+        byte[] bytes;
+        try (var doc = new XWPFDocument(); var output = new ByteArrayOutputStream()) {
+            DocxGenerator.syncHtmlToDocx(doc, html);
+            DocxGenerator.cleanDocumentParagraphWhitespace(doc);
+            doc.write(output);
+            bytes = output.toByteArray();
+        }
+        for (int save = 0; save < 2; save++) {
+            try (var doc = new XWPFDocument(new ByteArrayInputStream(bytes)); var output = new ByteArrayOutputStream()) {
+                for (var cell : doc.getTables().get(0).getRow(0).getTableCells()) {
+                    long lines = cell.getParagraphs().stream().flatMap(p -> p.getRuns().stream())
+                            .mapToLong(run -> run.getCTR().sizeOfPictArray()).sum();
+                    assertEquals(1, lines, "Each header cell must retain its VML line inside w:r/w:pict");
+                }
+                String rendered = preview(bytes);
+                assertEquals(2, org.jsoup.Jsoup.parse(rendered).select("[data-vml-line='true']").size());
+                DocxGenerator.syncHtmlToDocx(doc, rendered);
+                DocxGenerator.cleanDocumentParagraphWhitespace(doc);
+                doc.write(output);
+                bytes = output.toByteArray();
+            }
+        }
+    }
+
+    @Test
+    void numberedTextDoesNotUseUnusedDottedLeaderButExplicitTabsKeepIt() throws Exception {
+        try (var doc = new XWPFDocument()) {
+            var p = doc.createParagraph();
+            p.setNumID(java.math.BigInteger.ONE);
+            var tab = p.getCTP().getPPr().addNewTabs().addNewTab();
+            tab.setVal(org.openxmlformats.schemas.wordprocessingml.x2006.main.STTabJc.LEFT);
+            tab.setPos(java.math.BigInteger.valueOf(8910));
+            tab.setLeader(org.openxmlformats.schemas.wordprocessingml.x2006.main.STTabTlc.DOT);
+            p.createRun().setText("Cam kết không sao chép hoặc vi phạm bản quyền");
+            String properties = Base64.getEncoder().encodeToString(p.getCTP().getPPr().xmlText().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String html = "<p data-docx-ppr='" + properties + "'>Cam kết không sao chép hoặc vi phạm bản quyền</p>";
+            DocxGenerator.syncHtmlToDocx(doc, html);
+            assertEquals(0, doc.getParagraphs().get(0).getCTP().getPPr().getTabs().sizeOfTabArray());
+            assertTrue(doc.getSettings().getCTSettings().getCompat().isSetDoNotExpandShiftReturn());
+            DocxGenerator.syncHtmlToDocx(doc, "<p data-docx-ppr='" + properties + "'>Tên:<span data-docx-tab='true'>&#9;</span>Giá trị</p>");
+            assertEquals(2, doc.getParagraphs().get(0).getCTP().getPPr().getTabs().sizeOfTabArray());
+            assertFalse(doc.getParagraphs().get(0).getCTP().getPPr().getTabs().getTabArray(0).isSetLeader());
+        }
+    }
+
+    @Test
+    void sourceReportKeepsCommitmentAndBodyTextAcrossRepeatedSaves() throws Exception {
+        var root = java.nio.file.Path.of("D:/Doc");
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.isDirectory(root));
+        try (var paths = java.nio.file.Files.walk(root)) {
+            var source = paths.filter(path -> path.getFileName().toString().startsWith("Mau_02.") && path.toString().endsWith(".docx")).findFirst();
+            org.junit.jupiter.api.Assumptions.assumeTrue(source.isPresent());
+            byte[] bytes = java.nio.file.Files.readAllBytes(source.orElseThrow());
+            try (var doc = new XWPFDocument(new ByteArrayInputStream(bytes))) {
+                // The first paragraph contains a drawing textbox exposed as editable
+                // text by preview; compare the body and normalize HTML space encoding.
+                var originalText = doc.getParagraphs().stream().skip(1).map(p -> p.getText().replace('\u00a0', ' ').stripTrailing()).toList();
+                for (int save = 0; save < 2; save++) {
+                    DocxGenerator.syncHtmlToDocx(doc, preview(bytes));
+                    assertEquals(originalText, doc.getParagraphs().stream().skip(1).map(p -> p.getText().replace('\u00a0', ' ').stripTrailing()).toList());
+                    var commitment = doc.getParagraphs().stream().filter(p -> p.getText().contains("không sao chép")).findFirst().orElseThrow();
+                    assertFalse(commitment.getCTP().getPPr().getTabs().getTabList().stream().anyMatch(tab -> tab.isSetLeader()));
+                    try (var output = new ByteArrayOutputStream()) { doc.write(output); bytes = output.toByteArray(); }
+                }
+            }
+        }
+    }
+
+    @Test
     void previewAndDownloadPreserveSoftBreakOrderAndEmptyParagraph() throws Exception {
         try (var source = new XWPFDocument(); var bytes = new ByteArrayOutputStream()) {
             var p = source.createParagraph();

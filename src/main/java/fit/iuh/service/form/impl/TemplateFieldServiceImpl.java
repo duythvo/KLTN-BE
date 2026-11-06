@@ -483,6 +483,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     public void deleteField(String fieldId) {
         TemplateField field = templateFieldRepository.findById(fieldId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(field.getTemplateVersion());
 
         String templateId = field.getTemplateVersion().getFormTemplate().getId();
         String key = field.getFieldKey();
@@ -496,6 +497,8 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     @Override
     @Transactional
     public void clearAllFields(String templateId) {
+        templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
+                .ifPresent(fit.iuh.service.form.marker.TemplateEngines::requireLegacy);
         FormTemplate template = formTemplateRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
 
@@ -639,17 +642,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         String sanitizedHtml = sanitizeWordHtml(htmlContent);
 
-        // 1. Store custom HTML to MinIO
-        String customHtmlKey = version.getFileKey() + ".custom.html";
-        try (InputStream in = new ByteArrayInputStream(sanitizedHtml.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-            fileStorageService.store(in, "", customHtmlKey);
-            log.info("Saved custom Word HTML for template {} at {}", templateId, customHtmlKey);
-        } catch (Exception e) {
-            log.error("Failed to store custom Word HTML for template {}", templateId, e);
-            throw new AppException(ErrorCode.MINIO_UPLOAD_FAILED);
-        }
-
-        // 2. Synchronize all Word HTML edits (deletions, text modifications, formatting, tables) into the underlying .docx file in MinIO
+        // 1. Synchronize all Word HTML edits (deletions, text modifications, formatting, tables) into the underlying .docx file in MinIO
         try {
             Resource resource = fileStorageService.loadAsResource(version.getFileKey());
             try (XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
@@ -669,10 +662,21 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                     formTemplateRepository.save(formTemplate);
                 }
 
-                log.info("Saved custom Word HTML and updated underlying docx for template {}", templateId);
+                log.info("Synchronized Word HTML edits into underlying docx for template {}", templateId);
             }
-        } catch (Throwable e) {
+        } catch (Exception e) {
             log.error("Could not sync HTML edits into docx for template {}: {}", templateId, e.getMessage(), e);
+            throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
+        }
+
+        // 2. Only persist custom HTML to MinIO if DOCX synchronization succeeded
+        String customHtmlKey = version.getFileKey() + ".custom.html";
+        try (InputStream in = new ByteArrayInputStream(sanitizedHtml.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            fileStorageService.store(in, "", customHtmlKey);
+            log.info("Saved custom Word HTML for template {} at {}", templateId, customHtmlKey);
+        } catch (Exception e) {
+            log.error("Failed to store custom Word HTML for template {}", templateId, e);
+            throw new AppException(ErrorCode.MINIO_UPLOAD_FAILED);
         }
     }
 
@@ -683,6 +687,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
 
         TemplateVersion version = field.getTemplateVersion();
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(version);
         String oldKey = field.getFieldKey();
         String newKey = req.getFieldKey();
 
@@ -693,6 +698,10 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         field.setFieldKey(newKey);
         field.setLabel(req.getLabel());
+        if (req.getParagraphIndex() != null) field.setParagraphIndex(req.getParagraphIndex());
+        if (req.getRunIndex() != null) field.setRunIndex(req.getRunIndex());
+        if (req.getStartOffset() != null) field.setStartOffset(req.getStartOffset());
+        if (req.getEndOffset() != null) field.setEndOffset(req.getEndOffset());
         if (req.getDataType() != null) {
             field.setDataType(req.getDataType());
         }
@@ -724,6 +733,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     public TemplateFieldResponse updateFieldPosition(String fieldId, TemplateFieldPositionUpdateRequest req) {
         TemplateField field = templateFieldRepository.findById(fieldId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(field.getTemplateVersion());
 
         if (req.getParagraphIndex() != null) field.setParagraphIndex(req.getParagraphIndex());
         if (req.getRunIndex() != null) field.setRunIndex(req.getRunIndex());
@@ -732,6 +742,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
         if (req.getTableIndex() != null) field.setTableIndex(req.getTableIndex());
         if (req.getTableRowIndex() != null) field.setTableRowIndex(req.getTableRowIndex());
         if (req.getTableColumns() != null) field.setTableColumns(req.getTableColumns());
+        if (req.getDataType() != null) field.setDataType(req.getDataType());
 
         field = templateFieldRepository.save(field);
         syncFormField(field.getTemplateVersion().getFormTemplate(), field.getFieldKey(), field.getLabel(), field.getDataType(), field.getTableColumns(), field.getParagraphIndex());
@@ -763,6 +774,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
             // This preserves 100% of the document styles, tables, section properties, margins, and headers.
 
             try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(docxBytesToProcess))) {
+            DocxGenerator.applySavedEditorLayout(doc, version.getFileKey(), fileStorageService, allFields);
             DocxGenerator.applyFieldsToDoc(doc, allFields, data, fileStorageService);
 
             // Write docx
@@ -831,9 +843,11 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
         if (!formTemplateRepository.existsById(templateId)) {
             throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
         }
-        return templateVersionRepository
+        TemplateVersion latest = templateVersionRepository
                 .findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(latest);
+        return latest;
     }
 
     private TemplateFieldResponse toResponse(TemplateField f) {

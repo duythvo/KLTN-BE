@@ -1,0 +1,22 @@
+[
+  {
+    "name": "danh_sach",
+    "label": "Danh sách",
+    "type": "table",
+    "confidence": 0.8,
+    "columns": [
+      {
+        "name": "ho_ten",
+        "label": "Họ tên",
+        "type": "text",
+        "confidence": 0.8
+      },
+      {
+        "name": "so_dien_thoai",
+        "label": "Số điện thoại",
+        "type": "tel",
+        "confidence": 0.8
+      }
+    ]
+  }
+]

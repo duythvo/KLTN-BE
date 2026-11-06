@@ -15,6 +15,11 @@ import java.util.Map;
 @ControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+    @ExceptionHandler(MarkerTemplateValidationException.class)
+    ResponseEntity<ApiResponse<?>> handleMarkerTemplateValidation(MarkerTemplateValidationException exception) {
+        return ResponseEntity.unprocessableEntity().body(ApiResponse.builder().code(422)
+                .message(exception.getMessage()).result(Map.of("issues", exception.getIssues())).build());
+    }
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     ResponseEntity<ApiResponse<?>> handleDataConflict(org.springframework.dao.DataIntegrityViolationException exception) {
         return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT).body(ApiResponse.builder()

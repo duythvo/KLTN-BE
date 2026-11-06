@@ -12,4 +12,5 @@ public class DocumentGenerateResponse {
     String generatedDocumentId;
     String docxPresignedUrl;
     String pdfPresignedUrl;
+    String templateVersionId;
 }

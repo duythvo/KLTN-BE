@@ -1,0 +1,69 @@
+[
+  {
+    "name": "ngay_thang_nam",
+    "label": "Ngày tháng năm",
+    "type": "date",
+    "confidence": 0.8,
+    "format": "dd/MM/yyyy"
+  },
+  {
+    "name": "danh_sach",
+    "label": "Danh sách",
+    "type": "table",
+    "confidence": 0.8,
+    "columns": [
+      {
+        "name": "so_tt",
+        "label": "Số\nTT",
+        "type": "text",
+        "confidence": 0.8
+      },
+      {
+        "name": "ho_va_ten",
+        "label": "Họ và tên",
+        "type": "text",
+        "confidence": 0.8
+      },
+      {
+        "name": "ngay_thang_nam_sinh",
+        "label": "Ngày tháng năm sinh",
+        "type": "date",
+        "confidence": 0.8
+      },
+      {
+        "name": "noi_cong_tac_hoac_noi_thuong_tru",
+        "label": "Nơi công tác (hoặc nơi thường trú)",
+        "type": "text",
+        "confidence": 0.8
+      },
+      {
+        "name": "chuc_danh",
+        "label": "Chức danh",
+        "type": "text",
+        "confidence": 0.8
+      },
+      {
+        "name": "trinh_do_chuyen_mon",
+        "label": "Trình độ chuyên môn",
+        "type": "text",
+        "confidence": 0.8
+      },
+      {
+        "name": "ty_le_dong_gop_vao_viec_tao_ra_sang_kien_ghi_ro_doi_voi_tung_don",
+        "label": "Tỷ lệ (%) đóng góp vào việc tạo ra sáng kiến (ghi rõ đối với từng đồng tác giả (nếu có))",
+        "type": "number",
+        "confidence": 0.8
+      }
+    ]
+  },
+  {
+    "name": "tac_gia_sang_kien",
+    "label": "Tác giả sáng kiến",
+    "type": "signature",
+    "confidence": 0.65,
+    "signature": {
+      "widthPt": 120,
+      "align": "center"
+    }
+  }
+]

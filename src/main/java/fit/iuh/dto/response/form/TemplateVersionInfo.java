@@ -1,0 +1,19 @@
+package fit.iuh.dto.response.form;
+
+import fit.iuh.entity.TemplateVersion;
+import fit.iuh.service.form.marker.TemplateEngines;
+import tools.jackson.databind.JsonNode;
+
+public record TemplateVersionInfo(
+        String id, int versionNumber, String engineVersion, Integer schemaVersion,
+        String originalFilePath, String compiledFilePath, String originalSha256,
+        String compiledSha256, JsonNode fieldsV2Json, boolean archived, JsonNode migrationReport) {
+    public static TemplateVersionInfo from(TemplateVersion version) {
+        if (version == null) return null;
+        return new TemplateVersionInfo(version.getId(), version.getVersionNumber(), TemplateEngines.resolve(version),
+                version.getSchemaVersion(), version.getOriginalFilePath(), version.getCompiledFilePath(),
+                version.getOriginalSha256(), version.getCompiledSha256(), version.getFieldsV2Json() == null ? null
+                : new tools.jackson.databind.ObjectMapper().readTree(version.getFieldsV2Json()), Boolean.TRUE.equals(version.getArchived()),
+                version.getMigrationReportJson() == null ? null : new tools.jackson.databind.ObjectMapper().readTree(version.getMigrationReportJson()));
+    }
+}

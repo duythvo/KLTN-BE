@@ -24,6 +24,7 @@ public class FormTemplateListResponse {
     String targetAudience;
     Boolean isLibraryTemplate;
     int fieldCount;
+    String engineVersion;
     Date createdAt;
     String createdBy;
 }

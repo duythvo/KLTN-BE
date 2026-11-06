@@ -1,0 +1,14 @@
+[
+  {
+    "name": "ho_ten",
+    "label": "ho_ten",
+    "type": "text",
+    "confidence": 1
+  },
+  {
+    "name": "so_luong",
+    "label": "so_luong",
+    "type": "number",
+    "confidence": 1
+  }
+]

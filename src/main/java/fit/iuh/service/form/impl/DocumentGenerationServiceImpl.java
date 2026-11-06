@@ -53,6 +53,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
     ObjectMapper objectMapper;
+    fit.iuh.service.form.marker.MarkerDocumentService markerDocumentService;
 
     @Override
     @Transactional
@@ -62,6 +63,13 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
 
         FormTemplate template = formTemplateRepository.findById(request.getFormTemplateId())
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
+        TemplateVersion version = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(template.getId()).orElse(null);
+        if (request.getTemplateVersionId() != null) {
+            version = templateVersionRepository.findById(request.getTemplateVersionId())
+                    .filter(v -> v.getFormTemplate().getId().equals(template.getId()))
+                    .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
+        }
+        String engine = fit.iuh.service.form.marker.TemplateEngines.resolve(version);
 
         if (innovation.getInnovationRound() == null) throw new AppException(ErrorCode.INNOVATION_ROUND_REQUIRED);
         if (template.getInnovationRound() != null
@@ -70,6 +78,9 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         }
         if (innovation.getStatus() != fit.iuh.entity.enums.InnovationStatus.DRAFT) throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
         InnovationSchedule.requireSubmission(innovation.getInnovationRound(), InnovationSchedule.today());
+        if ("v2".equals(engine)) {
+            return markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation).getId();
+        }
 
         if (template.getTemplateFilePath() == null) {
             throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
@@ -97,7 +108,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         }
 
         try {
-            Resource templateResource = fileStorageService.loadAsResource(template.getTemplateFilePath());
+            Resource templateResource = fileStorageService.loadAsResource(version != null ? version.getFileKey() : template.getTemplateFilePath());
 
             String outputFileName = UUID.randomUUID().toString() + ".docx";
             String subDir = storageProperties.getGeneratedDir() + "/" + innovation.getId();
@@ -105,16 +116,13 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
             ByteArrayOutputStream docxOut = new ByteArrayOutputStream();
 
             // Check for run-level TemplateFields
-            TemplateVersion version = templateVersionRepository
-                    .findTopByFormTemplateIdOrderByVersionNumberDesc(template.getId())
-                    .orElse(null);
-
             List<TemplateField> runFields = version != null
                     ? templateFieldRepository.findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(version.getId())
                     : List.of();
 
             try (org.apache.poi.xwpf.usermodel.XWPFDocument doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(templateResource.getInputStream())) {
                 if (!runFields.isEmpty()) {
+                    DocxGenerator.applySavedEditorLayout(doc, version.getFileKey(), fileStorageService, runFields);
                     DocxGenerator.applyFieldsToDoc(doc, runFields, request.getFormData(), fileStorageService);
                 } else {
                     DocxGenerator.processDocument(doc, request.getFormData(), fieldMapping, fileStorageService);

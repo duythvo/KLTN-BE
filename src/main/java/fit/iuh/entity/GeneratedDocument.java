@@ -58,6 +58,14 @@ public class GeneratedDocument {
     @JoinColumn(name = "form_template_id")
     FormTemplate formTemplate;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_version_id")
+    TemplateVersion templateVersion;
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "input_values_json", columnDefinition = "jsonb")
+    String inputValuesJson;
+
     /** ID of the user who generated this document */
     @Column(name = "generated_by")
     String generatedBy;
