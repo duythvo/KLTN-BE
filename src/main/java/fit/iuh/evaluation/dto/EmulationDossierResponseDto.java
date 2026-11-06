@@ -44,10 +44,17 @@ public class EmulationDossierResponseDto {
     String exceptionExplanationText;
     String exceptionAttachmentUrl;
 
-    // Bản scan
+    // Bản scan (Bộ 5 file)
+    String scannedCollectiveReportUrl;
     String scannedProposalUrl;
+    String scannedIndividualMinutesUrl;
     String scannedQualityMinutesUrl;
     String scannedMinutesUrl;
+    String scannedSummaryListUrl;
+
+    // Dữ liệu số hóa Báo cáo thành tích tập thể (Mẫu 04/05) & Lịch sử thi đua
+    String collectiveReportJson;
+
     String councilNote;
 
     List<EmulationNominationDto> nominations;

@@ -39,9 +39,15 @@ public class EmulationDossierRequestDto {
     String exceptionExplanationText;
     String exceptionAttachmentUrl;
 
-    // Bản scan chữ ký xác nhận
+    // Bản scan chữ ký xác nhận (Bộ 5 file)
+    String scannedCollectiveReportUrl;
     String scannedProposalUrl;
+    String scannedIndividualMinutesUrl;
     String scannedQualityMinutesUrl;
     String scannedMinutesUrl;
+    String scannedSummaryListUrl;
+
+    // Dữ liệu số hóa Báo cáo thành tích tập thể (Mẫu 04/05) & Lịch sử thi đua
+    String collectiveReportJson;
 }
 

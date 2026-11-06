@@ -123,7 +123,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         // 3. Kiểm tra bản scan biên bản họp hoặc tờ trình
         boolean hasScan = (dossier.getScannedMinutesUrl() != null && !dossier.getScannedMinutesUrl().isBlank()) ||
                           (dossier.getScannedProposalUrl() != null && !dossier.getScannedProposalUrl().isBlank()) ||
-                          (dossier.getScannedQualityMinutesUrl() != null && !dossier.getScannedQualityMinutesUrl().isBlank());
+                          (dossier.getScannedQualityMinutesUrl() != null && !dossier.getScannedQualityMinutesUrl().isBlank()) ||
+                          (dossier.getScannedCollectiveReportUrl() != null && !dossier.getScannedCollectiveReportUrl().isBlank()) ||
+                          (dossier.getScannedIndividualMinutesUrl() != null && !dossier.getScannedIndividualMinutesUrl().isBlank()) ||
+                          (dossier.getScannedSummaryListUrl() != null && !dossier.getScannedSummaryListUrl().isBlank());
         if (!hasScan) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Bắt buộc phải đính kèm đường dẫn bản scan Biên bản họp hoặc Tờ trình thi đua có chữ ký của đơn vị");
         }
@@ -240,9 +243,13 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setHasExceptionExplanation(Boolean.TRUE.equals(req.getHasExceptionExplanation()));
         dossier.setExceptionExplanationText(req.getExceptionExplanationText());
         dossier.setExceptionAttachmentUrl(req.getExceptionAttachmentUrl());
+        dossier.setScannedCollectiveReportUrl(req.getScannedCollectiveReportUrl());
         dossier.setScannedProposalUrl(req.getScannedProposalUrl());
+        dossier.setScannedIndividualMinutesUrl(req.getScannedIndividualMinutesUrl());
         dossier.setScannedQualityMinutesUrl(req.getScannedQualityMinutesUrl());
         dossier.setScannedMinutesUrl(req.getScannedMinutesUrl());
+        dossier.setScannedSummaryListUrl(req.getScannedSummaryListUrl());
+        dossier.setCollectiveReportJson(req.getCollectiveReportJson());
     }
 
     private void saveNominations(EmulationDossier dossier, List<EmulationNominationDto> dtoList) {
@@ -411,9 +418,13 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .hasExceptionExplanation(d.getHasExceptionExplanation())
                 .exceptionExplanationText(d.getExceptionExplanationText())
                 .exceptionAttachmentUrl(d.getExceptionAttachmentUrl())
+                .scannedCollectiveReportUrl(d.getScannedCollectiveReportUrl())
                 .scannedProposalUrl(d.getScannedProposalUrl())
+                .scannedIndividualMinutesUrl(d.getScannedIndividualMinutesUrl())
                 .scannedQualityMinutesUrl(d.getScannedQualityMinutesUrl())
                 .scannedMinutesUrl(d.getScannedMinutesUrl())
+                .scannedSummaryListUrl(d.getScannedSummaryListUrl())
+                .collectiveReportJson(d.getCollectiveReportJson())
                 .councilNote(d.getCouncilNote())
                 .nominations(nomDtos)
                 .version(d.getVersion())

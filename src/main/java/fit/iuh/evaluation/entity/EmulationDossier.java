@@ -105,15 +105,28 @@ public class EmulationDossier {
     @Column(name = "exception_attachment_url", length = 512)
     String exceptionAttachmentUrl;
 
-    // Bản scan chữ ký xác nhận
+    // Bản scan chữ ký xác nhận (Bộ 5 file hồ sơ nộp cấp Trường)
+    @Column(name = "scanned_collective_report_url", length = 512)
+    String scannedCollectiveReportUrl;
+
     @Column(name = "scanned_proposal_url", length = 512)
     String scannedProposalUrl;
+
+    @Column(name = "scanned_individual_minutes_url", length = 512)
+    String scannedIndividualMinutesUrl;
 
     @Column(name = "scanned_quality_minutes_url", length = 512)
     String scannedQualityMinutesUrl;
 
     @Column(name = "scanned_minutes_url", length = 512)
     String scannedMinutesUrl;
+
+    @Column(name = "scanned_summary_list_url", length = 512)
+    String scannedSummaryListUrl;
+
+    // Dữ liệu số hóa Báo cáo thành tích tập thể & Lịch sử thi đua (Mẫu 04/05)
+    @Column(name = "collective_report_json", columnDefinition = "TEXT")
+    String collectiveReportJson;
 
     // Ý kiến phản hồi từ Hội đồng Trường
     @Column(name = "council_note", columnDefinition = "TEXT")
