@@ -23,12 +23,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.unprocessableEntity().body(ApiResponse.builder().code(422)
                 .message(exception.getMessage()).result(Map.of("issues", exception.getIssues())).build());
     }
-    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-    ResponseEntity<ApiResponse<?>> handleDataConflict(org.springframework.dao.DataIntegrityViolationException exception) {
-        return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT).body(ApiResponse.builder()
-                .code(ErrorCode.CONCURRENT_MODIFICATION.getCode())
-                .message("Dữ liệu trùng lặp hoặc đang được sử dụng. Vui lòng kiểm tra lại.").build());
-    }
     private static final String MIN_ATTRIBUTE = "min";
 
     @ExceptionHandler(value = Exception.class)
