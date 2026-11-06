@@ -106,3 +106,4 @@ public class SeniorityCalculationHelperTest {
         assertTrue(result.isEligibleKyNiemChuongCongThuong(), "Sau khi làm tròn đủ 15 năm -> ĐẠT KNC Công Thương");
     }
 }
+

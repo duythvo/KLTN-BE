@@ -109,6 +109,9 @@ public class EmulationDossier {
     @Column(name = "scanned_proposal_url", length = 512)
     String scannedProposalUrl;
 
+    @Column(name = "scanned_quality_minutes_url", length = 512)
+    String scannedQualityMinutesUrl;
+
     @Column(name = "scanned_minutes_url", length = 512)
     String scannedMinutesUrl;
 

@@ -13,3 +13,4 @@ public enum AdvancedAwardType {
     KY_NIEM_CHUONG_CONG_THUONG,
     KY_NIEM_CHUONG_GIAO_DUC
 }
+

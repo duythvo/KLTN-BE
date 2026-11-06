@@ -17,12 +17,14 @@ TRUNCATE TABLE
     departments,
     digital_signature,
     ees_audit_logs,
+    ees_ballots,
     ees_council_reviews,
     ees_discipline_records,
     ees_emulation_decisions,
     ees_emulation_dossiers,
     ees_emulation_nominations,
     ees_evaluation_periods,
+    ees_historical_awards,
     ees_monthly_ratings,
     ees_paper_ballot_results,
     ees_party_cell_reviews,
@@ -30,7 +32,11 @@ TRUNCATE TABLE
     ees_personal_cvs,
     ees_personal_evaluations,
     ees_rule_sets,
+    ees_service_periods,
     ees_unit_evaluations,
+    ees_vote_candidates,
+    ees_vote_participations,
+    ees_vote_sessions,
     form_data,
     form_field,
     form_template,
@@ -334,257 +340,15 @@ ON CONFLICT (id) DO UPDATE SET
     reason = EXCLUDED.reason;
 
 -- ------------------------------------------------------------------------------
--- 12. BẢNG EES_PERSONAL_EVALUATIONS (Insert Sequence: 12)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_personal_evaluations (id, period_id, user_id, form_type, status, self_rating, registered_titles_json, strengths, weaknesses, remedies, criteria_scores_json, is_proxy, is_manager, is_party_member, party_cell_id, return_reason, submitted_at, created_by) VALUES
--- 1. SUBMITTED: Happy path của giangvien (TS. Nguyễn Văn Giảng)
-('eval-gv-submitted-001', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', 
- 'MAU_01_VIEN_CHUC', 'SUBMITTED', 'HOAN_THANH_XUAT_SAC_NHIEM_VU', 
- '["TITLE_LDTT_CN", "TITLE_CSTDCS"]'::jsonb, 
- 'Hoàn thành 120% định mức giờ giảng, có 02 bài báo ISI/Scopus và 01 sáng kiến cấp trường được công nhận.', 
- 'Cần đầu tư thêm thời gian hướng dẫn sinh viên nghiên cứu khoa học đạt giải cao.', 
- 'Tăng cường ứng dụng AI trong phương pháp giảng dạy tích cực và xây dựng học liệu số.', 
- '{"criteria_I": 30, "criteria_II": 40, "criteria_III": 30, "total": 100}'::jsonb, 
- false, false, false, 'pc-cntt-001', null, '2027-07-05 14:30:00', 'giangvien'),
 
--- 2. DRAFT: Hồ sơ đang lưu tạm của giangvien2 (ThS. Trần Thị Giảng 2)
-('e5c40ffe-9f64-42cc-8ca9-2aec9c9a87f6', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '3d68398f-867a-4427-a679-1f44616425bb', 
- 'MAU_01_VIEN_CHUC', 'DRAFT', 'HOAN_THANH_TOT_NHIEM_VU', 
- '["TITLE_LDTT_CN"]'::jsonb, 
- 'Thực hiện đầy đủ nhiệm vụ giảng dạy và công tác cố vấn học tập cho 2 lớp sinh viên.', 
- 'Chưa có bài báo khoa học quốc tế trong năm học.', 
- 'Tham gia viết bài báo cho hội nghị khoa học quốc tế uy tín trong học kỳ tới.', 
- '{"criteria_I": 25, "criteria_II": 35, "criteria_III": 25, "total": 85}'::jsonb, 
- false, false, false, 'pc-cntt-001', null, null, '01003002'),
+-- ==============================================================================
+-- 12-19. CÁC BẢNG HỒ SƠ ĐÁNH GIÁ, BIÊN BẢN & BÌNH XÉT THI ĐUA ĐƯỢC ĐỂ TRỐNG 100%
+-- ĐỂ NGƯỜI DÙNG THỰC HIỆN KIỂM THỬ TUẦN TỰ TỪNG BƯỚC THEO QUY TRÌNH THỰC TẾ
+-- (Bao gồm: ees_personal_evaluations, ees_party_cell_reviews, ees_personal_cvs,
+--  ees_unit_evaluations, ees_emulation_dossiers, ees_emulation_nominations,
+--  ees_council_reviews, ees_paper_ballot_results, ees_emulation_decisions)
+-- ==============================================================================
 
--- 3. PARTY_REVIEWED: Hồ sơ của Cán bộ Quản lý đã qua Chi bộ nhận xét (Trưởng khoa CNTT)
-('eval-dean-party-003', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '18545166-b3a5-4ec3-98e4-5858d4127772', 
- 'MAU_01_VIEN_CHUC', 'PARTY_REVIEWED', 'HOAN_THANH_XUAT_SAC_NHIEM_VU', 
- '["TITLE_LDTT_CN", "TITLE_CSTDCS"]'::jsonb, 
- 'Lãnh đạo Khoa CNTT hoàn thành vượt mức các chỉ tiêu tuyển sinh, kiểm định ABET và nghiên cứu khoa học.', 
- 'Khối lượng công việc quản lý lớn nên thời gian nghiên cứu trực tiếp còn hạn chế.', 
- 'Phân cấp ủy quyền quản lý mạnh hơn cho các Phó trưởng khoa và Trưởng bộ môn.', 
- '{"criteria_I": 30, "criteria_II": 40, "criteria_III": 30, "total": 100}'::jsonb, 
- false, true, true, 'pc-cntt-001', null, '2027-07-02 10:00:00', 'qtv_khoa'),
-
--- 4. UNIT_REVIEWED: Hồ sơ Thư ký đã được Đơn vị họp bình xét
-('eval-sec-unit-004', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'b2222222-2222-2222-2222-222222222222', 
- 'MAU_01_VIEN_CHUC', 'UNIT_REVIEWED', 'HOAN_THANH_TOT_NHIEM_VU', 
- '["TITLE_LDTT_CN"]'::jsonb, 
- 'Thực hiện chu đáo công tác văn phòng khoa, hoàn thành 100% định mức giờ giảng dạy.', 
- 'Kỹ năng quản trị hệ thống phần mềm mới còn cần bồi dưỡng thêm.', 
- 'Tham gia khóa tập huấn nghiệp vụ chuyển đổi số của nhà trường.', 
- '{"criteria_I": 28, "criteria_II": 36, "criteria_III": 26, "total": 90}'::jsonb, 
- false, false, true, 'pc-cntt-001', null, '2027-07-04 09:15:00', 'secretary_cntt'),
-
--- 5. FINAL_APPROVED: Hồ sơ Chuyên viên hành chính đã được Ban Giám hiệu / Thường trực phê duyệt
-('eval-staff-appr-005', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'f3fa0e3f-326d-49e9-9f22-540af1e7ef35', 
- 'MAU_02_NGUOI_LAO_DONG', 'FINAL_APPROVED', 'HOAN_THANH_TOT_NHIEM_VU', 
- '["TITLE_LDTT_CN"]'::jsonb, 
- 'Xử lý văn bản đi đến chính xác, kịp thời, không có sai sót văn thư.', 
- 'Đôi lúc tốc độ phản hồi email sinh viên vào mùa cao điểm còn chậm.', 
- 'Áp dụng hệ thống phân luồng tự động để giải quyết thủ tục nhanh chóng hơn.', 
- '{"criteria_I": 28, "criteria_II": 37, "criteria_III": 25, "total": 90}'::jsonb, 
- false, false, false, 'pc-tchc-002', null, '2027-07-01 16:00:00', 'chuyenvien'),
-
--- 6. RETURNED: Hồ sơ bị Trưởng đơn vị trả về yêu cầu bổ sung minh chứng
-('eval-gv3-ret-006', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '164112cd-4809-4f52-ad59-d6ef1bdedcde', 
- 'MAU_01_VIEN_CHUC', 'RETURNED', 'HOAN_THANH_NHIEM_VU', 
- '[]'::jsonb, 
- 'Tham gia giảng dạy các lớp học phần được phân công trong năm học.', 
- 'Còn vi phạm quy chế coi thi dẫn đến bị Hội đồng kỷ luật xử lý.', 
- 'Nghiêm túc rút kinh nghiệm sâu sắc và chấp hành đúng quy định khảo thí của Trường.', 
- '{"criteria_I": 15, "criteria_II": 25, "criteria_III": 15, "total": 55}'::jsonb, 
- false, false, false, 'pc-cntt-001', 
- 'Hồ sơ có phát sinh Quyết định kỷ luật Cảnh cáo số 105/QĐ-ĐHCN-TCHC; yêu cầu bổ sung bản tự kiểm điểm và điều chỉnh đăng ký thi đua.', 
- '2027-07-08 11:20:00', '01003003')
-ON CONFLICT (period_id, user_id) DO UPDATE SET 
-    status = EXCLUDED.status,
-    self_rating = EXCLUDED.self_rating,
-    registered_titles_json = EXCLUDED.registered_titles_json,
-    return_reason = EXCLUDED.return_reason,
-    submitted_at = EXCLUDED.submitted_at;
-
--- ------------------------------------------------------------------------------
--- 13. BẢNG EES_PARTY_CELL_REVIEWS (Insert Sequence: 13)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_party_cell_reviews (id, evaluation_id, party_cell_id, reviewer_id, political_moral_assessment, leadership_assessment, suggested_rating) VALUES
-('pcr-dean-001', 'eval-dean-party-003', 'pc-cntt-001', '18545166-b3a5-4ec3-98e4-5858d4127772', 
- 'Đồng chí có lập trường tư tưởng chính trị kiên định, thực hiện nghiêm túc Nghị quyết TW4 và Chỉ thị 05; gương mẫu trong lối sống và tác phong sư phạm.', 
- 'Có tầm nhìn chiến lược trong lãnh đạo khoa; phát huy dân chủ, quy tụ được đội ngũ giảng viên có trình độ cao, đoàn kết nội bộ vững chắc.', 
- 'HOAN_THANH_XUAT_SAC_NHIEM_VU')
-ON CONFLICT (evaluation_id) DO UPDATE SET 
-    suggested_rating = EXCLUDED.suggested_rating,
-    political_moral_assessment = EXCLUDED.political_moral_assessment;
-
--- ------------------------------------------------------------------------------
--- 14. BẢNG EES_PERSONAL_CVS (Insert Sequence: 14)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_personal_cvs (id, evaluation_id, user_id, academic_year, cv_type, current_position, current_academic_rank, current_degree, salary_grade_encrypted, family_circumstance_encrypted, health_status_encrypted, assets_and_income_encrypted, foreign_relations_encrypted) VALUES
-('cv-gv-001', 'eval-gv-submitted-001', '1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', '2026-2027', 'MAU_09_VIEN_CHUC', 
- 'Giảng viên chính', 'Không', 'Tiến sĩ Khoa học Máy tính', 
- 'ENC:AES256:V1:grade=III:step=4:coef=4.00', 
- 'ENC:AES256:V1:family_status=normal:dependents=2', 
- 'ENC:AES256:V1:health_rating=Loai_I', 
- 'ENC:AES256:V1:income_declared_true', 
- 'ENC:AES256:V1:none_foreign_relations'),
-('cv-staff-002', 'eval-staff-appr-005', 'f3fa0e3f-326d-49e9-9f22-540af1e7ef35', '2026-2027', 'MAU_10_NGUOI_LAO_DONG', 
- 'Chuyên viên Văn phòng', 'Không', 'Cử nhân Quản trị Văn phòng', 
- 'ENC:AES256:V1:grade=IV:step=2:coef=2.67', 
- 'ENC:AES256:V1:family_status=normal:dependents=1', 
- 'ENC:AES256:V1:health_rating=Loai_I', 
- 'ENC:AES256:V1:income_declared_true', 
- 'ENC:AES256:V1:none_foreign_relations')
-ON CONFLICT (evaluation_id) DO UPDATE SET 
-    current_position = EXCLUDED.current_position,
-    current_degree = EXCLUDED.current_degree;
-
--- ------------------------------------------------------------------------------
--- 15. BẢNG EES_UNIT_EVALUATIONS (Insert Sequence: 15)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_unit_evaluations (id, period_id, department_id, status, work_report_summary, criteria_scores_json, total_self_score, proposed_rating, max_discipline_severity, is_rating_capped, rating_cap, cap_reason, meeting_minutes_summary, meeting_date, attendee_count, total_staff_count, vote_ratio, appraisal_score, appraisal_rating, appraisal_comment, version, submitted_at, submitted_by, created_at, updated_at) VALUES
--- Khoa CNTT: Tự chấm 97.0 điểm nhưng bị khống chế trần do có cán bộ kỷ luật Cảnh cáo
-('2725c74c-b1e9-4347-84a7-b3b1c039c1bd', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 
- 'SUBMITTED', 
- 'Báo cáo tổng kết công tác năm học 2026-2027 của Khoa CNTT: Hoàn thành vượt mức kế hoạch đào tạo, kiểm định chất lượng và bài báo khoa học.', 
- '{"criteria_I": 20.0, "criteria_II": 58.0, "criteria_III": 19.0, "total": 97.0}', 
- 97.0, 'HOAN_THANH_NHIEM_VU', 'WARNING', true, 'HOAN_THANH_NHIEM_VU', 
- 'Cảnh Báo Khống Chế Trần Xếp Loại Do Kỷ Luật: WARNING (QĐ 105/QĐ-ĐHCN-TCHC). Mức xếp loại tối đa cho phép: HOAN_THANH_NHIEM_VU theo quy định CV 882.', 
- 'Biên bản họp kiểm điểm tập thể ngày 15/07/2027: 100% cán bộ dự họp nhất trí với mức xếp loại theo đúng quy chế.', 
- '2027-07-15', 45, 45, 100.0, null, null, null, 1, '2027-07-16 10:30:00', '18545166-b3a5-4ec3-98e4-5858d4127772', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-
--- Khoa QTKD: Hoàn thành xuất sắc nhiệm vụ (Không có kỷ luật)
-('unit-eval-qtkd-002', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '07d76785-ced2-44f0-97f1-6d837d40954e', 
- 'APPROVED', 
- 'Báo cáo tổng kết năm học Khoa QTKD: Hoàn thành xuất sắc mọi nhiệm vụ được giao.', 
- '{"criteria_I": 20.0, "criteria_II": 56.5, "criteria_III": 19.0, "total": 95.5}', 
- 95.5, 'HOAN_THANH_XUAT_SAC_NHIEM_VU', null, false, null, null, 
- 'Biên bản họp Khoa QTKD ngày 14/07/2027.', 
- '2027-07-14', 30, 30, 100.0, 96.0, 'HOAN_THANH_XUAT_SAC_NHIEM_VU', 'Hội đồng thống nhất mức xuất sắc.', 2, '2027-07-15 08:30:00', 'qtv_khoa', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-
--- Khoa Cơ khí: Trạng thái DRAFT (Đang dự thảo chấm điểm)
-('unit-eval-ck-003', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '53f27a95-9b92-4e29-8cb8-188890944936', 
- 'DRAFT', 
- 'Dự thảo báo cáo tổng kết Khoa Cơ khí.', 
- '{"criteria_I": 18.0, "criteria_II": 48.0, "criteria_III": 16.0, "total": 82.0}', 
- 82.0, 'HOAN_THANH_TOT_NHIEM_VU', null, false, null, null, null, null, 0, 35, 0.0, null, null, null, 0, null, null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-ON CONFLICT (period_id, department_id) DO UPDATE SET 
-    status = EXCLUDED.status,
-    total_self_score = EXCLUDED.total_self_score,
-    proposed_rating = EXCLUDED.proposed_rating,
-    is_rating_capped = EXCLUDED.is_rating_capped,
-    rating_cap = EXCLUDED.rating_cap,
-    cap_reason = EXCLUDED.cap_reason,
-    updated_at = CURRENT_TIMESTAMP;
-
--- ------------------------------------------------------------------------------
--- 16. BẢNG EES_EMULATION_DOSSIERS (Insert Sequence: 16)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_emulation_dossiers (id, period_id, department_id, status, proposal_number, proposal_date, unit_title_proposed, meeting_minutes_number, meeting_date, attendee_count, absent_count, total_eligible_ldtt, cstdcs_quota, cstdcs_nominated_count, is_ceiling_exceeded, has_exception_explanation, exception_explanation_text, exception_attachment_url, scanned_proposal_url, scanned_minutes_url, version, submitted_at, submitted_by, created_at, updated_at) VALUES
--- Khoa CNTT: Vượt trần 4/3 CSTĐCS kèm giải trình đặc cách (Soft-block)
-('a6162566-d8f3-4910-97af-62146cbd112d', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 
- 'PENDING_COUNCIL_EXCEPTION', 
- '01/TTr-CNTT', '2027-07-18', 'TAP_THE_LAO_DONG_XUAT_SAC', 
- '02/BB-CNTT', '2027-07-17', 42, 3, 
- 25, 3, 4, true, true, 
- 'Khoa CNTT có 01 cá nhân đạt thành tích nghiên cứu khoa học đột xuất mang tầm quốc tế (02 công bố ISI Q1 Impact Factor > 8.0 và 01 Giải thưởng Khoa học Công nghệ cấp Bộ). Đơn vị kính trình Hội đồng cấp Trường xem xét đặc cách chỉ tiêu CSTĐCS thứ 4 theo Khoản 3 Điều 4 CV 882.', 
- '/uploads/dossiers/2027/giai_trinh_dac_cach_cstdcs_cntt.pdf', 
- '/uploads/dossiers/2027/to_trinh_01_signed_cntt.pdf', 
- '/uploads/dossiers/2027/bien_ban_02_signed_cntt.pdf', 
- 1, '2027-07-19 14:00:00', '18545166-b3a5-4ec3-98e4-5858d4127772', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-
--- Khoa QTKD: Hồ sơ chuẩn trong trần (20 LĐTT, trần 3, đề xuất 2 -> Hợp lệ -> COUNCIL_APPROVED)
-('dossier-qtkd-002', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '07d76785-ced2-44f0-97f1-6d837d40954e', 
- 'COUNCIL_APPROVED', 
- '01/TTr-QTKD', '2027-07-16', 'TAP_THE_LAO_DONG_TIEN_TIEN', 
- '02/BB-QTKD', '2027-07-15', 28, 2, 
- 20, 3, 2, false, false, null, null, 
- '/uploads/dossiers/2027/to_trinh_qtkd.pdf', 
- '/uploads/dossiers/2027/bien_ban_qtkd.pdf', 
- 2, '2027-07-17 11:00:00', 'qtv_khoa', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-
--- Khoa Cơ khí: Trạng thái DRAFT
-('dossier-ck-003', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '53f27a95-9b92-4e29-8cb8-188890944936', 
- 'DRAFT', 
- '01/TTr-CK', '2027-07-18', 'NONE', 
- '02/BB-CK', '2027-07-18', 30, 5, 
- 18, 2, 0, false, false, null, null, null, null, 0, null, null, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-ON CONFLICT (period_id, department_id) DO UPDATE SET 
-    status = EXCLUDED.status,
-    total_eligible_ldtt = EXCLUDED.total_eligible_ldtt,
-    cstdcs_quota = EXCLUDED.cstdcs_quota,
-    cstdcs_nominated_count = EXCLUDED.cstdcs_nominated_count,
-    is_ceiling_exceeded = EXCLUDED.is_ceiling_exceeded,
-    has_exception_explanation = EXCLUDED.has_exception_explanation,
-    exception_explanation_text = EXCLUDED.exception_explanation_text,
-    updated_at = CURRENT_TIMESTAMP;
-
--- ------------------------------------------------------------------------------
--- 17. BẢNG EES_EMULATION_NOMINATIONS (Insert Sequence: 17)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_emulation_nominations (id, dossier_id, user_id, nomination_type, award_title, is_recommended, vote_count, vote_total, vote_percentage, note, created_at, updated_at) VALUES
--- 1. giangvien (TS. Nguyễn Văn Giảng): Đề xuất CSTĐCS (Biểu quyết 41/42 = 97.6%)
-('nom-cntt-001', 'a6162566-d8f3-4910-97af-62146cbd112d', '1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', 'INDIVIDUAL', 'CHIEN_SI_THI_DUA_CO_SO', true, 41, 42, 97.6, 'Đạt sáng kiến cấp trường và 2 bài Q1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
--- 2. qtv_khoa (TS. Lê Quản Trị Khoa): Đề xuất CSTĐCS (Biểu quyết 42/42 = 100%)
-('nom-cntt-002', 'a6162566-d8f3-4910-97af-62146cbd112d', '18545166-b3a5-4ec3-98e4-5858d4127772', 'INDIVIDUAL', 'CHIEN_SI_THI_DUA_CO_SO', true, 42, 42, 100.0, 'Hoàn thành xuất sắc nhiệm vụ quản lý', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
--- 3. secretary_cntt: Đề xuất CSTĐCS (Biểu quyết 39/42 = 92.8%)
-('nom-cntt-003', 'a6162566-d8f3-4910-97af-62146cbd112d', 'b2222222-2222-2222-2222-222222222222', 'INDIVIDUAL', 'CHIEN_SI_THI_DUA_CO_SO', true, 39, 42, 92.8, 'Sáng kiến cải tiến hành chính số', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
--- 4. 01004001 (PGS.TS. Trần Thị Hội Đồng): Đề xuất CSTĐCS vượt trần giải trình (Biểu quyết 40/42 = 95.2%)
-('nom-cntt-004', 'a6162566-d8f3-4910-97af-62146cbd112d', '436ee4d2-1972-46ce-9b69-8a39caae69be', 'INDIVIDUAL', 'CHIEN_SI_THI_DUA_CO_SO', true, 40, 42, 95.2, 'Ứng viên đề xuất đặc cách vượt trần', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
--- 5. giangvien2 (ThS. Trần Thị Giảng 2): Đề xuất LĐTT (Biểu quyết 42/42 = 100%)
-('nom-cntt-005', 'a6162566-d8f3-4910-97af-62146cbd112d', '3d68398f-867a-4427-a679-1f44616425bb', 'INDIVIDUAL', 'LAO_DONG_TIEN_TIEN', true, 42, 42, 100.0, 'Đủ 12 tháng A, hoàn thành tốt nhiệm vụ', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
--- 6. Tập thể Khoa CNTT: Đề xuất Tập thể Lao động Xuất sắc
-('nom-cntt-006', 'a6162566-d8f3-4910-97af-62146cbd112d', null, 'COLLECTIVE', 'TAP_THE_LAO_DONG_XUAT_SAC', true, 42, 42, 100.0, 'Tập thể dẫn đầu phong trào thi đua', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-ON CONFLICT (id) DO UPDATE SET 
-    award_title = EXCLUDED.award_title,
-    vote_percentage = EXCLUDED.vote_percentage,
-    note = EXCLUDED.note,
-    updated_at = CURRENT_TIMESTAMP;
-
--- ------------------------------------------------------------------------------
--- 18. BẢNG EES_AUDIT_LOGS (Insert Sequence: 18)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_audit_logs (id, actor_id, actor_role, action_type, target_entity_type, target_entity_id, ip_address, user_agent, status, details_json, created_at) VALUES
-('audit-001', 'admin', 'ADMIN_TCHC', 'IMPORT_MONTHLY_RATINGS', 'EvaluationPeriod', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '192.168.1.10', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'SUCCESS', '{"totalRows": 24, "successCount": 24, "errorCount": 0, "fileHash": "sha256_d8e7a6..."}'::jsonb, '2027-06-05 09:30:00'),
-('audit-002', 'admin', 'ADMIN_TCHC', 'PERIOD_STATE_CHANGED', 'EvaluationPeriod', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '192.168.1.10', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'SUCCESS', '{"oldStatus": "DRAFT", "newStatus": "OPEN", "reason": "Chính thức mở cổng kê khai cá nhân"}'::jsonb, '2027-06-01 08:00:00'),
-('audit-003', 'giangvien', 'GIANG_VIEN', 'SUBMIT_PERSONAL_EVAL', 'PersonalEvaluation', 'eval-gv-submitted-001', '14.161.22.45', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'SUCCESS', '{"formType": "MAU_01_VIEN_CHUC", "selfRating": "HOAN_THANH_XUAT_SAC_NHIEM_VU", "registeredTitlesCount": 2}'::jsonb, '2027-07-05 14:30:00'),
-('audit-004', 'qtv_khoa', 'TRUONG_KHOA', 'SUBMIT_EMULATION_DOSSIER', 'EmulationDossier', 'dossier-cntt-001', '118.69.182.11', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'SUCCESS', '{"quota": 3, "nominated": 4, "isCeilingExceeded": true, "hasException": true}'::jsonb, '2027-07-19 14:00:00'),
-('audit-005', 'admin', 'ADMIN_TCHC', 'COUNCIL_APPRAISE_EXCEPTION', 'EmulationDossier', 'dossier-cntt-001', '192.168.1.10', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'SUCCESS', '{"status": "PENDING_COUNCIL_EXCEPTION", "action": "Chuyển Hội đồng Trường xem xét đặc cách"}'::jsonb, '2027-07-21 09:00:00')
-ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status;
-
--- ------------------------------------------------------------------------------
--- 18.1. BẢNG EES_COUNCIL_REVIEWS (Phase 4 - Thẩm định cấp Trường)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_council_reviews (id, dossier_id, period_id, department_id, reviewer_id, reviewer_name, review_status, comments, is_exception_accepted, exception_reason, reviewed_at) VALUES
-('review-qtkd-001', 'dossier-qtkd-002', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '07d76785-ced2-44f0-97f1-6d837d40954e', '07a8d074-e7cd-4e12-bb7a-05f78f196401', 'Quản Trị Viên Hệ Thống (Phòng TC-HC)', 'APPROVED', 'Hội đồng Trường thông qua hồ sơ đề xuất Khoa Quản trị kinh doanh đúng trần 15%.', false, null, '2027-07-22 10:00:00'),
-('review-cntt-002', 'a6162566-d8f3-4910-97af-62146cbd112d', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', '07a8d074-e7cd-4e12-bb7a-05f78f196401', 'Quản Trị Viên Hệ Thống (Phòng TC-HC)', 'PENDING', 'Hồ sơ Khoa CNTT đề xuất 4/3 CSTĐCS, có đơn giải trình đặc cách - chờ Hội đồng xem xét tại phiên họp.', false, null, null)
-ON CONFLICT (id) DO UPDATE SET review_status = EXCLUDED.review_status, comments = EXCLUDED.comments;
-
--- ------------------------------------------------------------------------------
--- 18.2. BẢNG EES_PAPER_BALLOT_RESULTS (Phase 4 - Kết quả bỏ phiếu giấy)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_paper_ballot_results (id, period_id, nomination_id, user_id, department_id, nominee_name, award_title, total_votes, agree_votes, disagree_votes, vote_ratio, is_passed, ballot_scan_url, meeting_date, note) VALUES
-('ballot-001', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'nom-cntt-001', '1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 'TS. Nguyễn Văn Giảng', 'CHIEN_SI_THI_DUA_CO_SO', 15, 15, 0, 100.0, true, 'https://storage.iuh.edu.vn/ballots/2027/bb_kiem_phieu_cstdcs.pdf', '2027-07-25', 'Đạt tín nhiệm tuyệt đối 100%'),
-('ballot-002', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'nom-cntt-002', '18545166-b3a5-4ec3-98e4-5858d4127772', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 'TS. Lê Quản Trị Khoa', 'CHIEN_SI_THI_DUA_CO_SO', 15, 14, 1, 93.3, true, 'https://storage.iuh.edu.vn/ballots/2027/bb_kiem_phieu_cstdcs.pdf', '2027-07-25', 'Đạt tỷ lệ tín nhiệm 93.3%'),
-('ballot-003', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 'nom-cntt-003', 'b2222222-2222-2222-2222-222222222222', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 'ThS. Trần Thị Thư Ký', 'CHIEN_SI_THI_DUA_CO_SO', 15, 13, 2, 86.7, true, 'https://storage.iuh.edu.vn/ballots/2027/bb_kiem_phieu_cstdcs.pdf', '2027-07-25', 'Đạt tỷ lệ tín nhiệm 86.7%')
-ON CONFLICT (id) DO UPDATE SET total_votes = EXCLUDED.total_votes, agree_votes = EXCLUDED.agree_votes;
-
--- ------------------------------------------------------------------------------
--- 18.3. BẢNG EES_EMULATION_DECISIONS (Phase 4 - Quyết định khen thưởng mẫu cho đợt cũ)
--- ------------------------------------------------------------------------------
-INSERT INTO ees_emulation_decisions (id, period_id, decision_number, sign_date, signer_name, signer_title, document_url, summary, total_ldtt_count, total_cstdcs_count, total_collective_count, status, issued_at) VALUES
-('decision-2025-2026', 'period-2025-2026-uuid', '1050/QĐ-ĐHCN', '2026-07-30', 'GS.TS. Phan Hồng Hải', 'Hiệu trưởng', 'https://storage.iuh.edu.vn/decisions/2026/QD-1050-DHCN-KhenThuong.pdf', 'Quyết định công nhận danh hiệu thi đua và khen thưởng năm học 2025-2026', 42, 6, 3, 'ARCHIVED', '2026-07-30 15:00:00')
-ON CONFLICT (period_id) DO UPDATE SET decision_number = EXCLUDED.decision_number, status = EXCLUDED.status;
-
--- ------------------------------------------------------------------------------
--- 19. BẢNG REGULATION (Insert Sequence: 19)
--- ------------------------------------------------------------------------------
-INSERT INTO regulation (regulation_id, clause_number, title, content) VALUES
-('reg-cv882', 'Điều 1-4', 'Công văn số 882/ĐHCN-TCHC về việc Đánh giá, phân loại và thi đua khen thưởng', 
- '{"text": "Quy định chi tiết tiêu chuẩn phân loại viên chức, tiêu chuẩn xét tặng danh hiệu Lao động tiên tiến, Chiến sĩ thi đua cơ sở, tỷ lệ trần khống chế 15% và ma trận xử lý kỷ luật."}'::jsonb)
-ON CONFLICT (regulation_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content;
-
--- ------------------------------------------------------------------------------
 -- 20. BẢNG INNOVATION_DECISION (Insert Sequence: 20)
 -- ------------------------------------------------------------------------------
 INSERT INTO innovation_decision (innovation_decision_id, decision_number, title, issued_date, content_guide, year_decision) VALUES

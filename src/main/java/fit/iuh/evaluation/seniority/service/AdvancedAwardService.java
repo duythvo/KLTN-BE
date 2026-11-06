@@ -19,3 +19,4 @@ public interface AdvancedAwardService {
 
     void seedSampleHistoricalAwards(String userId, String actorId);
 }
+

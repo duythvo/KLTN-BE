@@ -46,6 +46,7 @@ public class EmulationDossierResponseDto {
 
     // Bản scan
     String scannedProposalUrl;
+    String scannedQualityMinutesUrl;
     String scannedMinutesUrl;
     String councilNote;
 

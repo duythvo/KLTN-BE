@@ -247,7 +247,8 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         long cstdcsCount = evaluations.stream()
                 .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
                 .filter(e -> e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU)
-                .filter(e -> e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains("TITLE_CSTĐCS"))
+                .filter(e -> e.getRegisteredTitlesJson() != null &&
+                        (e.getRegisteredTitlesJson().contains("TITLE_CSTĐCS") || e.getRegisteredTitlesJson().contains("TITLE_CSTDCS")))
                 .count();
 
         UnitEvaluationSnapshot snapshot = new UnitEvaluationSnapshot(

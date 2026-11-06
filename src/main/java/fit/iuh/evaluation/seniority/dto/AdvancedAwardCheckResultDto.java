@@ -43,3 +43,4 @@ public class AdvancedAwardCheckResultDto {
     // 5. Thâm niên Kỷ niệm chương (Mẫu 13 & Mẫu 15)
     private SeniorityCalculationResultDto seniorityResult;
 }
+

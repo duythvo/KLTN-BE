@@ -35,7 +35,7 @@ public class PersonalCv {
     String id;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "evaluation_id", nullable = false)
+    @JoinColumn(name = "evaluation_id")
     PersonalEvaluation evaluation;
 
     @Column(name = "user_id", nullable = false)

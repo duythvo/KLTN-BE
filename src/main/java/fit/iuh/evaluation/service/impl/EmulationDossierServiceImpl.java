@@ -122,7 +122,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         // 3. Kiểm tra bản scan biên bản họp hoặc tờ trình
         boolean hasScan = (dossier.getScannedMinutesUrl() != null && !dossier.getScannedMinutesUrl().isBlank()) ||
-                          (dossier.getScannedProposalUrl() != null && !dossier.getScannedProposalUrl().isBlank());
+                          (dossier.getScannedProposalUrl() != null && !dossier.getScannedProposalUrl().isBlank()) ||
+                          (dossier.getScannedQualityMinutesUrl() != null && !dossier.getScannedQualityMinutesUrl().isBlank());
         if (!hasScan) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Bắt buộc phải đính kèm đường dẫn bản scan Biên bản họp hoặc Tờ trình thi đua có chữ ký của đơn vị");
         }
@@ -240,6 +241,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setExceptionExplanationText(req.getExceptionExplanationText());
         dossier.setExceptionAttachmentUrl(req.getExceptionAttachmentUrl());
         dossier.setScannedProposalUrl(req.getScannedProposalUrl());
+        dossier.setScannedQualityMinutesUrl(req.getScannedQualityMinutesUrl());
         dossier.setScannedMinutesUrl(req.getScannedMinutesUrl());
     }
 
@@ -410,6 +412,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .exceptionExplanationText(d.getExceptionExplanationText())
                 .exceptionAttachmentUrl(d.getExceptionAttachmentUrl())
                 .scannedProposalUrl(d.getScannedProposalUrl())
+                .scannedQualityMinutesUrl(d.getScannedQualityMinutesUrl())
                 .scannedMinutesUrl(d.getScannedMinutesUrl())
                 .councilNote(d.getCouncilNote())
                 .nominations(nomDtos)

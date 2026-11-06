@@ -15,3 +15,4 @@ public interface ServicePeriodRepository extends JpaRepository<ServicePeriod, St
 
     void deleteByUserId(String userId);
 }
+

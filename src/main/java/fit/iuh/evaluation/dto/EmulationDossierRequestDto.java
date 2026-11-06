@@ -41,6 +41,7 @@ public class EmulationDossierRequestDto {
 
     // Bản scan chữ ký xác nhận
     String scannedProposalUrl;
+    String scannedQualityMinutesUrl;
     String scannedMinutesUrl;
 }
 

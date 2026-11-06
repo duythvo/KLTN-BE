@@ -7,3 +7,4 @@ public enum ServicePeriodType {
     MATERNITY_LEAVE,         // Nghỉ thai sản (vẫn tính thâm niên theo Luật BHXH)
     STUDY_ABROAD             // Đi học, nâng cao chuyên môn (vẫn tính thâm niên)
 }
+

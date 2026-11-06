@@ -18,3 +18,4 @@ public interface HistoricalAwardRepository extends JpaRepository<HistoricalAward
 
     void deleteByUserId(String userId);
 }
+

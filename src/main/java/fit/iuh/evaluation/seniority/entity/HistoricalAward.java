@@ -61,3 +61,4 @@ public class HistoricalAward {
     @Builder.Default
     Date createdAt = new Date();
 }
+

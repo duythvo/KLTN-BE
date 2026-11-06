@@ -18,3 +18,4 @@ public interface SeniorityService {
 
     void seedSampleSeniorityData(String userId, String actorId);
 }
+

@@ -63,3 +63,4 @@ public class ServicePeriod {
     @Builder.Default
     Date updatedAt = new Date();
 }
+

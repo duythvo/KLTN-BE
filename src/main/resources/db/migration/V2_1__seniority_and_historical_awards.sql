@@ -58,3 +58,4 @@ CREATE INDEX IF NOT EXISTS idx_historical_awards_user_id ON ees_historical_award
 CREATE INDEX IF NOT EXISTS idx_historical_awards_personal_id ON ees_historical_awards(personal_id);
 CREATE INDEX IF NOT EXISTS idx_historical_awards_year ON ees_historical_awards(academic_year);
 CREATE INDEX IF NOT EXISTS idx_historical_awards_type ON ees_historical_awards(award_type);
+

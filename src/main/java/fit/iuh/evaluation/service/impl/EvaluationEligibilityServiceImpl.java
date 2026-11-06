@@ -145,20 +145,11 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
         boolean isFaculty = user.getRoles() != null && user.getRoles().stream()
                 .anyMatch(r -> "GIANG_VIEN".equalsIgnoreCase(r.getName()));
 
-        // 5. Xác định mức xếp loại năm: Ưu tiên từ hồ sơ Mẫu 01 đã nộp; nếu chưa nộp, ước tính sơ bộ theo 12 tháng
+        // 5. Xác định mức xếp loại năm: Ưu tiên từ hồ sơ Mẫu 01 đã nộp; nếu chưa nộp, để null (chờ đánh giá chính thức từ Hội đồng)
         AnnualEvaluationRating annualRating = null;
         List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), new ArrayList<>(searchUserIds));
         if (!evals.isEmpty() && evals.get(0).getSelfRating() != null) {
             annualRating = evals.get(0).getSelfRating();
-        } else {
-            long countA = monthlyGrades.stream().filter(g -> g == MonthlyRatingGrade.A).count();
-            if (maxSeverity == DisciplineSeverity.NONE && countA >= 11) {
-                annualRating = AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU;
-            } else if (maxSeverity == DisciplineSeverity.NONE && countA >= 10) {
-                annualRating = AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
-            } else {
-                annualRating = AnnualEvaluationRating.HOAN_THANH_NHIEM_VU;
-            }
         }
 
         return PersonalEvaluationSnapshot.builder()

@@ -44,8 +44,8 @@ public final class EligibilityEngine {
 
         // 1. Kiểm tra Xếp loại viên chức năm học
         AnnualEvaluationRating rating = snapshot.annualRating();
-        metrics.put("annualRating", rating != null ? rating.name() : "NULL");
-        if (rating != AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU && rating != AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU) {
+        metrics.put("annualRating", rating != null ? rating.name() : "CHUA_DANH_GIA");
+        if (rating != null && rating != AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU && rating != AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU) {
             failedReasons.add("Xếp loại đánh giá viên chức năm học không đạt (yêu cầu từ Hoàn thành tốt nhiệm vụ trở lên)");
         }
 
@@ -132,6 +132,10 @@ public final class EligibilityEngine {
         metrics.put("hasApprovedInnovation", hasInnovation);
 
         if (rules.requireApprovedInnovationForCstdcs()) {
+            if (!hasInnovation) {
+                failedReasons.add("Chưa có sáng kiến kinh nghiệm hoặc đề tài NCKH được Hội đồng cấp trường công nhận đạt");
+            }
+        } else {
             if (!hasInnovation && !isExcellent) {
                 failedReasons.add("Chưa có sáng kiến kinh nghiệm hoặc đề tài NCKH được Hội đồng cấp trường công nhận và chưa đạt mức Hoàn thành xuất sắc nhiệm vụ");
             }
