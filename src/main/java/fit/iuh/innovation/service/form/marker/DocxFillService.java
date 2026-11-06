@@ -86,8 +86,12 @@ public class DocxFillService {
                             if(MarkerValueValidator.empty(raw))replace(paragraph,marker.offset(),end,"");
                             else image(archive,part,paragraph,marker.offset(),end,field,String.valueOf(raw));
                         }else if(field.type().equals("file")&&!MarkerValueValidator.empty(raw)){
-                            attachment(archive,part,paragraph,marker.offset(),end,(Map<?,?>)raw);
-                        }else replace(paragraph,marker.offset(),end,format(field,raw,marker));
+                            attachment(archive,part,paragraph,marker.offset(),end,(Map<?,?>)raw,field.textStyle());
+                        }else {
+                            String formatted=format(field,raw,marker);
+                            var filled=replace(paragraph,marker.offset(),end,formatted);
+                            if(!MarkerValueValidator.empty(raw))DocxTextFormatting.isolateAndApply(paragraph,filled,field.textStyle(),formatted);
+                        }
                         archive.changed.add(part);
                     }
                 }
@@ -140,21 +144,78 @@ public class DocxFillService {
     }
     private static Element textNode(Document doc,String value){Element t=doc.createElementNS(W,"w:t");t.setAttributeNS(XMLConstants.XML_NS_URI,"xml:space","preserve");t.setTextContent(value);return t;}
     private static Element firstText(Element p,int from,int to){return segments(p).stream().filter(s->s.end>from&&s.start<to&&is(s.node,"t")).findFirst().orElseThrow().node;}
-    private static void replace(Element p,int from,int to,String replacement){
+    private static List<Element> replace(Element p,int from,int to,String replacement){
+        List<Element> inserted=new ArrayList<>();
         var affected=segments(p).stream().filter(s->s.end>from&&s.start<to).toList();if(affected.isEmpty())fail("Vùng marker không tồn tại.");
         var first=affected.getFirst();if(!is(first.node,"t"))fail("Marker không bắt đầu trong node văn bản.");
         String suffix=first.end>=to?first.text.substring(to-first.start):"";
         String prefix=first.text.substring(0,from-first.start);
         String[] pieces=replacement.replace("\r\n","\n").replace('\r','\n').split("(?<=[\\n\\t])|(?=[\\n\\t])",-1);
         first.node.setTextContent(prefix);first.node.setAttributeNS(XMLConstants.XML_NS_URI,"xml:space","preserve");
+        applyTypography(p, first.node, replacement);
         Node position=first.node;
         for(String piece:pieces){
             Element insert=piece.equals("\n")?p.getOwnerDocument().createElementNS(W,"w:br"):piece.equals("\t")?p.getOwnerDocument().createElementNS(W,"w:tab"):textNode(p.getOwnerDocument(),piece);
             position.getParentNode().insertBefore(insert,position.getNextSibling());position=insert;
+            inserted.add(insert);
         }
         if(!suffix.isEmpty())position.getParentNode().insertBefore(textNode(p.getOwnerDocument(),suffix),position.getNextSibling());
         for(int i=1;i<affected.size();i++){
             var seg=affected.get(i);if(is(seg.node,"t")){seg.node.setTextContent(seg.end>to?seg.text.substring(to-seg.start):"");seg.node.setAttributeNS(XMLConstants.XML_NS_URI,"xml:space","preserve");}else seg.node.getParentNode().removeChild(seg.node);
+        }
+        return inserted;
+    }
+    private static void applyTypography(Element p, Node runChild, String replacement) {
+        if (replacement == null || replacement.isBlank()) return;
+        Node parent = runChild != null ? runChild.getParentNode() : null;
+        if (!(parent instanceof Element run) || !is(run, "r")) return;
+        Document doc = p.getOwnerDocument();
+        Element rPr = child(run, "rPr");
+        if (rPr == null) {
+            rPr = doc.createElementNS(W, "w:rPr");
+            run.insertBefore(rPr, run.getFirstChild());
+        }
+        Element rFonts = child(rPr, "rFonts");
+        if (rFonts == null) {
+            rFonts = doc.createElementNS(W, "w:rFonts");
+            rPr.appendChild(rFonts);
+        }
+        rFonts.setAttributeNS(W, "w:ascii", "Times New Roman");
+        rFonts.setAttributeNS(W, "w:hAnsi", "Times New Roman");
+        rFonts.setAttributeNS(W, "w:cs", "Times New Roman");
+
+        Element sz = child(rPr, "sz");
+        if (sz == null) {
+            sz = doc.createElementNS(W, "w:sz");
+            rPr.appendChild(sz);
+        }
+        sz.setAttributeNS(W, "w:val", "26");
+        Element szCs = child(rPr, "szCs");
+        if (szCs == null) {
+            szCs = doc.createElementNS(W, "w:szCs");
+            rPr.appendChild(szCs);
+        }
+        szCs.setAttributeNS(W, "w:val", "26");
+
+        if (replacement.length() > 60 || replacement.contains("\n")) {
+            Element pPr = child(p, "pPr");
+            if (pPr == null) {
+                pPr = doc.createElementNS(W, "w:pPr");
+                p.insertBefore(pPr, p.getFirstChild());
+            }
+            Element jc = child(pPr, "jc");
+            if (jc == null) {
+                jc = doc.createElementNS(W, "w:jc");
+                pPr.appendChild(jc);
+                jc.setAttributeNS(W, "w:val", "both");
+            }
+            Element spacing = child(pPr, "spacing");
+            if (spacing == null) {
+                spacing = doc.createElementNS(W, "w:spacing");
+                pPr.appendChild(spacing);
+            }
+            spacing.setAttributeNS(W, "w:line", "360");
+            spacing.setAttributeNS(W, "w:lineRule", "auto");
         }
     }
     private static Element ancestor(Element e,String tag){for(Node n=e;n instanceof Element el;n=n.getParentNode())if(is(el,tag))return el;return null;}
@@ -199,9 +260,9 @@ public class DocxFillService {
         // replace() writes the suffix into a following node, so the drawing belongs immediately after the prefix.
         Element drawing=drawing(p.getOwnerDocument(),relationship,id,Math.round(width*12700),Math.round(height*12700));
         first.getParentNode().insertBefore(drawing,first.getNextSibling());
-        if(field.signature()!=null&&field.signature().align()!=null){Element pr=child(p,"pPr");if(pr==null){pr=p.getOwnerDocument().createElementNS(W,"w:pPr");p.insertBefore(pr,p.getFirstChild());}Element align=child(pr,"jc");if(align==null){align=p.getOwnerDocument().createElementNS(W,"w:jc");pr.appendChild(align);}align.setAttributeNS(W,"w:val",field.signature().align());}
+        if(field.signature()!=null&&field.signature().align()!=null){Element pr=child(p,"pPr");if(pr==null){pr=p.getOwnerDocument().createElementNS(W,"w:pPr");p.insertBefore(pr,p.getFirstChild());}Element align=child(pr,"jc");if(align==null){align=p.getOwnerDocument().createElementNS(W,"w:jc");Node following=children(pr).stream().filter(e->Set.of("textDirection","textAlignment","textboxTightWrap","outlineLvl","divId","cnfStyle","rPr","sectPr","pPrChange").contains(e.getLocalName())).findFirst().orElse(null);pr.insertBefore(align,following);}align.setAttributeNS(W,"w:val",field.signature().align());}
     }
-    private void attachment(Archive archive,String part,Element p,int from,int to,Map<?,?> file){
+    private void attachment(Archive archive,String part,Element p,int from,int to,Map<?,?> file,MarkerFieldSchema.TextStyle textStyle){
         String key=String.valueOf(file.get("fileKey"));if(!key.startsWith("attachments/")||key.contains(".."))fail("Tham chiếu tệp đính kèm không hợp lệ.");
         String url=storage.getPresignedUrl(key,60*24*7);String relation=archive.relationship(part,R+"/hyperlink",url,true);
         Element first=firstText(p,from,to);Element run=ancestor(first,"r");if(run==null||!(run.getParentNode() instanceof Element parent)||is(parent,"hyperlink"))fail("Không đặt được liên kết tệp tại marker này.");
@@ -210,6 +271,7 @@ public class DocxFillService {
         for(Node n=first.getNextSibling();n!=null;){Node next=n.getNextSibling();rest.appendChild(n);n=next;}
         Element link=p.getOwnerDocument().createElementNS(W,"w:hyperlink");link.setAttributeNS(R,"r:id",relation);
         Element linkRun=p.getOwnerDocument().createElementNS(W,"w:r");if(style!=null)linkRun.appendChild(style.cloneNode(true));linkRun.appendChild(textNode(p.getOwnerDocument(),String.valueOf(file.get("fileName"))));link.appendChild(linkRun);
+        DocxTextFormatting.apply(linkRun,p,textStyle,String.valueOf(file.get("fileName")));
         run.getParentNode().insertBefore(link,run.getNextSibling());run.getParentNode().insertBefore(rest,link.getNextSibling());
     }
     private static Element el(Document doc,String ns,String name,Element parent,String...attributes){Element e=doc.createElementNS(ns,name);for(int i=0;i<attributes.length;i+=2)e.setAttribute(attributes[i],attributes[i+1]);if(parent!=null)parent.appendChild(e);return e;}

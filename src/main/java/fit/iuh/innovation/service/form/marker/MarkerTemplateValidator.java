@@ -70,13 +70,32 @@ public class MarkerTemplateValidator {
             if (optionKeys.size() != f.options().size() || optionKeys.stream().anyMatch(k -> k == null || !k.matches("[A-Za-z_][A-Za-z0-9_]*"))
                     || new HashSet<>(optionKeys).size() != optionKeys.size()) fail("Mã lựa chọn không hợp lệ: " + f.name());
         } else if (Set.of("radio", "select").contains(f.type()) || optionKeys != null) fail("Trường thiếu options: " + f.name());
+        if (f.pattern() != null) {
+            try { java.util.regex.Pattern.compile(f.pattern()); }
+            catch (java.util.regex.PatternSyntaxException e) { fail("Mẫu kiểm tra không hợp lệ: " + f.name()); }
+        }
+        if (f.format() != null) {
+            try {
+                switch (f.type()) {
+                    case "date" -> java.time.format.DateTimeFormatter.ofPattern(f.format());
+                    case "number", "currency" -> new java.text.DecimalFormat(f.format());
+                    default -> fail("Định dạng chỉ áp dụng cho ngày hoặc số: " + f.name());
+                }
+            } catch (IllegalArgumentException e) { fail("Định dạng không hợp lệ: " + f.name()); }
+        }
+        if (f.textStyle() != null) {
+            if (Set.of("table","image","signature").contains(f.type())) fail("Chuẩn hóa chữ chỉ dùng cho giá trị văn bản: " + f.name());
+            var style=f.textStyle();
+            if (style.fontSizePt()!=null&&!Set.of(12,13).contains(style.fontSizePt())) fail("Cỡ chữ phải là 12 hoặc 13pt: " + f.name());
+            if (style.lineSpacing()!=null&&(!Double.isFinite(style.lineSpacing())||style.lineSpacing()<1.15||style.lineSpacing()>1.3)) fail("Giãn dòng phải trong 1.15–1.3: " + f.name());
+        }
         if (f.signature() != null) {
-            if (!f.type().equals("signature")) fail("Chỉ trường signature mới có cấu hình chữ ký: " + f.name());
+            if (!Set.of("signature", "image").contains(f.type())) fail("Chỉ trường ảnh/chữ ký mới có cấu hình kích thước: " + f.name());
             var signature = f.signature();
             if (signature.widthPt() != null && (!Double.isFinite(signature.widthPt()) || signature.widthPt() <= 0 || signature.widthPt() > 2000)) fail("Độ rộng chữ ký không hợp lệ: " + f.name());
             if (signature.align() != null && !Set.of("left", "center", "right").contains(signature.align())) fail("Căn lề chữ ký không hợp lệ: " + f.name());
         }
-        return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), optionKeys, columns, f.pattern(), f.format(), f.signature(), f.confidence());
+        return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), optionKeys, columns, f.pattern(), f.format(), f.signature(), f.confidence(), f.textStyle());
     }
 
     private void validateTable(MarkerFieldSchema field, List<DocxMarkerInspector.Occurrence> own, List<String> issues) {

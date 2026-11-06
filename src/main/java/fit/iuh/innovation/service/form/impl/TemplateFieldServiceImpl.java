@@ -473,9 +473,40 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     @Transactional(readOnly = true)
     public List<TemplateFieldResponse> getFields(String templateId) {
         TemplateVersion version = getLatestVersion(templateId);
-        return templateFieldRepository
-                .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(version.getId())
-                .stream().map(this::toResponse).collect(Collectors.toList());
+        List<TemplateField> fields = templateFieldRepository
+                .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(version.getId());
+        if (!fields.isEmpty()) {
+            return fields.stream().map(this::toResponse).collect(Collectors.toList());
+        }
+
+        if ("v2".equals(version.getEngineVersion()) && version.getFieldsV2Json() != null && !version.getFieldsV2Json().isBlank()) {
+            try {
+                tools.jackson.databind.JsonNode root = objectMapper.readTree(version.getFieldsV2Json());
+                if (root.isArray()) {
+                    List<TemplateFieldResponse> list = new java.util.ArrayList<>();
+                    for (int i = 0; i < root.size(); i++) {
+                        tools.jackson.databind.JsonNode n = root.get(i);
+                        String typeStr = n.path("type").asText("TEXT").toUpperCase();
+                        TemplateFieldDataType dt;
+                        try {
+                            dt = TemplateFieldDataType.valueOf(typeStr);
+                        } catch (Exception e) {
+                            dt = TemplateFieldDataType.TEXT;
+                        }
+                        list.add(TemplateFieldResponse.builder()
+                                .id(n.path("id").asText("v2-" + i))
+                                .fieldKey(n.path("name").asText(n.path("fieldKey").asText("field_" + i)))
+                                .label(n.path("label").asText(n.path("name").asText("Field " + (i + 1))))
+                                .dataType(dt)
+                                .tableColumns(n.has("tableColumns") ? n.get("tableColumns").toString() : null)
+                                .build());
+                    }
+                    return list;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        return java.util.Collections.emptyList();
     }
 
     // ── Delete Field ──────────────────────────────────────────────────────────
@@ -485,7 +516,6 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     public void deleteField(String fieldId) {
         TemplateField field = templateFieldRepository.findById(fieldId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
-        fit.iuh.innovation.service.form.marker.TemplateEngines.requireLegacy(field.getTemplateVersion());
 
         String templateId = field.getTemplateVersion().getFormTemplate().getId();
         String key = field.getFieldKey();
@@ -499,8 +529,6 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     @Override
     @Transactional
     public void clearAllFields(String templateId) {
-        templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
-                .ifPresent(fit.iuh.innovation.service.form.marker.TemplateEngines::requireLegacy);
         FormTemplate template = formTemplateRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
 
@@ -529,6 +557,14 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 .findByFormTemplateIdOrderByVersionNumberDesc(template.getId());
         for (TemplateVersion v : versions) {
             templateFieldRepository.deleteByTemplateVersionId(v.getId());
+            for (String markerPath : java.util.stream.Stream.of(v.getOriginalFilePath(), v.getCompiledFilePath())
+                    .filter(java.util.Objects::nonNull).distinct().toList()) {
+                if (!markerPath.equals(v.getFileKey())) {
+                    try {
+                        fileStorageService.delete(markerPath);
+                    } catch (Exception ignored) {}
+                }
+            }
             if (v.getFileKey() != null) {
                 try {
                     fileStorageService.delete(v.getFileKey());
@@ -689,7 +725,6 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
 
         TemplateVersion version = field.getTemplateVersion();
-        fit.iuh.innovation.service.form.marker.TemplateEngines.requireLegacy(version);
         String oldKey = field.getFieldKey();
         String newKey = req.getFieldKey();
 
@@ -735,7 +770,6 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     public TemplateFieldResponse updateFieldPosition(String fieldId, TemplateFieldPositionUpdateRequest req) {
         TemplateField field = templateFieldRepository.findById(fieldId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
-        fit.iuh.innovation.service.form.marker.TemplateEngines.requireLegacy(field.getTemplateVersion());
 
         if (req.getParagraphIndex() != null) field.setParagraphIndex(req.getParagraphIndex());
         if (req.getRunIndex() != null) field.setRunIndex(req.getRunIndex());
@@ -848,7 +882,6 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
         TemplateVersion latest = templateVersionRepository
                 .findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
-        fit.iuh.innovation.service.form.marker.TemplateEngines.requireLegacy(latest);
         return latest;
     }
 

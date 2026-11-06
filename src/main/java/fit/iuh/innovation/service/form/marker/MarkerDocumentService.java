@@ -27,6 +27,22 @@ public class MarkerDocumentService {
     private final ObjectMapper mapper;
     private final DocxFillService fill;
 
+    public record SavedInput(String templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo version, Map<String,Object> values) {}
+
+    @Transactional(readOnly = true)
+    public SavedInput readInput(String templateId, String documentId) {
+        var document = documents.findById(documentId).filter(d -> d.getFormTemplate().getId().equals(templateId))
+                .orElseThrow(() -> new AppException(ErrorCode.DOCUMENT_NOT_FOUND));
+        var actor = SecurityContextHolder.getContext().getAuthentication();
+        boolean administrator = actor.getAuthorities().stream().anyMatch(a -> Set.of("ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_QUAN_TRI_VIEN_QLKH_HTQT").contains(a.getAuthority()));
+        if (!administrator && !actor.getName().equals(document.getGeneratedBy())) throw new AppException(ErrorCode.UNAUTHORIZED);
+        if (document.getTemplateVersion() == null || document.getInputValuesJson() == null
+                || !"v2".equals(TemplateEngines.resolve(document.getTemplateVersion())))
+            throw new MarkerTemplateValidationException("Tài liệu này chưa có dữ liệu marker được lưu.");
+        Map<String,Object> values = mapper.readValue(document.getInputValuesJson(), new tools.jackson.core.type.TypeReference<Map<String,Object>>() {});
+        return new SavedInput(templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo.from(document.getTemplateVersion()), values);
+    }
+
     @Transactional
     public GeneratedDocument generate(String templateId,String versionId,Map<String,Object> values,String missingPolicy,Innovation innovation){
         if(versionId==null||versionId.isBlank())throw new MarkerTemplateValidationException("Cần chọn phiên bản template để tạo tài liệu.");

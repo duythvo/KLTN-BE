@@ -41,7 +41,7 @@ class MarkerTemplatePersistenceTest {
     @Configuration
     @EntityScan(basePackageClasses = FormTemplate.class)
     @EnableJpaRepositories(basePackageClasses = FormTemplateRepository.class)
-    @Import({MarkerTemplateService.class, MarkerTemplateValidator.class, MarkerDocumentService.class, DocxFillService.class, MarkerValueValidator.class})
+    @Import({MarkerTemplateService.class, MarkerTemplateValidator.class, MarkerDocumentService.class, DocxFillService.class, MarkerValueValidator.class, fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl.class})
     static class Config {
         @Bean ObjectMapper mapper() { return new ObjectMapper(); }
         @Bean StorageProperties properties() { return new StorageProperties(); }
@@ -64,6 +64,7 @@ class MarkerTemplatePersistenceTest {
     @Autowired Map<String, byte[]> objects;
     @Autowired MarkerDocumentService markerDocuments;
     @Autowired GeneratedDocumentRepository generatedDocuments;
+    @Autowired fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl templateManagement;
 
     @BeforeEach void authenticate() { SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused")); }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
@@ -103,11 +104,25 @@ class MarkerTemplatePersistenceTest {
         assertEquals(created.version().id(),generated.getTemplateVersion().getId());
         assertTrue(generated.getInputValuesJson().contains("nguoi_lap"));
         assertTrue(new DocxMarkerInspector().inspect(objects.get(generated.getDocxFilePath())).isEmpty());
+        service.addVersion(created.id(), new MarkerTemplateUploadRequest("Updated template", null, null, null, null, "v2", 1, MarkerTemplateValidatorTest.fields("two-signatures")),
+                new MockMultipartFile("original", "source.docx", "application/octet-stream", MarkerTemplateValidatorTest.fixture("two-signatures", "original.docx")),
+                new MockMultipartFile("compiled", "compiled.docx", "application/octet-stream", MarkerTemplateValidatorTest.fixture("two-signatures", "compiled.docx")));
+        var saved = markerDocuments.readInput(created.id(), generated.getId());
+        assertEquals(created.version().id(), saved.version().id(), "Reopening must use the generated document's pinned schema, not the latest template");
+        assertTrue(saved.values().containsKey("nguoi_lap"));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("another-user", "unused"));
+        var forbidden = assertThrows(fit.iuh.shared.exception.AppException.class, () -> markerDocuments.readInput(created.id(), generated.getId()));
+        assertEquals(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED, forbidden.getErrorCode());
     }
     @Test void cloningCopiesOriginalCompiledAndSchemaIntoIndependentObjects()throws Exception{
         var created=create();var clone=service.cloneTemplate(created.id(),null);entityManager.clear();
         assertNotEquals(created.id(),clone.id());assertNotEquals(created.version().originalFilePath(),clone.version().originalFilePath());
         assertEquals(created.version().originalSha256(),clone.version().originalSha256());assertEquals(created.version().fieldsV2Json(),clone.version().fieldsV2Json());
         assertArrayEquals(objects.get(created.version().compiledFilePath()),objects.get(clone.version().compiledFilePath()));
+    }
+    @Test void deletingV2TemplateRemovesPinnedDocumentsVersionsAndTheirObjects()throws Exception{
+        var created=create();markerDocuments.generateForTest(created.id(),created.version().id(),Map.of("nguoi_lap",DocxFillServiceTest.image(),"xac_nhan",DocxFillServiceTest.image()),"blank");
+        templateManagement.deleteTemplate(created.id());entityManager.flush();entityManager.clear();
+        assertFalse(templates.existsById(created.id()));assertEquals(0,versions.count());assertEquals(0,generatedDocuments.count());assertTrue(objects.isEmpty());
     }
 }

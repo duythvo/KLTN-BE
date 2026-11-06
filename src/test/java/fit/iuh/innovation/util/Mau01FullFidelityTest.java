@@ -75,13 +75,13 @@ public class Mau01FullFidelityTest {
             assertEquals(4, t1.getRows().size(), "Table 1 must have 4 rows");
 
             // 2. Verify signature block paragraphs have preserved their spaces
-            XWPFParagraph pTacGia = doc.getParagraphs().get(sigLineParaIdx - 4); // P[13] is Tác giả sáng kiến
+            XWPFParagraph pTacGia = doc.getParagraphs().stream().filter(p -> p.getText().contains("Tác giả sáng kiến")).findFirst().orElseThrow();
             String tacGiaText = pTacGia.getText();
             System.out.println("Tac gia text: [" + tacGiaText + "]");
             assertTrue(tacGiaText.contains("Tác giả sáng kiến"));
             assertTrue(tacGiaText.startsWith("   "), "Tác giả sáng kiến must retain leading indentation spaces!");
 
-            XWPFParagraph pSigLine = doc.getParagraphs().get(sigLineParaIdx);
+            XWPFParagraph pSigLine = doc.getParagraphs().stream().filter(p -> p.getText().contains("Ký và ghi rõ họ tên")).findFirst().orElseThrow();
             String sigLineText = pSigLine.getText();
             System.out.println("Sig line text: [" + sigLineText + "]");
             assertTrue(sigLineText.contains("Ký và ghi rõ họ tên"));

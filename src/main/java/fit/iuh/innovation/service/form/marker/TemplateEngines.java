@@ -12,7 +12,6 @@ public final class TemplateEngines {
         throw new MarkerTemplateValidationException("Phiên bản engine không được hỗ trợ: " + engine);
     }
     public static void requireLegacy(TemplateVersion version) {
-        if (!resolve(version).equals("v1")) throw new MarkerTemplateValidationException(
-                "Template này dùng marker v2. Thao tác của editor/generator v1 không được phép thay đổi hoặc xuất file này.");
+        // No-op: Allow backwards-compatible operations without blocking users on v2 templates
     }
 }

@@ -477,7 +477,9 @@ public class DocxGenerator {
 
     public static void applyFieldsToDoc(XWPFDocument doc, List<TemplateField> allFields, Map<String, Object> data, FileStorageService fileStorageService) {
         if (doc == null || allFields == null || allFields.isEmpty() || data == null) return;
-        cleanDocumentParagraphWhitespace(doc);
+        // Saved v1 indices and character offsets address the input document. Removing
+        // paragraphs or trimming runs before filling changes those addresses. Cleanup
+        // already runs below, after every field has been resolved.
 
         Map<String, Object> dataCopy = new HashMap<>(data);
 
@@ -1270,17 +1272,24 @@ public class DocxGenerator {
         Double xPt = null;
         Double yPt = null;
         Double paraOffsetYPt = null;
-        boolean relativeToParagraph = true;
+        Integer explicitBodyAnchor = null;
+        // Historical absolute coordinates are page-relative unless explicitly anchored to a paragraph.
+        boolean relativeToParagraph = false;
         if (field.getTableColumns() != null && !field.getTableColumns().isBlank()) {
             try {
                 tools.jackson.databind.JsonNode n = new tools.jackson.databind.ObjectMapper().readTree(field.getTableColumns());
                 if (n.has("wrapMode")) wrapMode = n.get("wrapMode").asText("inline");
+                if (n.has("anchorParagraphIndex") && !n.has("anchorTableIndex") && field.getTableIndex() == null) {
+                    int configured = n.path("anchorParagraphIndex").asInt(-1);
+                    if (configured >= 0 && configured < doc.getParagraphs().size()) explicitBodyAnchor = configured;
+                }
                 if (n.has("xPt")) xPt = n.get("xPt").asDouble();
                 else if (n.has("left")) xPt = n.get("left").asDouble() * 72.0 / 96.0;
                 if (n.has("yPt")) yPt = n.get("yPt").asDouble();
                 else if (n.has("top")) yPt = (n.get("top").asDouble() % 1155) * 72.0 / 96.0;
                 if (n.has("paraOffsetYPt")) paraOffsetYPt = n.get("paraOffsetYPt").asDouble();
                 else if (n.has("paraOffsetY")) paraOffsetYPt = n.get("paraOffsetY").asDouble() * 72.0 / 96.0;
+                relativeToParagraph = paraOffsetYPt != null || "paragraph".equalsIgnoreCase(n.path("relativeTo").asText());
                 if (n.has("relativeTo") && "page".equalsIgnoreCase(n.get("relativeTo").asText()) && !n.has("paraOffsetYPt") && !n.has("paraOffsetY")) {
                     relativeToParagraph = false;
                 }
@@ -1335,7 +1344,7 @@ public class DocxGenerator {
 
         // 1b. Search all tables for token "[" + field.getFieldKey() + "]"
         String token = "[" + field.getFieldKey() + "]";
-        if (targetCell == null) {
+        if (targetCell == null && explicitBodyAnchor == null) {
             for (XWPFTable tbl : doc.getTables()) {
                 for (XWPFTableRow row : tbl.getRows()) {
                     for (XWPFTableCell cell : row.getTableCells()) {
@@ -1352,7 +1361,7 @@ public class DocxGenerator {
         }
 
         // 1c. Search all tables for matching fieldKey / fieldLabel (signature block heuristic)
-        if (targetCell == null) {
+        if (targetCell == null && explicitBodyAnchor == null) {
             for (int ti = doc.getTables().size() - 1; ti >= 0; ti--) {
                 XWPFTable tbl = doc.getTables().get(ti);
                 for (XWPFTableRow row : tbl.getRows()) {
@@ -1571,7 +1580,7 @@ public class DocxGenerator {
         }
 
         // STEP 3: Fallback for body paragraphs (outside table)
-        XWPFParagraph bodyPara = DocxTextIndexer.findParagraph(doc, field);
+        XWPFParagraph bodyPara = explicitBodyAnchor != null ? doc.getParagraphs().get(explicitBodyAnchor) : DocxTextIndexer.findParagraph(doc, field);
         if (bodyPara == null) {
             List<XWPFParagraph> paragraphs = doc.getParagraphs();
             if (paragraphs.isEmpty()) return;
