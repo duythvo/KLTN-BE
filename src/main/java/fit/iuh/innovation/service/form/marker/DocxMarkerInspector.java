@@ -1,6 +1,6 @@
-package fit.iuh.service.form.marker;
+package fit.iuh.innovation.service.form.marker;
 
-import fit.iuh.exception.MarkerTemplateValidationException;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
 import org.w3c.dom.*;
 import org.xml.sax.InputSource;
 

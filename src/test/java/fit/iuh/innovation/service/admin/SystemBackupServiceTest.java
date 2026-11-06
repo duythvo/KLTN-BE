@@ -1,9 +1,9 @@
-package fit.iuh.service.admin;
+package fit.iuh.innovation.service.admin;
 
-import fit.iuh.configuration.BackupProperties;
-import fit.iuh.configuration.MinioProperties;
-import fit.iuh.entity.SystemBackup;
-import fit.iuh.exception.AppException;
+import fit.iuh.shared.configuration.BackupProperties;
+import fit.iuh.shared.configuration.MinioProperties;
+import fit.iuh.innovation.entity.SystemBackup;
+import fit.iuh.shared.exception.AppException;
 import fit.iuh.repository.*;
 import io.minio.MinioClient;
 import org.junit.jupiter.api.*;

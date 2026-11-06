@@ -1,19 +1,19 @@
-package fit.iuh.service.form.marker;
+package fit.iuh.innovation.service.form.marker;
 
-import fit.iuh.configuration.StorageProperties;
-import fit.iuh.dto.request.form.MarkerTemplateUploadRequest;
-import fit.iuh.dto.response.form.MarkerTemplateUploadResponse;
-import fit.iuh.dto.response.form.TemplateVersionInfo;
-import fit.iuh.entity.FormTemplate;
-import fit.iuh.entity.TemplateVersion;
-import fit.iuh.entity.enums.TemplateStatus;
-import fit.iuh.exception.AppException;
-import fit.iuh.exception.ErrorCode;
-import fit.iuh.exception.MarkerTemplateValidationException;
-import fit.iuh.repository.form.FormTemplateRepository;
-import fit.iuh.repository.form.TemplateVersionRepository;
-import fit.iuh.repository.innovation.InnovationRoundRepository;
-import fit.iuh.service.storage.FileStorageService;
+import fit.iuh.shared.configuration.StorageProperties;
+import fit.iuh.innovation.dto.request.form.MarkerTemplateUploadRequest;
+import fit.iuh.innovation.dto.response.form.MarkerTemplateUploadResponse;
+import fit.iuh.innovation.dto.response.form.TemplateVersionInfo;
+import fit.iuh.innovation.entity.FormTemplate;
+import fit.iuh.innovation.entity.TemplateVersion;
+import fit.iuh.innovation.entity.enums.TemplateStatus;
+import fit.iuh.shared.exception.AppException;
+import fit.iuh.shared.exception.ErrorCode;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
+import fit.iuh.innovation.repository.form.FormTemplateRepository;
+import fit.iuh.innovation.repository.form.TemplateVersionRepository;
+import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
+import fit.iuh.shared.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
@@ -41,7 +41,7 @@ public class MarkerTemplateService {
     private final StorageProperties storageProperties;
     private final ObjectMapper mapper;
     private final MarkerTemplateValidator validator;
-    private final fit.iuh.repository.form.TemplateFieldRepository legacyFields;
+    private final fit.iuh.innovation.repository.form.TemplateFieldRepository legacyFields;
 
     @Transactional
     public MarkerTemplateUploadResponse create(MarkerTemplateUploadRequest request, MultipartFile original, MultipartFile compiled) {
@@ -68,7 +68,7 @@ public class MarkerTemplateService {
             byte[] sourceBytes=original.readAllBytes(),compiledBytes=compiled.readAllBytes();
             if(!hash(sourceBytes).equals(version.getOriginalSha256())||!hash(compiledBytes).equals(version.getCompiledSha256()))throw new MarkerTemplateValidationException("File nguồn không khớp phiên bản đã lưu.");
             String name=source.getName();if(targetRoundId==null||targetRoundId.isBlank()||targetRoundId.equals("library"))name=(name.length()>244?name.substring(0,244):name)+" (Bản sao)";
-            var request=new MarkerTemplateUploadRequest(name,source.getDescription(),targetRoundId,source.getTemplateType(),source.getTargetAudience(),"v2",1,Arrays.asList(mapper.readValue(version.getFieldsV2Json(),fit.iuh.dto.request.form.MarkerFieldSchema[].class)));
+            var request=new MarkerTemplateUploadRequest(name,source.getDescription(),targetRoundId,source.getTemplateType(),source.getTargetAudience(),"v2",1,Arrays.asList(mapper.readValue(version.getFieldsV2Json(),fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class)));
             return save(null,request,bytesFile(source.getOriginalFileName(),sourceBytes),bytesFile("compiled.docx",compiledBytes),false,List.of());
         }catch(IOException e){throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);}
     }

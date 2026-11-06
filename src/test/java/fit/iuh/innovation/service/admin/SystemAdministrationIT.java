@@ -1,7 +1,7 @@
-package fit.iuh.service.admin;
+package fit.iuh.innovation.service.admin;
 
 import fit.iuh.entity.*;
-import fit.iuh.repository.user.*;
+import fit.iuh.shared.repository.user.*;
 import fit.iuh.runner.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;

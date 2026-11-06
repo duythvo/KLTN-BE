@@ -1,9 +1,9 @@
-package fit.iuh.controller.user;
+package fit.iuh.shared.controller.user;
 
-import fit.iuh.dto.response.ApiResponse;
-import fit.iuh.dto.response.auth.UserResponse;
-import fit.iuh.service.admin.AdminAccountService;
-import fit.iuh.validator.PasswordConstraint;
+import fit.iuh.shared.dto.response.ApiResponse;
+import fit.iuh.shared.dto.response.auth.UserResponse;
+import fit.iuh.shared.service.admin.AdminAccountService;
+import fit.iuh.shared.validator.PasswordConstraint;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;

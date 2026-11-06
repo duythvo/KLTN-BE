@@ -22,7 +22,7 @@ public class DocxSyncAndGenerateTest {
     void generationUsesSavedLayoutAndPreservesCaptionSpacingAndInlineImageOrder() throws Exception {
         String html = "<table><tr><td><p style='margin-bottom:12pt'>Unit caption</p><p><span data-field-key='unit_image' class='template-variable-badge'><img src='stale-upload.png'></span></p><p>Unit note</p></td>"
                 + "<td><p style='margin-bottom:12pt'>Author caption [author_image]</p><p>Author note</p></td></tr></table>";
-        var storage = org.mockito.Mockito.mock(fit.iuh.service.storage.FileStorageService.class);
+        var storage = org.mockito.Mockito.mock(fit.iuh.shared.service.storage.FileStorageService.class);
         org.mockito.Mockito.when(storage.loadAsResource("template.docx.custom.html"))
                 .thenReturn(new org.springframework.core.io.ByteArrayResource(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         var inline = TemplateField.builder().fieldKey("unit_image").label("Unit caption").dataType(TemplateFieldDataType.IMAGE)
@@ -254,15 +254,15 @@ public class DocxSyncAndGenerateTest {
     }
 
     private String preview(byte[] bytes) {
-        var templates = org.mockito.Mockito.mock(fit.iuh.repository.form.FormTemplateRepository.class);
-        var versions = org.mockito.Mockito.mock(fit.iuh.repository.form.TemplateVersionRepository.class);
-        var storage = org.mockito.Mockito.mock(fit.iuh.service.storage.FileStorageService.class);
+        var templates = org.mockito.Mockito.mock(fit.iuh.innovation.repository.form.FormTemplateRepository.class);
+        var versions = org.mockito.Mockito.mock(fit.iuh.innovation.repository.form.TemplateVersionRepository.class);
+        var storage = org.mockito.Mockito.mock(fit.iuh.shared.service.storage.FileStorageService.class);
         org.mockito.Mockito.when(templates.existsById("test")).thenReturn(true);
         org.mockito.Mockito.when(versions.findTopByFormTemplateIdOrderByVersionNumberDesc("test"))
-                .thenReturn(Optional.of(fit.iuh.entity.TemplateVersion.builder().fileKey("test.docx").build()));
+                .thenReturn(Optional.of(fit.iuh.innovation.entity.TemplateVersion.builder().fileKey("test.docx").build()));
         org.mockito.Mockito.when(storage.loadAsResource("test.docx"))
                 .thenReturn(new org.springframework.core.io.ByteArrayResource(bytes));
-        var service = new fit.iuh.service.form.impl.TemplateFieldServiceImpl(
+        var service = new fit.iuh.innovation.service.form.impl.TemplateFieldServiceImpl(
                 templates, null, versions, null, null, null, storage, null, null);
         return service.renderPreviewHtml("test");
     }

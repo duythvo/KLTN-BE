@@ -1,6 +1,6 @@
-package fit.iuh.service.admin;
+package fit.iuh.shared.service.admin;
 
-import fit.iuh.configuration.BackupProperties;
+import fit.iuh.shared.configuration.BackupProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;

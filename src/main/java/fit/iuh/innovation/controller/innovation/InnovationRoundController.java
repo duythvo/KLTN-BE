@@ -24,8 +24,8 @@ public class InnovationRoundController {
     InnovationRoundService innovationRoundService;
 
     @GetMapping("/{id}/operation-window")
-    public ApiResponse<fit.iuh.dto.response.InnovationOperationWindowResponse> getOperationWindow(@PathVariable String id) {
-        return ApiResponse.<fit.iuh.dto.response.InnovationOperationWindowResponse>builder()
+    public ApiResponse<fit.iuh.innovation.dto.response.InnovationOperationWindowResponse> getOperationWindow(@PathVariable String id) {
+        return ApiResponse.<fit.iuh.innovation.dto.response.InnovationOperationWindowResponse>builder()
                 .result(innovationRoundService.getOperationWindow(id)).build();
     }
 

@@ -1,6 +1,6 @@
-package fit.iuh.repository;
+package fit.iuh.innovation.repository;
 
-import fit.iuh.entity.SystemBackup;
+import fit.iuh.innovation.entity.SystemBackup;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 

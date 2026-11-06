@@ -1,4 +1,4 @@
-package fit.iuh.configuration;
+package fit.iuh.shared.configuration;
 
 import lombok.Getter;
 import lombok.Setter;

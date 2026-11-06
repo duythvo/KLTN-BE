@@ -1,8 +1,8 @@
-package fit.iuh.controller.form;
+package fit.iuh.innovation.controller.form;
 
-import fit.iuh.dto.response.ApiResponse;
-import fit.iuh.dto.response.form.DocumentGenerateResponse;
-import fit.iuh.service.form.marker.MarkerDocumentService;
+import fit.iuh.shared.dto.response.ApiResponse;
+import fit.iuh.innovation.dto.response.form.DocumentGenerateResponse;
+import fit.iuh.innovation.service.form.marker.MarkerDocumentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;

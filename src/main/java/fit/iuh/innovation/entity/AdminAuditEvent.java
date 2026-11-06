@@ -1,4 +1,4 @@
-package fit.iuh.entity;
+package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

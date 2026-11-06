@@ -7,6 +7,7 @@ import fit.iuh.shared.dto.request.user.UserUpdateRequest;
 import fit.iuh.shared.dto.response.PageResponse;
 import fit.iuh.shared.dto.response.auth.UserResponse;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 public interface UserService {
     UserResponse createUser(UserCreationRequest request);

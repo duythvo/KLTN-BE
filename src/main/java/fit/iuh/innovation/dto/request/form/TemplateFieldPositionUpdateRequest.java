@@ -1,6 +1,6 @@
 package fit.iuh.innovation.dto.request.form;
 
-import fit.iuh.entity.enums.TemplateFieldDataType;
+import fit.iuh.innovation.entity.enums.TemplateFieldDataType;
 
 public class TemplateFieldPositionUpdateRequest {
     private Integer paragraphIndex;

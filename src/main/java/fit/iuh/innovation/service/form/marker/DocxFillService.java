@@ -1,8 +1,8 @@
-package fit.iuh.service.form.marker;
+package fit.iuh.innovation.service.form.marker;
 
-import fit.iuh.dto.request.form.MarkerFieldSchema;
-import fit.iuh.exception.MarkerTemplateValidationException;
-import fit.iuh.service.storage.FileStorageService;
+import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
+import fit.iuh.shared.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.*;
@@ -21,7 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.zip.*;
 
-import static fit.iuh.service.form.marker.DocxMarkerInspector.*;
+import static fit.iuh.innovation.service.form.marker.DocxMarkerInspector.*;
 
 /** Fills only marker spans in OpenXML. No HTML conversion or coordinate fallback. */
 @Service

@@ -1,15 +1,15 @@
-package fit.iuh.service;
+package fit.iuh.innovation.service;
 
-import fit.iuh.dto.request.innovation.InnovationPhaseRequest;
-import fit.iuh.entity.InnovationPhase;
-import fit.iuh.entity.InnovationRound;
-import fit.iuh.entity.enums.InnovationRoundStatus;
-import fit.iuh.entity.enums.PhaseTypeEnum;
-import fit.iuh.entity.enums.ReviewCouncilLevelEnum;
-import fit.iuh.exception.AppException;
-import fit.iuh.exception.ErrorCode;
-import fit.iuh.mapper.InnovationPhaseMapper;
-import fit.iuh.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.dto.request.innovation.InnovationPhaseRequest;
+import fit.iuh.innovation.entity.InnovationPhase;
+import fit.iuh.innovation.entity.InnovationRound;
+import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
+import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
+import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
+import fit.iuh.shared.exception.AppException;
+import fit.iuh.shared.exception.ErrorCode;
+import fit.iuh.innovation.mapper.InnovationPhaseMapper;
+import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;

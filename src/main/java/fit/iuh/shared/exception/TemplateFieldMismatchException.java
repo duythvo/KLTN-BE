@@ -1,4 +1,4 @@
-package fit.iuh.exception;
+package fit.iuh.shared.exception;
 
 import lombok.Getter;
 

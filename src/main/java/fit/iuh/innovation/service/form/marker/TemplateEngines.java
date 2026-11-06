@@ -1,7 +1,7 @@
-package fit.iuh.service.form.marker;
+package fit.iuh.innovation.service.form.marker;
 
-import fit.iuh.entity.TemplateVersion;
-import fit.iuh.exception.MarkerTemplateValidationException;
+import fit.iuh.innovation.entity.TemplateVersion;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
 
 public final class TemplateEngines {
     private TemplateEngines() {}

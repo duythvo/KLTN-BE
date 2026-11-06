@@ -56,14 +56,14 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
 
     @Override
     @Transactional(readOnly = true)
-    public fit.iuh.dto.response.InnovationOperationWindowResponse getOperationWindow(String innovationRoundId) {
+    public fit.iuh.innovation.dto.response.InnovationOperationWindowResponse getOperationWindow(String innovationRoundId) {
         var round = innovationRoundRepository.findById(innovationRoundId)
                 .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
         var today = InnovationSchedule.today();
-        return new fit.iuh.dto.response.InnovationOperationWindowResponse(round.getId(), today,
+        return new fit.iuh.innovation.dto.response.InnovationOperationWindowResponse(round.getId(), today,
                 InnovationSchedule.canSubmit(round, today),
-                InnovationSchedule.canScore(round, fit.iuh.entity.enums.ReviewCouncilLevelEnum.KHOA, today),
-                InnovationSchedule.canScore(round, fit.iuh.entity.enums.ReviewCouncilLevelEnum.TRUONG, today));
+                InnovationSchedule.canScore(round, fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA, today),
+                InnovationSchedule.canScore(round, fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG, today));
     }
 
     @Override

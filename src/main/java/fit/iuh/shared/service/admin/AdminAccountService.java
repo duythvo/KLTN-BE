@@ -1,11 +1,11 @@
-package fit.iuh.service.admin;
+package fit.iuh.shared.service.admin;
 
-import fit.iuh.dto.response.auth.UserResponse;
-import fit.iuh.entity.AdminAuditEvent;
-import fit.iuh.exception.*;
-import fit.iuh.mapper.user.UserMapper;
-import fit.iuh.repository.AdminAuditRepository;
-import fit.iuh.repository.user.UserRepository;
+import fit.iuh.shared.dto.response.auth.UserResponse;
+import fit.iuh.innovation.entity.AdminAuditEvent;
+import fit.iuh.shared.exception.*;
+import fit.iuh.shared.mapper.user.UserMapper;
+import fit.iuh.innovation.repository.AdminAuditRepository;
+import fit.iuh.shared.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.prepost.PreAuthorize;

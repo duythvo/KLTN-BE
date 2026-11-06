@@ -55,7 +55,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
     ObjectMapper objectMapper;
-    fit.iuh.service.form.marker.MarkerDocumentService markerDocumentService;
+    fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocumentService;
 
     @Override
     @Transactional
@@ -71,7 +71,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                     .filter(v -> v.getFormTemplate().getId().equals(template.getId()))
                     .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
         }
-        String engine = fit.iuh.service.form.marker.TemplateEngines.resolve(version);
+        String engine = fit.iuh.innovation.service.form.marker.TemplateEngines.resolve(version);
 
         if (innovation.getInnovationRound() == null) throw new AppException(ErrorCode.INNOVATION_ROUND_REQUIRED);
         if (template.getInnovationRound() != null

@@ -1,6 +1,6 @@
-package fit.iuh.service.form.marker;
+package fit.iuh.innovation.service.form.marker;
 
-import fit.iuh.controller.form.MarkerTemplateController;
+import fit.iuh.innovation.controller.form.MarkerTemplateController;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.*;
 import org.springframework.security.access.AccessDeniedException;

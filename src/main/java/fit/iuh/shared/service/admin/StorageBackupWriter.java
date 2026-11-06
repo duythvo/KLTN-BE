@@ -1,6 +1,6 @@
-package fit.iuh.service.admin;
+package fit.iuh.shared.service.admin;
 
-import fit.iuh.configuration.MinioProperties;
+import fit.iuh.shared.configuration.MinioProperties;
 import io.minio.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;

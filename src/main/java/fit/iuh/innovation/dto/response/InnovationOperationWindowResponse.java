@@ -1,4 +1,4 @@
-package fit.iuh.dto.response;
+package fit.iuh.innovation.dto.response;
 
 import java.time.LocalDate;
 

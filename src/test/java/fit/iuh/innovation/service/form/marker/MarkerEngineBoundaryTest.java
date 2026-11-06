@@ -1,9 +1,9 @@
-package fit.iuh.service.form.marker;
+package fit.iuh.innovation.service.form.marker;
 
-import fit.iuh.configuration.StorageProperties;
-import fit.iuh.exception.MarkerTemplateValidationException;
-import fit.iuh.repository.form.*;
-import fit.iuh.service.form.impl.TemplateFieldServiceImpl;
+import fit.iuh.shared.configuration.StorageProperties;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
+import fit.iuh.innovation.repository.form.*;
+import fit.iuh.innovation.service.form.impl.TemplateFieldServiceImpl;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;

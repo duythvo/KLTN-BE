@@ -14,7 +14,7 @@ import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.form.FormTemplateService;
 import fit.iuh.shared.service.storage.FileStorageService;
 import fit.iuh.innovation.util.DocxPlaceholderScanner;
-import fit.iuh.service.form.marker.TemplateEngines;
+import fit.iuh.innovation.service.form.marker.TemplateEngines;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -53,7 +53,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
     ObjectMapper objectMapper;
-    fit.iuh.service.form.marker.MarkerTemplateService markerTemplates;
+    fit.iuh.innovation.service.form.marker.MarkerTemplateService markerTemplates;
 
     // ── Upload & Scan ──────────────────────────────────────────────────────────
 

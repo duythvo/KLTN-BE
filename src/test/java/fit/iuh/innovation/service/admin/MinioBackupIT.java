@@ -1,6 +1,6 @@
-package fit.iuh.service.admin;
+package fit.iuh.innovation.service.admin;
 
-import fit.iuh.configuration.MinioProperties;
+import fit.iuh.shared.configuration.MinioProperties;
 import io.minio.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;

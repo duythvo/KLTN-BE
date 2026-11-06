@@ -1,11 +1,11 @@
-package fit.iuh.service.form.marker;
+package fit.iuh.innovation.service.form.marker;
 
-import fit.iuh.configuration.StorageProperties;
-import fit.iuh.dto.request.form.MarkerTemplateUploadRequest;
+import fit.iuh.shared.configuration.StorageProperties;
+import fit.iuh.innovation.dto.request.form.MarkerTemplateUploadRequest;
 import fit.iuh.entity.*;
-import fit.iuh.repository.form.*;
-import fit.iuh.repository.innovation.InnovationRoundRepository;
-import fit.iuh.service.storage.FileStorageService;
+import fit.iuh.innovation.repository.form.*;
+import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
+import fit.iuh.shared.service.storage.FileStorageService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,7 +67,7 @@ class MarkerTemplatePersistenceTest {
     @BeforeEach void authenticate() { SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused")); }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
-    private fit.iuh.dto.response.form.MarkerTemplateUploadResponse create() throws Exception {
+    private fit.iuh.innovation.dto.response.form.MarkerTemplateUploadResponse create() throws Exception {
         var metadata = new MarkerTemplateUploadRequest("Persisted marker template", null, null, null, null, "v2", 1, MarkerTemplateValidatorTest.fields("two-signatures"));
         return service.create(metadata,
                 new MockMultipartFile("original", "source.docx", "application/octet-stream", MarkerTemplateValidatorTest.fixture("two-signatures", "original.docx")),

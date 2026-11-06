@@ -140,7 +140,7 @@ class InnovationServiceTest {
         User user = new User();
         user.setPersonalId("teacher");
         when(userRepository.findByPersonalId("teacher")).thenReturn(Optional.of(user));
-        boundRound = InnovationRoundTestFixtures.scoring(fit.iuh.entity.enums.ReviewCouncilLevelEnum.KHOA);
+        boundRound = InnovationRoundTestFixtures.scoring(fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA);
     }
 
     private Date asDate(LocalDate day) {
@@ -237,7 +237,7 @@ class InnovationServiceTest {
                 () -> innovationService.checkInnovationRound()).getErrorCode());
     }
     @Test void activeRoundLookupRejectsScoringRound() {
-        when(innovationRoundRepository.findAll()).thenReturn(List.of(InnovationRoundTestFixtures.scoring(fit.iuh.entity.enums.ReviewCouncilLevelEnum.KHOA)));
+        when(innovationRoundRepository.findAll()).thenReturn(List.of(InnovationRoundTestFixtures.scoring(fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA)));
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
                 () -> innovationService.checkInnovationRound()).getErrorCode());
     }
