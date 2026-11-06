@@ -120,6 +120,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .findByPersonalId(request.personalId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
+        if (user.isDisabled()) throw new AppException(ErrorCode.UNAUTHENTICATED);
         boolean authenticated = passwordEncoder.matches(request.password(), user.getPassword());
 
         if (!authenticated) throw new AppException(ErrorCode.UNAUTHENTICATED);
@@ -219,6 +220,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                         Instant.now().plus(VALID_DURATION, ChronoUnit.SECONDS).toEpochMilli()))
                 .jwtID(UUID.randomUUID().toString())
                 .claim("scope", buildScope(user))
+                .claim("tokenVersion", user.getTokenVersion())
                 .build();
 
         Payload payload = new Payload((jwtClaimsSet.toJSONObject()));
@@ -261,6 +263,12 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
 
+        var user = userRepository.findByPersonalId(signedJWT.getJWTClaimsSet().getSubject())
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
+        var version = signedJWT.getJWTClaimsSet().getLongClaim("tokenVersion");
+        if (user.isDisabled() || user.getTokenVersion() != (version == null ? 0L : version)) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
         return signedJWT;
     }
 

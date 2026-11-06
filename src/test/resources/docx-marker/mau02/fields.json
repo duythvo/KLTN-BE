@@ -1,0 +1,22 @@
+[
+  {
+    "name": "xac_nhan_cua_don_vi",
+    "label": "Xác nhận của đơn vị",
+    "type": "signature",
+    "confidence": 0.65,
+    "signature": {
+      "widthPt": 120,
+      "align": "center"
+    }
+  },
+  {
+    "name": "tac_gia",
+    "label": "Tác giả",
+    "type": "signature",
+    "confidence": 0.65,
+    "signature": {
+      "widthPt": 120,
+      "align": "center"
+    }
+  }
+]

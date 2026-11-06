@@ -30,4 +30,6 @@ public class FormTemplateDetailResponse {
     Date updatedAt;
     String createdBy;
     List<FormFieldResponse> fields;
+    String engineVersion;
+    TemplateVersionInfo version;
 }

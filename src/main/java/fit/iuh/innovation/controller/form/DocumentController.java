@@ -16,7 +16,10 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import java.nio.charset.StandardCharsets;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +35,7 @@ import java.io.InputStream;
 /**
  * REST controller for document generation and download.
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/documents")
 @RequiredArgsConstructor
@@ -76,26 +80,37 @@ public class DocumentController {
                 try (InputStream is = resource.getInputStream();
                      XWPFDocument document = new XWPFDocument(is);
                      ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                    
+
                     PdfOptions options = PdfOptions.create();
                     PdfConverter.getInstance().convert(document, out, options);
-                    
+
                     ByteArrayResource pdfResource = new ByteArrayResource(out.toByteArray());
-                    String pdfFileName = doc.getGeneratedFileName().replace(".docx", ".pdf");
-                    
+                    String pdfFileName = (doc.getGeneratedFileName() != null ? doc.getGeneratedFileName() : "document.docx")
+                            .replaceAll("(?i)\\.docx$", ".pdf");
+
+                    String disposition = ContentDisposition.attachment()
+                            .filename(pdfFileName, StandardCharsets.UTF_8)
+                            .build().toString();
+
                     return ResponseEntity.ok()
                             .contentType(MediaType.APPLICATION_PDF)
-                            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + pdfFileName + "\"")
+                            .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
                             .body(pdfResource);
                 }
             }
         } catch (Exception e) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION); // Could map to a specific PDF conversion error
+            log.error("Failed to convert document {} to PDF: {}", id, e.getMessage(), e);
+            throw new AppException(ErrorCode.DOCUMENT_GENERATION_FAILED);
         }
+
+        String docxName = doc.getGeneratedFileName() != null ? doc.getGeneratedFileName() : "document.docx";
+        String disposition = ContentDisposition.attachment()
+                .filename(docxName, StandardCharsets.UTF_8)
+                .build().toString();
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + doc.getGeneratedFileName() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
                 .body(resource);
     }
 

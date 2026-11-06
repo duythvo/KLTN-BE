@@ -14,6 +14,7 @@ import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.form.FormTemplateService;
 import fit.iuh.shared.service.storage.FileStorageService;
 import fit.iuh.innovation.util.DocxPlaceholderScanner;
+import fit.iuh.service.form.marker.TemplateEngines;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -52,6 +53,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     FileStorageService fileStorageService;
     StorageProperties storageProperties;
     ObjectMapper objectMapper;
+    fit.iuh.service.form.marker.MarkerTemplateService markerTemplates;
 
     // ── Upload & Scan ──────────────────────────────────────────────────────────
 
@@ -127,6 +129,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional
     public FormTemplateDetailResponse configureFields(String templateId, List<FormFieldConfigRequest> fieldRequests) {
+        requireLegacyTemplate(templateId);
         FormTemplate template = findTemplateOrThrow(templateId);
 
         // Clear existing fields but keep the collection reference for Hibernate orphanRemoval
@@ -166,6 +169,15 @@ public class FormTemplateServiceImpl implements FormTemplateService {
 
         if (template.getStatus() == TemplateStatus.ACTIVE) {
             throw new AppException(ErrorCode.TEMPLATE_ALREADY_ACTIVE);
+        }
+
+        var markerVersion = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
+        if ("v2".equals(TemplateEngines.resolve(markerVersion))) {
+            if (markerVersion.getFieldsV2Json() == null || objectMapper.readTree(markerVersion.getFieldsV2Json()).isEmpty()) throw new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND);
+            template.setStatus(TemplateStatus.ACTIVE);
+            template.setUpdatedBy(getCurrentUserId());
+            formTemplateRepository.save(template);
+            return;
         }
 
         // Validate that fields have been configured (either FormField or TemplateField)
@@ -244,6 +256,10 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .findByFormTemplateIdOrderByVersionNumberDesc(template.getId());
         for (TemplateVersion v : versions) {
             templateFieldRepository.deleteByTemplateVersionId(v.getId());
+            for (String markerPath : java.util.stream.Stream.of(v.getOriginalFilePath(), v.getCompiledFilePath())
+                    .filter(Objects::nonNull).distinct().toList()) {
+                if (!markerPath.equals(v.getFileKey())) try { fileStorageService.delete(markerPath); } catch (Exception ignored) {}
+            }
             if (v.getFileKey() != null) {
                 try {
                     fileStorageService.delete(v.getFileKey());
@@ -276,6 +292,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional(readOnly = true)
     public List<PlaceholderInfoResponse> rescanPlaceholders(String templateId) {
+        requireLegacyTemplate(templateId);
         FormTemplate template = findTemplateOrThrow(templateId);
 
         if (template.getTemplateFilePath() == null) {
@@ -327,6 +344,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     }
 
     private FormTemplateDetailResponse toDetailResponse(FormTemplate template) {
+        var latestVersion = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(template.getId()).orElse(null);
         List<FormFieldResponse> fieldResponses = template.getFields().stream()
                 .sorted(Comparator.comparingInt(f -> f.getOrderIndex() != null ? f.getOrderIndex() : 0))
                 .map(this::toFieldResponse)
@@ -347,10 +365,13 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .updatedAt(template.getUpdatedAt())
                 .createdBy(template.getCreatedBy())
                 .fields(fieldResponses)
+                .engineVersion(TemplateEngines.resolve(latestVersion))
+                .version(TemplateVersionInfo.from(latestVersion))
                 .build();
     }
 
     private FormTemplateListResponse toListResponse(FormTemplate template) {
+        var latestVersion = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(template.getId()).orElse(null);
         return FormTemplateListResponse.builder()
                 .id(template.getId())
                 .name(template.getName())
@@ -360,7 +381,10 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .templateType(template.getTemplateType())
                 .targetAudience(template.getTargetAudience())
                 .isLibraryTemplate(template.getIsLibraryTemplate() != null ? template.getIsLibraryTemplate() : false)
-                .fieldCount(template.getFields() != null ? template.getFields().size() : 0)
+                .fieldCount(latestVersion != null && latestVersion.getFieldsV2Json() != null
+                        ? objectMapper.readTree(latestVersion.getFieldsV2Json()).size()
+                        : template.getFields() != null ? template.getFields().size() : 0)
+                .engineVersion(TemplateEngines.resolve(latestVersion))
                 .createdAt(template.getCreatedAt())
                 .createdBy(template.getCreatedBy())
                 .build();
@@ -387,6 +411,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional
     public FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId) {
+        var markerSourceVersion=templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
+        if("v2".equals(TemplateEngines.resolve(markerSourceVersion))){return getTemplateDetail(markerTemplates.cloneTemplate(templateId,targetRoundId).id());}
         FormTemplate source = findTemplateOrThrow(templateId);
         InnovationRound targetRound = null;
         boolean isLibrary = false;
@@ -502,6 +528,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional
     public List<PlaceholderInfoResponse> applyVisualEditor(String templateId, List<fit.iuh.innovation.dto.request.form.VisualReplacementRequest> requests) {
+        requireLegacyTemplate(templateId);
         FormTemplate template = findTemplateOrThrow(templateId);
 
         if (template.getTemplateFilePath() == null) {
@@ -547,6 +574,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional
     public TemplateVersion createNewVersion(String templateId, String fileKey, String createdBy) {
+        requireLegacyTemplate(templateId);
         FormTemplate template = findTemplateOrThrow(templateId);
         int nextVersion = templateVersionRepository.countByFormTemplateId(templateId) + 1;
         TemplateVersion version = TemplateVersion.builder()
@@ -556,6 +584,10 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .createdBy(createdBy)
                 .build();
         return templateVersionRepository.save(version);
+    }
+
+    private void requireLegacyTemplate(String templateId) {
+        templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).ifPresent(TemplateEngines::requireLegacy);
     }
 
     private void extractAndSaveEmbeddedImages(MultipartFile file, FormTemplate template, TemplateVersion version) {
@@ -578,7 +610,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                         List<XWPFPicture> pictures = run.getEmbeddedPictures();
                         if (pictures != null) {
                             for (XWPFPicture pic : pictures) {
-                                String picKey = savePictureAsTemplateField(pic, template, version, pi, ri, null, null, ++sigCounter);
+                                String picKey = savePictureAsTemplateField(pic, template, version, pi, ri, null, null, null, null, ++sigCounter);
                                 if (picKey != null) {
                                     processedPicDataKeys.add(picKey);
                                 }
@@ -592,14 +624,18 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                     List<XWPFTableRow> rows = table.getRows();
                     for (int rIndex = 0; rIndex < rows.size(); rIndex++) {
                         XWPFTableRow row = rows.get(rIndex);
-                        for (XWPFTableCell cell : row.getTableCells()) {
-                            for (XWPFParagraph cp : cell.getParagraphs()) {
+                        List<XWPFTableCell> cells = row.getTableCells();
+                        for (int cIndex = 0; cIndex < cells.size(); cIndex++) {
+                            XWPFTableCell cell = cells.get(cIndex);
+                            List<XWPFParagraph> paragraphs = cell.getParagraphs();
+                            for (int cpIndex = 0; cpIndex < paragraphs.size(); cpIndex++) {
+                                XWPFParagraph cp = paragraphs.get(cpIndex);
                                 for (int ri = 0; ri < cp.getRuns().size(); ri++) {
                                     XWPFRun cr = cp.getRuns().get(ri);
                                     List<XWPFPicture> pictures = cr.getEmbeddedPictures();
                                     if (pictures != null) {
                                         for (XWPFPicture pic : pictures) {
-                                            String picKey = savePictureAsTemplateField(pic, template, version, 0, ri, ti, rIndex, ++sigCounter);
+                                            String picKey = savePictureAsTemplateField(pic, template, version, cpIndex, ri, ti, rIndex, cIndex, cpIndex, ++sigCounter);
                                             if (picKey != null) {
                                                 processedPicDataKeys.add(picKey);
                                             }
@@ -618,7 +654,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 for (XWPFPictureData pData : allPics) {
                     String pFileName = pData.getFileName();
                     if (pFileName != null && !processedPicDataKeys.contains(pFileName)) {
-                        savePictureDataAsTemplateField(pData, template, version, Math.max(0, pCounter - 1), 0, null, null, ++sigCounter);
+                        savePictureDataAsTemplateField(pData, template, version, Math.max(0, pCounter - 1), 0, null, null, null, null, ++sigCounter);
                         processedPicDataKeys.add(pFileName);
                     }
                 }
@@ -629,7 +665,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     }
 
     private String savePictureAsTemplateField(XWPFPicture pic, FormTemplate template, TemplateVersion version,
-                                               int pIdx, int rIdx, Integer tIdx, Integer rowIdx, int counter) {
+                                               int pIdx, int rIdx, Integer tIdx, Integer rowIdx, Integer cellIdx, Integer cellPIdx, int counter) {
         if (pic == null) return null;
         XWPFPictureData picData = pic.getPictureData();
         if (picData == null || picData.getData() == null || picData.getData().length == 0) return null;
@@ -642,19 +678,19 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         if (heightPx <= 10 || heightPx > 600) heightPx = 124;
 
         return savePictureBytesAsTemplateField(picData.getData(), picData.suggestFileExtension(), picData.getFileName(),
-                widthPx, heightPx, template, version, pIdx, rIdx, tIdx, rowIdx, counter);
+                widthPx, heightPx, template, version, pIdx, rIdx, tIdx, rowIdx, cellIdx, cellPIdx, counter);
     }
 
     private String savePictureDataAsTemplateField(XWPFPictureData picData, FormTemplate template, TemplateVersion version,
-                                                   int pIdx, int rIdx, Integer tIdx, Integer rowIdx, int counter) {
+                                                   int pIdx, int rIdx, Integer tIdx, Integer rowIdx, Integer cellIdx, Integer cellPIdx, int counter) {
         if (picData == null || picData.getData() == null || picData.getData().length == 0) return null;
         return savePictureBytesAsTemplateField(picData.getData(), picData.suggestFileExtension(), picData.getFileName(),
-                194, 124, template, version, pIdx, rIdx, tIdx, rowIdx, counter);
+                194, 124, template, version, pIdx, rIdx, tIdx, rowIdx, cellIdx, cellPIdx, counter);
     }
 
     private String savePictureBytesAsTemplateField(byte[] bytes, String ext, String origFileName,
                                                    int widthPx, int heightPx, FormTemplate template, TemplateVersion version,
-                                                   int pIdx, int rIdx, Integer tIdx, Integer rowIdx, int counter) {
+                                                   int pIdx, int rIdx, Integer tIdx, Integer rowIdx, Integer cellIdx, Integer cellPIdx, int counter) {
         try {
             String fileExt = (ext != null && !ext.isBlank()) ? ext.toLowerCase() : "png";
             String uniqueName = UUID.randomUUID().toString() + "." + fileExt;
@@ -673,6 +709,14 @@ public class FormTemplateServiceImpl implements FormTemplateService {
             configMap.put("wrapMode", "inline");
             configMap.put("imageUrl", presignedUrl);
             configMap.put("imageKey", fileKey);
+            if (tIdx != null && tIdx >= 0) {
+                configMap.put("isLayoutTable", true);
+                configMap.put("anchorTableIndex", tIdx);
+                configMap.put("anchorRowIndex", rowIdx != null ? rowIdx : 0);
+                configMap.put("anchorCellIndex", cellIdx != null ? cellIdx : 0);
+                configMap.put("cellIndex", cellIdx != null ? cellIdx : 0);
+                configMap.put("anchorCellParagraphIndex", cellPIdx != null ? cellPIdx : 0);
+            }
             String tableColumnsJson = objectMapper.writeValueAsString(configMap);
 
             TemplateField field = TemplateField.builder()

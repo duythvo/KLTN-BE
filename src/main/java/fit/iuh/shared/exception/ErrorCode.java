@@ -7,6 +7,12 @@ import org.springframework.http.HttpStatusCode;
 @Getter
 public enum ErrorCode {
 
+    ADMIN_SELF_MODIFICATION(4001, "Không thể khóa hoặc thay đổi quyền quản trị của chính mình", HttpStatus.CONFLICT),
+    ADMIN_INVALID_ROLE(4002, "Vai trò không hợp lệ hoặc danh sách vai trò trống", HttpStatus.BAD_REQUEST),
+    BACKUP_FAILED(4003, "Sao lưu thất bại. Kiểm tra cấu hình và nhật ký máy chủ", HttpStatus.SERVICE_UNAVAILABLE),
+    BACKUP_NOT_FOUND(4004, "Bản sao lưu không tồn tại", HttpStatus.NOT_FOUND),
+    BACKUP_BUSY(4005, "Đang có tác vụ sao lưu, vui lòng thử lại sau", HttpStatus.CONFLICT),
+
     UNCATEGORIZED_EXCEPTION(9999, "Lỗi không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_KEY(1001, "Lỗi không xác định", HttpStatus.BAD_REQUEST),
     USER_EXISTED(1002, "Người dùng đã tồn tại", HttpStatus.BAD_REQUEST),
@@ -74,6 +80,18 @@ public enum ErrorCode {
     INNOVATION_ROUND_NOT_FOUND(2010, "Đợt sáng kiến không tồn tại", HttpStatus.NOT_FOUND),
     INNOVATION_NOT_FOUND(2011, "Sáng kiến không tồn tại", HttpStatus.NOT_FOUND),
     INNOVATION_ROUND_CANNOT_BE_EDITED(2012, "Đợt sáng kiến đã được mở/kích hoạt, chỉ đợt ở trạng thái Bản nháp mới được phép chỉnh sửa", HttpStatus.BAD_REQUEST),
+
+    ROUND_DATES_INVALID(2013, "Ngày bắt đầu và kết thúc đợt là bắt buộc; ngày kết thúc phải sau ngày bắt đầu", HttpStatus.BAD_REQUEST),
+    ROUND_PHASES_REQUIRED(2014, "Đợt sáng kiến phải có đủ ba loại giai đoạn: nộp hồ sơ, chấm điểm và công bố", HttpStatus.BAD_REQUEST),
+    PHASE_DETAILS_INVALID(2015, "Giai đoạn phải có tên, loại, thứ tự liên tiếp và cấp hội đồng khi chấm điểm", HttpStatus.BAD_REQUEST),
+    PHASE_DATES_INVALID(2016, "Ngày giai đoạn phải đầy đủ, bắt đầu không sau kết thúc và nằm trong thời gian của đợt", HttpStatus.BAD_REQUEST),
+    PHASE_DATES_OVERLAP(2017, "Giai đoạn kế tiếp phải bắt đầu sau ngày kết thúc giai đoạn trước", HttpStatus.BAD_REQUEST),
+    PHASE_DEADLINE_INVALID(2018, "Chỉ giai đoạn nộp hồ sơ được đặt deadline hoặc cho nộp quá hạn; chỉ được có một deadline và deadline không cho phép nộp quá hạn", HttpStatus.BAD_REQUEST),
+    SUBMISSION_WINDOW_CLOSED(2019, "Đợt chưa mở, chưa đến thời gian nộp hoặc đã hết hạn nộp hồ sơ", HttpStatus.BAD_REQUEST),
+    SCORING_WINDOW_CLOSED(2020, "Chỉ được tạo, sửa hoặc xóa phiếu chấm trong giai đoạn chấm điểm đúng cấp hội đồng; giai đoạn công bố đã khóa chấm điểm", HttpStatus.BAD_REQUEST),
+    PHASE_SEQUENCE_INVALID(2021, "Thứ tự giai đoạn phải là nộp hồ sơ, chấm điểm, sau đó công bố", HttpStatus.BAD_REQUEST),
+    INNOVATION_ROUND_REQUIRED(2022, "Vui lòng chọn đợt sáng kiến trước khi tạo, lưu hoặc nộp hồ sơ", HttpStatus.BAD_REQUEST),
+    INNOVATION_ROUND_AMBIGUOUS(2023, "Có nhiều đợt đang tiếp nhận sáng kiến, vui lòng chọn rõ đợt", HttpStatus.BAD_REQUEST),
 
     // ── MinIO / Storage error codes (2050+) ─────────────────────────────────
     MINIO_UPLOAD_FAILED(2050, "Lỗi lưu file lên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),

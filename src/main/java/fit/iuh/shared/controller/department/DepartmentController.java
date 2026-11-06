@@ -33,7 +33,7 @@ public class DepartmentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<PageResponse<DepartmentResponse>> getDepartments(@RequestParam(required = false) String keyword,
                                                                         @RequestParam(defaultValue = "0") int page,
                                                                         @RequestParam(defaultValue = "10") int size) {
@@ -44,7 +44,7 @@ public class DepartmentController {
     }
 
     @GetMapping("/{departmentId}")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<DepartmentResponse> getDepartment(@PathVariable String departmentId) {
         return ApiResponse.<DepartmentResponse>builder()
                 .result(departmentService.getDepartment(departmentId))

@@ -10,12 +10,15 @@ import org.mapstruct.MappingTarget;
 import org.mapstruct.Mapper;
 @Mapper(componentModel = "spring")
 public interface UserMapper {
+    @Mapping(target = "roles", ignore = true)
     User toUser(UserCreationRequest request);
 
     @Mapping(source = "department.departmentName", target = "departmentName")
+    @Mapping(target = "isActive", expression = "java(!user.isDisabled())")
     UserResponse toUserResponse(User user);
 
     @Mapping(target = "roles", ignore = true)
+    @org.mapstruct.BeanMapping(nullValuePropertyMappingStrategy = org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(source = "fullName", target = "fullName")
     @Mapping(source = "email", target = "email")
     @Mapping(source = "phoneNumber", target = "phoneNumber")

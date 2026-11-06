@@ -10,7 +10,7 @@ public class PasswordValidator implements ConstraintValidator<PasswordConstraint
     @Override
     public boolean isValid(String password, ConstraintValidatorContext context) {
 
-        if (password == null || password.trim().isEmpty()) return false;
+        if (password == null || password.trim().isEmpty() || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) return false;
 
         return password.matches(PASSWORD_REGEX);
     }

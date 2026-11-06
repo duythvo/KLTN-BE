@@ -82,30 +82,32 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         StringBuilder html = new StringBuilder("<div class=\"docx-runs-preview font-['Times_New_Roman',_serif]\" style=\"font-family: 'Times New Roman', serif; font-size: 13pt; line-height: 1.25; color: #111827;\">");
         try (XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
+            if (doc.getDocument().getBody().isSetSectPr()) {
+                CTSectPr section = doc.getDocument().getBody().getSectPr();
+                String[] names = {"width", "height", "top", "right", "bottom", "left"};
+                Object[] values = {
+                    section.isSetPgSz() ? section.getPgSz().getW() : null,
+                    section.isSetPgSz() ? section.getPgSz().getH() : null,
+                    section.isSetPgMar() ? section.getPgMar().getTop() : null,
+                    section.isSetPgMar() ? section.getPgMar().getRight() : null,
+                    section.isSetPgMar() ? section.getPgMar().getBottom() : null,
+                    section.isSetPgMar() ? section.getPgMar().getLeft() : null
+                };
+                StringBuilder layout = new StringBuilder("<div data-docx-layout=\"true\" style=\"display:none\"")
+                        .append(" data-page-count=\"").append(Math.max(1, doc.getProperties().getExtendedProperties().getPages())).append("\"");
+                for (int i = 0; i < names.length; i++) {
+                    if (values[i] != null) layout.append(" data-page-").append(names[i]).append("=\"")
+                            .append(Double.parseDouble(values[i].toString()) / 15.0).append("\"");
+                }
+                html.append(layout).append("></div>");
+            }
+
             List<XWPFParagraph> allParagraphs = doc.getParagraphs();
             List<XWPFTable> allTables = doc.getTables();
             List<IBodyElement> bodyElements = doc.getBodyElements();
             Map<BigInteger, int[]> numCounters = new HashMap<>();
 
-            int docExpectedPages = 1;
-            try {
-                if (doc.getProperties() != null && doc.getProperties().getExtendedProperties() != null) {
-                    docExpectedPages = Math.max(1, doc.getProperties().getExtendedProperties().getPages());
-                }
-            } catch (Exception ignored) {}
-
-            int explicitBreakCount = 0;
-            for (IBodyElement elem : bodyElements) {
-                if (elem.getElementType() == BodyElementType.PARAGRAPH) {
-                    XWPFParagraph p = (XWPFParagraph) elem;
-                    if (paragraphHasExplicitPageBreak(p)) {
-                        explicitBreakCount++;
-                    }
-                }
-            }
-
             double currentCumHeightPt = 0.0;
-            int pageBreaksEmitted = 0;
 
             int pCounter = 0;
             for (IBodyElement elem : bodyElements) {
@@ -141,18 +143,17 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                     String tbAlign = extractTextBoxAlignment(p);
                     if (tbAlign != null) {
                         textAlign = tbAlign;
+                        if ("right".equals(tbAlign)) {
+                            p.setAlignment(ParagraphAlignment.RIGHT);
+                        } else if ("center".equals(tbAlign)) {
+                            p.setAlignment(ParagraphAlignment.CENTER);
+                        } else if ("left".equals(tbAlign)) {
+                            p.setAlignment(ParagraphAlignment.LEFT);
+                        }
                     }
 
                     // Spacing & Indentation
-                    StringBuilder pStyle = new StringBuilder("text-align: " + textAlign + "; line-height: 1.25; min-height: 1.2em; margin-top: 0;");
-                    if (p.getSpacingBefore() > 0) {
-                        pStyle.append(" margin-top: ").append(p.getSpacingBefore() / 20.0).append("pt;");
-                    }
-                    if (p.getSpacingAfter() > 0) {
-                        pStyle.append(" margin-bottom: ").append(p.getSpacingAfter() / 20.0).append("pt;");
-                    } else {
-                        pStyle.append(" margin-bottom: 2px;");
-                    }
+                    StringBuilder pStyle = new StringBuilder("text-align: " + textAlign + "; " + paragraphLayoutStyle(p));
                     if (p.getIndentationLeft() > 0) {
                         pStyle.append(" margin-left: ").append(p.getIndentationLeft() / 20.0).append("pt;");
                     }
@@ -175,25 +176,30 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                     double pHeight = estimatedLines * 13.0 * 1.25 + pBefore + pAfter;
 
                     boolean hasPageBreakBefore = paragraphHasExplicitPageBreak(p);
+                    boolean sourcePageBreak = pi > 0 && !p.getRuns().isEmpty()
+                            && (p.getRuns().get(0).getCTR().sizeOfLastRenderedPageBreakArray() > 0
+                                || (p.getText().isBlank() && p.getRuns().stream().anyMatch(run -> run.getCTR().sizeOfLastRenderedPageBreakArray() > 0)));
 
-                    // Natural / expected page break when document has multiple pages in Word but no explicit break tag
-                    if (!hasPageBreakBefore && explicitBreakCount < docExpectedPages - 1 && pageBreaksEmitted < docExpectedPages - 1) {
-                        boolean isSigOrDate = isSignatureOrDateOrFootnoteParagraph(p);
-                        if (currentCumHeightPt + pHeight > 660.0 || (currentCumHeightPt > 380.0 && isSigOrDate)) {
-                            hasPageBreakBefore = true;
+                    boolean autoPageBreak = !hasPageBreakBefore && currentCumHeightPt > 720.0;
+
+                    if (hasPageBreakBefore || sourcePageBreak || autoPageBreak) {
+                        html.append("<div class=\"docx-page-break\" data-page-break=\"true\"");
+                        if (sourcePageBreak && !hasPageBreakBefore) html.append(" data-source-break=\"true\"");
+                        if (autoPageBreak && !sourcePageBreak) {
+                            html.append(" data-auto-break=\"true\"");
                         }
-                    }
-
-                    if (hasPageBreakBefore) {
-                        html.append("<div class=\"docx-page-break\" data-page-break=\"true\" style=\"page-break-before: always; margin: 30px 0;\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>");
-                        pageBreaksEmitted++;
+                        html.append(" style=\"page-break-before: always; margin: 30px 0;\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>");
                         currentCumHeightPt = pHeight;
                     } else {
                         currentCumHeightPt += pHeight;
                     }
 
                     html.append("<p class=\"docx-para ").append(headingClass).append(listClass)
-                        .append("\" data-p=\"").append(pi)
+                        .append("\" data-docx-style=\"").append(p.getStyle() != null ? escapeHtml(p.getStyle()) : "Normal")
+                        .append("\" data-docx-contextual-spacing=\"").append("true".equals(paragraphAttribute(p, "contextualSpacing", "val")) || "1".equals(paragraphAttribute(p, "contextualSpacing", "val")))
+                        .append("\" data-docx-keep-lines=\"").append(Set.of("true", "1", "on").contains(java.util.Objects.toString(paragraphAttribute(p, "keepLines", "val"), "false")))
+                        .append("\" data-docx-widow-control=\"").append(!Set.of("false", "0", "off").contains(java.util.Objects.toString(paragraphAttribute(p, "widowControl", "val"), "true")))
+                        .append("\" data-docx-ppr=\"").append(paragraphProperties(p)).append("\" data-p=\"").append(pi)
                         .append("\" style=\"").append(pStyle).append("\">");
 
                     if (numPrefix != null && !numPrefix.isEmpty()) {
@@ -220,8 +226,11 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                                 .append("\" data-r=\"0\">")
                                 .append(escapeHtmlPreservingSpaces(text)).append("</span>");
                         } else if (tbText != null && !tbText.isEmpty()) {
+                            boolean anchoredTextBox = p.getCTP().xmlText().contains("position:absolute") || p.getCTP().xmlText().contains(":anchor");
                             html.append("<span data-p=\"").append(pi)
-                                .append("\" data-r=\"0\" style=\"font-style: italic; font-size: 11pt; font-family: 'Times New Roman', serif;\">")
+                                .append("\" data-r=\"0\" style=\"")
+                                .append(anchoredTextBox ? ("position: absolute; " + ("right".equals(textAlign) ? "right: 0; " : "left: 0; ")) : "")
+                                .append("font-style: italic; font-size: 11pt; font-family: 'Times New Roman', serif;\">")
                                 .append(escapeHtmlPreservingSpaces(tbText)).append("</span>");
                         } else {
                             html.append("&nbsp;");
@@ -231,9 +240,11 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                             XWPFRun run = runs.get(ri);
 
                             // If a subsequent run has a page break (mid-paragraph page break)
-                            if (ri > 0 && runHasPageBreak(run)) {
+                            if (ri > 0 && (runHasPageBreak(run) || run.getCTR().sizeOfLastRenderedPageBreakArray() > 0)) {
                                 html.append("</p>");
-                                html.append("<div class=\"docx-page-break\" data-page-break=\"true\" style=\"page-break-before: always; margin: 30px 0;\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>");
+                                html.append("<div class=\"docx-page-break\" data-page-break=\"true\"");
+                                if (!runHasPageBreak(run)) html.append(" data-source-break=\"true\"");
+                                html.append(" style=\"page-break-before: always; margin: 30px 0;\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>");
                                 html.append("<p class=\"docx-para ").append(headingClass)
                                     .append("\" data-p=\"").append(pi)
                                     .append("\" style=\"").append(pStyle).append("\">");
@@ -265,25 +276,8 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                                 }
                             }
 
-                            // Render any tabs in this run (tab spacing)
-                            if (run.getCTR() != null && run.getCTR().getTabList() != null && !run.getCTR().getTabList().isEmpty()) {
-                                for (int tabI = 0; tabI < run.getCTR().getTabList().size(); tabI++) {
-                                    html.append("<span style=\"display: inline-block; width: 2.5em;\">&nbsp;</span>");
-                                }
-                            }
-                            // Render any soft line breaks in this run
-                            if (run.getCTR() != null && run.getCTR().getBrList() != null) {
-                                for (CTBr br : run.getCTR().getBrList()) {
-                                    if (br.getType() == null || !"page".equalsIgnoreCase(br.getType().toString())) {
-                                        html.append("<br/>");
-                                    }
-                                }
-                            }
-
                             String text = run.text();
-                            if (text == null || text.isEmpty()) text = run.toString();
                             if (text == null) text = "";
-
                             if (text.isEmpty()) continue;
 
                             StringBuilder rStyle = new StringBuilder();
@@ -305,14 +299,14 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                             } else if (run.getFontSize() > 0) {
                                 rStyle.append("font-size: ").append(run.getFontSize()).append("pt;");
                             } else {
-                                rStyle.append("font-size: 13pt;");
+                                rStyle.append("font-size: inherit;");
                             }
                             String color = run.getColor();
                             if (color != null && !color.isEmpty() && !color.equalsIgnoreCase("auto")) {
                                 rStyle.append("color: #").append(color).append(";");
                             }
 
-                            String escaped = escapeHtmlPreservingSpaces(text);
+                            String escaped = renderRunContent(run);
                             html.append("<span data-p=\"").append(pi)
                                 .append("\" data-r=\"").append(ri)
                                 .append("\" style=\"").append(rStyle).append("\">")
@@ -321,10 +315,8 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                         }
                     }
                     String decLine = extractDecorativeLineHtml(p);
-                    if (decLine != null) {
-                        html.append(decLine);
-                    }
                     html.append("</p>");
+                    if (decLine != null) html.append(decLine);
 
                 } else if (elem.getElementType() == BodyElementType.TABLE) {
                     XWPFTable table = (XWPFTable) elem;
@@ -339,7 +331,18 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
             throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
         }
         html.append("</div>");
-        return sanitizeWordHtml(html.toString());
+        org.jsoup.nodes.Document sourceHtml = org.jsoup.Jsoup.parseBodyFragment(html.toString());
+        sourceHtml.outputSettings().prettyPrint(false);
+        for (org.jsoup.nodes.Element element : sourceHtml.select("[data-docx-ppr], table[data-t], td[data-cell]")) {
+            element.attr("data-docx-original-style", element.attr("style"));
+            if (element.hasAttr("data-p")) element.attr("data-docx-source-p", element.attr("data-p"));
+            if ("table".equals(element.tagName())) element.attr("data-docx-source-t", element.attr("data-t"));
+        }
+        for (org.jsoup.nodes.Element paragraph : sourceHtml.select("p[data-p]")) {
+            paragraph.attr("data-docx-original-inner", Base64.getEncoder().encodeToString(
+                    paragraph.html().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        }
+        return sanitizeWordHtml(sourceHtml.body().html());
     }
 
     // ── Save Field ────────────────────────────────────────────────────────────
@@ -482,6 +485,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     public void deleteField(String fieldId) {
         TemplateField field = templateFieldRepository.findById(fieldId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(field.getTemplateVersion());
 
         String templateId = field.getTemplateVersion().getFormTemplate().getId();
         String key = field.getFieldKey();
@@ -495,6 +499,8 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     @Override
     @Transactional
     public void clearAllFields(String templateId) {
+        templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
+                .ifPresent(fit.iuh.service.form.marker.TemplateEngines::requireLegacy);
         FormTemplate template = formTemplateRepository.findById(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
 
@@ -638,17 +644,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         String sanitizedHtml = sanitizeWordHtml(htmlContent);
 
-        // 1. Store custom HTML to MinIO
-        String customHtmlKey = version.getFileKey() + ".custom.html";
-        try (InputStream in = new ByteArrayInputStream(sanitizedHtml.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-            fileStorageService.store(in, "", customHtmlKey);
-            log.info("Saved custom Word HTML for template {} at {}", templateId, customHtmlKey);
-        } catch (Exception e) {
-            log.error("Failed to store custom Word HTML for template {}", templateId, e);
-            throw new AppException(ErrorCode.MINIO_UPLOAD_FAILED);
-        }
-
-        // 2. Synchronize all Word HTML edits (deletions, text modifications, formatting, tables) into the underlying .docx file in MinIO
+        // 1. Synchronize all Word HTML edits (deletions, text modifications, formatting, tables) into the underlying .docx file in MinIO
         try {
             Resource resource = fileStorageService.loadAsResource(version.getFileKey());
             try (XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
@@ -663,13 +659,26 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 fileStorageService.store(new ByteArrayInputStream(updatedDocxBytes), "", version.getFileKey());
 
                 FormTemplate formTemplate = version.getFormTemplate();
-                formTemplate.setTemplateFilePath(version.getFileKey());
-                formTemplateRepository.save(formTemplate);
+                if (formTemplate != null) {
+                    formTemplate.setTemplateFilePath(version.getFileKey());
+                    formTemplateRepository.save(formTemplate);
+                }
 
-                log.info("Successfully updated underlying docx with all Word edits for template {}", templateId);
+                log.info("Synchronized Word HTML edits into underlying docx for template {}", templateId);
             }
-        } catch (Throwable e) {
+        } catch (Exception e) {
             log.error("Could not sync HTML edits into docx for template {}: {}", templateId, e.getMessage(), e);
+            throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
+        }
+
+        // 2. Only persist custom HTML to MinIO if DOCX synchronization succeeded
+        String customHtmlKey = version.getFileKey() + ".custom.html";
+        try (InputStream in = new ByteArrayInputStream(sanitizedHtml.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            fileStorageService.store(in, "", customHtmlKey);
+            log.info("Saved custom Word HTML for template {} at {}", templateId, customHtmlKey);
+        } catch (Exception e) {
+            log.error("Failed to store custom Word HTML for template {}", templateId, e);
+            throw new AppException(ErrorCode.MINIO_UPLOAD_FAILED);
         }
     }
 
@@ -680,6 +689,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
 
         TemplateVersion version = field.getTemplateVersion();
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(version);
         String oldKey = field.getFieldKey();
         String newKey = req.getFieldKey();
 
@@ -690,6 +700,10 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         field.setFieldKey(newKey);
         field.setLabel(req.getLabel());
+        if (req.getParagraphIndex() != null) field.setParagraphIndex(req.getParagraphIndex());
+        if (req.getRunIndex() != null) field.setRunIndex(req.getRunIndex());
+        if (req.getStartOffset() != null) field.setStartOffset(req.getStartOffset());
+        if (req.getEndOffset() != null) field.setEndOffset(req.getEndOffset());
         if (req.getDataType() != null) {
             field.setDataType(req.getDataType());
         }
@@ -721,6 +735,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     public TemplateFieldResponse updateFieldPosition(String fieldId, TemplateFieldPositionUpdateRequest req) {
         TemplateField field = templateFieldRepository.findById(fieldId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND));
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(field.getTemplateVersion());
 
         if (req.getParagraphIndex() != null) field.setParagraphIndex(req.getParagraphIndex());
         if (req.getRunIndex() != null) field.setRunIndex(req.getRunIndex());
@@ -729,6 +744,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
         if (req.getTableIndex() != null) field.setTableIndex(req.getTableIndex());
         if (req.getTableRowIndex() != null) field.setTableRowIndex(req.getTableRowIndex());
         if (req.getTableColumns() != null) field.setTableColumns(req.getTableColumns());
+        if (req.getDataType() != null) field.setDataType(req.getDataType());
 
         field = templateFieldRepository.save(field);
         syncFormField(field.getTemplateVersion().getFormTemplate(), field.getFieldKey(), field.getLabel(), field.getDataType(), field.getTableColumns(), field.getParagraphIndex());
@@ -750,8 +766,17 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 .findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(version.getId());
 
         Resource resource = fileStorageService.loadAsResource(version.getFileKey());
-        try (XWPFDocument doc = new XWPFDocument(resource.getInputStream())) {
+        try {
+            byte[] docxBytesToProcess;
+            try (InputStream in = resource.getInputStream()) {
+                docxBytesToProcess = in.readAllBytes();
+            }
 
+            // Document generation is always derived directly from the immutable original docx template.
+            // This preserves 100% of the document styles, tables, section properties, margins, and headers.
+
+            try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(docxBytesToProcess))) {
+            DocxGenerator.applySavedEditorLayout(doc, version.getFileKey(), fileStorageService, allFields);
             DocxGenerator.applyFieldsToDoc(doc, allFields, data, fileStorageService);
 
             // Write docx
@@ -802,6 +827,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                     .docxPresignedUrl(docxUrl)
                     .pdfPresignedUrl(null)
                     .build();
+            }
 
         } catch (AppException ae) {
             throw ae;
@@ -819,9 +845,11 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
         if (!formTemplateRepository.existsById(templateId)) {
             throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
         }
-        return templateVersionRepository
+        TemplateVersion latest = templateVersionRepository
                 .findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
+        fit.iuh.service.form.marker.TemplateEngines.requireLegacy(latest);
+        return latest;
     }
 
     private TemplateFieldResponse toResponse(TemplateField f) {
@@ -855,6 +883,89 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 .build();
     }
 
+    private String paragraphProperties(XWPFParagraph p) {
+        if (!p.getCTP().isSetPPr()) return "";
+        return Base64.getEncoder().encodeToString(p.getCTP().getPPr().xmlText()
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private String paragraphAttribute(XWPFParagraph p, String tag, String attribute) {
+        String value = xmlAttribute(p.getCTP().isSetPPr() ? p.getCTP().getPPr().getDomNode() : null, tag, attribute);
+        if (value != null) return value;
+        Set<String> visited = new HashSet<>();
+        String styleId = p.getStyle() != null ? p.getStyle() : "Normal";
+        while (styleId != null && visited.add(styleId) && p.getDocument().getStyles() != null) {
+            XWPFStyle style = p.getDocument().getStyles().getStyle(styleId);
+            if (style == null) break;
+            value = xmlAttribute(style.getCTStyle().getDomNode(), tag, attribute);
+            if (value != null) return value;
+            styleId = style.getBasisStyleID();
+        }
+        return null;
+    }
+
+    private String xmlAttribute(org.w3c.dom.Node parent, String tag, String attribute) {
+        if (parent == null) return null;
+        if (tag.equals(parent.getLocalName()) && parent.getAttributes() != null) {
+            org.w3c.dom.Node attr = parent.getAttributes().getNamedItemNS(
+                    "http://schemas.openxmlformats.org/wordprocessingml/2006/main", attribute);
+            if (attr != null) return attr.getNodeValue();
+            if (Set.of("contextualSpacing", "widowControl", "keepLines").contains(tag)) return "true";
+        }
+        for (org.w3c.dom.Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            String value = xmlAttribute(child, tag, attribute);
+            if (value != null) return value;
+        }
+        return null;
+    }
+
+    private String paragraphLayoutStyle(XWPFParagraph p) {
+        String line = paragraphAttribute(p, "spacing", "line");
+        String rule = paragraphAttribute(p, "spacing", "lineRule");
+        boolean fixedLine = "exact".equals(rule) || "atLeast".equals(rule);
+        String lineHeight = fixedLine && line != null ? Double.parseDouble(line) / 20.0 + "pt" : "normal";
+        String multiple = fixedLine ? "" : " --docx-line-multiple: " + (line == null ? 1.0 : Double.parseDouble(line) / 240.0) + ";";
+        String before = paragraphAttribute(p, "spacing", "before");
+        String after = paragraphAttribute(p, "spacing", "after");
+        String size = paragraphAttribute(p, "sz", "val");
+        double defaultSize = 12.0;
+        if (p.getDocument().getStyles() != null && p.getDocument().getStyles().getDefaultRunStyle() != null
+                && p.getDocument().getStyles().getDefaultRunStyle().getFontSizeAsDouble() != null) {
+            defaultSize = p.getDocument().getStyles().getDefaultRunStyle().getFontSizeAsDouble();
+        }
+        return "line-height: " + lineHeight + ";" + multiple + " position: relative; min-height: 1em; white-space: pre-wrap; color: #000000; font-size: "
+                + (size == null ? defaultSize : Double.parseDouble(size) / 2.0) + "pt; margin-top: "
+                + (before == null ? 0 : Double.parseDouble(before) / 20.0) + "pt; margin-bottom: "
+                + (after == null ? 0 : Double.parseDouble(after) / 20.0) + "pt;";
+    }
+
+    private String renderRunContent(XWPFRun run) {
+        StringBuilder result = new StringBuilder();
+        org.w3c.dom.Node node = run.getCTR().getDomNode().getFirstChild();
+        while (node != null) {
+            String name = node.getLocalName();
+            if ("t".equals(name)) {
+                org.w3c.dom.Node textNode = node.getFirstChild();
+                while (textNode != null) {
+                    result.append(escapeHtmlPreservingSpaces(textNode.getNodeValue()));
+                    textNode = textNode.getNextSibling();
+                }
+            } else if ("tab".equals(name)) {
+                result.append("<span data-docx-tab=\"true\" style=\"white-space: pre;\">&#9;</span>");
+            } else if ("br".equals(name) || "cr".equals(name)) {
+                org.w3c.dom.Node type = node.getAttributes().getNamedItemNS(
+                        "http://schemas.openxmlformats.org/wordprocessingml/2006/main", "type");
+                if (type == null || !"page".equals(type.getNodeValue())) result.append("<br/>");
+            }
+            node = node.getNextSibling();
+        }
+        String content = result.toString();
+        String xml = run.getCTR().xmlText();
+        if (xml.contains("val=\"superscript\"")) return "<sup>" + content + "</sup>";
+        if (xml.contains("val=\"subscript\"")) return "<sub>" + content + "</sub>";
+        return content;
+    }
+
     private boolean runHasPageBreak(XWPFRun r) {
         if (r == null || r.getCTR() == null) return false;
         // Manual page breaks: <w:br w:type="page"/>
@@ -865,24 +976,14 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                 }
             }
         }
-        // Word natural page breaks: <w:lastRenderedPageBreak/>
-        if (r.getCTR().getLastRenderedPageBreakList() != null && !r.getCTR().getLastRenderedPageBreakList().isEmpty()) {
-            return true;
-        }
-        if (r.getCTR().xmlText() != null && r.getCTR().xmlText().contains("lastRenderedPageBreak")) {
-            return true;
-        }
+        // Cached lastRenderedPageBreak markers must not become hard breaks.
+
         return false;
     }
 
     private boolean paragraphHasExplicitPageBreak(XWPFParagraph p) {
         if (p == null) return false;
         if (p.isPageBreak()) return true;
-        if (p.getCTP() != null) {
-            if (p.getCTP().getPPr() != null && p.getCTP().getPPr().isSetPageBreakBefore()) return true;
-            String pXml = p.getCTP().xmlText();
-            if (pXml != null && (pXml.contains("pageBreakBefore") || pXml.contains("lastRenderedPageBreak"))) return true;
-        }
         if (p.getRuns() != null && !p.getRuns().isEmpty()) {
             for (XWPFRun r : p.getRuns()) {
                 if (runHasPageBreak(r)) return true;
@@ -926,24 +1027,30 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         // Check if table starts on a new page
         boolean tableHasPageBreakBefore = false;
+        boolean tableSourceBreak = false;
         if (!table.getRows().isEmpty()) {
             XWPFTableRow firstRow = table.getRow(0);
             if (!firstRow.getTableCells().isEmpty()) {
                 XWPFTableCell firstCell = firstRow.getCell(0);
                 if (!firstCell.getParagraphs().isEmpty()) {
                     XWPFParagraph cp0 = firstCell.getParagraphs().get(0);
-                    if (cp0.isPageBreak() || (cp0.getCTP() != null && cp0.getCTP().getPPr() != null && cp0.getCTP().getPPr().isSetPageBreakBefore())) {
+                    if (cp0.isPageBreak()) {
                         tableHasPageBreakBefore = true;
                     } else if (cp0.getRuns() != null && !cp0.getRuns().isEmpty()) {
                         if (runHasPageBreak(cp0.getRuns().get(0))) {
                             tableHasPageBreakBefore = true;
+                        } else if (ti > 0 && cp0.getRuns().get(0).getCTR().sizeOfLastRenderedPageBreakArray() > 0) {
+                            tableHasPageBreakBefore = true;
+                            tableSourceBreak = true;
                         }
                     }
                 }
             }
         }
-        if (tableHasPageBreakBefore) {
-            html.append("<div class=\"docx-page-break\" data-page-break=\"true\" style=\"page-break-before: always; margin: 30px 0;\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>");
+        if (tableHasPageBreakBefore && !org.jsoup.Jsoup.parseBodyFragment(html.toString()).text().isBlank()) {
+            html.append("<div class=\"docx-page-break\" data-page-break=\"true\"");
+            if (tableSourceBreak) html.append(" data-source-break=\"true\"");
+            html.append(" style=\"page-break-before: always; margin: 30px 0;\"><span style=\"display:none;\">[PAGE_BREAK]</span></div>");
         }
 
         boolean hasBorders = isTableBordered(table, doc);
@@ -951,7 +1058,20 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
         String tableClass = hasBorders ? "docx-table docx-table-bordered custom-user-table" : "docx-table docx-table-borderless";
         String borderlessAttr = hasBorders ? "data-borderless=\"false\"" : "data-borderless=\"true\"";
 
-        StringBuilder tStyle = new StringBuilder("border-collapse: collapse; width: 100%; table-layout: fixed; margin: 8px 0; " + tableBorderCss);
+        String tableWidth = "100%";
+        String indent = "0pt";
+        if (table.getCTTbl().getTblPr() != null) {
+            CTTblPr properties = table.getCTTbl().getTblPr();
+            if (properties.isSetTblW() && properties.getTblW().getW() != null) {
+                double value = Double.parseDouble(properties.getTblW().getW().toString());
+                if (properties.getTblW().getType() == STTblWidth.PCT && value > 0) tableWidth = value / 50.0 + "%";
+                else if (properties.getTblW().getType() == STTblWidth.DXA && value > 0) tableWidth = value / 20.0 + "pt";
+            }
+            if (properties.isSetTblInd() && properties.getTblInd().getW() != null)
+                indent = Double.parseDouble(properties.getTblInd().getW().toString()) / 20.0 + "pt";
+        }
+        StringBuilder tStyle = new StringBuilder("border-collapse: collapse; width: " + tableWidth
+                + "; table-layout: fixed; margin: 0; margin-left: " + indent + "; " + tableBorderCss);
         if (table.getTableAlignment() != null) {
             switch (table.getTableAlignment()) {
                 case CENTER: tStyle.append(" margin-left: auto; margin-right: auto;"); break;
@@ -1109,7 +1229,9 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         for (int ri = 0; ri < rows.size(); ri++) {
             XWPFTableRow row = rows.get(ri);
-            html.append("<tr data-t=\"").append(ti).append("\" data-row=\"").append(ri).append("\">");
+            html.append("<tr data-t=\"").append(ti).append("\" data-row=\"").append(ri).append("\"");
+            if (row.getHeight() > 0) html.append(" style=\"height: ").append(row.getHeight() / 20.0).append("pt;\"");
+            html.append(">");
             List<XWPFTableCell> cells = row.getTableCells();
 
             for (int ci = 0; ci < cells.size(); ci++) {
@@ -1134,7 +1256,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                             break;
                     }
                 }
-                StringBuilder cStyle = new StringBuilder(cellBorderCss + " width: " + String.format(java.util.Locale.US, "%.1f", info.widthPct) + "%; padding: 4px 8px; vertical-align: " + vAlignCss + ";");
+                StringBuilder cStyle = new StringBuilder(cellBorderCss + " width: " + String.format(java.util.Locale.US, "%.1f", info.widthPct) + "%; padding: 0 5.4pt; vertical-align: " + vAlignCss + ";");
                 String cellColor = cell.getColor();
                 if (cellColor != null && !cellColor.isEmpty() && !cellColor.equalsIgnoreCase("auto")) {
                     cStyle.append(" background-color: #").append(cellColor).append(";");
@@ -1203,7 +1325,15 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
                         String cNumPrefix = getParagraphNumberingPrefix(cp, numCounters);
                         String cListClass = (cNumPrefix != null && !cNumPrefix.isEmpty()) ? " docx-list-item" : "";
-                        html.append("<div class=\"").append(cListClass).append("\" style=\"text-align: ").append(cpTextAlign).append("; min-height: 1.25em; margin: 2px 0;\">");
+                        html.append("<div class=\"").append(cListClass)
+                            .append("\" data-docx-ppr=\"").append(paragraphProperties(cp))
+                            .append("\" data-t=\"").append(ti)
+                            .append("\" data-row=\"").append(ri)
+                            .append("\" data-cell=\"").append(ci)
+                            .append("\" data-p=\"").append(cpi)
+                            .append("\" style=\"text-align: ").append(cpTextAlign).append("; ")
+                            .append(paragraphLayoutStyle(cp))
+                            .append("\">");
                         if (cNumPrefix != null && !cNumPrefix.isEmpty()) {
                             html.append("<span class=\"docx-list-marker\" style=\"font-family: 'Times New Roman', serif; font-weight: inherit;\">")
                                 .append(escapeHtmlPreservingSpaces(cNumPrefix))
@@ -1254,26 +1384,8 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                                     }
                                 }
 
-                                // Render any tabs in this table cell run (tab spacing)
-                                if (cr.getCTR() != null && cr.getCTR().getTabList() != null && !cr.getCTR().getTabList().isEmpty()) {
-                                    for (int tabI = 0; tabI < cr.getCTR().getTabList().size(); tabI++) {
-                                        html.append("<span style=\"display: inline-block; width: 2em;\">&nbsp;</span>");
-                                    }
-                                }
-                                // Render any soft line breaks in this table cell run
-                                if (cr.getCTR() != null && cr.getCTR().getBrList() != null) {
-                                    for (CTBr br : cr.getCTR().getBrList()) {
-                                        if (br.getType() == null || !"page".equalsIgnoreCase(br.getType().toString())) {
-                                            html.append("<br/>");
-                                        }
-                                    }
-                                }
-
                                 String crText = cr.text();
-                                if (crText == null || crText.isEmpty()) crText = cr.toString();
-                                if (crText == null) crText = "";
-
-                                if (crText.isEmpty()) continue;
+                                if (crText == null || crText.isEmpty()) continue;
 
                                 StringBuilder crStyle = new StringBuilder();
                                 boolean isBold = isRunBold(cr, cp);
@@ -1289,17 +1401,22 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
                                 Double crFs = cr.getFontSizeAsDouble();
                                 if (crFs != null && crFs > 0) crStyle.append("font-size: ").append(crFs).append("pt;");
                                 else if (cr.getFontSize() > 0) crStyle.append("font-size: ").append(cr.getFontSize()).append("pt;");
-                                else crStyle.append("font-size: 12pt;");
+                                else crStyle.append("font-size: inherit;");
                                 String crColor = cr.getColor();
                                 if (crColor != null && !crColor.isEmpty() && !crColor.equalsIgnoreCase("auto")) crStyle.append("color: #").append(crColor).append(";");
 
-                                html.append("<span style=\"").append(crStyle).append("\">")
-                                    .append(escapeHtmlPreservingSpaces(crText))
+                                html.append("<span data-t=\"").append(ti)
+                                    .append("\" data-row=\"").append(ri)
+                                    .append("\" data-cell=\"").append(ci)
+                                    .append("\" data-p=\"").append(cpi)
+                                    .append("\" data-r=\"").append(cri)
+                                    .append("\" style=\"").append(crStyle).append("\">")
+                                    .append(renderRunContent(cr))
                                     .append("</span>");
                             }
                         }
 
-                        // Extract and append decorative horizontal line if present
+                        // Inspect paragraph XML even when every run has empty text (DrawingML/VML).
                         String decLine = extractDecorativeLineHtml(cp);
                         if (decLine != null) {
                             html.append(decLine);
@@ -1522,7 +1639,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
         // Strictly exclude text boxes, pictures, and standard shapes
         if (xml.contains("txbx") || xml.contains("txbxContent") || xml.contains("textbox")
                 || xml.contains("Text Box") || xml.contains("_x0000_t202")
-                || xml.contains("blip") || xml.contains("imagedata") || xml.contains("<pic:pic") || xml.contains("<w:pic")) {
+                || xml.contains("blip") || xml.contains("imagedata") || xml.contains("<pic:pic") || xml.contains("<w:pic>") || xml.contains("<w:pic ")) {
             return false;
         }
         // Must contain a real line indicator - DO NOT match w:line which is paragraph line spacing
@@ -1627,19 +1744,20 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
 
         if (!hasLine) return null;
 
-        // Context-aware calibration if lineWidthPt is unknown
-        if (lineWidthPt <= 0) {
-            String combinedText = (p.getText() != null ? p.getText() : "").toLowerCase(java.util.Locale.ROOT);
-            if (p.getBody() instanceof org.apache.poi.xwpf.usermodel.XWPFTableCell cell) {
-                combinedText += " " + (cell.getText() != null ? cell.getText().toLowerCase(java.util.Locale.ROOT) : "");
-            }
-            if (combinedText.contains("độc lập") || combinedText.contains("hạnh phúc") || combinedText.contains("doc lap") || combinedText.contains("hanh phuc")) {
-                lineWidthPt = 156.0;
-            } else if (combinedText.contains("tên đơn vị") || combinedText.contains("ten don vi") || combinedText.contains("công nghiệp") || combinedText.contains("cong nghiep")) {
-                lineWidthPt = 72.0;
-            } else {
-                lineWidthPt = 80.0;
-            }
+        // Calibrate header rules using cell context; preserve source widths elsewhere.
+        String combinedText = (p.getText() != null ? p.getText() : "").toLowerCase(java.util.Locale.ROOT);
+        if (p.getBody() instanceof org.apache.poi.xwpf.usermodel.XWPFTableCell cell) {
+            combinedText += " " + cell.getText().toLowerCase(java.util.Locale.ROOT);
+        }
+        if (combinedText.contains("độc lập") || combinedText.contains("hạnh phúc")
+                || combinedText.contains("doc lap") || combinedText.contains("hanh phuc")) {
+            lineWidthPt = lineWidthPt > 0 ? Math.clamp(lineWidthPt, 150.0, 165.0) : 156.0;
+        } else if (combinedText.contains("tên đơn vị") || combinedText.contains("ten don vi")
+                || combinedText.contains("công nghiệp") || combinedText.contains("cong nghiep")
+                || combinedText.contains("cơ quan") || combinedText.contains("khoa") || combinedText.contains("viện")) {
+            lineWidthPt = lineWidthPt > 0 ? Math.clamp(lineWidthPt, 70.0, 90.0) : 80.0;
+        } else if (lineWidthPt <= 0) {
+            lineWidthPt = 80.0;
         }
 
         int widthPx = (int) Math.round(lineWidthPt * 1.33);
@@ -1776,15 +1894,25 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
     private String escapeHtmlPreservingSpaces(String s) {
         if (s == null) return "";
         String escaped = escapeHtml(s);
-        // Preserve leading spaces with &nbsp; so HTML browsers don't collapse them
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^( +)").matcher(escaped);
-        if (m.find()) {
-            int len = m.group(1).length();
-            escaped = "&nbsp;".repeat(len) + escaped.substring(len);
+        if (!escaped.contains(" ")) return escaped;
+
+        StringBuilder sb = new StringBuilder(escaped.length() + 32);
+        boolean inSpaceRun = false;
+        for (int i = 0; i < escaped.length(); i++) {
+            char c = escaped.charAt(i);
+            if (c == ' ') {
+                if (inSpaceRun || i == 0 || i == escaped.length() - 1) {
+                    sb.append("&nbsp;");
+                } else {
+                    sb.append(' ');
+                }
+                inSpaceRun = true;
+            } else {
+                sb.append(c);
+                inSpaceRun = false;
+            }
         }
-        // Preserve consecutive spaces inside text
-        escaped = escaped.replaceAll("  ", "&nbsp; ");
-        return escaped;
+        return sb.toString();
     }
 
     private static String getParagraphNumberingPrefix(XWPFParagraph p, Map<BigInteger, int[]> numCounters) {

@@ -23,6 +23,12 @@ public class InnovationRoundController {
 
     InnovationRoundService innovationRoundService;
 
+    @GetMapping("/{id}/operation-window")
+    public ApiResponse<fit.iuh.dto.response.InnovationOperationWindowResponse> getOperationWindow(@PathVariable String id) {
+        return ApiResponse.<fit.iuh.dto.response.InnovationOperationWindowResponse>builder()
+                .result(innovationRoundService.getOperationWindow(id)).build();
+    }
+
     @GetMapping
     ApiResponse<PageResponse<InnovationRoundResponse>> getAll(@RequestParam(required = false) String keyword,
                                                               @RequestParam(required = false) String status,
@@ -37,7 +43,8 @@ public class InnovationRoundController {
     }
 
     @PostMapping
-    ApiResponse<InnovationRoundCreationResponse> createInnovationRound(@RequestBody InnovationRoundCreationRequest request){
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    public ApiResponse<InnovationRoundCreationResponse> createInnovationRound(@RequestBody InnovationRoundCreationRequest request){
         return ApiResponse.<InnovationRoundCreationResponse>builder()
                 .result(innovationRoundService.createInnovationRound(request))
                 .build();

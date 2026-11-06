@@ -11,6 +11,10 @@ import java.util.Optional;
 @Repository
 public interface FormTemplateRepository extends JpaRepository<FormTemplate, String> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select t from FormTemplate t where t.id = :id")
+    Optional<FormTemplate> findForMarkerUpdate(@org.springframework.data.repository.query.Param("id") String id);
+
     /** Find all templates belonging to a specific innovation round */
     List<FormTemplate> findByInnovationRoundId(String roundId);
 

@@ -26,6 +26,7 @@ import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.shared.repository.user.UserRepository;
 import fit.iuh.innovation.service.council.CouncilService;
+import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -331,10 +332,9 @@ public class CouncilServiceImpl implements CouncilService {
                 throw new AppException(ErrorCode.COUNCIL_INNOVATION_ASSIGNED_ELSEWHERE);
             }
 
-            if (council.getInnovationRound() != null && innovation.getInnovationRound() != null) {
-                if (!council.getInnovationRound().getId().equals(innovation.getInnovationRound().getId())) {
-                    throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
-                }
+            if (council.getInnovationRound() == null || innovation.getInnovationRound() == null
+                    || !council.getInnovationRound().getId().equals(innovation.getInnovationRound().getId())) {
+                throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
             }
 
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) {
@@ -546,6 +546,8 @@ public class CouncilServiceImpl implements CouncilService {
         if (reviewScoreRepository.existsByCouncilMember_IdAndInnovation_Id(councilMember.getId(), innovationId)) {
             throw new AppException(ErrorCode.INNOVATION_ALREADY_SCORING);
         }
+
+        InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
 
         ReviewScore reviewScore = ReviewScore.builder()
                 .content(request.content())
@@ -829,6 +831,7 @@ public class CouncilServiceImpl implements CouncilService {
         if (!belongs) {
             throw new AppException(ErrorCode.SCORE_NOT_EXISTED);
         }
+        InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
         return score;
     }
 

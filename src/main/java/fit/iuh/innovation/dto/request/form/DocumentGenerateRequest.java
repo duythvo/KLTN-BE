@@ -24,6 +24,7 @@ public class DocumentGenerateRequest {
     /** Template ID to use */
     @NotBlank(message = "Template ID là bắt buộc")
     String formTemplateId;
+    String templateVersionId;
 
     /**
      * Map of fieldKey -> value.

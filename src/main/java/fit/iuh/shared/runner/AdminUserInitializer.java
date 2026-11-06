@@ -294,45 +294,9 @@ public class AdminUserInitializer implements CommandLineRunner {
                     .build();
 
             userRepository.saveAndFlush(newUser);
-            log.info(">>> [AdminUserInitializer] Created account: username='{}', password='{}', roles={}", personalId, rawPassword, roles.stream().map(Role::getName).toList());
-            System.out.println(">>> [AdminUserInitializer] Created account: " + personalId + " / " + rawPassword);
+            log.info("Created initial account '{}'", personalId);
         } else {
-            User existing = userOpt.get();
-            boolean needsUpdate = false;
-
-            // Ensure password matches
-            if (!passwordEncoder.matches(rawPassword, existing.getPassword())) {
-                existing.setPassword(passwordEncoder.encode(rawPassword));
-                needsUpdate = true;
-            }
-
-            // Ensure roles
-            if (existing.getRoles() == null) {
-                existing.setRoles(new HashSet<>(roles));
-                needsUpdate = true;
-            } else {
-                for (Role r : roles) {
-                    if (existing.getRoles().stream().noneMatch(x -> x.getName().equals(r.getName()))) {
-                        existing.getRoles().add(r);
-                        needsUpdate = true;
-                    }
-                }
-            }
-
-            // Ensure department
-            if (existing.getDepartment() == null && department != null) {
-                existing.setDepartment(department);
-                needsUpdate = true;
-            }
-
-            if (needsUpdate) {
-                existing.setUpdatedAt(new Date());
-                userRepository.saveAndFlush(existing);
-                log.info(">>> [AdminUserInitializer] Updated account '{}' with latest roles/credentials.", personalId);
-                System.out.println(">>> [AdminUserInitializer] Updated account: " + personalId);
-            } else {
-                System.out.println(">>> [AdminUserInitializer] Account already up-to-date: " + personalId);
-            }
+            log.debug("Initial account '{}' already exists; keeping administrator-managed settings", personalId);
         }
     }
 }

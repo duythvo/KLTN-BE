@@ -1,0 +1,89 @@
+[
+  {
+    "name": "ngay_thang_nam",
+    "label": "Ngày tháng năm",
+    "type": "date",
+    "confidence": 0.92,
+    "format": "dd/MM/yyyy"
+  },
+  {
+    "name": "ten_sang_kien",
+    "label": "Tên sáng kiến",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "ho_va_ten_tac_gia",
+    "label": "Họ và tên tác giả",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "ve_hieu_qua_thuc_te_dat_duoc_va_anh_huong_tich_cuc_doi_voi_don_v",
+    "label": "Về hiệu quả thực tế đạt được và ảnh hưởng tích cực đối với đơn vị (hiệu quả đạt được so với khi chưa áp dụng sáng kiến; tác động có được trong việc nâng cao trình độ nghiệp vụ, phát triển kỹ năng của người lao động và ảnh hưởng đối với đơn vị)",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "kha_nang_tiep_tuc_duy_tri_phat_trien_mo_rong_ket_qua_thuc_hien",
+    "label": "Khả năng tiếp tục duy trì, phát triển mở rộng kết quả thực hiện",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "tinh_doc_dao_sang_tao_cua_y_tuong_va_hop_ly_trong_trien_khai_ap",
+    "label": "Tính độc đáo, sáng tạo của ý tưởng và hợp lý trong triển khai áp dụng",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "ten_sang_kien_2",
+    "label": "Tên sáng kiến",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "ho_va_ten_tac_gia_2",
+    "label": "Họ và tên tác giả",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "ve_hieu_qua_thuc_te_dat_duoc_va_anh_huong_tich_cuc_doi_voi_don_2",
+    "label": "Về hiệu quả thực tế đạt được và ảnh hưởng tích cực đối với đơn vị (hiệu quả đạt được so với khi chưa áp dụng sáng kiến; tác động có được trong việc nâng cao trình độ nghiệp vụ, phát triển kỹ năng của người lao động và ảnh hưởng đối với đơn vị)",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "kha_nang_tiep_tuc_duy_tri_phat_trien_mo_rong_ket_qua_thuc_hien_2",
+    "label": "Khả năng tiếp tục duy trì, phát triển mở rộng kết quả thực hiện",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "tinh_doc_dao_sang_tao_cua_y_tuong_va_hop_ly_trong_trien_khai_a_2",
+    "label": "Tính độc đáo, sáng tạo của ý tưởng và hợp lý trong triển khai áp dụng",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "thu_ky",
+    "label": "Thư ký",
+    "type": "signature",
+    "confidence": 0.65,
+    "signature": {
+      "widthPt": 120,
+      "align": "center"
+    }
+  },
+  {
+    "name": "truong_don_vi",
+    "label": "Trưởng đơn vị",
+    "type": "signature",
+    "confidence": 0.65,
+    "signature": {
+      "widthPt": 120,
+      "align": "center"
+    }
+  }
+]

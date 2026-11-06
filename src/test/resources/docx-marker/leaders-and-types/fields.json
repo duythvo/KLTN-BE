@@ -1,0 +1,33 @@
+[
+  {
+    "name": "ho_ten",
+    "label": "Họ tên",
+    "type": "text",
+    "confidence": 0.85
+  },
+  {
+    "name": "so_dien_thoai",
+    "label": "Số điện thoại",
+    "type": "tel",
+    "confidence": 0.85
+  },
+  {
+    "name": "cccd",
+    "label": "CCCD",
+    "type": "idNumber",
+    "confidence": 0.85
+  },
+  {
+    "name": "kinh_phi",
+    "label": "Kinh phí",
+    "type": "currency",
+    "confidence": 0.85
+  },
+  {
+    "name": "ngay_thang_nam",
+    "label": "Ngày tháng năm",
+    "type": "date",
+    "confidence": 0.92,
+    "format": "dd/MM/yyyy"
+  }
+]

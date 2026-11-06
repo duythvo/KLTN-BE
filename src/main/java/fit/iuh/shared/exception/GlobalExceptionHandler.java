@@ -18,6 +18,17 @@ import java.util.Map;
 @ControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+    @ExceptionHandler(MarkerTemplateValidationException.class)
+    ResponseEntity<ApiResponse<?>> handleMarkerTemplateValidation(MarkerTemplateValidationException exception) {
+        return ResponseEntity.unprocessableEntity().body(ApiResponse.builder().code(422)
+                .message(exception.getMessage()).result(Map.of("issues", exception.getIssues())).build());
+    }
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<ApiResponse<?>> handleDataConflict(org.springframework.dao.DataIntegrityViolationException exception) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT).body(ApiResponse.builder()
+                .code(ErrorCode.CONCURRENT_MODIFICATION.getCode())
+                .message("Dữ liệu trùng lặp hoặc đang được sử dụng. Vui lòng kiểm tra lại.").build());
+    }
     private static final String MIN_ATTRIBUTE = "min";
 
     @ExceptionHandler(value = Exception.class)
@@ -34,6 +45,27 @@ public class GlobalExceptionHandler {
     }
 
     // Xu ly custom exception
+    @ExceptionHandler(value = InvalidFieldValueException.class)
+    ResponseEntity<ApiResponse<?>> handlingInvalidFieldValueException(InvalidFieldValueException exception) {
+        log.warn("Invalid field value for key '{}': {}", exception.getFieldKey(), exception.getMessage());
+        ApiResponse<?> apiResponse = ApiResponse.builder()
+                .code(400)
+                .message("Giá trị không hợp lệ cho trường '" + exception.getFieldKey() + "': " + exception.getMessage())
+                .result(Map.of("field", exception.getFieldKey(), "invalidValue", String.valueOf(exception.getInvalidValue())))
+                .build();
+        return ResponseEntity.badRequest().body(apiResponse);
+    }
+
+    @ExceptionHandler(value = TemplateFieldMismatchException.class)
+    ResponseEntity<ApiResponse<?>> handlingTemplateFieldMismatchException(TemplateFieldMismatchException exception) {
+        log.warn("Template field mismatch in template '{}' for key '{}': {}", exception.getTemplateId(), exception.getFieldKey(), exception.getMessage());
+        ApiResponse<?> apiResponse = ApiResponse.builder()
+                .code(400)
+                .message("Vị trí trường '" + exception.getFieldKey() + "' không khớp với mẫu văn bản: " + exception.getMessage())
+                .result(Map.of("field", exception.getFieldKey(), "templateId", String.valueOf(exception.getTemplateId())))
+                .build();
+        return ResponseEntity.badRequest().body(apiResponse);
+    }
     @ExceptionHandler(value = AppException.class)
     ResponseEntity<ApiResponse<?>> handlingAppException(AppException exception) {
         ErrorCode errorCode = exception.getErrorCode();
@@ -89,17 +121,15 @@ public class GlobalExceptionHandler {
                 .map(err -> {
                     String field = err.getField();
                     String message = err.getDefaultMessage();
-                    Object rejectedValue = err.getRejectedValue();
-                    return String.format("%s: %s (rejected value: %s)", field, message, rejectedValue);
+                    return String.format("%s: %s", field, message);
                 })
                 .reduce((first, second) -> first + "; " + second)
                 .orElse("Invalid request");
 
         log.error("Validation error - {} field(s) failed: {}", fieldErrors.size(), errorMessage);
         fieldErrors.forEach(err -> log.error(
-                "  Field '{}': rejected value '{}', message: '{}'",
+                "  Field '{}': message: '{}'",
                 err.getField(),
-                err.getRejectedValue(),
                 err.getDefaultMessage()));
 
         String firstErrorMessage = fieldErrors.stream()

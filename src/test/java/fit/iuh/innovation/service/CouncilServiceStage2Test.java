@@ -83,12 +83,14 @@ class CouncilServiceStage2Test {
     }
 
     private Council council(CouncilStatus status, ReviewCouncilLevelEnum level) {
+        var round = InnovationRoundTestFixtures.scoring(level);
         return Council.builder()
                 .id("c1")
                 .code("HD-01")
                 .name("Hội đồng")
                 .status(status)
                 .reviewCouncilLevelEnum(level)
+                .innovationRound(round)
                 .councilMembers(new java.util.HashSet<>())
                 .councilInnovations(new java.util.HashSet<>())
                 .build();

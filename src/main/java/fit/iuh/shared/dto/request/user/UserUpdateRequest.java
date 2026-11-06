@@ -4,7 +4,7 @@ import java.util.List;
 
 public record UserUpdateRequest(
         String fullName,
-        String email,
+        @jakarta.validation.constraints.Email String email,
         String phoneNumber,
 
         List<String> roles

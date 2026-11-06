@@ -32,7 +32,7 @@ public class CouncilController {
     CouncilService councilService;
 
     @PostMapping("/department")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
     @Operation(summary = "Thành lập Hội đồng thẩm định cấp Khoa", description = "Tạo mới Hội đồng thẩm định Cấp Khoa với tối thiểu 3 thành viên (Chủ tịch, Thư ký, Ủy viên).")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Tạo thành công hội đồng cấp Khoa"),
@@ -46,7 +46,7 @@ public class CouncilController {
     }
 
     @PostMapping("/university")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
     @Operation(summary = "Thành lập Hội đồng thẩm định cấp Trường", description = "Tạo mới Hội đồng thẩm định Cấp Trường với tối thiểu 3 thành viên.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Tạo thành công hội đồng cấp Trường"),
@@ -60,7 +60,7 @@ public class CouncilController {
     }
 
     @PutMapping("/{councilId}")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
     @Operation(summary = "Cập nhật thông tin Hội đồng", description = "Cập nhật tên, thời gian kết thúc hoặc trạng thái của Hội đồng.")
     public ApiResponse<CouncilResponse> updateCouncil(@PathVariable String councilId,
                                                       @RequestBody @Valid CouncilUpdateRequest request) {

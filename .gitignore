@@ -40,3 +40,6 @@ build/
 .env.*
 
 .jqwik-database
+/backups/
+
+/target-admin-*.log

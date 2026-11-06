@@ -15,6 +15,7 @@ public interface InnovationPhaseMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "phaseType", source = "phaseTypeEnum")
     @Mapping(target = "phaseOrder", source = "phaseOrer")
+    @Mapping(target = "isDeadline", source = "isDeadline")
     @Mapping(target = "innovationRound", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)

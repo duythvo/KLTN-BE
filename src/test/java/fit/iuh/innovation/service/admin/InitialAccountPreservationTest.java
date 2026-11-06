@@ -1,0 +1,28 @@
+package fit.iuh.service.admin;
+
+import fit.iuh.entity.*;
+import fit.iuh.repository.user.*;
+import fit.iuh.repository.department.DepartmentRepository;
+import fit.iuh.runner.AdminUserInitializer;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class InitialAccountPreservationTest {
+    @Test void restartDoesNotUndoPasswordRoleOrLockChanges() {
+        var users = mock(UserRepository.class);
+        var initial = Role.builder().name("ADMIN").build();
+        var assigned = Role.builder().name("USER").build();
+        var existing = User.builder().personalId("admin").password("changed-hash").roles(Set.of(assigned)).disabled(true).tokenVersion(12).build();
+        when(users.findByPersonalId("admin")).thenReturn(Optional.of(existing));
+        var initializer = new AdminUserInitializer(users, mock(RoleRepository.class), mock(DepartmentRepository.class));
+        ReflectionTestUtils.invokeMethod(initializer, "createOrUpdateUser", "admin", "default-password", "Admin", "admin@example.invalid", "", null, Set.of(initial), mock(PasswordEncoder.class));
+        assertEquals("changed-hash", existing.getPassword());
+        assertEquals(Set.of(assigned), existing.getRoles());
+        assertTrue(existing.isDisabled()); assertEquals(12, existing.getTokenVersion());
+        verify(users, never()).saveAndFlush(any());
+    }
+}
