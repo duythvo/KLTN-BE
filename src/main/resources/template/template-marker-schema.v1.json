@@ -107,6 +107,24 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "textStyle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fontSizePt": {
+              "type": "integer",
+              "enum": [
+                12,
+                13
+              ]
+            },
+            "lineSpacing": {
+              "type": "number",
+              "minimum": 1.15,
+              "maximum": 1.3
+            }
+          }
         }
       }
     }

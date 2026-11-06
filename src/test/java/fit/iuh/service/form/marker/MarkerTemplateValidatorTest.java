@@ -17,6 +17,23 @@ import static org.junit.jupiter.api.Assertions.*;
 class MarkerTemplateValidatorTest {
     static final ObjectMapper JSON = new ObjectMapper();
     final MarkerTemplateValidator validator = new MarkerTemplateValidator();
+    @Test void rejectsInvalidValidationPatternsAndOutputFormatsBeforeSave() throws Exception {
+        byte[] original = docx("Source"), compiled = docx("{{value}}");
+        var badRegex = new MarkerFieldSchema("value", "Value", "text", null, null, null, null, "[", null, null, 1.0);
+        var badDate = new MarkerFieldSchema("value", "Value", "date", null, null, null, null, null, "yyyy-MM-dd'", null, 1.0);
+        var badDecimal = new MarkerFieldSchema("value", "Value", "currency", null, null, null, null, null, "#.#.#", null, 1.0);
+        for (var field : List.of(badRegex, badDate, badDecimal)) assertThrows(MarkerTemplateValidationException.class,
+            () -> validator.validate(original, compiled, List.of(field)));
+    }
+    @Test void ordinaryImageSlotsRetainWidthAndAlignmentConfiguration() throws Exception {
+        var schema = fields("two-signatures").stream().map(f -> new MarkerFieldSchema(f.name(), f.label(), "image",
+            f.required(), null, null, null, null, null, f.signature(), f.confidence())).toList();
+        assertEquals(2, validator.validate(fixture("two-signatures", "original.docx"), fixture("two-signatures", "compiled.docx"), schema).size());
+    }
+    @Test void documentWithoutConfirmedFieldsCannotBePublishedAsMarkerTemplate() throws Exception {
+        assertThrows(MarkerTemplateValidationException.class, () -> validator.validate(
+            fixture("existing-images", "original.docx"), fixture("existing-images", "compiled.docx"), List.of()));
+    }
     static byte[] fixture(String name, String file) throws Exception {
         try (var input = MarkerTemplateValidatorTest.class.getResourceAsStream("/docx-marker/" + name + "/" + file)) {
             assertNotNull(input, name + "/" + file); return input.readAllBytes();

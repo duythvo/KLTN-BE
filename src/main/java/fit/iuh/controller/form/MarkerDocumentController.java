@@ -12,6 +12,11 @@ import java.util.Map;
 public class MarkerDocumentController {
     private final MarkerDocumentService documents;
     public record GenerateRequest(String versionId,Map<String,Object> values,String missingPolicy){}
+    @GetMapping("/{id}/marker-documents/{documentId}/input")
+    @PreAuthorize("hasAnyRole('GIANG_VIEN','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    public ApiResponse<MarkerDocumentService.SavedInput> readInput(@PathVariable String id, @PathVariable String documentId) {
+        return ApiResponse.<MarkerDocumentService.SavedInput>builder().result(documents.readInput(id, documentId)).build();
+    }
     @PostMapping("/{id}/marker-generate")
     @PreAuthorize("hasAnyRole('GIANG_VIEN','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
     public ApiResponse<DocumentGenerateResponse> generate(@PathVariable String id,@RequestBody GenerateRequest request){

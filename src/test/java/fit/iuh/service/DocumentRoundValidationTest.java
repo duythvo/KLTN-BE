@@ -26,6 +26,7 @@ class DocumentRoundValidationTest {
     @Mock InnovationRepository innovations;
     @Mock FormTemplateRepository templates;
     @Mock FormDataRepository formData;
+    @Mock fit.iuh.repository.form.TemplateVersionRepository versions;
     @InjectMocks DocumentGenerationServiceImpl service;
     DocumentGenerateRequest request() { return DocumentGenerateRequest.builder().innovationId("i1").formTemplateId("t1").formData(Map.of()).build(); }
     void fixture(Innovation innovation, FormTemplate template) {
