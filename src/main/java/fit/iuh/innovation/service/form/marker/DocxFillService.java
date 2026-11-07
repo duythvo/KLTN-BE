@@ -163,7 +163,32 @@ public class DocxFillService {
         for(int i=1;i<affected.size();i++){
             var seg=affected.get(i);if(is(seg.node,"t")){seg.node.setTextContent(seg.end>to?seg.text.substring(to-seg.start):"");seg.node.setAttributeNS(XMLConstants.XML_NS_URI,"xml:space","preserve");}else seg.node.getParentNode().removeChild(seg.node);
         }
+
+        // DỌN DẸP TAB LEADER DOTS:
+        // Nếu sau khi điền giá trị có các thẻ <w:tab/> liền kề (vốn dùng để tạo đường chấm bi .....),
+        // tiến hành xóa bỏ thẻ tab này để giá trị điền vào không bị dải chấm bi nối đuôi lem nhem.
+        if (replacement != null && !replacement.isBlank()) {
+            cleanTrailingTabs(p, first.node);
+        }
+
         return inserted;
+    }
+
+    private static void cleanTrailingTabs(Element p, Node startNode) {
+        Node curr = startNode != null ? startNode.getNextSibling() : null;
+        while (curr != null) {
+            Node next = curr.getNextSibling();
+            if (is((Element) (curr instanceof Element ? curr : null), "tab")) {
+                curr.getParentNode().removeChild(curr);
+            } else if (curr instanceof Element el && is(el, "r")) {
+                for (Element child : children(el)) {
+                    if (is(child, "tab")) {
+                        child.getParentNode().removeChild(child);
+                    }
+                }
+            }
+            curr = next;
+        }
     }
     private static void applyTypography(Element p, Node runChild, String replacement) {
         if (replacement == null || replacement.isBlank()) return;
@@ -251,8 +276,12 @@ public class DocxFillService {
             try{reader.setInput(input);pixelWidth=reader.getWidth(0);pixelHeight=reader.getHeight(0);extension=reader.getFormatName().toLowerCase(Locale.ROOT);if(!Set.of("png","jpeg","jpg").contains(extension)||(long)pixelWidth*pixelHeight>25_000_000L)fail("Định dạng hoặc kích thước ảnh không được hỗ trợ.");}finally{reader.dispose();}
         }
         if(extension.equals("jpg"))extension="jpeg";
-        double width=Math.min(field.signature()!=null&&field.signature().widthPt()!=null?field.signature().widthPt():120,cellWidth(p));
-        double height=width*pixelHeight/pixelWidth;double maximumHeight=Math.max(12,pageContent(p,false)-12);if(height>maximumHeight){width*=maximumHeight/height;height=maximumHeight;}
+        // Giảm chiều rộng mặc định chữ ký xuống 90pt (thay vì 120pt) và khống chế chiều cao tối đa 40pt
+        // để vừa vặn dưới dòng (Ký và ghi rõ họ tên), tuyệt đối không làm tràn sang trang 2!
+        double width=Math.min(field.signature()!=null&&field.signature().widthPt()!=null?field.signature().widthPt():90,cellWidth(p));
+        double height=width*pixelHeight/pixelWidth;
+        double maximumHeight=Math.min(40, Math.max(12,pageContent(p,false)-12));
+        if(height>maximumHeight){width*=maximumHeight/height;height=maximumHeight;}
         int id=archive.nextId++;String name="marker_"+id+"."+extension;archive.entries.put("word/media/"+name,bytes);archive.imageType(extension);
         String relationship=archive.relationship(part,R+"/image","media/"+name,false);
         Element first=firstText(p,from,to);
@@ -260,7 +289,41 @@ public class DocxFillService {
         // replace() writes the suffix into a following node, so the drawing belongs immediately after the prefix.
         Element drawing=drawing(p.getOwnerDocument(),relationship,id,Math.round(width*12700),Math.round(height*12700));
         first.getParentNode().insertBefore(drawing,first.getNextSibling());
-        if(field.signature()!=null&&field.signature().align()!=null){Element pr=child(p,"pPr");if(pr==null){pr=p.getOwnerDocument().createElementNS(W,"w:pPr");p.insertBefore(pr,p.getFirstChild());}Element align=child(pr,"jc");if(align==null){align=p.getOwnerDocument().createElementNS(W,"w:jc");Node following=children(pr).stream().filter(e->Set.of("textDirection","textAlignment","textboxTightWrap","outlineLvl","divId","cnfStyle","rPr","sectPr","pPrChange").contains(e.getLocalName())).findFirst().orElse(null);pr.insertBefore(align,following);}align.setAttributeNS(W,"w:val",field.signature().align());}
+        if(field.signature()!=null&&field.signature().align()!=null){
+            Element pr=child(p,"pPr");
+            if(pr==null){
+                pr=p.getOwnerDocument().createElementNS(W,"w:pPr");
+                p.insertBefore(pr,p.getFirstChild());
+            }
+            boolean inTable = ancestor(p, "tc") != null;
+            if (!inTable && "right".equalsIgnoreCase(field.signature().align())) {
+                Element ind = child(pr, "ind");
+                if (ind == null) {
+                    ind = p.getOwnerDocument().createElementNS(W, "w:ind");
+                    Node following = children(pr).stream().filter(e -> Set.of("contextualSpacing", "mirrorIndents", "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange").contains(e.getLocalName())).findFirst().orElse(null);
+                    pr.insertBefore(ind, following);
+                }
+                double leftVal = attribute(ind, "left", 0);
+                if (leftVal < 2880) {
+                    ind.setAttributeNS(W, "w:left", "4320");
+                }
+                Element align = child(pr, "jc");
+                if (align == null) {
+                    align = p.getOwnerDocument().createElementNS(W, "w:jc");
+                    Node following = children(pr).stream().filter(e -> Set.of("textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange").contains(e.getLocalName())).findFirst().orElse(null);
+                    pr.insertBefore(align, following);
+                }
+                align.setAttributeNS(W, "w:val", "center");
+            } else {
+                Element align=child(pr,"jc");
+                if(align==null){
+                    align=p.getOwnerDocument().createElementNS(W,"w:jc");
+                    Node following=children(pr).stream().filter(e->Set.of("textDirection","textAlignment","textboxTightWrap","outlineLvl","divId","cnfStyle","rPr","sectPr","pPrChange").contains(e.getLocalName())).findFirst().orElse(null);
+                    pr.insertBefore(align,following);
+                }
+                align.setAttributeNS(W,"w:val",field.signature().align());
+            }
+        }
     }
     private void attachment(Archive archive,String part,Element p,int from,int to,Map<?,?> file,MarkerFieldSchema.TextStyle textStyle){
         String key=String.valueOf(file.get("fileKey"));if(!key.startsWith("attachments/")||key.contains(".."))fail("Tham chiếu tệp đính kèm không hợp lệ.");
