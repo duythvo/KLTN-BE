@@ -1,5 +1,6 @@
 package fit.iuh.innovation.controller.form;
 
+import fit.iuh.innovation.service.form.sdt.FloatingFieldTransformer;
 import fit.iuh.innovation.service.form.sdt.SdtInspector;
 import fit.iuh.innovation.service.form.sdt.TableClassifier;
 import fit.iuh.innovation.service.form.sdt.TableFieldTransformer;
@@ -28,6 +29,7 @@ public class SdtTemplateController {
     private final TableClassifier classifier;
     private final SdtInspector inspector;
     private final TableFieldTransformer transformer;
+    private final FloatingFieldTransformer floating;
 
     public record ControlView(String tag, String kind, String key, String option, String tableKey, String column,
                               String alias, String controlType, String scope, String part) {}
@@ -59,6 +61,21 @@ public class SdtTemplateController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"template.docx\"")
                 .header("X-Table-Key", result.table().tableKey())
                 .body(result.docx());
+    }
+
+    /** Moves a text variable into a floating text box (or back inline) and returns the updated document. */
+    @PostMapping(value = "/floating", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    public ResponseEntity<byte[]> floating(@RequestPart("file") MultipartFile file,
+                                           @RequestPart("spec") FloatingFieldTransformer.FloatSpec spec) {
+        return docx(floating.apply(read(file), spec));
+    }
+
+    private static ResponseEntity<byte[]> docx(byte[] body) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"template.docx\"")
+                .body(body);
     }
 
     private static byte[] read(MultipartFile file) {
