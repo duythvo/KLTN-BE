@@ -44,8 +44,10 @@ public class MarkerDocumentService {
         return new SavedInput(templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo.from(document.getTemplateVersion()), values);
     }
 
-    @Transactional
-    public GeneratedDocument generate(String templateId,String versionId,Map<String,Object> values,String missingPolicy,Innovation innovation){
+    private record Rendered(fit.iuh.innovation.entity.TemplateVersion version, byte[] output) {}
+
+    /** Fills the compiled template of a version; nothing is stored. */
+    private Rendered render(String templateId,String versionId,Map<String,Object> values,String missingPolicy){
         if(versionId==null||versionId.isBlank())throw new MarkerTemplateValidationException("Cần chọn phiên bản template để tạo tài liệu.");
         if(missingPolicy!=null&&!Set.of("blank","error").contains(missingPolicy))throw new MarkerTemplateValidationException("Chính sách dữ liệu thiếu phải là blank hoặc error.");
         var version=versions.findById(versionId).filter(v->v.getFormTemplate().getId().equals(templateId)).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
@@ -58,6 +60,20 @@ public class MarkerDocumentService {
         byte[] output=TemplateEngines.V3.equals(TemplateEngines.resolve(version))
                 ?sdtFill.fill(compiled,fields,values,"error".equals(missingPolicy),true)
                 :fill.fill(compiled,fields,values,"error".equals(missingPolicy));
+        return new Rendered(version,output);
+    }
+
+    /** "Xem trước": the filled document as it would be generated, without saving a generated document. */
+    @Transactional(readOnly = true)
+    public byte[] preview(String templateId,String versionId,Map<String,Object> values){
+        return render(templateId,versionId,values,"blank").output();
+    }
+
+    @Transactional
+    public GeneratedDocument generate(String templateId,String versionId,Map<String,Object> values,String missingPolicy,Innovation innovation){
+        var rendered=render(templateId,versionId,values,missingPolicy);
+        var version=rendered.version();
+        byte[] output=rendered.output();
         String key=properties.getGeneratedDir()+"/marker/"+UUID.randomUUID()+"/output.docx";
         boolean synchronizedTransaction=TransactionSynchronizationManager.isSynchronizationActive();
         if(synchronizedTransaction)TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){@Override public void afterCompletion(int status){if(status!=STATUS_COMMITTED)cleanup(key);}});

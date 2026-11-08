@@ -39,7 +39,7 @@ import static org.mockito.Mockito.*;
 @ContextConfiguration(classes = MarkerTemplatePersistenceTest.Config.class)
 class MarkerTemplatePersistenceTest {
     @Configuration
-    @EntityScan(basePackageClasses = FormTemplate.class)
+    @EntityScan(basePackageClasses = {FormTemplate.class, fit.iuh.shared.entity.User.class})
     @EnableJpaRepositories(basePackageClasses = FormTemplateRepository.class)
     @Import({MarkerTemplateService.class, MarkerTemplateValidator.class, MarkerDocumentService.class, DocxFillService.class, MarkerValueValidator.class, fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl.class,
             fit.iuh.innovation.service.form.sdt.SdtTemplateValidator.class, fit.iuh.innovation.service.form.sdt.SdtFillService.class, fit.iuh.innovation.service.form.sdt.SdtInspector.class})
@@ -114,6 +114,15 @@ class MarkerTemplatePersistenceTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("another-user", "unused"));
         var forbidden = assertThrows(fit.iuh.shared.exception.AppException.class, () -> markerDocuments.readInput(created.id(), generated.getId()));
         assertEquals(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED, forbidden.getErrorCode());
+    }
+    @Test void previewFillsWithoutStoringAGeneratedDocument() throws Exception {
+        var created=create();
+        long before=generatedDocuments.count();int objectsBefore=objects.size();
+        byte[] preview=markerDocuments.preview(created.id(),created.version().id(),Map.of("nguoi_lap",DocxFillServiceTest.image()));
+        assertTrue(preview.length>0);
+        assertTrue(new DocxMarkerInspector().inspect(preview).isEmpty());
+        assertEquals(before,generatedDocuments.count());
+        assertEquals(objectsBefore,objects.size());
     }
     @Test void cloningCopiesOriginalCompiledAndSchemaIntoIndependentObjects()throws Exception{
         var created=create();var clone=service.cloneTemplate(created.id(),null);entityManager.clear();
