@@ -22,8 +22,14 @@ import java.util.Set;
 @Entity
 @Table(
         name = "council_member",
+        uniqueConstraints = {
+                // Một user chỉ xuất hiện 1 lần trong 1 hội đồng (chốt chặn cuối cho race condition)
+                @UniqueConstraint(name = "uk_council_member_user", columnNames = {"council_id", "user_id"})
+        },
         indexes = {
-                @Index(name = "idx_council_member_user", columnList = "council_id, user_id")
+                @Index(name = "idx_council_member_user", columnList = "council_id, user_id"),
+                // Tra cứu "hội đồng của tôi" theo user
+                @Index(name = "idx_council_member_user_only", columnList = "user_id")
         }
 )
 @EntityListeners(AuditingEntityListener.class)

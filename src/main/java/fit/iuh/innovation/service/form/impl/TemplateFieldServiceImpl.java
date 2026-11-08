@@ -479,7 +479,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
             return fields.stream().map(this::toResponse).collect(Collectors.toList());
         }
 
-        if ("v2".equals(version.getEngineVersion()) && version.getFieldsV2Json() != null && !version.getFieldsV2Json().isBlank()) {
+        if (("v2".equals(version.getEngineVersion()) || "v3".equals(version.getEngineVersion())) && version.getFieldsV2Json() != null && !version.getFieldsV2Json().isBlank()) {
             try {
                 tools.jackson.databind.JsonNode root = objectMapper.readTree(version.getFieldsV2Json());
                 if (root.isArray()) {

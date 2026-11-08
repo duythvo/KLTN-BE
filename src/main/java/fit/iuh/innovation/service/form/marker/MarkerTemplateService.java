@@ -42,6 +42,11 @@ public class MarkerTemplateService {
     private final ObjectMapper mapper;
     private final MarkerTemplateValidator validator;
     private final fit.iuh.innovation.repository.form.TemplateFieldRepository legacyFields;
+    private final fit.iuh.innovation.service.form.sdt.SdtTemplateValidator sdtValidator;
+    private final fit.iuh.innovation.service.form.sdt.MarkerToSdtMigrator v3Migrator;
+
+    /** Outcome of "Nâng cấp lên v3"; {@code version} is null for a dry run. */
+    public record V3UpgradeResponse(String templateId, int convertedMarkers, int fieldCount, List<String> warnings, TemplateVersionInfo version) {}
 
     @Transactional
     public MarkerTemplateUploadResponse create(MarkerTemplateUploadRequest request, MultipartFile original, MultipartFile compiled) {
@@ -59,16 +64,50 @@ public class MarkerTemplateService {
         return save(templateId, request, original, compiled, true, ignoredLegacy == null ? List.of() : ignoredLegacy);
     }
 
+    /**
+     * Engine v2 → v3: markers become Word content controls, the field schema is kept, a new version is stored
+     * (the v2 version stays in the history). {@code dryRun} only reports what would change.
+     */
+    @Transactional
+    public V3UpgradeResponse upgradeToV3(String templateId, boolean dryRun) {
+        var template = templates.findById(templateId).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
+        var version = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
+        String engine = TemplateEngines.resolve(version);
+        if (TemplateEngines.V3.equals(engine)) throw new MarkerTemplateValidationException("Template đã dùng trình soạn thảo Word v3.");
+        if (!TemplateEngines.V2.equals(engine)) throw new MarkerTemplateValidationException("Template v1 chưa có marker: hãy nâng cấp lên v2 trước, hoặc tải file Word gốc lên trang Biểu mẫu Word v3 để quét lại.");
+        try (var original = storage.loadAsResource(version.getOriginalFilePath()).getInputStream();
+             var compiled = storage.loadAsResource(version.getCompiledFilePath()).getInputStream()) {
+            byte[] originalBytes = original.readAllBytes(), compiledBytes = compiled.readAllBytes();
+            var fields = Arrays.asList(mapper.readValue(version.getFieldsV2Json(), fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class));
+            var migrated = v3Migrator.migrate(compiledBytes, fields);
+            if (dryRun) {
+                sdtValidator.validate(originalBytes, migrated.docx(), migrated.fields());
+                return new V3UpgradeResponse(templateId, migrated.converted(), fields.size(), migrated.warnings(), null);
+            }
+            Set<String> names = new HashSet<>(fields.stream().map(fit.iuh.innovation.dto.request.form.MarkerFieldSchema::name).toList());
+            List<String> retired = template.getFields().stream().map(f -> f.getFieldKey()).filter(k -> !names.contains(k)).distinct().toList();
+            String round = template.getInnovationRound() == null ? null : template.getInnovationRound().getId();
+            var request = new MarkerTemplateUploadRequest(template.getName(), template.getDescription(), round, template.getTemplateType(),
+                    template.getTargetAudience(), TemplateEngines.V3, 2, migrated.fields());
+            String fileName = template.getOriginalFileName() == null ? "template.docx" : template.getOriginalFileName();
+            var saved = save(templateId, request, bytesFile(fileName, originalBytes), bytesFile("compiled.docx", migrated.docx()), true, retired);
+            return new V3UpgradeResponse(templateId, migrated.converted(), fields.size(), migrated.warnings(), saved.version());
+        } catch (IOException e) {
+            throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
+        }
+    }
+
     @Transactional
     public MarkerTemplateUploadResponse cloneTemplate(String sourceId,String targetRoundId) {
         var source=templates.findById(sourceId).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
         var version=versions.findTopByFormTemplateIdOrderByVersionNumberDesc(sourceId).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
-        if(!TemplateEngines.resolve(version).equals("v2"))throw new MarkerTemplateValidationException("Chỉ sao chép marker qua API này.");
+        if(!TemplateEngines.isCompiled(version))throw new MarkerTemplateValidationException("Chỉ sao chép marker qua API này.");
+        String engine=TemplateEngines.resolve(version);
         try(var original=storage.loadAsResource(version.getOriginalFilePath()).getInputStream();var compiled=storage.loadAsResource(version.getCompiledFilePath()).getInputStream()){
             byte[] sourceBytes=original.readAllBytes(),compiledBytes=compiled.readAllBytes();
             if(!hash(sourceBytes).equals(version.getOriginalSha256())||!hash(compiledBytes).equals(version.getCompiledSha256()))throw new MarkerTemplateValidationException("File nguồn không khớp phiên bản đã lưu.");
             String name=source.getName();if(targetRoundId==null||targetRoundId.isBlank()||targetRoundId.equals("library"))name=(name.length()>244?name.substring(0,244):name)+" (Bản sao)";
-            var request=new MarkerTemplateUploadRequest(name,source.getDescription(),targetRoundId,source.getTemplateType(),source.getTargetAudience(),"v2",1,Arrays.asList(mapper.readValue(version.getFieldsV2Json(),fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class)));
+            var request=new MarkerTemplateUploadRequest(name,source.getDescription(),targetRoundId,source.getTemplateType(),source.getTargetAudience(),engine,version.getSchemaVersion(),Arrays.asList(mapper.readValue(version.getFieldsV2Json(),fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class)));
             return save(null,request,bytesFile(source.getOriginalFileName(),sourceBytes),bytesFile("compiled.docx",compiledBytes),false,List.of());
         }catch(IOException e){throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);}
     }
@@ -80,15 +119,18 @@ public class MarkerTemplateService {
     };}
 
     private MarkerTemplateUploadResponse save(String templateId, MarkerTemplateUploadRequest request, MultipartFile original, MultipartFile compiled, boolean upgrading, List<String> ignoredLegacy) {
-        if (request == null || !"v2".equals(request.engineVersion()) || !Integer.valueOf(1).equals(request.schemaVersion()))
-            throw new MarkerTemplateValidationException("Yêu cầu engineVersion=v2 và schemaVersion=1.");
+        boolean v3 = request != null && TemplateEngines.V3.equals(request.engineVersion()) && Integer.valueOf(2).equals(request.schemaVersion());
+        boolean v2 = request != null && TemplateEngines.V2.equals(request.engineVersion()) && Integer.valueOf(1).equals(request.schemaVersion());
+        if (!v2 && !v3)
+            throw new MarkerTemplateValidationException("Yêu cầu engineVersion=v2/schemaVersion=1 hoặc engineVersion=v3/schemaVersion=2.");
         if (request.name() == null || request.name().isBlank() || request.name().length() > 255)
             throw new MarkerTemplateValidationException("Tên template phải có từ 1 đến 255 ký tự.");
         if (request.templateType() != null && request.templateType().length() > 255 || request.targetAudience() != null && request.targetAudience().length() > 255)
             throw new MarkerTemplateValidationException("Loại mẫu hoặc đối tượng áp dụng quá dài.");
         byte[] originalBytes = read(original);
-        byte[] compiledBytes = read(compiled);
-        var fields = validator.validate(originalBytes, compiledBytes, request.fields());
+        byte[] compiledBytes = v3 ? fit.iuh.innovation.service.form.sdt.OoxmlRepair.repair(read(compiled)) : read(compiled);
+        var fields = v3 ? sdtValidator.validate(originalBytes, compiledBytes, request.fields())
+                : validator.validate(originalBytes, compiledBytes, request.fields());
         var fieldsJson = mapper.valueToTree(fields);
         String user = SecurityContextHolder.getContext().getAuthentication().getName();
         FormTemplate template;
@@ -106,9 +148,10 @@ public class MarkerTemplateService {
             var latest = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
                     .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
             previous = latest;
-            if (!TemplateEngines.resolve(latest).equals("v2") && !upgrading) throw new MarkerTemplateValidationException("Nâng cấp template v1 cần quy trình xác nhận migration riêng.");
+            if (!TemplateEngines.isCompiled(latest) && !upgrading) throw new MarkerTemplateValidationException("Nâng cấp template v1 cần quy trình xác nhận migration riêng.");
             if (upgrading) {
-                if (!TemplateEngines.resolve(latest).equals("v1")) throw new MarkerTemplateValidationException("Template đã được nâng cấp; hãy tải lại phiên bản mới.");
+                boolean fromV2ToV3 = v3 && TemplateEngines.resolve(latest).equals(TemplateEngines.V2);
+                if (!TemplateEngines.resolve(latest).equals("v1") && !fromV2ToV3) throw new MarkerTemplateValidationException("Template đã được nâng cấp; hãy tải lại phiên bản mới.");
                 Set<String> oldNames = new LinkedHashSet<>();
                 template.getFields().forEach(f -> oldNames.add(f.getFieldKey()));
                 legacyFields.findByTemplateVersionIdOrderByParagraphIndexAscRunIndexAscStartOffsetAsc(latest.getId()).forEach(f -> oldNames.add(f.getFieldKey()));
@@ -142,7 +185,7 @@ public class MarkerTemplateService {
             storage.store(new ByteArrayInputStream(originalBytes), "", originalKey);
             storage.store(new ByteArrayInputStream(compiledBytes), "", compiledKey);
             var version = TemplateVersion.builder().formTemplate(template).versionNumber(number).fileKey(compiledKey)
-                    .engineVersion("v2").schemaVersion(1).originalFilePath(originalKey).compiledFilePath(compiledKey)
+                    .engineVersion(v3 ? TemplateEngines.V3 : TemplateEngines.V2).schemaVersion(v3 ? 2 : 1).originalFilePath(originalKey).compiledFilePath(compiledKey)
                     .originalSha256(hash(originalBytes)).compiledSha256(hash(compiledBytes)).fieldsV2Json(fieldsJson.toString()).migrationReportJson(migrationReport).createdBy(user).build();
             version = versions.saveAndFlush(version); // A failing insert must not leave a successful response.
             if (previous != null) { previous.setArchived(true); versions.save(previous); }
@@ -165,7 +208,7 @@ public class MarkerTemplateService {
     public Resource download(String templateId, String versionId, String kind) {
         var version = versions.findById(versionId).filter(v -> v.getFormTemplate().getId().equals(templateId))
                 .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
-        if (!TemplateEngines.resolve(version).equals("v2")) {
+        if (!TemplateEngines.isCompiled(version)) {
             if (kind.equals("legacy")) return storage.loadAsResource(version.getFileKey());
             throw new MarkerTemplateValidationException("Phiên bản v1 không có cặp file gốc/biên dịch được xác minh. Dùng bản legacy để tra cứu.");
         }
@@ -175,6 +218,14 @@ public class MarkerTemplateService {
             default -> throw new MarkerTemplateValidationException("Chỉ tải được original hoặc compiled.");
         };
         if (key == null || key.isBlank()) throw new MarkerTemplateValidationException("Phiên bản thiếu file " + kind);
+        if (kind.equals("compiled") && TemplateEngines.V3.equals(TemplateEngines.resolve(version))) {
+            // v3 templates saved before OoxmlRepair existed: hand out a file Word can open
+            try (var in = storage.loadAsResource(key).getInputStream()) {
+                return new org.springframework.core.io.ByteArrayResource(fit.iuh.innovation.service.form.sdt.OoxmlRepair.repair(in.readAllBytes()));
+            } catch (IOException e) {
+                throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
+            }
+        }
         return storage.loadAsResource(key);
     }
 

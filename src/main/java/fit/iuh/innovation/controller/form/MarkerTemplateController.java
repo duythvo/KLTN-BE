@@ -31,6 +31,13 @@ public class MarkerTemplateController {
         return ApiResponse.<MarkerTemplateUploadResponse>builder().result(service.upgrade(id, metadata, original, compiled, confirmed, ignoredLegacy)).build();
     }
 
+    /** "Nâng cấp lên v3": converts a v2 marker template into Word content controls (dryRun=true only reports). */
+    @PostMapping("/{id}/v3-upgrade")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    public ApiResponse<MarkerTemplateService.V3UpgradeResponse> upgradeToV3(@PathVariable String id, @RequestParam(defaultValue = "false") boolean dryRun) {
+        return ApiResponse.<MarkerTemplateService.V3UpgradeResponse>builder().result(service.upgradeToV3(id, dryRun)).build();
+    }
+
     @PostMapping(value = "/marker", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<MarkerTemplateUploadResponse> create(

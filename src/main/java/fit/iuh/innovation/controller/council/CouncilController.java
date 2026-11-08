@@ -87,7 +87,7 @@ public class CouncilController {
     }
 
     @GetMapping("/my-councils")
-    @PreAuthorize("hasAnyRole('TV_HOI_DONG','THU_KY','TRUONG_KHOA','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TV_HOI_DONG','THU_KY','TRUONG_KHOA','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.hasAnyMembership()")
     @Operation(summary = "Danh sách Hội đồng của tôi", description = "Lấy danh sách các Hội đồng thẩm định mà người dùng hiện tại được phân công là thành viên.")
     public ApiResponse<PageResponse<CouncilResponse>> getMyCouncils(@RequestParam(defaultValue = "0") int page,
                                                                     @RequestParam(defaultValue = "10") int size) {
@@ -98,7 +98,7 @@ public class CouncilController {
     }
 
     @GetMapping("/{councilId}")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Xem chi tiết Hội đồng", description = "Lấy chi tiết Hội đồng kèm danh sách thành viên và thông tin liên quan.")
     public ApiResponse<CouncilResponse> getCouncil(@PathVariable String councilId) {
         return ApiResponse.<CouncilResponse>builder()
@@ -153,7 +153,7 @@ public class CouncilController {
     }
 
     @GetMapping("/{councilId}/innovations")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Danh sách Sáng kiến đã phân công", description = "Lấy danh sách phân trang các Sáng kiến đã được giao cho Hội đồng này thẩm định.")
     public ApiResponse<PageResponse<CouncilInnovationResponse>> getCouncilInnovations(@PathVariable String councilId,
                                                                                        @RequestParam(defaultValue = "0") int page,
@@ -166,7 +166,7 @@ public class CouncilController {
     }
 
     @GetMapping("/{councilId}/results")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Tổng hợp Kết quả Chấm điểm của Hội đồng", description = "Tổng hợp kết quả đánh giá, điểm trung bình và số lượt chấm cho từng sáng kiến trong Hội đồng.")
     public ApiResponse<List<CouncilResultResponse>> getCouncilResults(@PathVariable String councilId) {
         return ApiResponse.<List<CouncilResultResponse>>builder()
@@ -175,7 +175,7 @@ public class CouncilController {
     }
 
     @PostMapping("/{councilId}/innovations/{innovationId}/scores")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Nhập điểm và Nhận xét Sáng kiến", description = "Thành viên Hội đồng thực hiện chấm điểm và nhận xét cho Sáng kiến được phân công.")
     public ApiResponse<CouncilScoreResponse> scoreInnovation(@PathVariable String councilId,
                                                               @PathVariable String innovationId,
@@ -186,7 +186,7 @@ public class CouncilController {
     }
 
     @PutMapping("/{councilId}/innovations/{innovationId}/scores/{scoreId}")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Sửa phiếu chấm điểm", description = "Thành viên hội đồng sửa phiếu chấm của chính mình (trước khi hội đồng kết thúc).")
     public ApiResponse<CouncilScoreResponse> updateScore(@PathVariable String councilId,
                                                           @PathVariable String innovationId,
@@ -198,7 +198,7 @@ public class CouncilController {
     }
 
     @DeleteMapping("/{councilId}/innovations/{innovationId}/scores/{scoreId}")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Xóa phiếu chấm điểm", description = "Chủ phiếu được xóa phiếu của mình; Thư ký/Chủ tịch hội đồng được xóa phiếu của thành viên khác.")
     public ApiResponse<Void> deleteScore(@PathVariable String councilId,
                                           @PathVariable String innovationId,
@@ -210,7 +210,7 @@ public class CouncilController {
     }
 
     @GetMapping("/{councilId}/innovations/{innovationId}/scores")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Danh sách phiếu chấm của 1 sáng kiến", description = "Lấy toàn bộ phiếu chấm điểm mà các thành viên hội đồng đã nhập cho sáng kiến này.")
     public ApiResponse<List<CouncilScoreResponse>> getInnovationScores(@PathVariable String councilId,
                                                                         @PathVariable String innovationId) {

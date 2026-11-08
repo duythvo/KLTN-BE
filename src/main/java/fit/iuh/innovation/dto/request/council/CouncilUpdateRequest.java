@@ -11,6 +11,20 @@ public record CouncilUpdateRequest(
 
         Date finishAt,
 
-        CouncilStatus status
+        CouncilStatus status,
+
+        /** Đổi ngày bắt đầu làm việc (null = giữ nguyên). */
+        Date startDate,
+
+        /** Đổi ngày kết thúc làm việc (null = giữ nguyên / lấy từ finishAt). */
+        Date endDate
 ) {
+    /** Tương thích client cũ. */
+    public CouncilUpdateRequest(String name, Date finishAt, CouncilStatus status) {
+        this(name, finishAt, status, null, null);
+    }
+
+    public boolean changesSchedule() {
+        return startDate != null || endDate != null || finishAt != null;
+    }
 }

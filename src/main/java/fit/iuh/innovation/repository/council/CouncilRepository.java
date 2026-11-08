@@ -30,6 +30,9 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
 
     List<Council> findByInnovationRound_Id(String roundId);
 
+    List<Council> findByInnovationRound_IdAndStatusIn(String roundId,
+                                                      java.util.Collection<fit.iuh.innovation.entity.enums.CouncilStatus> statuses);
+
     @EntityGraph(attributePaths = {"department", "innovationRound", "councilMembers", "councilMembers.user"})
     @Query("SELECT c FROM Council c WHERE c.id = :id")
     Optional<Council> findDetailById(@Param("id") String id);

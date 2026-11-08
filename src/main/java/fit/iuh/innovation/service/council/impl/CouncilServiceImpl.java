@@ -25,6 +25,7 @@ import fit.iuh.shared.repository.department.DepartmentRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.shared.repository.user.UserRepository;
+import fit.iuh.innovation.service.council.CouncilSchedule;
 import fit.iuh.innovation.service.council.CouncilService;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import lombok.AccessLevel;
@@ -80,32 +81,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_DEPARTMENT_SCOPE_DENIED);
         }
 
-        InnovationRound round = innovationRoundRepository.findById(request.roundId())
-                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
-        validateRoundForCouncil(round);
-        validateFinishAt(request.finishAt());
-
-        validateCouncilMembers(request.members());
-
-        String code = generateOrValidateCode(request.code(), ReviewCouncilLevelEnum.KHOA, department);
-
-        Council council = Council.builder()
-                .code(code)
-                .name(request.name())
-                .finishAt(request.finishAt())
-                .reviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)
-                .status(CouncilStatus.NEW)
-                .department(department)
-                .innovationRound(round)
-                .councilMembers(new HashSet<>())
-                .councilInnovations(new HashSet<>())
-                .build();
-
-        addMembersToCouncil(council, request.members());
-
-        Council savedCouncil = saveCouncilWithUniqueCode(council, StringUtils.hasText(request.code()),
-                ReviewCouncilLevelEnum.KHOA, department);
-        return councilMapper.toCouncilResponse(savedCouncil);
+        return createCouncil(request, ReviewCouncilLevelEnum.KHOA, department);
     }
 
     @Override
@@ -122,22 +98,37 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
         }
 
+        return createCouncil(request, ReviewCouncilLevelEnum.TRUONG, null);
+    }
+
+    /**
+     * Luồng tạo chung cho HĐ cấp Khoa / Trường (hàm gọi đã kiểm quyền).
+     * Thứ tự: đợt hợp lệ -> lịch nằm trong giai đoạn chấm -> cơ cấu thành viên -> từng thành viên -> lưu.
+     * Chạy trong transaction của hàm gọi: lỗi ở bất kỳ bước nào đều rollback toàn bộ.
+     */
+    private CouncilResponse createCouncil(CouncilCreateRequest request, ReviewCouncilLevelEnum level,
+                                          Department department) {
         InnovationRound round = innovationRoundRepository.findById(request.roundId())
                 .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
         validateRoundForCouncil(round);
         validateFinishAt(request.finishAt());
 
+        CouncilSchedule.Window schedule = CouncilSchedule.resolve(round, level,
+                request.startDate(), request.endDate(), request.finishAt(), null, InnovationSchedule.today());
+
         validateCouncilMembers(request.members());
 
-        String code = generateOrValidateCode(request.code(), ReviewCouncilLevelEnum.TRUONG, null);
+        String code = generateOrValidateCode(request.code(), level, department);
 
         Council council = Council.builder()
                 .code(code)
                 .name(request.name())
-                .finishAt(request.finishAt())
-                .reviewCouncilLevelEnum(ReviewCouncilLevelEnum.TRUONG)
+                .startDate(schedule.startDate())
+                .endDate(schedule.endDate())
+                .finishAt(schedule.finishAt())
+                .reviewCouncilLevelEnum(level)
                 .status(CouncilStatus.NEW)
-                .department(null)
+                .department(department)
                 .innovationRound(round)
                 .councilMembers(new HashSet<>())
                 .councilInnovations(new HashSet<>())
@@ -146,7 +137,7 @@ public class CouncilServiceImpl implements CouncilService {
         addMembersToCouncil(council, request.members());
 
         Council savedCouncil = saveCouncilWithUniqueCode(council, StringUtils.hasText(request.code()),
-                ReviewCouncilLevelEnum.TRUONG, null);
+                level, department);
         return councilMapper.toCouncilResponse(savedCouncil);
     }
 
@@ -165,9 +156,8 @@ public class CouncilServiceImpl implements CouncilService {
         if (StringUtils.hasText(request.name())) {
             council.setName(request.name());
         }
-        if (request.finishAt() != null) {
-            validateFinishAt(request.finishAt());
-            council.setFinishAt(request.finishAt());
+        if (request.changesSchedule()) {
+            updateCouncilSchedule(council, request);
         }
         if (request.status() != null && request.status() != council.getStatus()) {
             assertStatusTransition(council.getStatus(), request.status());
@@ -176,6 +166,21 @@ public class CouncilServiceImpl implements CouncilService {
 
         Council savedCouncil = councilRepository.save(council);
         return councilMapper.toCouncilResponse(savedCouncil);
+    }
+
+    /**
+     * Đổi lịch làm việc: đầu mút không gửi thì giữ giá trị hiện tại, sau đó kiểm lại toàn bộ
+     * bất biến với giai đoạn chấm HIỆN TẠI của đợt (đợt có thể đã được sửa sau khi tạo HĐ).
+     */
+    private void updateCouncilSchedule(Council council, CouncilUpdateRequest request) {
+        validateFinishAt(request.finishAt());
+        CouncilSchedule.Window schedule = CouncilSchedule.resolve(
+                council.getInnovationRound(), council.getReviewCouncilLevelEnum(),
+                request.startDate(), request.endDate(), request.finishAt(),
+                CouncilSchedule.windowOf(council), InnovationSchedule.today());
+        council.setStartDate(schedule.startDate());
+        council.setEndDate(schedule.endDate());
+        council.setFinishAt(schedule.finishAt());
     }
 
     @Override
@@ -245,8 +250,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_COMPLETED_CANNOT_MODIFY);
         }
 
-        User user = userRepository.findById(request.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        User user = loadAssignableUser(request.userId());
 
         if (councilMemberRepository.existsByCouncil_IdAndUser_Id(councilId, user.getId())) {
             throw new AppException(ErrorCode.DUPLICATE_COUNCIL_MEMBER);
@@ -254,6 +258,7 @@ public class CouncilServiceImpl implements CouncilService {
 
         validateMemberEligibility(council, user, request.role());
 
+        // Vai trò trong HĐ chỉ nằm ở CouncilMember.role, KHÔNG thay đổi user.roles (global authority).
         CouncilMember member = CouncilMember.builder()
                 .council(council)
                 .user(user)
@@ -261,7 +266,14 @@ public class CouncilServiceImpl implements CouncilService {
                 .build();
 
         council.getCouncilMembers().add(member);
-        councilMemberRepository.save(member);
+        try {
+            // flush ngay để vi phạm unique (2 request đồng thời) nổ ra tại đây, trong try
+            councilMemberRepository.saveAndFlush(member);
+        } catch (DataIntegrityViolationException ex) {
+            throw new AppException(isLeaderRoleViolation(ex)
+                    ? ErrorCode.DUPLICATE_ROLE_IN_COUNCIL
+                    : ErrorCode.DUPLICATE_COUNCIL_MEMBER);
+        }
 
         Council updated = councilRepository.save(council);
         return councilMapper.toCouncilResponse(updated);
@@ -548,6 +560,7 @@ public class CouncilServiceImpl implements CouncilService {
         }
 
         InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
+        CouncilSchedule.requireWorkingDay(council, InnovationSchedule.today());
 
         ReviewScore reviewScore = ReviewScore.builder()
                 .content(request.content())
@@ -832,6 +845,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.SCORE_NOT_EXISTED);
         }
         InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
+        CouncilSchedule.requireWorkingDay(council, InnovationSchedule.today());
         return score;
     }
 
@@ -925,23 +939,13 @@ public class CouncilServiceImpl implements CouncilService {
         }
     }
 
+    /**
+     * Ràng buộc nghiệp vụ khi gán 1 user vào 1 HĐ cụ thể.
+     * KHÔNG yêu cầu user có sẵn global role hội đồng (TV_HOI_DONG, ...): vai trò trong HĐ
+     * (Chủ tịch/Thư ký/Ủy viên) được xác định theo ngữ cảnh phân công qua CouncilMember.role.
+     */
     private void validateMemberEligibility(Council council, User user, CouncilRole role) {
-        // 1. Người dùng phải có vai trò thành viên hội đồng tương ứng
-        boolean     hasCouncilRole = user.getRoles() != null && user.getRoles().stream()
-                .anyMatch(r -> {
-                    String name = r.getName();
-                    if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) {
-                        return PredefinedRole.TV_HOI_DONG.equals(name) || PredefinedRole.THU_KY.equals(name);
-                    }
-                    return PredefinedRole.TV_HOI_DONG_TRUONG.equals(name)
-                            || PredefinedRole.CHU_TICH_HD_TRUONG.equals(name)
-                            || PredefinedRole.THU_KY.equals(name);
-                });
-        if (!hasCouncilRole) {
-            throw new AppException(ErrorCode.COUNCIL_MEMBER_ROLE_NOT_ALLOWED);
-        }
-
-        // 2. Không trùng vai trò Chủ tịch / Thư ký (mỗi vai trò chỉ 1 người)
+        // 1. Không trùng vai trò Chủ tịch / Thư ký (mỗi vai trò chỉ 1 người)
         if (role == CouncilRole.CHU_TICH || role == CouncilRole.THU_KY) {
             boolean roleTaken = council.getCouncilMembers().stream()
                     .anyMatch(m -> m.getRole() == role);
@@ -950,7 +954,7 @@ public class CouncilServiceImpl implements CouncilService {
             }
         }
 
-        // 3. Hội đồng cấp Khoa: thành viên phải cùng khoa
+        // 2. Hội đồng cấp Khoa: thành viên phải cùng khoa
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA
                 && council.getDepartment() != null
                 && user.getDepartment() != null
@@ -958,7 +962,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_MEMBER_DEPARTMENT_MISMATCH);
         }
 
-        // 4. COI: không được thêm giảng viên là tác giả/đồng tác giả của sáng kiến đã phân công
+        // 3. COI: không được thêm giảng viên là tác giả/đồng tác giả của sáng kiến đã phân công
         Set<String> assignedInnovationIds = council.getCouncilInnovations().stream()
                 .map(ci -> ci.getInnovation().getId())
                 .collect(Collectors.toSet());
@@ -1069,8 +1073,7 @@ public class CouncilServiceImpl implements CouncilService {
             }
             processedUserIds.add(req.userId());
 
-            User user = userRepository.findById(req.userId())
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+            User user = loadAssignableUser(req.userId());
 
             // Kiểm tra trước khi thêm vào set để lần lặp sau thấy được thành viên này
             // (dùng cho rule không trùng vai trò Chủ tịch / Thư ký).
@@ -1084,6 +1087,22 @@ public class CouncilServiceImpl implements CouncilService {
 
             council.getCouncilMembers().add(member);
         }
+    }
+
+    /** User được phép gán vào HĐ: tồn tại và tài khoản không bị khóa/vô hiệu hóa. */
+    private User loadAssignableUser(String userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        if (user.isDisabled()) {
+            throw new AppException(ErrorCode.COUNCIL_MEMBER_USER_DISABLED);
+        }
+        return user;
+    }
+
+    /** Vi phạm partial unique index "1 Chủ tịch / 1 Thư ký mỗi HĐ" (migration V2_4). */
+    private boolean isLeaderRoleViolation(DataIntegrityViolationException ex) {
+        String msg = ex.getMostSpecificCause().getMessage();
+        return msg != null && msg.contains("uk_council_member_single_leader");
     }
 
     private User getCurrentUser() {

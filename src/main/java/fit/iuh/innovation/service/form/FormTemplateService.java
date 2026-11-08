@@ -88,6 +88,9 @@ public interface FormTemplateService {
      */
     List<FormTemplateListResponse> getLibraryTemplates();
 
+    /** Every template (library and all rounds), newest first, with its engine version. */
+    List<FormTemplateListResponse> getAllTemplates();
+
     /**
      * Clone an existing template (and its fields & docx file) to a target round.
      */

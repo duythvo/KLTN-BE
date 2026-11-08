@@ -103,13 +103,30 @@ class CouncilServiceStage1Test {
                 .build();
     }
 
+    private static final long DAY = 86_400_000L;
+
+    /** Đợt đang mở, có giai đoạn chấm cấp Khoa và cấp Trường bao quanh hôm nay (±10 ngày). */
     private InnovationRound openRound() {
-        return InnovationRound.builder()
+        InnovationRound round = InnovationRound.builder()
                 .id("round-1")
                 .name("Đợt 1")
-                .startDate(new Date(System.currentTimeMillis() - 86_400_000L))
-                .endDate(new Date(System.currentTimeMillis() + 86_400_000L))
+                .startDate(new Date(System.currentTimeMillis() - 30 * DAY))
+                .endDate(new Date(System.currentTimeMillis() + 30 * DAY))
                 .innovationRoundStatus(InnovationRoundStatus.OPEN)
+                .build();
+        round.setInnovationPhases(new HashSet<>(List.of(
+                scoringPhase(ReviewCouncilLevelEnum.KHOA, -10, 10),
+                scoringPhase(ReviewCouncilLevelEnum.TRUONG, -10, 10))));
+        return round;
+    }
+
+    private InnovationPhase scoringPhase(ReviewCouncilLevelEnum level, int fromDays, int toDays) {
+        return InnovationPhase.builder()
+                .id("phase-" + level)
+                .phaseType(PhaseTypeEnum.SCORING)
+                .reviewCouncilLevel(level)
+                .startDate(new Date(System.currentTimeMillis() + fromDays * DAY))
+                .endDate(new Date(System.currentTimeMillis() + toDays * DAY))
                 .build();
     }
 
@@ -315,17 +332,71 @@ class CouncilServiceStage1Test {
         return role;
     }
 
+    /** Nới lỏng: user active không có role hội đồng vẫn được thêm; vai trò HĐ nằm ở CouncilMember.role. */
     @Test
-    void addMember_rejectsUserWithoutCouncilRole() {
+    void addMember_acceptsUserWithoutCouncilRole_andKeepsGlobalRoles() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        User user = User.builder().id("u1").personalId("gv1").roles(Set.of(roleNamed("GIANG_VIEN"))).build();
+        Role giangVien = roleNamed("GIANG_VIEN");
+        User user = User.builder().id("u1").personalId("gv1").roles(new HashSet<>(Set.of(giangVien))).build();
         when(userRepository.findById("u1")).thenReturn(Optional.of(user));
         when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u1")).thenReturn(false);
+        when(councilRepository.save(any(Council.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        councilService.addMember("c1", new CouncilMemberCreateRequest("u1", CouncilRole.THU_KY));
+
+        verify(councilMemberRepository).saveAndFlush(argThat(m -> m.getUser() == user && m.getRole() == CouncilRole.THU_KY));
+        assertEquals(Set.of(giangVien), user.getRoles(), "Global role không được thay đổi");
+    }
+
+    @Test
+    void addMember_rejectsDisabledUser() {
+        Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        User locked = User.builder().id("u1").personalId("gv1").disabled(true).build();
+        when(userRepository.findById("u1")).thenReturn(Optional.of(locked));
 
         AppException ex = assertThrows(AppException.class,
                 () -> councilService.addMember("c1", new CouncilMemberCreateRequest("u1", CouncilRole.UY_VIEN)));
-        assertEquals(ErrorCode.COUNCIL_MEMBER_ROLE_NOT_ALLOWED, ex.getErrorCode());
+        assertEquals(ErrorCode.COUNCIL_MEMBER_USER_DISABLED, ex.getErrorCode());
+        verify(councilMemberRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void addMember_rejectsUnknownUser() {
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA)));
+        when(userRepository.findById("ghost")).thenReturn(Optional.empty());
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.addMember("c1", new CouncilMemberCreateRequest("ghost", CouncilRole.UY_VIEN)));
+        assertEquals(ErrorCode.USER_NOT_EXISTED, ex.getErrorCode());
+    }
+
+    /** Race: 2 request cùng thêm 1 user vượt qua check exists → DB unique constraint chốt chặn. */
+    @Test
+    void addMember_mapsConcurrentUniqueViolationToDuplicateMember() {
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA)));
+        when(userRepository.findById("u1")).thenReturn(Optional.of(khoaStaff()));
+        when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u1")).thenReturn(false);
+        when(councilMemberRepository.saveAndFlush(any(CouncilMember.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_council_member_user"));
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.addMember("c1", new CouncilMemberCreateRequest("u1", CouncilRole.UY_VIEN)));
+        assertEquals(ErrorCode.DUPLICATE_COUNCIL_MEMBER, ex.getErrorCode());
+    }
+
+    @Test
+    void addMember_mapsConcurrentLeaderViolationToDuplicateRole() {
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA)));
+        when(userRepository.findById("u1")).thenReturn(Optional.of(khoaStaff()));
+        when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u1")).thenReturn(false);
+        when(councilMemberRepository.saveAndFlush(any(CouncilMember.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_council_member_single_leader"));
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.addMember("c1", new CouncilMemberCreateRequest("u1", CouncilRole.CHU_TICH)));
+        assertEquals(ErrorCode.DUPLICATE_ROLE_IN_COUNCIL, ex.getErrorCode());
     }
 
     @Test
@@ -410,7 +481,7 @@ class CouncilServiceStage1Test {
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(userRepository.findById("u1")).thenReturn(Optional.of(user));
         when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u1")).thenReturn(false);
-        when(councilMemberRepository.save(any(CouncilMember.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(councilMemberRepository.saveAndFlush(any(CouncilMember.class))).thenAnswer(inv -> inv.getArgument(0));
         when(councilRepository.save(any(Council.class))).thenAnswer(inv -> inv.getArgument(0));
         when(councilMapper.toCouncilResponse(any(Council.class)))
                 .thenReturn(new fit.iuh.innovation.dto.response.council.CouncilResponse(
