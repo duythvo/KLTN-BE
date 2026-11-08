@@ -73,6 +73,7 @@ public class TableClassifier {
         List<String> warnings = new ArrayList<>();
         int headerRows = rows.isEmpty() ? 0 : headerRows(rows);
         List<Column> columns = rows.isEmpty() ? List.of() : columns(rows, headerRows);
+        if (scannedTag != null) columns = keepScannedKeys(rows, columns, key);
         Integer template = headerRows < rows.size() ? headerRows : null;
         if (data && template == null) warnings.add("Bảng chưa có dòng dữ liệu mẫu; hệ thống sẽ thêm một dòng khi quét.");
         if (template != null) {
@@ -215,6 +216,33 @@ public class TableClassifier {
             String key = VariableKeys.unique(base, keys);
             keys.add(key);
             out.add(new Column(cell.gridStart(), cell.span(), label.isEmpty() ? "Cột " + i : label, key));
+        }
+        return out;
+    }
+
+    /**
+     * Re-scanning a table must not reset its columns: a column that already has a variable in the prototype row keeps
+     * that variable's key (the author may have renamed it), so its label, type and "required" settings still apply.
+     */
+    static List<Column> keepScannedKeys(List<Row> rows, List<Column> columns, String tableKey) {
+        Row prototype = rows.stream().filter(r -> r.tableTag() != null).findFirst().orElse(null);
+        if (prototype == null) return columns;
+        String prefix = VariableKeys.TAG_PREFIX + tableKey + ".";
+        List<Column> out = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
+        for (var column : columns) {
+            String existing = null;
+            for (var cell : prototype.cells()) {
+                if (cell.gridStart() > column.gridStart() || column.gridStart() >= cell.gridStart() + cell.span()) continue;
+                var tags = cell.tc().getElementsByTagNameNS(W, "tag");
+                for (int i = 0; i < tags.getLength() && existing == null; i++) {
+                    String tag = val((Element) tags.item(i));
+                    if (tag != null && tag.startsWith(prefix)) existing = tag.substring(prefix.length());
+                }
+            }
+            String key = existing != null && VariableKeys.isValidKey(existing) && !keys.contains(existing) ? existing : VariableKeys.unique(column.key(), keys);
+            keys.add(key);
+            out.add(new Column(column.gridStart(), column.gridSpan(), column.label(), key));
         }
         return out;
     }
