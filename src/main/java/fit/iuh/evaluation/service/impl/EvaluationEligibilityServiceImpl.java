@@ -152,6 +152,23 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
             annualRating = evals.get(0).getSelfRating();
         }
 
+        // 6. Tính số tháng công tác thực tế trong năm học (workingMonths)
+        int workingMonths = 12;
+        if (user.getHireDate() != null) {
+            LocalDate hire = user.getHireDate();
+            if (hire.isAfter(endDate)) {
+                workingMonths = 0;
+            } else if (!hire.isAfter(startDate)) {
+                workingMonths = 12;
+            } else {
+                workingMonths = (int) java.time.temporal.ChronoUnit.MONTHS.between(
+                        hire.withDayOfMonth(1),
+                        endDate.withDayOfMonth(1)
+                ) + 1;
+                workingMonths = Math.max(0, Math.min(12, workingMonths));
+            }
+        }
+
         return PersonalEvaluationSnapshot.builder()
                 .staffId(user.getPersonalId())
                 .fullName(user.getFullName())
@@ -162,7 +179,7 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
                 .teachingQuotaMet(true) // Sẽ liên kết hệ thống Quản lý Đào tạo / tự kê khai
                 .nckhQuotaMet(true)     // Sẽ liên kết hệ thống QLKH / tự kê khai
                 .hasApprovedInnovation(hasApprovedInnovation)
-                .workingMonths(12)
+                .workingMonths(workingMonths)
                 .build();
     }
 

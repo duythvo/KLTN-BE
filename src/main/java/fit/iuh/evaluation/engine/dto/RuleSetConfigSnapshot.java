@@ -37,8 +37,8 @@ public record RuleSetConfigSnapshot(
      */
     public static RuleSetConfigSnapshot defaultCv882() {
         return new RuleSetConfigSnapshot(
-                10,                     // min 10 tháng A
-                2,                      // max 2 tháng B
+                11,                     // min 11 tháng A
+                1,                      // max 1 tháng B
                 false,                  // không được có tháng C hoặc D
                 true,                   // đạt giờ giảng
                 true,                   // đạt giờ NCKH

@@ -56,6 +56,12 @@ class PersonalEvaluationServiceImplTest {
     @Mock
     private AuditLogRepository auditLogRepository;
 
+    @Mock
+    private EvaluationEligibilityService eligibilityService;
+
+    @Mock
+    private fit.iuh.evaluation.repository.DisciplineRecordRepository disciplineRecordRepository;
+
     @InjectMocks
     private PersonalEvaluationServiceImpl evaluationService;
 

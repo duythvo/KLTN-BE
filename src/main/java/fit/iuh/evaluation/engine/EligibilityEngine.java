@@ -56,7 +56,16 @@ public final class EligibilityEngine {
             failedReasons.add("Cá nhân bị kỷ luật trong năm học (" + discipline.name() + ")");
         }
 
-        // 3. Kiểm tra Xếp loại tháng (MonthlyEmulationRating)
+        // 3. Kiểm tra Thời gian công tác & Xếp loại tháng (MonthlyEmulationRating)
+        int workingMonths = snapshot.workingMonths();
+        metrics.put("workingMonths", workingMonths);
+
+        if (workingMonths < 6) {
+            failedReasons.add("Thời gian công tác trong năm học dưới 6 tháng (" + workingMonths + " tháng, không thuộc diện bình xét danh hiệu thi đua)");
+        } else if (workingMonths < 11) {
+            failedReasons.add("Thời gian công tác trong năm học chưa đủ 11 tháng (đạt " + workingMonths + "/11 tháng theo quy định xét danh hiệu thi đua)");
+        }
+
         List<MonthlyRatingGrade> monthlyGrades = snapshot.monthlyRatings() != null ? snapshot.monthlyRatings() : List.of();
         long countA = monthlyGrades.stream().filter(g -> g == MonthlyRatingGrade.A).count();
         long countB = monthlyGrades.stream().filter(g -> g == MonthlyRatingGrade.B).count();
@@ -67,18 +76,13 @@ public final class EligibilityEngine {
         metrics.put("countMonthsB", countB);
         metrics.put("countMonthsC", countC);
         metrics.put("countMonthsD", countD);
-        metrics.put("workingMonths", snapshot.workingMonths());
 
         if (!rules.allowAnyMonthCOrD() && (countC > 0 || countD > 0)) {
             failedReasons.add("Có " + (countC + countD) + " tháng bị xếp loại C hoặc D (quy chế cấm)");
         }
 
-        // Kiểm tra số tháng A tối thiểu
+        // Kiểm tra số tháng A tối thiểu (chuẩn 11 tháng A theo phương án 3.2)
         int requiredMonthsA = rules.minMonthsANormal();
-        if (snapshot.workingMonths() < 12 && snapshot.workingMonths() >= 9) {
-            // Tỷ lệ quy đổi nếu làm việc từ 9 đến 11 tháng (TBD-01: tỷ lệ tối thiểu làm tròn lên)
-            requiredMonthsA = (int) Math.ceil((snapshot.workingMonths() * rules.minMonthsANormal()) / 12.0);
-        }
         metrics.put("requiredMonthsA", requiredMonthsA);
 
         if (countA < requiredMonthsA) {

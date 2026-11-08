@@ -12,13 +12,20 @@ import fit.iuh.evaluation.dto.PersonalEvaluationResponseDto;
 import fit.iuh.evaluation.engine.enums.AnnualEvaluationRating;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.PartyCellReview;
+import fit.iuh.evaluation.engine.dto.EligibilityResult;
+import fit.iuh.evaluation.engine.dto.PersonalEvaluationSnapshot;
+import fit.iuh.evaluation.engine.enums.DisciplineSeverity;
+import fit.iuh.evaluation.engine.enums.MonthlyRatingGrade;
+import fit.iuh.evaluation.entity.DisciplineRecord;
 import fit.iuh.evaluation.entity.PersonalEvaluation;
 import fit.iuh.evaluation.entity.enums.EvaluationFormType;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
+import fit.iuh.evaluation.repository.DisciplineRecordRepository;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
 import fit.iuh.evaluation.repository.PartyCellReviewRepository;
 import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
+import fit.iuh.evaluation.service.EvaluationEligibilityService;
 import fit.iuh.evaluation.service.PersonalEvaluationService;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.User;
@@ -32,6 +39,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -48,6 +57,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     PartyCellReviewRepository partyReviewRepository;
     UserRepository userRepository;
     AuditLogRepository auditLogRepository;
+    EvaluationEligibilityService eligibilityService;
+    DisciplineRecordRepository disciplineRecordRepository;
     ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -330,6 +341,29 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         } else if (requestedForm == EvaluationFormType.MAU_06_NGUOI_LAO_DONG) {
             requestedForm = EvaluationFormType.MAU_02_NGUOI_LAO_DONG;
         }
+
+        // 1. Kiểm tra kỷ luật & tính đủ điều kiện thi đua (Data Integrity Layer)
+        PersonalEvaluationSnapshot snapshot = null;
+        EligibilityResult ldttResult = null;
+        try {
+            if (eval.getPeriod() != null && targetUser != null && eligibilityService != null) {
+                snapshot = eligibilityService.buildPersonalSnapshot(targetUser.getId(), eval.getPeriod().getId());
+                ldttResult = eligibilityService.evaluatePersonalLdtt(targetUser.getId(), eval.getPeriod().getId());
+            }
+        } catch (Exception ex) {
+            log.warn("Không thể tra cứu điều kiện thẩm định cho user {}: {}", targetUser != null ? targetUser.getId() : null, ex.getMessage());
+        }
+
+        boolean hasActiveDiscipline = snapshot != null && snapshot.maxDisciplineSeverity() != null &&
+                snapshot.maxDisciplineSeverity().isWorseThanOrEqualTo(DisciplineSeverity.REPRIMAND);
+
+        // Chặn: Bị kỷ luật thì KHÔNG được tự xếp loại "Hoàn thành xuất sắc nhiệm vụ"
+        if (hasActiveDiscipline && request.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU) {
+            throw new AppException(ErrorCode.INVALID_REQUEST,
+                    "Cán bộ có quyết định kỷ luật trong năm học (" + snapshot.maxDisciplineSeverity().name() +
+                    ") không được tự xếp loại Hoàn thành xuất sắc nhiệm vụ");
+        }
+
         eval.setFormType(requestedForm != null ? requestedForm : EvaluationFormType.MAU_01_VIEN_CHUC);
         eval.setSelfRating(request.getSelfRating() != null ? request.getSelfRating() : AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU);
         eval.setStrengths(request.getStrengths());
@@ -342,12 +376,19 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         eval.setIsPartyMember(Boolean.TRUE.equals(targetUser.getIsPartyMember()));
         eval.setPartyCellId(targetUser.getPartyCellId());
 
-        // Đăng ký danh hiệu
-        if (request.getRegisteredTitles() != null) {
-            try {
-                eval.setRegisteredTitlesJson(objectMapper.writeValueAsString(request.getRegisteredTitles()));
-            } catch (Exception ignored) {
-            }
+        // Đăng ký danh hiệu thi đua:
+        // Nếu bị kỷ luật, hoặc công tác < 6 tháng, hoặc < 11 tháng, hoặc không đạt điều kiện LĐTT -> xóa danh hiệu
+        boolean canRegisterEmulation = !hasActiveDiscipline &&
+                snapshot != null && snapshot.workingMonths() >= 11 &&
+                ldttResult != null && ldttResult.eligible();
+
+        List<String> finalTitles = (canRegisterEmulation && request.getRegisteredTitles() != null)
+                ? request.getRegisteredTitles()
+                : List.of();
+
+        try {
+            eval.setRegisteredTitlesJson(objectMapper.writeValueAsString(finalTitles));
+        } catch (Exception ignored) {
         }
 
         // Nhập hộ
@@ -400,6 +441,71 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .build();
         }
 
+        // Tính toán thông tin điều kiện bình xét thi đua & kỷ luật cho DTO
+        Integer workingMonths = 12;
+        Boolean isUnderSixMonths = false;
+        Boolean hasActiveDiscipline = false;
+        String activeDisciplineReason = null;
+        Boolean isEligibleForEmulation = true;
+        String emulationIneligibleReason = null;
+        Long countA = 0L;
+        Long countB = 0L;
+        Long countC = 0L;
+        Long countD = 0L;
+
+        if (period != null && targetUser != null && eligibilityService != null) {
+            try {
+                PersonalEvaluationSnapshot snapshot = eligibilityService.buildPersonalSnapshot(targetUser.getId(), period.getId());
+                EligibilityResult ldttResult = eligibilityService.evaluatePersonalLdtt(targetUser.getId(), period.getId());
+
+                if (snapshot != null) {
+                    workingMonths = snapshot.workingMonths();
+                    isUnderSixMonths = workingMonths < 6;
+
+                    if (snapshot.maxDisciplineSeverity() != null && snapshot.maxDisciplineSeverity().isWorseThanOrEqualTo(DisciplineSeverity.REPRIMAND)) {
+                        hasActiveDiscipline = true;
+                        if (disciplineRecordRepository != null) {
+                            LocalDate start = period.getStartDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                            LocalDate end = period.getEndDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                            List<DisciplineRecord> dRecords = disciplineRecordRepository.findActiveDisciplinesInPeriod(targetUser.getId(), start, end);
+                            if (!dRecords.isEmpty()) {
+                                DisciplineRecord dr = dRecords.get(0);
+                                activeDisciplineReason = String.format("QĐ số %s: Kỷ luật %s (%s)",
+                                        dr.getDecisionNumber(), dr.getDisciplineLevel(), dr.getReason());
+                            }
+                        }
+                        if (activeDisciplineReason == null) {
+                            activeDisciplineReason = "Có quyết định kỷ luật (" + snapshot.maxDisciplineSeverity().name() + ") trong năm học";
+                        }
+                    }
+
+                    if (snapshot.monthlyRatings() != null) {
+                        countA = snapshot.monthlyRatings().stream().filter(g -> g == MonthlyRatingGrade.A).count();
+                        countB = snapshot.monthlyRatings().stream().filter(g -> g == MonthlyRatingGrade.B).count();
+                        countC = snapshot.monthlyRatings().stream().filter(g -> g == MonthlyRatingGrade.C).count();
+                        countD = snapshot.monthlyRatings().stream().filter(g -> g == MonthlyRatingGrade.D).count();
+                    }
+
+                    isEligibleForEmulation = !hasActiveDiscipline && workingMonths >= 11 && ldttResult != null && ldttResult.eligible();
+                    if (!isEligibleForEmulation) {
+                        if (isUnderSixMonths) {
+                            emulationIneligibleReason = "Thời gian công tác trong năm học dưới 6 tháng (" + workingMonths + " tháng)";
+                        } else if (hasActiveDiscipline) {
+                            emulationIneligibleReason = activeDisciplineReason != null ? activeDisciplineReason : "Cá nhân có quyết định kỷ luật trong năm học";
+                        } else if (workingMonths < 11) {
+                            emulationIneligibleReason = "Thời gian công tác chưa đủ 11 tháng (" + workingMonths + "/11 tháng)";
+                        } else if (ldttResult != null && !ldttResult.eligible()) {
+                            emulationIneligibleReason = String.join("; ", ldttResult.failedReasons());
+                        } else {
+                            emulationIneligibleReason = "Chưa đủ điều kiện xét tặng danh hiệu thi đua";
+                        }
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("Không thể tính toán điều kiện thi đua cho user {}: {}", targetUser.getId(), ex.getMessage());
+            }
+        }
+
         return PersonalEvaluationResponseDto.builder()
                 .id(eval.getId())
                 .periodId(period != null ? period.getId() : null)
@@ -429,6 +535,16 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .createdAt(eval.getCreatedAt())
                 .updatedAt(eval.getUpdatedAt())
                 .partyCellReview(partyReviewDto)
+                .workingMonths(workingMonths)
+                .isUnderSixMonths(isUnderSixMonths)
+                .hasActiveDiscipline(hasActiveDiscipline)
+                .activeDisciplineReason(activeDisciplineReason)
+                .isEligibleForEmulation(isEligibleForEmulation)
+                .emulationIneligibleReason(emulationIneligibleReason)
+                .countMonthsA(countA)
+                .countMonthsB(countB)
+                .countMonthsC(countC)
+                .countMonthsD(countD)
                 .build();
     }
 

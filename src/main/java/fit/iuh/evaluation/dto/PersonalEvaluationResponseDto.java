@@ -47,5 +47,17 @@ public class PersonalEvaluationResponseDto {
     Date updatedAt;
 
     PartyCellReviewResponseDto partyCellReview;
+
+    // Điều kiện bình xét thi đua & Kỷ luật (Phục vụ UI/UX & Data Integrity)
+    Integer workingMonths;
+    Boolean isUnderSixMonths;
+    Boolean hasActiveDiscipline;
+    String activeDisciplineReason;
+    Boolean isEligibleForEmulation;
+    String emulationIneligibleReason;
+    Long countMonthsA;
+    Long countMonthsB;
+    Long countMonthsC;
+    Long countMonthsD;
 }
 

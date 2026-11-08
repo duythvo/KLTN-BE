@@ -55,13 +55,14 @@ class EligibilityEngineTest {
         }
 
         @Test
-        @DisplayName("Hợp lệ: 10 tháng A, 2 tháng B, HTTNV, chuyên viên")
-        void valid_minimumTenA() {
+        @DisplayName("Hợp lệ: 11 tháng A, 1 tháng B, HTTNV, chuyên viên")
+        void valid_minimumElevenA() {
             PersonalEvaluationSnapshot snapshot = PersonalEvaluationSnapshot.builder()
                     .staffId("NV02")
                     .annualRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
-                    .monthlyRatings(createMonths(10, 2, 0, 0))
+                    .monthlyRatings(createMonths(11, 1, 0, 0))
                     .maxDisciplineSeverity(DisciplineSeverity.NONE)
+                    .workingMonths(12)
                     .build();
 
             EligibilityResult result = EligibilityEngine.evaluatePersonalLdtt(snapshot, defaultRules);
@@ -70,19 +71,54 @@ class EligibilityEngineTest {
         }
 
         @Test
-        @DisplayName("Loại bỏ: Chỉ có 9 tháng A (thiếu 1 tháng)")
-        void invalid_nineMonthsA() {
+        @DisplayName("Loại bỏ: Chỉ có 10 tháng A (thiếu 1 tháng A theo chuẩn 11A)")
+        void invalid_tenMonthsA() {
             PersonalEvaluationSnapshot snapshot = PersonalEvaluationSnapshot.builder()
                     .staffId("NV03")
                     .annualRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
-                    .monthlyRatings(createMonths(9, 3, 0, 0))
+                    .monthlyRatings(createMonths(10, 2, 0, 0))
                     .maxDisciplineSeverity(DisciplineSeverity.NONE)
+                    .workingMonths(12)
                     .build();
 
             EligibilityResult result = EligibilityEngine.evaluatePersonalLdtt(snapshot, defaultRules);
 
             assertFalse(result.eligible());
             assertTrue(result.failedReasons().stream().anyMatch(r -> r.contains("Không đủ số tháng xếp loại A")));
+        }
+
+        @Test
+        @DisplayName("Loại bỏ: Làm việc dưới 6 tháng trong năm học")
+        void invalid_underSixMonths() {
+            PersonalEvaluationSnapshot snapshot = PersonalEvaluationSnapshot.builder()
+                    .staffId("NV_NEW_01")
+                    .annualRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
+                    .monthlyRatings(createMonths(5, 0, 0, 0))
+                    .maxDisciplineSeverity(DisciplineSeverity.NONE)
+                    .workingMonths(5)
+                    .build();
+
+            EligibilityResult result = EligibilityEngine.evaluatePersonalLdtt(snapshot, defaultRules);
+
+            assertFalse(result.eligible());
+            assertTrue(result.failedReasons().stream().anyMatch(r -> r.contains("dưới 6 tháng")));
+        }
+
+        @Test
+        @DisplayName("Loại bỏ: Làm việc từ 6 đến dưới 11 tháng (không đủ 11 tháng công tác)")
+        void invalid_underElevenMonths() {
+            PersonalEvaluationSnapshot snapshot = PersonalEvaluationSnapshot.builder()
+                    .staffId("NV_NEW_02")
+                    .annualRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
+                    .monthlyRatings(createMonths(9, 0, 0, 0))
+                    .maxDisciplineSeverity(DisciplineSeverity.NONE)
+                    .workingMonths(9)
+                    .build();
+
+            EligibilityResult result = EligibilityEngine.evaluatePersonalLdtt(snapshot, defaultRules);
+
+            assertFalse(result.eligible());
+            assertTrue(result.failedReasons().stream().anyMatch(r -> r.contains("chưa đủ 11 tháng")));
         }
 
         @Test

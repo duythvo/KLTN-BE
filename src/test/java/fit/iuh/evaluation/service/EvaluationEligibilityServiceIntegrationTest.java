@@ -29,8 +29,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +53,9 @@ class EvaluationEligibilityServiceIntegrationTest {
 
     @Mock
     InnovationQueryService innovationQueryService;
+
+    @Mock
+    fit.iuh.evaluation.repository.PersonalEvaluationRepository personalEvaluationRepository;
 
     @InjectMocks
     EvaluationEligibilityServiceImpl eligibilityService;
@@ -89,21 +91,21 @@ class EvaluationEligibilityServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Thành công: Cán bộ đạt LĐTT khi có 10 tháng A, 2 tháng B, không kỷ luật")
+    @DisplayName("Thành công: Cán bộ đạt LĐTT khi có 11 tháng A, 1 tháng B, không kỷ luật")
     void evaluatePersonalLdtt_eligible() {
         when(userRepository.findById("USR_001")).thenReturn(Optional.of(testUser));
         when(periodService.getPeriodById("PERIOD_2026_2027")).thenReturn(testPeriod);
 
         List<MonthlyRating> ratings = new ArrayList<>();
-        for (int m = 1; m <= 10; m++) {
+        for (int m = 1; m <= 11; m++) {
             ratings.add(MonthlyRating.builder().userId("USR_001").month(m).year(2026).rating(MonthlyRatingGrade.A).build());
         }
-        for (int m = 11; m <= 12; m++) {
-            ratings.add(MonthlyRating.builder().userId("USR_001").month(m).year(2026).rating(MonthlyRatingGrade.B).build());
-        }
+        ratings.add(MonthlyRating.builder().userId("USR_001").month(12).year(2026).rating(MonthlyRatingGrade.B).build());
 
-        when(monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc("USR_001", "PERIOD_2026_2027"))
+        when(monthlyRatingRepository.findByUserIdInAndPeriodIdOrderByMonthAsc(anyCollection(), anyString()))
                 .thenReturn(ratings);
+        when(personalEvaluationRepository.findByPeriodIdAndUserIdIn(anyString(), anyList()))
+                .thenReturn(List.of());
         when(disciplineRecordRepository.findActiveDisciplinesInPeriod(anyString(), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(List.of());
         when(innovationQueryService.hasApprovedInnovation("USR_001", "2026-2027")).thenReturn(false);
@@ -125,8 +127,10 @@ class EvaluationEligibilityServiceIntegrationTest {
         for (int m = 1; m <= 12; m++) {
             ratings.add(MonthlyRating.builder().userId("USR_001").month(m).year(2026).rating(MonthlyRatingGrade.A).build());
         }
-        when(monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc("USR_001", "PERIOD_2026_2027"))
+        when(monthlyRatingRepository.findByUserIdInAndPeriodIdOrderByMonthAsc(anyCollection(), anyString()))
                 .thenReturn(ratings);
+        when(personalEvaluationRepository.findByPeriodIdAndUserIdIn(anyString(), anyList()))
+                .thenReturn(List.of());
 
         DisciplineRecord reprimand = DisciplineRecord.builder()
                 .userId("USR_001")
