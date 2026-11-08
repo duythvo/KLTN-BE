@@ -128,7 +128,7 @@ public class MarkerTemplateService {
         if (request.templateType() != null && request.templateType().length() > 255 || request.targetAudience() != null && request.targetAudience().length() > 255)
             throw new MarkerTemplateValidationException("Loại mẫu hoặc đối tượng áp dụng quá dài.");
         byte[] originalBytes = read(original);
-        byte[] compiledBytes = read(compiled);
+        byte[] compiledBytes = v3 ? fit.iuh.innovation.service.form.sdt.OoxmlRepair.repair(read(compiled)) : read(compiled);
         var fields = v3 ? sdtValidator.validate(originalBytes, compiledBytes, request.fields())
                 : validator.validate(originalBytes, compiledBytes, request.fields());
         var fieldsJson = mapper.valueToTree(fields);
@@ -218,6 +218,14 @@ public class MarkerTemplateService {
             default -> throw new MarkerTemplateValidationException("Chỉ tải được original hoặc compiled.");
         };
         if (key == null || key.isBlank()) throw new MarkerTemplateValidationException("Phiên bản thiếu file " + kind);
+        if (kind.equals("compiled") && TemplateEngines.V3.equals(TemplateEngines.resolve(version))) {
+            // v3 templates saved before OoxmlRepair existed: hand out a file Word can open
+            try (var in = storage.loadAsResource(key).getInputStream()) {
+                return new org.springframework.core.io.ByteArrayResource(fit.iuh.innovation.service.form.sdt.OoxmlRepair.repair(in.readAllBytes()));
+            } catch (IOException e) {
+                throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
+            }
+        }
         return storage.loadAsResource(key);
     }
 

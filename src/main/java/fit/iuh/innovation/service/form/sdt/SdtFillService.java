@@ -71,6 +71,7 @@ public class SdtFillService {
                 if (removeControls) touched |= unwrapAll(doc);
                 if (touched) pkg.markChanged(part);
             }
+            OoxmlRepair.repair(pkg); // templates saved before the repair existed still open in Word
             byte[] out = pkg.write();
             if (removeControls && !inspector.inspect(out).isEmpty()) throw fail("File xuất còn biến chưa được điền.");
             return out;
