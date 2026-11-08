@@ -75,7 +75,7 @@ class SdtFillServiceTest {
         return List.of(field("ho_va_ten", "text"), field("ngay_ky", "date"), gender, field("chu_ky", "signature"), table);
     }
 
-    static String png() throws Exception {
+    public static String png() throws Exception {
         var img = new BufferedImage(300, 100, BufferedImage.TYPE_INT_ARGB);
         var g = img.createGraphics(); g.drawLine(10, 80, 290, 20); g.dispose();
         var out = new ByteArrayOutputStream(); ImageIO.write(img, "png", out);
