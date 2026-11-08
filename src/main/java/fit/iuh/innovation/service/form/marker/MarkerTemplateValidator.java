@@ -103,7 +103,32 @@ public class MarkerTemplateValidator {
             if (signature.widthPt() != null && (!Double.isFinite(signature.widthPt()) || signature.widthPt() <= 0 || signature.widthPt() > 2000)) fail("Độ rộng chữ ký không hợp lệ: " + f.name());
             if (signature.align() != null && !Set.of("left", "center", "right").contains(signature.align())) fail("Căn lề chữ ký không hợp lệ: " + f.name());
         }
-        return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), optionKeys, columns, f.pattern(), f.format(), f.signature(), f.confidence(), f.textStyle());
+        validateSource(f);
+        return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), optionKeys, columns, f.pattern(), f.format(), f.signature(), f.confidence(), f.textStyle(),
+                f.smartType(), f.smartType() == null ? null : f.userFieldKey());
+    }
+
+    /** Attributes the form can prefill from; mirrors KLTN-FE features/templateEditorV3/sources.ts. */
+    static final Map<String, Set<String>> SOURCE_KEYS = Map.of(
+            "user_data", Set.of("fullName", "email", "phoneNumber", "departmentName", "personalId"),
+            "innovation_data", Set.of("innovationName"));
+
+    private void validateSource(MarkerFieldSchema f) {
+        if (f.smartType() == null) {
+            if (f.userFieldKey() != null) fail("userFieldKey cần đi kèm smartType: " + f.name());
+            return;
+        }
+        if (Set.of("table", "signature", "image", "file", "checkbox", "radio", "select").contains(f.type()))
+            fail("Kiểu " + f.type() + " không lấy dữ liệu tự động được: " + f.name());
+        switch (f.smartType()) {
+            case "user_data", "innovation_data" -> {
+                if (f.userFieldKey() == null || !SOURCE_KEYS.get(f.smartType()).contains(f.userFieldKey()))
+                    fail("Thuộc tính dữ liệu không hợp lệ: " + f.name());
+            }
+            case "academic_year" -> { if (!Set.of("text", "textarea").contains(f.type())) fail("Năm học là trường văn bản: " + f.name()); }
+            case "current_date" -> { if (!f.type().equals("date")) fail("Ngày hiện tại là trường ngày: " + f.name()); }
+            default -> fail("Nguồn dữ liệu không được hỗ trợ: " + f.name());
+        }
     }
 
     private void validateTable(MarkerFieldSchema field, List<DocxMarkerInspector.Occurrence> own, List<String> issues) {
