@@ -43,6 +43,10 @@ public class MarkerTemplateService {
     private final MarkerTemplateValidator validator;
     private final fit.iuh.innovation.repository.form.TemplateFieldRepository legacyFields;
     private final fit.iuh.innovation.service.form.sdt.SdtTemplateValidator sdtValidator;
+    private final fit.iuh.innovation.service.form.sdt.MarkerToSdtMigrator v3Migrator;
+
+    /** Outcome of "Nâng cấp lên v3"; {@code version} is null for a dry run. */
+    public record V3UpgradeResponse(String templateId, int convertedMarkers, int fieldCount, List<String> warnings, TemplateVersionInfo version) {}
 
     @Transactional
     public MarkerTemplateUploadResponse create(MarkerTemplateUploadRequest request, MultipartFile original, MultipartFile compiled) {
@@ -58,6 +62,39 @@ public class MarkerTemplateService {
     public MarkerTemplateUploadResponse upgrade(String templateId, MarkerTemplateUploadRequest request, MultipartFile original, MultipartFile compiled, boolean confirmed, List<String> ignoredLegacy) {
         if (!confirmed) throw new MarkerTemplateValidationException("Cần xác nhận kết quả duyệt trước khi nâng cấp template.");
         return save(templateId, request, original, compiled, true, ignoredLegacy == null ? List.of() : ignoredLegacy);
+    }
+
+    /**
+     * Engine v2 → v3: markers become Word content controls, the field schema is kept, a new version is stored
+     * (the v2 version stays in the history). {@code dryRun} only reports what would change.
+     */
+    @Transactional
+    public V3UpgradeResponse upgradeToV3(String templateId, boolean dryRun) {
+        var template = templates.findById(templateId).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
+        var version = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
+        String engine = TemplateEngines.resolve(version);
+        if (TemplateEngines.V3.equals(engine)) throw new MarkerTemplateValidationException("Template đã dùng trình soạn thảo Word v3.");
+        if (!TemplateEngines.V2.equals(engine)) throw new MarkerTemplateValidationException("Template v1 chưa có marker: hãy nâng cấp lên v2 trước, hoặc tải file Word gốc lên trang Biểu mẫu Word v3 để quét lại.");
+        try (var original = storage.loadAsResource(version.getOriginalFilePath()).getInputStream();
+             var compiled = storage.loadAsResource(version.getCompiledFilePath()).getInputStream()) {
+            byte[] originalBytes = original.readAllBytes(), compiledBytes = compiled.readAllBytes();
+            var fields = Arrays.asList(mapper.readValue(version.getFieldsV2Json(), fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class));
+            var migrated = v3Migrator.migrate(compiledBytes, fields);
+            if (dryRun) {
+                sdtValidator.validate(originalBytes, migrated.docx(), migrated.fields());
+                return new V3UpgradeResponse(templateId, migrated.converted(), fields.size(), migrated.warnings(), null);
+            }
+            Set<String> names = new HashSet<>(fields.stream().map(fit.iuh.innovation.dto.request.form.MarkerFieldSchema::name).toList());
+            List<String> retired = template.getFields().stream().map(f -> f.getFieldKey()).filter(k -> !names.contains(k)).distinct().toList();
+            String round = template.getInnovationRound() == null ? null : template.getInnovationRound().getId();
+            var request = new MarkerTemplateUploadRequest(template.getName(), template.getDescription(), round, template.getTemplateType(),
+                    template.getTargetAudience(), TemplateEngines.V3, 2, migrated.fields());
+            String fileName = template.getOriginalFileName() == null ? "template.docx" : template.getOriginalFileName();
+            var saved = save(templateId, request, bytesFile(fileName, originalBytes), bytesFile("compiled.docx", migrated.docx()), true, retired);
+            return new V3UpgradeResponse(templateId, migrated.converted(), fields.size(), migrated.warnings(), saved.version());
+        } catch (IOException e) {
+            throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
+        }
     }
 
     @Transactional

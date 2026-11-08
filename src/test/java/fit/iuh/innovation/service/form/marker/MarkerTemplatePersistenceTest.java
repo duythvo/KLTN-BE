@@ -42,7 +42,7 @@ class MarkerTemplatePersistenceTest {
     @EntityScan(basePackageClasses = {FormTemplate.class, fit.iuh.shared.entity.User.class})
     @EnableJpaRepositories(basePackageClasses = FormTemplateRepository.class)
     @Import({MarkerTemplateService.class, MarkerTemplateValidator.class, MarkerDocumentService.class, DocxFillService.class, MarkerValueValidator.class, fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl.class,
-            fit.iuh.innovation.service.form.sdt.SdtTemplateValidator.class, fit.iuh.innovation.service.form.sdt.SdtFillService.class, fit.iuh.innovation.service.form.sdt.SdtInspector.class})
+            fit.iuh.innovation.service.form.sdt.SdtTemplateValidator.class, fit.iuh.innovation.service.form.sdt.SdtFillService.class, fit.iuh.innovation.service.form.sdt.SdtInspector.class, fit.iuh.innovation.service.form.sdt.MarkerToSdtMigrator.class})
     static class Config {
         @Bean ObjectMapper mapper() { return new ObjectMapper(); }
         @Bean StorageProperties properties() { return new StorageProperties(); }

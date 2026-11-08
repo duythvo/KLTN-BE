@@ -25,6 +25,8 @@ public class FormTemplateListResponse {
     Boolean isLibraryTemplate;
     int fieldCount;
     String engineVersion;
+    String innovationRoundId;
+    String innovationRoundName;
     Date createdAt;
     String createdBy;
 }

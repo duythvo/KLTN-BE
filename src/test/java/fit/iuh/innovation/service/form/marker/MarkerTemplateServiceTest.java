@@ -31,7 +31,7 @@ class MarkerTemplateServiceTest {
     final List<TemplateVersion> saved = new ArrayList<>();
     final Map<String, byte[]> objects = new HashMap<>();
     final TemplateFieldRepository legacyFields=mock(TemplateFieldRepository.class);
-    final MarkerTemplateService service = new MarkerTemplateService(templates, versions, mock(InnovationRoundRepository.class), storage, new StorageProperties(), new ObjectMapper(), new MarkerTemplateValidator(), legacyFields, new fit.iuh.innovation.service.form.sdt.SdtTemplateValidator(new MarkerTemplateValidator(), new fit.iuh.innovation.service.form.sdt.SdtInspector()));
+    final MarkerTemplateService service = new MarkerTemplateService(templates, versions, mock(InnovationRoundRepository.class), storage, new StorageProperties(), new ObjectMapper(), new MarkerTemplateValidator(), legacyFields, new fit.iuh.innovation.service.form.sdt.SdtTemplateValidator(new MarkerTemplateValidator(), new fit.iuh.innovation.service.form.sdt.SdtInspector()), new fit.iuh.innovation.service.form.sdt.MarkerToSdtMigrator());
     FormTemplate template;
 
     @BeforeEach void setup() throws Exception {
@@ -71,6 +71,29 @@ class MarkerTemplateServiceTest {
         assertEquals(4, objects.size());
         assertArrayEquals(original, service.download("template-1", first.version().id(), "original").getInputStream().readAllBytes());
         assertEquals(2, service.listVersions("template-1").size());
+    }
+    @Test void upgradesV2ToV3AsANewVersionAndKeepsTheV2History() throws Exception {
+        service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
+        when(templates.findById("template-1")).thenAnswer(i -> Optional.ofNullable(template));
+        var report = service.upgradeToV3("template-1", true);
+        assertNull(report.version(), "chạy thử không lưu");
+        assertEquals(1, saved.size());
+        assertTrue(report.convertedMarkers() >= 2);
+        var upgraded = service.upgradeToV3("template-1", false);
+        assertEquals("v3", upgraded.version().engineVersion());
+        assertEquals(2, upgraded.version().versionNumber());
+        assertTrue(saved.getFirst().getArchived(), "phiên bản v2 vẫn còn trong lịch sử");
+        assertArrayEquals(objects.get(saved.getFirst().getOriginalFilePath()), objects.get(saved.getLast().getOriginalFilePath()), "giữ nguyên file Word gốc");
+        String compiled = documentXml(objects.get(saved.getLast().getCompiledFilePath()));
+        assertTrue(compiled.contains("w:val=\"kltn:") && !compiled.contains("{{"));
+        assertThrows(MarkerTemplateValidationException.class, () -> service.upgradeToV3("template-1", false), "đã là v3");
+    }
+    static String documentXml(byte[] docx) throws Exception {
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(docx))) {
+            for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry())
+                if (e.getName().equals("word/document.xml")) return new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return "";
     }
     @Test void rejectsSchemaBeforeCreatingRowsOrObjects() throws Exception {
         var invalid = new MarkerTemplateUploadRequest("Invalid", null, null, null, null, "v2", 1, List.of(MarkerTemplateValidatorTest.field("missing", "text")));

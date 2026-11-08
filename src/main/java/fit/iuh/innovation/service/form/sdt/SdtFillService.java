@@ -150,8 +150,18 @@ public class SdtFillService {
                 Object name = raw instanceof Map<?, ?> m ? m.get("fileName") : null;
                 setText(sdt, name == null ? "" : String.valueOf(name));
             }
-            default -> setText(sdt, format(field, raw));
+            default -> {
+                String shown = "date".equals(field.type()) ? datePart(sdt) : null;
+                setText(sdt, shown == null || MarkerValueValidator.empty(raw) ? format(field, raw)
+                        : LocalDate.parse(String.valueOf(raw)).format(DateTimeFormatter.ofPattern(shown)));
+            }
         }
+    }
+
+    /** Date controls showing a single part ("ngày … tháng … năm …" lines migrated from v2): dd, MM or yyyy. */
+    static String datePart(Element sdt) {
+        String format = val(child(child(child(sdt, "sdtPr"), "date"), "dateFormat"));
+        return format != null && Set.of("dd", "MM", "yyyy").contains(format) ? format : null;
     }
 
     static boolean selected(MarkerFieldSchema field, Object raw, String optionKey) {
@@ -300,7 +310,7 @@ public class SdtFillService {
         }
     }
 
-    private static String addRelationship(DocxXml pkg, String part, String target) {
+    static String addRelationship(DocxXml pkg, String part, String target) {
         String relsPart = relsOf(part);
         if (!pkg.has(relsPart)) pkg.put(relsPart, ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\""
                 + REL + "\"/>").getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -320,7 +330,7 @@ public class SdtFillService {
         return id;
     }
 
-    private static void ensureContentType(DocxXml pkg, String ext, String mime) {
+    static void ensureContentType(DocxXml pkg, String ext, String mime) {
         var doc = pkg.doc("[Content_Types].xml");
         var defaults = doc.getElementsByTagNameNS(CT, "Default");
         for (int i = 0; i < defaults.getLength(); i++)
