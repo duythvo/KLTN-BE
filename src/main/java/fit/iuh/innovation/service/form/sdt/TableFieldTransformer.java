@@ -1,0 +1,164 @@
+package fit.iuh.innovation.service.form.sdt;
+
+import fit.iuh.innovation.service.form.sdt.TableClassifier.Row;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+
+import java.util.*;
+
+import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
+
+/**
+ * "Quét bảng": turns the prototype row of a data table into a repeating row with one content control per
+ * leaf column. Idempotent: re-scanning a table rewrites its prototype row instead of duplicating it.
+ */
+@Component
+@RequiredArgsConstructor
+public class TableFieldTransformer {
+    private final TableClassifier classifier;
+
+    /** A column chosen/renamed by the user. {@code gridStart} identifies the leaf header cell. */
+    public record ColumnSpec(int gridStart, String key, String label) {}
+
+    public record Result(byte[] docx, TableClassifier.TableAnalysis table) {}
+
+    public Result apply(byte[] docx, int tableIndex, String requestedKey, List<ColumnSpec> requested) {
+        var pkg = DocxXml.open(docx);
+        Document doc = pkg.doc(DOCUMENT);
+        var tables = TableClassifier.bodyTables(doc);
+        if (tableIndex < 0 || tableIndex >= tables.size()) throw fail("Không tìm thấy bảng số " + (tableIndex + 1));
+        Element tbl = tables.get(tableIndex);
+        var analysis = classifier.analyze(pkg).get(tableIndex);
+        if (!analysis.dataTable()) throw fail("Bảng " + (tableIndex + 1) + " không có viền ngoài đầy đủ nên không phải bảng dữ liệu.");
+
+        String tableKey = analysis.scanned() ? analysis.tableKey()
+                : (requestedKey == null || requestedKey.isBlank() ? analysis.tableKey() : requestedKey);
+        if (!VariableKeys.isValidKey(tableKey)) throw fail("Tên bảng không hợp lệ: " + tableKey);
+
+        List<ColumnSpec> columns = requested == null || requested.isEmpty()
+                ? analysis.columns().stream().map(c -> new ColumnSpec(c.gridStart(), c.key(), c.label())).toList()
+                : requested;
+        Set<String> keys = new HashSet<>();
+        for (var c : columns) {
+            if (!VariableKeys.isValidKey(c.key())) throw fail("Tên cột không hợp lệ: " + c.key());
+            if (!keys.add(c.key())) throw fail("Tên cột bị trùng: " + c.key());
+        }
+
+        var rows = TableClassifier.rows(tbl);
+        Element prototype;
+        if (analysis.templateRow() == null) {
+            prototype = blankRowFrom(rows.get(analysis.headerRows() - 1).tr());
+            insertAfter(rows.get(analysis.headerRows() - 1).tr(), prototype);
+        } else {
+            prototype = rows.get(analysis.templateRow()).tr();
+        }
+        prototype = unwrapRow(prototype);
+        stripRowHeaderFlag(prototype);
+        removeVerticalMerges(prototype);
+
+        // cells of the prototype placed on the grid (re-read after mutations)
+        Row protoRow = null;
+        for (var r : TableClassifier.rows(tbl)) if (r.tr().isSameNode(prototype)) protoRow = r;
+        if (protoRow == null) throw fail("Không xác định được dòng mẫu của bảng.");
+
+        for (var spec : columns) {
+            var cell = protoRow.cells().stream()
+                    .filter(c -> c.gridStart() <= spec.gridStart() && spec.gridStart() < c.gridStart() + c.span())
+                    .findFirst().orElseThrow(() -> fail("Dòng mẫu không có ô cho cột " + spec.key()));
+            fillCell(doc, cell.tc(), "kltn:" + tableKey + "." + spec.key(), spec.label(), "[" + spec.key() + "]");
+        }
+
+        var wrapper = SdtBuilder.rowWrapper(doc, VariableKeys.TABLE_TAG_PREFIX + tableKey, "Bảng " + (tableIndex + 1));
+        prototype.getParentNode().insertBefore(wrapper, prototype);
+        child(wrapper, "sdtContent").appendChild(prototype);
+
+        pkg.markChanged(DOCUMENT);
+        byte[] out = pkg.write();
+        return new Result(out, classifier.analyze(out).get(tableIndex));
+    }
+
+    private static void fillCell(Document d, Element tc, String tag, String alias, String placeholder) {
+        Element firstParagraph = null;
+        Element runProps = null;
+        for (var c : children(tc)) {
+            if (is(c, "p") && firstParagraph == null) firstParagraph = c;
+        }
+        if (firstParagraph != null) runProps = firstRunProperties(firstParagraph);
+        // remove every block except tcPr; keep one paragraph (with its pPr) to host the variable
+        Element pPr = firstParagraph == null ? null : child(firstParagraph, "pPr");
+        for (var c : children(tc)) if (!is(c, "tcPr")) tc.removeChild(c);
+        var p = el(d, "p");
+        if (pPr != null) p.appendChild(pPr.cloneNode(true));
+        p.appendChild(SdtBuilder.inlineText(d, tag, alias, placeholder, runProps));
+        tc.appendChild(p);
+    }
+
+    /** rPr of the first text run, else the paragraph mark run properties. */
+    private static Element firstRunProperties(Element p) {
+        var runs = p.getElementsByTagNameNS(W, "r");
+        for (int i = 0; i < runs.getLength(); i++) {
+            var rPr = child((Element) runs.item(i), "rPr");
+            if (rPr != null) return withoutRevisionMarks(rPr);
+        }
+        var mark = child(child(p, "pPr"), "rPr");
+        return mark == null ? null : withoutRevisionMarks(mark);
+    }
+
+    private static Element withoutRevisionMarks(Element rPr) {
+        var copy = (Element) rPr.cloneNode(true);
+        for (var c : children(copy)) if (is(c, "ins") || is(c, "del") || is(c, "rPrChange")) copy.removeChild(c);
+        return copy;
+    }
+
+    private static Element blankRowFrom(Element headerRow) {
+        var row = (Element) headerRow.cloneNode(true);
+        for (var tc : TableClassifier.cellsOf(row)) {
+            Element pPr = null;
+            for (var c : children(tc)) {
+                if (is(c, "p") && pPr == null) pPr = child(c, "pPr");
+            }
+            var keepPPr = pPr == null ? null : (Element) pPr.cloneNode(true);
+            for (var c : children(tc)) if (!is(c, "tcPr")) tc.removeChild(c);
+            var p = el(tc.getOwnerDocument(), "p");
+            if (keepPPr != null) p.appendChild(keepPPr);
+            tc.appendChild(p);
+        }
+        return row;
+    }
+
+    /** If the row already sits in a kltn:table content control, move it out and drop the wrapper. */
+    private static Element unwrapRow(Element tr) {
+        Node content = tr.getParentNode();
+        if (content instanceof Element c && is(c, "sdtContent") && c.getParentNode() instanceof Element sdt && is(sdt, "sdt")) {
+            String tag = TableClassifier.sdtTag(sdt);
+            if (tag != null && tag.startsWith(VariableKeys.TABLE_TAG_PREFIX)) {
+                sdt.getParentNode().insertBefore(tr, sdt);
+                sdt.getParentNode().removeChild(sdt);
+            }
+        }
+        return tr;
+    }
+
+    private static void stripRowHeaderFlag(Element tr) {
+        var trPr = child(tr, "trPr");
+        var h = child(trPr, "tblHeader");
+        if (h != null) trPr.removeChild(h);
+    }
+
+    private static void removeVerticalMerges(Element tr) {
+        for (var tc : TableClassifier.cellsOf(tr)) {
+            var tcPr = child(tc, "tcPr");
+            var v = child(tcPr, "vMerge");
+            if (v != null) tcPr.removeChild(v);
+        }
+    }
+
+    private static void insertAfter(Element ref, Element node) {
+        var next = ref.getNextSibling();
+        if (next == null) ref.getParentNode().appendChild(node);
+        else ref.getParentNode().insertBefore(node, next);
+    }
+}

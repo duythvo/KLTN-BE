@@ -16,10 +16,9 @@ public class MarkerTemplateValidator {
     public List<MarkerFieldSchema> validate(byte[] original, byte[] compiled, List<MarkerFieldSchema> fields) {
         inspector.inspect(original); // Validate packaging without changing the original bytes.
         var occurrences = inspector.inspect(compiled);
-        if (fields == null || fields.isEmpty() || fields.size() > 500) fail("Schema phải có từ 1 đến 500 trường.");
-        List<MarkerFieldSchema> normalized = fields.stream().map(f -> validateField(f, false)).toList();
+        List<MarkerFieldSchema> normalized = normalize(fields);
         Map<String, MarkerFieldSchema> byName = new LinkedHashMap<>();
-        for (var field : normalized) if (byName.putIfAbsent(field.name(), field) != null) fail("Trùng tên biến: " + field.name());
+        for (var field : normalized) byName.put(field.name(), field);
         List<String> issues = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (var occurrence : occurrences) {
@@ -47,6 +46,15 @@ public class MarkerTemplateValidator {
             }
         }
         if (!issues.isEmpty()) throw new MarkerTemplateValidationException(issues.stream().distinct().toList());
+        return normalized;
+    }
+
+    /** Field-level rules shared by engine v2 (markers) and v3 (content controls). */
+    public List<MarkerFieldSchema> normalize(List<MarkerFieldSchema> fields) {
+        if (fields == null || fields.isEmpty() || fields.size() > 500) fail("Schema phải có từ 1 đến 500 trường.");
+        List<MarkerFieldSchema> normalized = fields.stream().map(f -> validateField(f, false)).toList();
+        Set<String> names = new HashSet<>();
+        for (var field : normalized) if (!names.add(field.name())) fail("Trùng tên biến: " + field.name());
         return normalized;
     }
 

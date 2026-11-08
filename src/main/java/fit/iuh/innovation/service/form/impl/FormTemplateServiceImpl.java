@@ -172,7 +172,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         }
 
         var markerVersion = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
-        if ("v2".equals(TemplateEngines.resolve(markerVersion))) {
+        if (TemplateEngines.isCompiled(markerVersion)) {
             if (markerVersion.getFieldsV2Json() == null || objectMapper.readTree(markerVersion.getFieldsV2Json()).isEmpty()) throw new AppException(ErrorCode.TEMPLATE_FIELD_NOT_FOUND);
             template.setStatus(TemplateStatus.ACTIVE);
             template.setUpdatedBy(getCurrentUserId());
@@ -412,7 +412,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Transactional
     public FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId) {
         var markerSourceVersion=templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
-        if("v2".equals(TemplateEngines.resolve(markerSourceVersion))){return getTemplateDetail(markerTemplates.cloneTemplate(templateId,targetRoundId).id());}
+        if(TemplateEngines.isCompiled(markerSourceVersion)){return getTemplateDetail(markerTemplates.cloneTemplate(templateId,targetRoundId).id());}
         FormTemplate source = findTemplateOrThrow(templateId);
         InnovationRound targetRound = null;
         boolean isLibrary = false;

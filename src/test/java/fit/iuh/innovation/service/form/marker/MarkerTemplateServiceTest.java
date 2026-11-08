@@ -31,7 +31,7 @@ class MarkerTemplateServiceTest {
     final List<TemplateVersion> saved = new ArrayList<>();
     final Map<String, byte[]> objects = new HashMap<>();
     final TemplateFieldRepository legacyFields=mock(TemplateFieldRepository.class);
-    final MarkerTemplateService service = new MarkerTemplateService(templates, versions, mock(InnovationRoundRepository.class), storage, new StorageProperties(), new ObjectMapper(), new MarkerTemplateValidator(), legacyFields);
+    final MarkerTemplateService service = new MarkerTemplateService(templates, versions, mock(InnovationRoundRepository.class), storage, new StorageProperties(), new ObjectMapper(), new MarkerTemplateValidator(), legacyFields, new fit.iuh.innovation.service.form.sdt.SdtTemplateValidator(new MarkerTemplateValidator(), new fit.iuh.innovation.service.form.sdt.SdtInspector()));
     FormTemplate template;
 
     @BeforeEach void setup() throws Exception {

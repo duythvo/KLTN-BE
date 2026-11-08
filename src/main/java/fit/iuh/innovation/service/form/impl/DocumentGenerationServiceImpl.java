@@ -80,7 +80,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         }
         if (innovation.getStatus() != fit.iuh.innovation.entity.enums.InnovationStatus.DRAFT) throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
         InnovationSchedule.requireSubmission(innovation.getInnovationRound(), InnovationSchedule.today());
-        if ("v2".equals(engine)) {
+        if ("v2".equals(engine) || "v3".equals(engine)) {
             return markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation).getId();
         }
 

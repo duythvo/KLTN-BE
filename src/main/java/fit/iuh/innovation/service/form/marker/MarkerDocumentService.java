@@ -26,6 +26,7 @@ public class MarkerDocumentService {
     private final StorageProperties properties;
     private final ObjectMapper mapper;
     private final DocxFillService fill;
+    private final fit.iuh.innovation.service.form.sdt.SdtFillService sdtFill;
 
     public record SavedInput(String templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo version, Map<String,Object> values) {}
 
@@ -37,7 +38,7 @@ public class MarkerDocumentService {
         boolean administrator = actor.getAuthorities().stream().anyMatch(a -> Set.of("ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_QUAN_TRI_VIEN_QLKH_HTQT").contains(a.getAuthority()));
         if (!administrator && !actor.getName().equals(document.getGeneratedBy())) throw new AppException(ErrorCode.UNAUTHORIZED);
         if (document.getTemplateVersion() == null || document.getInputValuesJson() == null
-                || !"v2".equals(TemplateEngines.resolve(document.getTemplateVersion())))
+                || !TemplateEngines.isCompiled(document.getTemplateVersion()))
             throw new MarkerTemplateValidationException("Tài liệu này chưa có dữ liệu marker được lưu.");
         Map<String,Object> values = mapper.readValue(document.getInputValuesJson(), new tools.jackson.core.type.TypeReference<Map<String,Object>>() {});
         return new SavedInput(templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo.from(document.getTemplateVersion()), values);
@@ -48,13 +49,15 @@ public class MarkerDocumentService {
         if(versionId==null||versionId.isBlank())throw new MarkerTemplateValidationException("Cần chọn phiên bản template để tạo tài liệu.");
         if(missingPolicy!=null&&!Set.of("blank","error").contains(missingPolicy))throw new MarkerTemplateValidationException("Chính sách dữ liệu thiếu phải là blank hoặc error.");
         var version=versions.findById(versionId).filter(v->v.getFormTemplate().getId().equals(templateId)).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
-        if(!TemplateEngines.resolve(version).equals("v2"))throw new MarkerTemplateValidationException("Phiên bản này chưa được biên dịch marker.");
+        if(!TemplateEngines.isCompiled(version))throw new MarkerTemplateValidationException("Phiên bản này chưa được biên dịch marker.");
         byte[] compiled;
         try(var in=storage.loadAsResource(version.getCompiledFilePath()).getInputStream()){compiled=in.readAllBytes();}
         catch(IOException e){throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);}
         if(!sha(compiled).equals(version.getCompiledSha256()))throw new MarkerTemplateValidationException("File biên dịch không khớp hash của phiên bản đã lưu.");
         var fields=Arrays.asList(mapper.readValue(version.getFieldsV2Json(),MarkerFieldSchema[].class));
-        byte[] output=fill.fill(compiled,fields,values,"error".equals(missingPolicy));
+        byte[] output=TemplateEngines.V3.equals(TemplateEngines.resolve(version))
+                ?sdtFill.fill(compiled,fields,values,"error".equals(missingPolicy),true)
+                :fill.fill(compiled,fields,values,"error".equals(missingPolicy));
         String key=properties.getGeneratedDir()+"/marker/"+UUID.randomUUID()+"/output.docx";
         boolean synchronizedTransaction=TransactionSynchronizationManager.isSynchronizationActive();
         if(synchronizedTransaction)TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){@Override public void afterCompletion(int status){if(status!=STATUS_COMMITTED)cleanup(key);}});
