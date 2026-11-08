@@ -38,8 +38,10 @@ public class CustomJwtDecoder implements JwtDecoder {
                     IntrospectRequest.builder().token(token).build()
             );
             if (!response.valid()) throw new JwtException("Token invalid");
-        }catch (JOSEException | ParseException e){
-            throw new JwtException(e.getMessage());
+        } catch (JwtException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new JwtException("Token validation failed: " + e.getMessage(), e);
         }
         if (Objects.isNull(nimbusJwtDecoder)) {
             SecretKeySpec secretKeySpec = new SecretKeySpec(signerKey.getBytes(), "HS512");

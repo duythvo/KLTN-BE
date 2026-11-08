@@ -60,9 +60,12 @@ public class RedisJsonCacheService {
     }
 
     public void evictByPrefix(String prefix) {
-        var keys = redisTemplate.keys(prefix + "*");
-        if (keys != null && !keys.isEmpty()) {
-            redisTemplate.delete(keys);
+        try {
+            var keys = redisTemplate.keys(prefix + "*");
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
+        } catch (Exception ignored) {
         }
     }
 }

@@ -108,7 +108,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         try {
             verifyToken(token, false);
-        } catch (AppException e) {
+        } catch (Exception e) {
             isValid = false;
         }
         return IntrospectResponse.builder().valid(isValid).build();
@@ -159,13 +159,17 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
             long ttl = expiryTime.toInstant().getEpochSecond() - Instant.now().getEpochSecond();
 
-            if (ttl > 0) {
-                redisTemplate.opsForValue().set(
-                        "blacklist:" + jti,
-                        "true",
-                        ttl,
-                        TimeUnit.SECONDS
-                );
+            if (ttl > 0 && redisTemplate != null) {
+                try {
+                    redisTemplate.opsForValue().set(
+                            "blacklist:" + jti,
+                            "true",
+                            ttl,
+                            TimeUnit.SECONDS
+                    );
+                } catch (Exception ex) {
+                    log.warn("Redis unavailable during logout blacklist write: {}", ex.getMessage());
+                }
             }
 
         } catch (AppException exception) {
@@ -185,12 +189,18 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 expiry.toInstant().getEpochSecond()
                         - Instant.now().getEpochSecond();
 
-        redisTemplate.opsForValue().set(
-                "blacklist:" + jti,
-                "true",
-                ttl,
-                TimeUnit.SECONDS
-        );
+        if (ttl > 0 && redisTemplate != null) {
+            try {
+                redisTemplate.opsForValue().set(
+                        "blacklist:" + jti,
+                        "true",
+                        ttl,
+                        TimeUnit.SECONDS
+                );
+            } catch (Exception ex) {
+                log.warn("Redis unavailable during refreshToken blacklist write: {}", ex.getMessage());
+            }
+        }
 
         var personalId = signedJWT.getJWTClaimsSet().getSubject();
         var user =
@@ -256,11 +266,17 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
         String jti = signedJWT.getJWTClaimsSet().getJWTID();
 
-        Boolean exists =
-                redisTemplate.hasKey("blacklist:" + jti);
-
-        if (Boolean.TRUE.equals(exists)) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        if (redisTemplate != null) {
+            try {
+                Boolean exists = redisTemplate.hasKey("blacklist:" + jti);
+                if (Boolean.TRUE.equals(exists)) {
+                    throw new AppException(ErrorCode.UNAUTHENTICATED);
+                }
+            } catch (AppException e) {
+                throw e;
+            } catch (Exception e) {
+                log.warn("Redis unavailable during verifyToken blacklist check: {}", e.getMessage());
+            }
         }
 
         var user = userRepository.findByPersonalId(signedJWT.getJWTClaimsSet().getSubject())
