@@ -76,6 +76,15 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             innovationRound.setInnovationRoundStatus(fit.iuh.innovation.entity.enums.InnovationRoundStatus.DRAFT);
         }
 
+        // Gắn phase vào round TRƯỚC khi lưu decision: decision cascade ALL sang round nên lưu decision
+        // sẽ persist round (kèm phase). Nếu gắn phase sau, lần save(round) kế tiếp thành merge → copy phase,
+        // cộng thêm saveAll(phase) → mỗi giai đoạn bị lưu 2 lần.
+        if (request.innovationPhaseRequests() != null && !request.innovationPhaseRequests().isEmpty()) {
+            List<InnovationPhase> innovationPhases = innovationPhaseMapper.toInnovationPhase(request.innovationPhaseRequests());
+            innovationPhases.forEach(phase -> phase.setInnovationRound(innovationRound));
+            innovationRound.setInnovationPhases(new HashSet<>(innovationPhases));
+        }
+
         if (request.innovationDecisionRequest() != null) {
             InnovationDecision innovationDecision = innovationDecisionMapper.toInnovationDecision(request.innovationDecisionRequest());
             innovationRound.setInnovationDecision(innovationDecision);
@@ -94,21 +103,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             innovationDecisionRepository.save(innovationDecision);
         }
 
-        final InnovationRound roundToSave = innovationRound;
-        List<InnovationPhase> innovationPhases = new ArrayList<>();
-        if (request.innovationPhaseRequests() != null && !request.innovationPhaseRequests().isEmpty()) {
-            innovationPhases = innovationPhaseMapper.toInnovationPhase(request.innovationPhaseRequests());
-            roundToSave.setInnovationPhases(new HashSet<>(innovationPhases));
-            final InnovationRound boundRound = roundToSave;
-            innovationPhases.forEach(phase -> phase.setInnovationRound(boundRound));
-        }
-
-        InnovationRound savedRound = innovationRoundRepository.save(roundToSave);
-        if (!innovationPhases.isEmpty()) {
-            innovationPhaseRepository.saveAll(innovationPhases);
-            savedRound.setInnovationPhases(new HashSet<>(innovationPhases));
-        }
-
+        // Phase được persist qua cascade của round (hoặc của decision) — không saveAll riêng.
+        InnovationRound savedRound = innovationRoundRepository.save(innovationRound);
         return innovationRoundMapper.toInnovationRoundCreationResponse(savedRound);
     }
 
@@ -209,6 +205,12 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 request.startDate() != null ? request.startDate() : round.getStartDate(),
                 request.endDate() != null ? request.endDate() : round.getEndDate(), effectivePhases);
 
+        // Gia hạn giai đoạn chấm luôn an toàn; rút ngắn/dời thì phải không làm "rơi" hội đồng nào ra ngoài.
+        // Kiểm TRƯỚC mọi thao tác ghi để không phải dựa vào rollback.
+        if (request.innovationPhaseRequests() != null) {
+            assertCouncilsStillFitScoringPhases(round.getId(), effectivePhases);
+        }
+
         if (request.name() != null) round.setName(request.name());
         if (request.startDate() != null) round.setStartDate(request.startDate());
         if (request.endDate() != null) round.setEndDate(request.endDate());
@@ -274,6 +276,27 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
 
         round = innovationRoundRepository.save(round);
         return innovationRoundMapper.toInnovationRoundCreationResponse(round);
+    }
+
+    /**
+     * Chặn thay đổi giai đoạn chấm khiến hội đồng đang hoạt động (NEW/IN_PROGRESS) nằm ngoài
+     * giai đoạn chấm cùng cấp. Chủ động từ chối thay vì tự co lịch hội đồng: việc đổi lịch làm việc
+     * của hội đồng là quyết định nghiệp vụ của người quản lý hội đồng.
+     */
+    private void assertCouncilsStillFitScoringPhases(String roundId, List<InnovationPhaseRequest> phases) {
+        List<Council> conflicts = councilRepository.findByInnovationRound_IdAndStatusIn(roundId,
+                        java.util.EnumSet.of(fit.iuh.innovation.entity.enums.CouncilStatus.NEW,
+                                fit.iuh.innovation.entity.enums.CouncilStatus.IN_PROGRESS))
+                .stream()
+                .filter(c -> !fit.iuh.innovation.service.council.CouncilSchedule.fitsPhaseRequests(
+                        phases, c.getReviewCouncilLevelEnum(),
+                        fit.iuh.innovation.service.council.CouncilSchedule.windowOf(c)))
+                .toList();
+        if (!conflicts.isEmpty()) {
+            log.warn("Round {} phase change rejected, councils out of scoring phase: {}", roundId,
+                    conflicts.stream().map(Council::getCode).toList());
+            throw new AppException(ErrorCode.ROUND_PHASE_CONFLICTS_WITH_COUNCIL);
+        }
     }
 
     @Override

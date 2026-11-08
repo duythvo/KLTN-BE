@@ -101,13 +101,30 @@ class CouncilServiceStage4Test {
                 .build();
     }
 
+    private static final long DAY = 86_400_000L;
+
+    /** Đợt đang mở, có giai đoạn chấm cấp Khoa và cấp Trường bao quanh hôm nay (±10 ngày). */
     private InnovationRound openRound() {
-        return InnovationRound.builder()
+        InnovationRound round = InnovationRound.builder()
                 .id("round-1")
                 .name("Đợt 1")
-                .startDate(new Date(System.currentTimeMillis() - 86_400_000L))
-                .endDate(new Date(System.currentTimeMillis() + 86_400_000L))
+                .startDate(new Date(System.currentTimeMillis() - 30 * DAY))
+                .endDate(new Date(System.currentTimeMillis() + 30 * DAY))
                 .innovationRoundStatus(InnovationRoundStatus.OPEN)
+                .build();
+        round.setInnovationPhases(new HashSet<>(List.of(
+                scoringPhase(ReviewCouncilLevelEnum.KHOA, -10, 10),
+                scoringPhase(ReviewCouncilLevelEnum.TRUONG, -10, 10))));
+        return round;
+    }
+
+    private InnovationPhase scoringPhase(ReviewCouncilLevelEnum level, int fromDays, int toDays) {
+        return InnovationPhase.builder()
+                .id("phase-" + level)
+                .phaseType(PhaseTypeEnum.SCORING)
+                .reviewCouncilLevel(level)
+                .startDate(new Date(System.currentTimeMillis() + fromDays * DAY))
+                .endDate(new Date(System.currentTimeMillis() + toDays * DAY))
                 .build();
     }
 
@@ -319,14 +336,14 @@ class CouncilServiceStage4Test {
         verify(councilRepository, never()).saveAndFlush(any(Council.class));
     }
 
+    /** Nới lỏng: user hợp lệ KHÔNG có role hội đồng vẫn được đưa vào HĐ; global role giữ nguyên. */
     @Test
-    void createDepartmentCouncil_rejectsMemberWithoutCouncilRole() {
+    void createDepartmentCouncil_acceptsMemberWithoutCouncilRole() {
         Department d1 = dept("d1");
         when(departmentRepository.findById("d1")).thenReturn(Optional.of(d1));
         when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(openRound()));
         when(userRepository.findById("u1")).thenReturn(Optional.of(councilUser("u1", d1, PredefinedRole.TV_HOI_DONG)));
         when(userRepository.findById("u2")).thenReturn(Optional.of(councilUser("u2", d1, PredefinedRole.TV_HOI_DONG)));
-        when(userRepository.findById("u3")).thenReturn(Optional.of(councilUser("u3", d1, PredefinedRole.USER_ROLE)));
 
         CouncilCreateRequest request = new CouncilCreateRequest(null, "HĐ mới", null,
                 ReviewCouncilLevelEnum.KHOA, "d1", "round-1",
@@ -335,10 +352,19 @@ class CouncilServiceStage4Test {
                         new CouncilMemberCreateRequest("u2", CouncilRole.THU_KY),
                         new CouncilMemberCreateRequest("u3", CouncilRole.UY_VIEN)));
 
-        AppException ex = assertThrows(AppException.class, () -> councilService.createDepartmentCouncil(request));
+        when(councilRepository.saveAndFlush(any(Council.class))).thenAnswer(i -> i.getArgument(0));
+        User plainUser = councilUser("u3", d1, PredefinedRole.USER_ROLE);
+        when(userRepository.findById("u3")).thenReturn(Optional.of(plainUser));
 
-        assertEquals(ErrorCode.COUNCIL_MEMBER_ROLE_NOT_ALLOWED, ex.getErrorCode());
-        verify(councilRepository, never()).saveAndFlush(any(Council.class));
+        councilService.createDepartmentCouncil(request);
+
+        ArgumentCaptor<Council> captor = ArgumentCaptor.forClass(Council.class);
+        verify(councilRepository).saveAndFlush(captor.capture());
+        assertTrue(captor.getValue().getCouncilMembers().stream()
+                .anyMatch(m -> m.getUser() == plainUser && m.getRole() == CouncilRole.UY_VIEN));
+        assertEquals(Set.of(PredefinedRole.USER_ROLE),
+                plainUser.getRoles().stream().map(Role::getName).collect(java.util.stream.Collectors.toSet()),
+                "Global role của user không được thay đổi");
     }
 
     @Test
@@ -364,9 +390,12 @@ class CouncilServiceStage4Test {
     }
 
     @Test
-    void createSchoolCouncil_rejectsKhoaLevelMember() {
+    void createSchoolCouncil_acceptsMembersWithoutSchoolCouncilRole() {
         when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(openRound()));
         when(userRepository.findById("u1")).thenReturn(Optional.of(councilUser("u1", null, PredefinedRole.TV_HOI_DONG)));
+        when(userRepository.findById("u2")).thenReturn(Optional.of(councilUser("u2", null, PredefinedRole.USER_ROLE)));
+        when(userRepository.findById("u3")).thenReturn(Optional.of(councilUser("u3", null, PredefinedRole.USER_ROLE)));
+        when(councilRepository.saveAndFlush(any(Council.class))).thenAnswer(i -> i.getArgument(0));
 
         CouncilCreateRequest request = new CouncilCreateRequest(null, "HĐ Trường", null,
                 ReviewCouncilLevelEnum.TRUONG, null, "round-1",
@@ -375,10 +404,9 @@ class CouncilServiceStage4Test {
                         new CouncilMemberCreateRequest("u2", CouncilRole.THU_KY),
                         new CouncilMemberCreateRequest("u3", CouncilRole.UY_VIEN)));
 
-        AppException ex = assertThrows(AppException.class, () -> councilService.createSchoolCouncil(request));
+        councilService.createSchoolCouncil(request);
 
-        assertEquals(ErrorCode.COUNCIL_MEMBER_ROLE_NOT_ALLOWED, ex.getErrorCode());
-        verify(councilRepository, never()).saveAndFlush(any(Council.class));
+        verify(councilRepository).saveAndFlush(argThat(c -> c.getCouncilMembers().size() == 3));
     }
 
     @Test
@@ -545,5 +573,175 @@ class CouncilServiceStage4Test {
                 new CouncilMemberCreateRequest("u2", CouncilRole.UY_VIEN)));
 
         assertEquals(ErrorCode.DUPLICATE_COUNCIL_MEMBER, ex.getErrorCode());
+    }
+
+    // ── Lịch làm việc hội đồng ⊆ giai đoạn chấm của đợt ─────────────────────
+
+    private CouncilCreateRequest scheduledRequest(Date start, Date end) {
+        return new CouncilCreateRequest(null, "HĐ có lịch", null, ReviewCouncilLevelEnum.KHOA, "d1", "round-1",
+                List.of(new CouncilMemberCreateRequest("u1", CouncilRole.CHU_TICH),
+                        new CouncilMemberCreateRequest("u2", CouncilRole.THU_KY),
+                        new CouncilMemberCreateRequest("u3", CouncilRole.UY_VIEN)),
+                start, end);
+    }
+
+    private void stubEligibleCreate() {
+        Department d1 = dept("d1");
+        when(departmentRepository.findById("d1")).thenReturn(Optional.of(d1));
+        when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(openRound()));
+        for (String id : List.of("u1", "u2", "u3")) {
+            lenient().when(userRepository.findById(id)).thenReturn(Optional.of(councilUser(id, d1, PredefinedRole.USER_ROLE)));
+        }
+        lenient().when(councilRepository.saveAndFlush(any(Council.class))).thenAnswer(i -> i.getArgument(0));
+    }
+
+    private Date inDays(int days) {
+        return new Date(System.currentTimeMillis() + days * DAY);
+    }
+
+    @Test
+    void createCouncil_persistsScheduleInsideScoringPhase() {
+        stubEligibleCreate();
+
+        councilService.createDepartmentCouncil(scheduledRequest(inDays(-2), inDays(5)));
+
+        ArgumentCaptor<Council> captor = ArgumentCaptor.forClass(Council.class);
+        verify(councilRepository).saveAndFlush(captor.capture());
+        Council saved = captor.getValue();
+        assertNotNull(saved.getStartDate());
+        assertNotNull(saved.getEndDate());
+        assertFalse(saved.getStartDate().after(saved.getEndDate()));
+        assertTrue(saved.getFinishAt().after(saved.getEndDate()), "finishAt đồng bộ = cuối ngày endDate");
+    }
+
+    @Test
+    void createCouncil_defaultsScheduleToScoringPhaseWhenOmitted() {
+        stubEligibleCreate();
+
+        councilService.createDepartmentCouncil(scheduledRequest(null, null));
+
+        ArgumentCaptor<Council> captor = ArgumentCaptor.forClass(Council.class);
+        verify(councilRepository).saveAndFlush(captor.capture());
+        assertNotNull(captor.getValue().getStartDate());
+        assertNotNull(captor.getValue().getEndDate());
+    }
+
+    @Test
+    void createCouncil_rejectsStartAfterEnd() {
+        stubEligibleCreate();
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.createDepartmentCouncil(scheduledRequest(inDays(5), inDays(2))));
+
+        assertEquals(ErrorCode.COUNCIL_SCHEDULE_INVALID, ex.getErrorCode());
+        verify(councilRepository, never()).saveAndFlush(any(Council.class));
+    }
+
+    @Test
+    void createCouncil_rejectsEndAfterScoringPhase() {
+        stubEligibleCreate();
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.createDepartmentCouncil(scheduledRequest(inDays(1), inDays(11))));
+
+        assertEquals(ErrorCode.COUNCIL_SCHEDULE_OUT_OF_PHASE, ex.getErrorCode());
+        verify(councilRepository, never()).saveAndFlush(any(Council.class));
+    }
+
+    @Test
+    void createCouncil_rejectsStartBeforeScoringPhase() {
+        stubEligibleCreate();
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.createDepartmentCouncil(scheduledRequest(inDays(-11), inDays(3))));
+
+        assertEquals(ErrorCode.COUNCIL_SCHEDULE_OUT_OF_PHASE, ex.getErrorCode());
+    }
+
+    @Test
+    void createCouncil_rejectsRoundWithoutScoringPhaseForLevel() {
+        stubEligibleCreate();
+        InnovationRound onlyTruong = openRound();
+        onlyTruong.getInnovationPhases().removeIf(ph -> ph.getReviewCouncilLevel() == ReviewCouncilLevelEnum.KHOA);
+        when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(onlyTruong));
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.createDepartmentCouncil(scheduledRequest(inDays(1), inDays(3))));
+
+        assertEquals(ErrorCode.COUNCIL_SCORING_PHASE_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void createCouncil_rejectsDisabledUser() {
+        stubEligibleCreate();
+        User locked = councilUser("u2", dept("d1"), PredefinedRole.USER_ROLE);
+        locked.setDisabled(true);
+        when(userRepository.findById("u2")).thenReturn(Optional.of(locked));
+
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.createDepartmentCouncil(scheduledRequest(null, null)));
+
+        assertEquals(ErrorCode.COUNCIL_MEMBER_USER_DISABLED, ex.getErrorCode());
+        verify(councilRepository, never()).saveAndFlush(any(Council.class));
+    }
+
+    @Test
+    void updateCouncil_rejectsScheduleOutsideCurrentScoringPhase() {
+        Council council = council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound(openRound());
+        council.setStartDate(inDays(-1));
+        council.setEndDate(inDays(3));
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+
+        AppException ex = assertThrows(AppException.class, () -> councilService.updateCouncil("c1",
+                new fit.iuh.innovation.dto.request.council.CouncilUpdateRequest("HĐ", null, null, null, inDays(20))));
+
+        assertEquals(ErrorCode.COUNCIL_SCHEDULE_OUT_OF_PHASE, ex.getErrorCode());
+        assertEquals(inDays(3).getTime() / DAY, council.getEndDate().getTime() / DAY, "lịch cũ giữ nguyên khi bị từ chối");
+    }
+
+    @Test
+    void updateCouncil_movesEndDateKeepingStart() {
+        Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound(openRound());
+        council.setStartDate(inDays(-1));
+        council.setEndDate(inDays(3));
+        Date originalStart = council.getStartDate();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(councilRepository.save(any(Council.class))).thenAnswer(i -> i.getArgument(0));
+
+        councilService.updateCouncil("c1",
+                new fit.iuh.innovation.dto.request.council.CouncilUpdateRequest("HĐ", null, null, null, inDays(8)));
+
+        assertEquals(originalStart.getTime() / DAY, council.getStartDate().getTime() / DAY);
+        assertEquals(inDays(8).getTime() / DAY, council.getEndDate().getTime() / DAY);
+    }
+
+    @Test
+    void scoreInnovation_rejectsOutsideCouncilWorkingDays() {
+        // Đợt có lịch đầy đủ hợp lệ: nộp [-20,-11], chấm Khoa [-10,10], công bố [15,20] → hôm nay được chấm ở cấp đợt
+        InnovationRound round = openRound();
+        round.setInnovationPhases(new HashSet<>(List.of(
+                InnovationPhase.builder().name("Nộp").phaseType(PhaseTypeEnum.SUBMISSION).phaseOrder(1)
+                        .startDate(inDays(-20)).endDate(inDays(-11)).build(),
+                InnovationPhase.builder().name("Chấm").phaseType(PhaseTypeEnum.SCORING).phaseOrder(2)
+                        .reviewCouncilLevel(ReviewCouncilLevelEnum.KHOA).startDate(inDays(-10)).endDate(inDays(10)).build(),
+                InnovationPhase.builder().name("Công bố").phaseType(PhaseTypeEnum.ANNOUNCEMENT).phaseOrder(3)
+                        .startDate(inDays(15)).endDate(inDays(20)).build())));
+        Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound(round);
+        council.setStartDate(inDays(3));   // hội đồng chưa bắt đầu dù giai đoạn chấm đã mở
+        council.setEndDate(inDays(8));
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
+        when(innovationRepository.findById("i1")).thenReturn(Optional.of(Innovation.builder().id("i1").build()));
+        when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(true);
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u-admin"))
+                .thenReturn(Optional.of(CouncilMember.builder().id("cm1").council(council).user(currentUser).build()));
+
+        AppException ex = assertThrows(AppException.class, () -> councilService.scoreInnovation("c1", "i1",
+                new fit.iuh.innovation.dto.request.council.CouncilScoreRequest(80, null, null)));
+
+        assertEquals(ErrorCode.COUNCIL_OUTSIDE_WORKING_SCHEDULE, ex.getErrorCode());
+        verify(reviewScoreRepository, never()).save(any());
     }
 }

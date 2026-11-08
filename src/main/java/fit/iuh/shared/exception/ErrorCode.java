@@ -66,6 +66,11 @@ public enum ErrorCode {
     COUNCIL_DEPARTMENT_SCOPE_DENIED(1050, "Bạn chỉ được thao tác trong phạm vi khoa của mình", HttpStatus.FORBIDDEN),
     OLD_PASSWORD_INCORRECT(1051, "Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST),
     PASSWORD_SAME_AS_OLD(1052, "Mật khẩu mới không được trùng với mật khẩu hiện tại", HttpStatus.BAD_REQUEST),
+    COUNCIL_SCHEDULE_INVALID(1053, "Ngày bắt đầu làm việc của hội đồng phải trước hoặc bằng ngày kết thúc", HttpStatus.BAD_REQUEST),
+    COUNCIL_SCHEDULE_OUT_OF_PHASE(1054, "Thời gian làm việc của hội đồng phải nằm trọn trong giai đoạn chấm điểm tương ứng của đợt sáng kiến", HttpStatus.BAD_REQUEST),
+    COUNCIL_SCORING_PHASE_NOT_FOUND(1055, "Đợt sáng kiến chưa cấu hình giai đoạn chấm điểm cho cấp hội đồng này", HttpStatus.BAD_REQUEST),
+    COUNCIL_OUTSIDE_WORKING_SCHEDULE(1056, "Hôm nay nằm ngoài thời gian làm việc của hội đồng", HttpStatus.BAD_REQUEST),
+    COUNCIL_MEMBER_USER_DISABLED(1057, "Tài khoản đã bị khóa/vô hiệu hóa, không thể thêm vào hội đồng", HttpStatus.BAD_REQUEST),
 
     // ── Template Management error codes (2xxx) ──────────────────────────────
     TEMPLATE_NOT_FOUND(2001, "Mẫu biểu không tồn tại", HttpStatus.NOT_FOUND),
@@ -92,6 +97,7 @@ public enum ErrorCode {
     PHASE_SEQUENCE_INVALID(2021, "Thứ tự giai đoạn phải là nộp hồ sơ, chấm điểm, sau đó công bố", HttpStatus.BAD_REQUEST),
     INNOVATION_ROUND_REQUIRED(2022, "Vui lòng chọn đợt sáng kiến trước khi tạo, lưu hoặc nộp hồ sơ", HttpStatus.BAD_REQUEST),
     INNOVATION_ROUND_AMBIGUOUS(2023, "Có nhiều đợt đang tiếp nhận sáng kiến, vui lòng chọn rõ đợt", HttpStatus.BAD_REQUEST),
+    ROUND_PHASE_CONFLICTS_WITH_COUNCIL(2024, "Không thể đổi giai đoạn chấm điểm: có hội đồng đang hoạt động sẽ nằm ngoài khoảng thời gian mới. Hãy điều chỉnh lịch hội đồng trước", HttpStatus.CONFLICT),
 
     // ── MinIO / Storage error codes (2050+) ─────────────────────────────────
     MINIO_UPLOAD_FAILED(2050, "Lỗi lưu file lên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),

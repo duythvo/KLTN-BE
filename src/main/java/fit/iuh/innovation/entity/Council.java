@@ -42,8 +42,24 @@ public class Council {
     @Column(name = "name", nullable = false)
     String name;
 
+    /**
+     * Mốc kết thúc (instant) — giữ để tương thích API/filter "active" cũ.
+     * Khi có endDate, finishAt luôn được đồng bộ = cuối ngày endDate (UTC).
+     */
     @Column(name = "finish_at")
     Date finishAt;
+
+    /**
+     * Ngày bắt đầu làm việc/chấm điểm (ngày lịch, lưu 00:00 UTC, bao gồm).
+     * Bất biến: scoringPhase.startDate <= startDate <= endDate <= scoringPhase.endDate.
+     * NULL chỉ với hội đồng cũ tạo trước khi có ràng buộc lịch.
+     */
+    @Column(name = "start_date")
+    Date startDate;
+
+    /** Ngày kết thúc làm việc/chấm điểm (ngày lịch, lưu 00:00 UTC, bao gồm). */
+    @Column(name = "end_date")
+    Date endDate;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "review_council_level", nullable = false)

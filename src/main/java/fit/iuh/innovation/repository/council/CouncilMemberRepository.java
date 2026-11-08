@@ -21,6 +21,11 @@ public interface CouncilMemberRepository extends JpaRepository<CouncilMember, St
 
     boolean existsByCouncil_IdAndUser_Id(String councilId, String userId);
 
+    /** Dùng cho phân quyền theo membership (principal name = personalId). */
+    boolean existsByCouncil_IdAndUser_PersonalId(String councilId, String personalId);
+
+    boolean existsByUser_PersonalId(String personalId);
+
     long countByCouncil_IdAndRole(String councilId, CouncilRole role);
 
     @Query("""
