@@ -37,3 +37,4 @@ public class EndStageEarlyRequestDto {
      */
     String note;
 }
+

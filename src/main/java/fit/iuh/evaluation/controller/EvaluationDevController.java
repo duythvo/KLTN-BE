@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +27,14 @@ public class EvaluationDevController {
         resetRunner.resetAllEvaluationData();
         return ApiResponse.<String>builder()
                 .result("Reset thành công toàn bộ dữ liệu đánh giá viên chức! Đã khởi tạo các tài khoản demo: gv_normal, gv_dangvien, bithu_chibo, truongkhoa_cntt, thuky_cntt, hoidong_truong (mật khẩu: Password123!)")
+                .build();
+    }
+
+    @GetMapping("/users-summary")
+    @Operation(summary = "Xem tổng quan danh sách user đang có trên database")
+    public ApiResponse<Object> getUsersSummary() {
+        return ApiResponse.builder()
+                .result(resetRunner.getUsersSummary())
                 .build();
     }
 }

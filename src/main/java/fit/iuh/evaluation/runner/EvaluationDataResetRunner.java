@@ -13,6 +13,7 @@ import fit.iuh.shared.entity.User;
 import fit.iuh.shared.repository.department.DepartmentRepository;
 import fit.iuh.shared.repository.user.RoleRepository;
 import fit.iuh.shared.repository.user.UserRepository;
+import fit.iuh.shared.runner.AdminUserInitializer;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,12 +40,14 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
     private final PartyCellRepository partyCellRepository;
     private final EvaluationPeriodRepository periodRepository;
     private final RuleSetRepository ruleSetRepository;
+    private final AdminUserInitializer adminUserInitializer;
 
     @Override
     @Transactional
     public void run(String... args) {
         log.info("==> Checking Evaluation Environment Setup...");
         try {
+            adminUserInitializer.run();
             ensureDemoAccountsAndPeriod();
         } catch (Exception e) {
             log.error("Failed in EvaluationDataResetRunner: {}", e.getMessage(), e);
@@ -53,46 +56,115 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
 
     @Transactional
     public void resetAllEvaluationData() {
-        log.info("==> RESETTING ALL EES EVALUATION DATA (Preserving Innovation INV_*)...");
+        log.info("==> RESETTING ALL EES EVALUATION DATA & PURGING OBSOLETE USERS (Preserving Innovation INV_*)...");
         try {
-            entityManager.createNativeQuery("UPDATE users SET party_cell_id = NULL").executeUpdate();
+            // 1. Find all ees_% tables that actually exist in the public schema
+            @SuppressWarnings("unchecked")
+            List<String> existingEesTables = entityManager.createNativeQuery(
+                    "SELECT table_name FROM information_schema.tables " +
+                    "WHERE table_schema = 'public' AND table_name LIKE 'ees_%'"
+            ).getResultList();
 
-            String[] eesTables = {
-                    "ees_ballots",
-                    "ees_vote_participations",
-                    "ees_vote_candidates",
-                    "ees_vote_sessions",
-                    "ees_council_reviews",
-                    "ees_emulation_decisions",
-                    "ees_emulation_nominations",
-                    "ees_emulation_dossiers",
-                    "ees_unit_evaluations",
-                    "ees_party_cell_reviews",
-                    "ees_personal_evaluations",
-                    "ees_monthly_ratings",
-                    "ees_discipline_records",
-                    "ees_service_periods",
-                    "ees_historical_awards",
-                    "ees_personal_cvs",
-                    "ees_unit_meeting_minutes",
-                    "ees_rule_sets",
-                    "ees_evaluation_periods",
-                    "ees_party_cells"
-            };
+            log.info("==> Found {} existing EES tables: {}", existingEesTables.size(), existingEesTables);
 
-            for (String table : eesTables) {
-                try {
-                    entityManager.createNativeQuery("TRUNCATE TABLE " + table + " CASCADE").executeUpdate();
-                } catch (Exception te) {
-                    log.warn("Table {} could not be truncated (might not exist): {}", table, te.getMessage());
-                }
+            try {
+                entityManager.createNativeQuery("UPDATE users SET party_cell_id = NULL").executeUpdate();
+            } catch (Exception e) {
+                log.warn("Could not nullify party_cell_id: {}", e.getMessage());
             }
-            log.info("==> EES tables truncated successfully.");
+
+            if (!existingEesTables.isEmpty()) {
+                String truncateSql = "TRUNCATE TABLE " + String.join(", ", existingEesTables) + " CASCADE";
+                log.info("Executing: {}", truncateSql);
+                entityManager.createNativeQuery(truncateSql).executeUpdate();
+                log.info("==> All existing EES tables truncated successfully.");
+            }
         } catch (Exception ex) {
             log.error("Error during truncate EES tables: {}", ex.getMessage());
         }
 
+        // 2. Clean users: Keep ONLY users related to Innovation or predefined system accounts
+        try {
+            log.info("==> Identifying users required by Innovation module...");
+            Set<String> keptUserIds = new HashSet<>();
+
+            // A. Predefined standard admin/innovation personas
+            try {
+                List<?> predefinedIds = entityManager.createNativeQuery(
+                        "SELECT user_id FROM users WHERE personal_id IN (" +
+                        "'admin', 'superadmin', '00000001', 'giangvien', 'tv_hoidong', 'qtv_khoa', " +
+                        "'qtv_qlkh', '01002001', '01003001', '01003002', '02001001', '01004001')"
+                ).getResultList();
+                for (Object obj : predefinedIds) {
+                    if (obj != null) keptUserIds.add(obj.toString());
+                }
+            } catch (Exception pe) {
+                log.warn("Could not query predefined users: {}", pe.getMessage());
+            }
+
+            // Check existing tables in public schema to avoid non-existent relation errors
+            @SuppressWarnings("unchecked")
+            List<String> allPublicTables = entityManager.createNativeQuery(
+                    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+            ).getResultList();
+
+            String[] candidateTables = {"innovations", "co_innovations", "council_members", "digital_signatures", "user_signature_profiles"};
+            for (String table : candidateTables) {
+                if (allPublicTables.contains(table)) {
+                    try {
+                        List<?> userIds = entityManager.createNativeQuery(
+                                "SELECT DISTINCT user_id FROM " + table + " WHERE user_id IS NOT NULL"
+                        ).getResultList();
+                        for (Object obj : userIds) {
+                            if (obj != null) keptUserIds.add(obj.toString());
+                        }
+                        log.info("==> Added kept users from {}: found {}", table, userIds.size());
+                    } catch (Exception te) {
+                        log.warn("Could not query user_id from {}: {}", table, te.getMessage());
+                    }
+                }
+            }
+
+            log.info("==> Total users preserved for Innovation & System: {}", keptUserIds.size());
+
+            if (!keptUserIds.isEmpty()) {
+                // Delete user_roles for non-kept users
+                int deletedRoles = entityManager.createNativeQuery(
+                        "DELETE FROM user_roles WHERE user_id NOT IN (:keptIds)"
+                ).setParameter("keptIds", keptUserIds).executeUpdate();
+
+                // Delete obsolete users
+                int deletedUsers = entityManager.createNativeQuery(
+                        "DELETE FROM users WHERE user_id NOT IN (:keptIds)"
+                ).setParameter("keptIds", keptUserIds).executeUpdate();
+
+                log.info("==> Successfully purged {} obsolete users and {} roles associations.", deletedUsers, deletedRoles);
+            }
+        } catch (Exception ue) {
+            log.error("Error cleaning obsolete users: {}", ue.getMessage(), ue);
+        }
+
+        // 3. Ensure Innovation standard accounts exist
+        try {
+            adminUserInitializer.run();
+        } catch (Exception ie) {
+            log.error("Could not run adminUserInitializer: {}", ie.getMessage());
+        }
+
+        // 4. Ensure fresh demo accounts and default open evaluation period
         ensureDemoAccountsAndPeriod();
+    }
+
+    public Map<String, Object> getUsersSummary() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        List<?> count = entityManager.createNativeQuery("SELECT count(*) FROM users").getResultList();
+        result.put("totalUsers", count.isEmpty() ? 0 : count.get(0));
+
+        List<?> users = entityManager.createNativeQuery(
+                "SELECT personal_id, full_name, email FROM users ORDER BY personal_id"
+        ).getResultList();
+        result.put("users", users);
+        return result;
     }
 
     @Transactional
