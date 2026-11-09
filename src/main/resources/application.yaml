@@ -3,6 +3,10 @@ spring:
     active: dev
   application:
     name: KLTN_BE
+  # each request on a virtual thread: waiting on the database / MinIO does not hold a platform thread
+  threads:
+    virtual:
+      enabled: true
   datasource:
     url: jdbc:postgresql://ep-green-night-b3479ne6-pooler.c-4.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
     username: neondb_owner
@@ -11,7 +15,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    # true prints every SQL statement on the console (slow); turn on locally when debugging a query
+    show-sql: false
   data:
     redis:
       host: localhost

@@ -50,7 +50,8 @@ public class MarkerTemplateController {
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<MarkerTemplateUploadResponse> addVersion(@PathVariable String id,
             @RequestPart("metadata") MarkerTemplateUploadRequest metadata,
-            @RequestPart("original") MultipartFile original, @RequestPart("compiled") MultipartFile compiled) {
+            // v3: may be left out when metadata.originalSha256 names the previous version's original
+            @RequestPart(value = "original", required = false) MultipartFile original, @RequestPart("compiled") MultipartFile compiled) {
         return ApiResponse.<MarkerTemplateUploadResponse>builder().result(service.addVersion(id, metadata, original, compiled)).build();
     }
 
@@ -60,9 +61,15 @@ public class MarkerTemplateController {
     }
 
     @GetMapping("/{id}/marker-versions/{versionId}/{kind}")
-    public ResponseEntity<Resource> download(@PathVariable String id, @PathVariable String versionId, @PathVariable String kind) {
+    public ResponseEntity<Resource> download(@PathVariable String id, @PathVariable String versionId, @PathVariable String kind,
+                                             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        // a version never changes: the browser keeps the file and asks again only with its ETag (→ 304, no download)
+        String etag = service.etag(id, versionId, kind);
+        CacheControl cache = CacheControl.maxAge(java.time.Duration.ofDays(365)).cachePrivate().immutable();
+        if (etag != null && etag.equals(ifNoneMatch))
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).cacheControl(cache).build();
         var resource = service.download(id, versionId, kind);
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+        return ResponseEntity.ok().eTag(etag).cacheControl(cache).contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(kind + ".docx", StandardCharsets.UTF_8).build().toString())
                 .body(resource);
     }

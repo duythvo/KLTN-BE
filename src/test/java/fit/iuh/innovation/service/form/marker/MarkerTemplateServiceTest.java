@@ -72,6 +72,48 @@ class MarkerTemplateServiceTest {
         assertArrayEquals(original, service.download("template-1", first.version().id(), "original").getInputStream().readAllBytes());
         assertEquals(2, service.listVersions("template-1").size());
     }
+    /** A v3 template (v2 created, then upgraded): the state "Lưu" in the v3 editor starts from. */
+    TemplateVersion v3Template() throws Exception {
+        service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
+        when(templates.findById("template-1")).thenAnswer(i -> Optional.ofNullable(template));
+        service.upgradeToV3("template-1", false);
+        return saved.getLast();
+    }
+    MarkerTemplateUploadRequest v3Metadata(TemplateVersion from, String originalSha256) throws Exception {
+        var fields = Arrays.asList(new ObjectMapper().readValue(from.getFieldsV2Json(), fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class));
+        return new MarkerTemplateUploadRequest("Two signatures", null, null, null, null, "v3", 2, fields, originalSha256);
+    }
+    MockMultipartFile stored(String key, String part) {
+        return new MockMultipartFile(part, part + ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", objects.get(key));
+    }
+    @Test void v3SaveWithoutTheUnchangedOriginalReusesItAndUploadsOnlyTheCompiledFile() throws Exception {
+        var v3 = v3Template();
+        int before = objects.size();
+        var next = service.addVersion("template-1", v3Metadata(v3, v3.getOriginalSha256()), null, stored(v3.getCompiledFilePath(), "compiled"));
+        assertEquals(v3.getOriginalFilePath(), next.version().originalFilePath(), "file gốc dùng lại, không tải lên lần nữa");
+        assertEquals(v3.getOriginalSha256(), next.version().originalSha256());
+        assertEquals(before + 1, objects.size(), "chỉ thêm file compiled");
+        assertNotNull(objects.get(next.version().compiledFilePath()));
+    }
+    @Test void v3SaveWithAnotherOriginalHashIsRefusedBeforeAnyUpload() throws Exception {
+        var v3 = v3Template();
+        int before = objects.size();
+        clearInvocations(storage);
+        var ex = assertThrows(MarkerTemplateValidationException.class, () -> service.addVersion("template-1", v3Metadata(v3, "0".repeat(64)), null, stored(v3.getCompiledFilePath(), "compiled")));
+        assertTrue(ex.getMessage().contains("gửi lại file gốc"));
+        verify(storage, never()).store(any(InputStream.class), anyString(), anyString());
+        assertEquals(before, objects.size());
+    }
+    @Test void aFailingDatabaseWriteDeletesTheFilesItWouldHaveReferenced() throws Exception {
+        doThrow(new IllegalStateException("insert failed")).when(versions).saveAndFlush(any());
+        assertThrows(IllegalStateException.class, () -> service.create(metadata(), file("source", "original"), file("compiled", "compiled")));
+        assertTrue(objects.isEmpty(), "không còn file mồ côi: " + objects.keySet());
+    }
+    @Test void etagIsTheStoredHashOfTheVersionFile() throws Exception {
+        var created = service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
+        assertEquals("\"" + created.version().originalSha256() + "\"", service.etag("template-1", created.version().id(), "original"));
+        assertNull(service.etag("other-template", created.version().id(), "original"));
+    }
     @Test void upgradesV2ToV3AsANewVersionAndKeepsTheV2History() throws Exception {
         service.create(metadata(), file("source", "original"), file("compiled", "compiled"));
         when(templates.findById("template-1")).thenAnswer(i -> Optional.ofNullable(template));

@@ -7,9 +7,12 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -59,12 +62,21 @@ public class RedisJsonCacheService {
         }
     }
 
+    /**
+     * Deletes every key starting with {@code prefix}. SCAN walks the keyspace in small batches; KEYS would block
+     * Redis for every client while it lists all keys.
+     */
     public void evictByPrefix(String prefix) {
-        try {
-            var keys = redisTemplate.keys(prefix + "*");
-            if (keys != null && !keys.isEmpty()) {
-                redisTemplate.delete(keys);
+        try (var cursor = redisTemplate.scan(ScanOptions.scanOptions().match(prefix + "*").count(500).build())) {
+            List<String> batch = new ArrayList<>();
+            while (cursor.hasNext()) {
+                batch.add(cursor.next());
+                if (batch.size() == 500) {
+                    redisTemplate.delete(batch);
+                    batch.clear();
+                }
             }
+            if (!batch.isEmpty()) redisTemplate.delete(batch);
         } catch (Exception ignored) {
         }
     }

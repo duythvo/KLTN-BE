@@ -20,7 +20,7 @@ public class SdtTemplateValidator {
     private final SdtInspector inspector;
 
     public List<MarkerFieldSchema> validate(byte[] original, byte[] compiled, List<MarkerFieldSchema> fields) {
-        DocxXml.open(original); // packaging check of the untouched upload
+        if (original != null) DocxXml.open(original); // packaging check of the untouched upload (null: reused, checked when stored)
         var normalized = fieldRules.normalize(fields);
         var controls = inspector.inspect(compiled);
         List<String> issues = new ArrayList<>(inspector.problems(controls));
