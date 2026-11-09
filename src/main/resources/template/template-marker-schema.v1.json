@@ -125,6 +125,19 @@
               "maximum": 1.3
             }
           }
+        },
+        "smartType": {
+          "type": "string",
+          "enum": [
+            "user_data",
+            "innovation_data",
+            "academic_year",
+            "current_date"
+          ]
+        },
+        "userFieldKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$"
         }
       }
     }

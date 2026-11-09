@@ -7,7 +7,15 @@ import java.util.List;
 public record MarkerFieldSchema(
         String name, String label, String type, Boolean required, List<String> options,
         List<String> optionKeys, List<MarkerFieldSchema> columns, String pattern, String format,
-        Signature signature, Double confidence, TextStyle textStyle) {
+        Signature signature, Double confidence, TextStyle textStyle,
+        /** Where the form takes a default value from: user_data, innovation_data, academic_year, current_date. */
+        String smartType,
+        /** Which attribute of the user / innovation (user_data, innovation_data). */
+        String userFieldKey) {
+    public MarkerFieldSchema(String name,String label,String type,Boolean required,List<String> options,List<String> optionKeys,
+            List<MarkerFieldSchema> columns,String pattern,String format,Signature signature,Double confidence,TextStyle textStyle) {
+        this(name,label,type,required,options,optionKeys,columns,pattern,format,signature,confidence,textStyle,null,null);
+    }
     public MarkerFieldSchema(String name,String label,String type,Boolean required,List<String> options,List<String> optionKeys,
             List<MarkerFieldSchema> columns,String pattern,String format,Signature signature,Double confidence) {
         this(name,label,type,required,options,optionKeys,columns,pattern,format,signature,confidence,null);

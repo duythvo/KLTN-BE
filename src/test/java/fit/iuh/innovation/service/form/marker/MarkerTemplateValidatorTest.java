@@ -25,6 +25,22 @@ class MarkerTemplateValidatorTest {
         for (var field : List.of(badRegex, badDate, badDecimal)) assertThrows(MarkerTemplateValidationException.class,
             () -> validator.validate(original, compiled, List.of(field)));
     }
+    @Test void prefillSourcesAreKeptAndValidated() {
+        var validator = new MarkerTemplateValidator();
+        var name = new MarkerFieldSchema("ho_ten", "Họ tên", "text", null, null, null, null, null, null, null, 1.0, null, "user_data", "fullName");
+        var day = new MarkerFieldSchema("ngay", "Ngày", "date", null, null, null, null, null, null, null, 1.0, null, "current_date", null);
+        var normalized = validator.normalize(List.of(name, day));
+        assertEquals("user_data", normalized.get(0).smartType());
+        assertEquals("fullName", normalized.get(0).userFieldKey());
+        assertEquals("current_date", normalized.get(1).smartType());
+        for (var bad : List.of(
+                new MarkerFieldSchema("a", "A", "text", null, null, null, null, null, null, null, 1.0, null, "user_data", "password"),
+                new MarkerFieldSchema("a", "A", "text", null, null, null, null, null, null, null, 1.0, null, "current_date", null),
+                new MarkerFieldSchema("a", "A", "signature", null, null, null, null, null, null, null, 1.0, null, "user_data", "fullName"),
+                new MarkerFieldSchema("a", "A", "text", null, null, null, null, null, null, null, 1.0, null, null, "fullName"),
+                new MarkerFieldSchema("a", "A", "text", null, null, null, null, null, null, null, 1.0, null, "weather", null)))
+            assertThrows(fit.iuh.shared.exception.MarkerTemplateValidationException.class, () -> validator.normalize(List.of(bad)), bad.toString());
+    }
     @Test void ordinaryImageSlotsRetainWidthAndAlignmentConfiguration() throws Exception {
         var schema = fields("two-signatures").stream().map(f -> new MarkerFieldSchema(f.name(), f.label(), "image",
             f.required(), null, null, null, null, null, f.signature(), f.confidence())).toList();

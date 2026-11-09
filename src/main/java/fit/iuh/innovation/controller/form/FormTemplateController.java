@@ -143,6 +143,15 @@ public class FormTemplateController {
                 .build();
     }
 
+    @GetMapping("/all")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "List every template (library and rounds) with its engine version")
+    ApiResponse<List<FormTemplateListResponse>> getAllTemplates() {
+        return ApiResponse.<List<FormTemplateListResponse>>builder()
+                .result(formTemplateService.getAllTemplates())
+                .build();
+    }
+
     @GetMapping("/library")
     @Operation(summary = "List all templates in the system Template Library")
     ApiResponse<List<FormTemplateListResponse>> getLibraryTemplates() {

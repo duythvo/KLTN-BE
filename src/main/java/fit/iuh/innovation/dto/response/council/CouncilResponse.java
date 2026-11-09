@@ -21,6 +21,16 @@ public record CouncilResponse(
         String updatedBy,
         List<CouncilMemberResponse> members,
         int assignedInnovationsCount,
-        Date createdAt
+        Date createdAt,
+        Date startDate,
+        Date endDate
 ) {
+    public CouncilResponse(String id, String code, String name, Date finishAt,
+                           ReviewCouncilLevelEnum reviewCouncilLevel, CouncilStatus status,
+                           String departmentId, String departmentName, String roundId, String roundName,
+                           String createdBy, String updatedBy, List<CouncilMemberResponse> members,
+                           int assignedInnovationsCount, Date createdAt) {
+        this(id, code, name, finishAt, reviewCouncilLevel, status, departmentId, departmentName,
+                roundId, roundName, createdBy, updatedBy, members, assignedInnovationsCount, createdAt, null, null);
+    }
 }

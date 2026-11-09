@@ -28,6 +28,17 @@ public record CouncilCreateRequest(
         @NotNull(message = "Danh sách thành viên không được để trống")
         @Size(min = 3, message = "Hội đồng phải có tối thiểu 3 thành viên")
         @Valid
-        List<CouncilMemberCreateRequest> members
+        List<CouncilMemberCreateRequest> members,
+
+        /** Ngày bắt đầu làm việc. Bỏ trống → lấy ngày bắt đầu giai đoạn chấm tương ứng. */
+        Date startDate,
+
+        /** Ngày kết thúc làm việc. Bỏ trống → lấy finishAt (API cũ) hoặc ngày kết thúc giai đoạn chấm. */
+        Date endDate
 ) {
+    /** Tương thích client cũ (chưa gửi startDate/endDate). */
+    public CouncilCreateRequest(String code, String name, Date finishAt, ReviewCouncilLevelEnum level,
+                                String departmentId, String roundId, List<CouncilMemberCreateRequest> members) {
+        this(code, name, finishAt, level, departmentId, roundId, members, null, null);
+    }
 }
