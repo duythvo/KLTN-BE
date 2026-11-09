@@ -24,5 +24,7 @@ public class PartyCellReviewRequestDto {
 
     @NotNull(message = "Mức xếp loại chất lượng đề xuất không được để trống")
     AnnualEvaluationRating suggestedRating;
+
+    String signatureUrl;
 }
 

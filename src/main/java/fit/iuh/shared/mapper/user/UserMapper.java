@@ -14,6 +14,7 @@ public interface UserMapper {
     User toUser(UserCreationRequest request);
 
     @Mapping(source = "department.departmentName", target = "departmentName")
+    @Mapping(source = "department.id", target = "departmentId")
     @Mapping(target = "isActive", expression = "java(!user.isDisabled())")
     UserResponse toUserResponse(User user);
 

@@ -227,8 +227,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         PersonalEvaluation eval = evaluationRepository.findById(request.getEvaluationId())
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đánh giá không tồn tại"));
 
-        if (!Boolean.TRUE.equals(eval.getIsPartyMember()) || !Boolean.TRUE.equals(eval.getIsManager())) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ này không thuộc đối tượng cán bộ quản lý là Đảng viên");
+        if (!Boolean.TRUE.equals(eval.getIsPartyMember())) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ này không thuộc đối tượng Đảng viên");
         }
 
         PartyCellReview review = partyReviewRepository.findByEvaluation_Id(eval.getId())
@@ -241,6 +241,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         review.setPoliticalMoralAssessment(request.getPoliticalMoralAssessment());
         review.setLeadershipAssessment(request.getLeadershipAssessment());
         review.setSuggestedRating(request.getSuggestedRating());
+        review.setSignatureUrl(request.getSignatureUrl() != null ? request.getSignatureUrl() : reviewer.getSignatureUrl());
         review.setReviewedAt(new Date());
 
         PartyCellReview savedReview = partyReviewRepository.save(review);
@@ -273,6 +274,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .politicalMoralAssessment(savedReview.getPoliticalMoralAssessment())
                 .leadershipAssessment(savedReview.getLeadershipAssessment())
                 .suggestedRating(savedReview.getSuggestedRating())
+                .signatureUrl(savedReview.getSignatureUrl())
                 .reviewedAt(savedReview.getReviewedAt())
                 .build();
     }
@@ -324,9 +326,17 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @Override
     @Transactional(readOnly = true)
     public List<PersonalEvaluationResponseDto> getEvaluationsForPartyCell(String periodId, String partyCellId) {
-        List<PersonalEvaluation> evals = evaluationRepository.findByPeriodIdAndPartyCellId(periodId, partyCellId);
+        List<PersonalEvaluation> evals;
+        if (partyCellId != null && !partyCellId.isBlank() && !partyCellId.equalsIgnoreCase("ALL")) {
+            evals = evaluationRepository.findByPeriodIdAndPartyCellId(periodId, partyCellId);
+            if (evals.isEmpty()) {
+                evals = evaluationRepository.findByPeriodId(periodId);
+            }
+        } else {
+            evals = evaluationRepository.findByPeriodId(periodId);
+        }
         return evals.stream()
-                .filter(e -> Boolean.TRUE.equals(e.getIsManager()) && Boolean.TRUE.equals(e.getIsPartyMember()))
+                .filter(e -> Boolean.TRUE.equals(e.getIsPartyMember()))
                 .map(e -> {
                     User u = userRepository.findById(e.getUserId()).orElse(null);
                     return toResponseDto(e, u);
@@ -401,6 +411,18 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
             eval.setProxyUserId(null);
             eval.setProxySignatureScanUrl(null);
         }
+
+        // Chữ ký & báo cáo CSTĐCS
+        if (request.getSignatureUrl() != null && !request.getSignatureUrl().isBlank()) {
+            eval.setSignatureUrl(request.getSignatureUrl());
+            eval.setSignedAt(new Date());
+        } else if (eval.getSignatureUrl() == null && targetUser.getSignatureUrl() != null) {
+            eval.setSignatureUrl(targetUser.getSignatureUrl());
+            eval.setSignedAt(new Date());
+        }
+        if (request.getCstdcsReportJson() != null) {
+            eval.setCstdcsReportJson(request.getCstdcsReportJson());
+        }
     }
 
     private PersonalEvaluationResponseDto toResponseDto(PersonalEvaluation eval, User targetUser) {
@@ -437,6 +459,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .politicalMoralAssessment(r.getPoliticalMoralAssessment())
                     .leadershipAssessment(r.getLeadershipAssessment())
                     .suggestedRating(r.getSuggestedRating())
+                    .signatureUrl(r.getSignatureUrl())
                     .reviewedAt(r.getReviewedAt())
                     .build();
         }
@@ -531,6 +554,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .isPartyMember(eval.getIsPartyMember())
                 .partyCellId(eval.getPartyCellId())
                 .returnReason(eval.getReturnReason())
+                .signatureUrl(eval.getSignatureUrl())
+                .signedAt(eval.getSignedAt())
+                .cstdcsReportJson(eval.getCstdcsReportJson())
                 .submittedAt(eval.getSubmittedAt())
                 .createdAt(eval.getCreatedAt())
                 .updatedAt(eval.getUpdatedAt())

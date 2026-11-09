@@ -97,6 +97,17 @@ public class PersonalEvaluation {
     @Column(name = "party_cell_id")
     String partyCellId;
 
+    @Column(name = "signature_url", columnDefinition = "text")
+    String signatureUrl;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "signed_at")
+    Date signedAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "cstdcs_report_json", columnDefinition = "jsonb")
+    String cstdcsReportJson;
+
     @Column(name = "return_reason", columnDefinition = "text")
     String returnReason;
 

@@ -49,6 +49,9 @@ public class PartyCellReview {
     @Column(name = "suggested_rating", nullable = false, length = 50)
     AnnualEvaluationRating suggestedRating;
 
+    @Column(name = "signature_url", columnDefinition = "text")
+    String signatureUrl;
+
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "reviewed_at")
     @Builder.Default

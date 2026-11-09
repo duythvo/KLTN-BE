@@ -20,6 +20,7 @@ public class PartyCellReviewResponseDto {
     String politicalMoralAssessment;
     String leadershipAssessment;
     AnnualEvaluationRating suggestedRating;
+    String signatureUrl;
     Date reviewedAt;
 }
 
