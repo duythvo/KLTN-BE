@@ -77,5 +77,8 @@ class SdtCrossCheckTest {
         for (var f : normalized)
             if (!Set.of("signature", "image", "table", "radio", "checkbox", "date", "number", "currency").contains(f.type()))
                 assertTrue(text.contains("Giá trị " + f.name()), "thiếu giá trị " + f.name());
+        // "ngày … tháng … năm …" lines: one date variable, one control per part (dd / MM / yyyy)
+        if (normalized.stream().anyMatch(f -> f.name().startsWith("ngay_ky")))
+            assertTrue(text.replaceAll("\\s+", " ").contains("ngày 08 tháng 11 năm 2026"), "ngày ký điền từng phần: " + text);
     }
 }
