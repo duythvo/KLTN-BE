@@ -247,3 +247,4 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
         return userRepository.save(user);
     }
 }
+
