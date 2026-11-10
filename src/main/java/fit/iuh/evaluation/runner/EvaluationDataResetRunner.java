@@ -1,9 +1,12 @@
 package fit.iuh.evaluation.runner;
 
+import fit.iuh.evaluation.engine.enums.DisciplineSeverity;
+import fit.iuh.evaluation.entity.DisciplineRecord;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.PartyCell;
 import fit.iuh.evaluation.entity.RuleSet;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
+import fit.iuh.evaluation.repository.DisciplineRecordRepository;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
 import fit.iuh.evaluation.repository.PartyCellRepository;
 import fit.iuh.evaluation.repository.RuleSetRepository;
@@ -40,6 +43,7 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
     private final PartyCellRepository partyCellRepository;
     private final EvaluationPeriodRepository periodRepository;
     private final RuleSetRepository ruleSetRepository;
+    private final DisciplineRecordRepository disciplineRecordRepository;
     private final AdminUserInitializer adminUserInitializer;
 
     @Override
@@ -284,6 +288,23 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
                     .createdBy("SYSTEM")
                     .build());
         }
+
+        // 6. Ensure Test Discipline Record for 00000001 (Kỷ luật Khiển trách để kiểm thử)
+        userRepository.findByPersonalId("00000001").ifPresent(seedAdmin -> {
+            if (disciplineRecordRepository.findByUserId(seedAdmin.getId()).isEmpty()) {
+                disciplineRecordRepository.save(DisciplineRecord.builder()
+                        .userId(seedAdmin.getId())
+                        .departmentId(cntt.getId())
+                        .decisionNumber("412/QĐ-ĐHCN")
+                        .disciplineLevel(DisciplineSeverity.REPRIMAND)
+                        .effectiveFrom(LocalDate.of(2024, 11, 15))
+                        .effectiveTo(LocalDate.of(2025, 11, 15))
+                        .reason("Vi phạm quy chế quản lý hồ sơ và giờ giấc làm việc")
+                        .issuedBy("Hiệu trưởng Trường Đại học Công nghiệp TP.HCM")
+                        .build());
+                log.info("==> Seeded test discipline record for user 00000001 (Khiển trách)");
+            }
+        });
 
         log.info("==> Demo accounts and Evaluation Period 2024-2025 ready!");
     }
