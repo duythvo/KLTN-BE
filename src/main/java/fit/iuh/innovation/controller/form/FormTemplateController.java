@@ -39,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.core.io.ByteArrayResource;
 import fr.opensagres.poi.xwpf.converter.pdf.PdfConverter;
 import fr.opensagres.poi.xwpf.converter.pdf.PdfOptions;
+import fit.iuh.shared.util.PdfFonts;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
@@ -323,7 +324,7 @@ public class FormTemplateController {
              XWPFDocument document = new XWPFDocument(is);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
-            PdfOptions options = PdfOptions.create();
+            PdfOptions options = PdfFonts.options();
             PdfConverter.getInstance().convert(document, out, options);
 
             ByteArrayResource pdfResource = new ByteArrayResource(out.toByteArray());

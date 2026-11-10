@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.core.io.ByteArrayResource;
 import fr.opensagres.poi.xwpf.converter.pdf.PdfConverter;
 import fr.opensagres.poi.xwpf.converter.pdf.PdfOptions;
+import fit.iuh.shared.util.PdfFonts;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 
 import java.io.ByteArrayOutputStream;
@@ -81,7 +82,7 @@ public class DocumentController {
                      XWPFDocument document = new XWPFDocument(is);
                      ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
-                    PdfOptions options = PdfOptions.create();
+                    PdfOptions options = PdfFonts.options();
                     PdfConverter.getInstance().convert(document, out, options);
 
                     ByteArrayResource pdfResource = new ByteArrayResource(out.toByteArray());
