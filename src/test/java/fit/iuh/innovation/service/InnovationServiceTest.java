@@ -15,7 +15,6 @@ import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.innovation.repository.AttachmentRepository;
 import fit.iuh.innovation.repository.CoInnovationRepository;
 import fit.iuh.shared.repository.department.DepartmentRepository;
-import fit.iuh.innovation.repository.form.FormDataRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.shared.repository.user.UserRepository;
@@ -51,9 +50,6 @@ class InnovationServiceTest {
 
     @Mock
     private InnovationRepository innovationRepository;
-
-    @Mock
-    private FormDataRepository formDataRepository;
 
     @Mock
     private AttachmentRepository attachmentRepository;

@@ -159,7 +159,7 @@ public class SdtFillService {
         }
     }
 
-    /** Date controls showing a single part ("ngày … tháng … năm …" lines migrated from v2): dd, MM or yyyy. */
+    /** Date controls showing a single part ("ngày … tháng … năm …" lines): dd, MM or yyyy. */
     static String datePart(Element sdt) {
         String format = val(child(child(child(sdt, "sdtPr"), "date"), "dateFormat"));
         return format != null && Set.of("dd", "MM", "yyyy").contains(format) ? format : null;

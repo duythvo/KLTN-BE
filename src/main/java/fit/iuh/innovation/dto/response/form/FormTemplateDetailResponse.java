@@ -5,7 +5,6 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.util.Date;
-import java.util.List;
 
 /**
  * Response DTO for a form template with all its configured fields.
@@ -29,7 +28,6 @@ public class FormTemplateDetailResponse {
     Date createdAt;
     Date updatedAt;
     String createdBy;
-    List<FormFieldResponse> fields;
     String engineVersion;
     TemplateVersionInfo version;
 }

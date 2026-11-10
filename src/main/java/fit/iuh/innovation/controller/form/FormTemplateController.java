@@ -1,13 +1,11 @@
 package fit.iuh.innovation.controller.form;
 
-import fit.iuh.innovation.dto.request.form.FormFieldConfigRequest;
 import fit.iuh.shared.dto.response.ApiResponse;
 import fit.iuh.innovation.dto.response.form.*;
 import fit.iuh.innovation.service.form.FormTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -17,29 +15,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
-import fit.iuh.innovation.repository.form.FormTemplateRepository;
 import fit.iuh.shared.service.storage.FileStorageService;
-import fit.iuh.innovation.entity.FormTemplate;
-import fit.iuh.innovation.entity.TemplateVersion;
-import fit.iuh.innovation.entity.TemplateField;
-import fit.iuh.innovation.entity.enums.TemplateFieldDataType;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
-import fit.iuh.innovation.repository.form.TemplateFieldRepository;
-import fit.iuh.innovation.util.DocxGenerator;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import java.nio.charset.StandardCharsets;
-import org.springframework.core.io.ByteArrayResource;
-import fit.iuh.shared.util.DocxPdf;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 
 /**
  * REST controller for document template management.
@@ -58,56 +38,6 @@ public class FormTemplateController {
 
     FormTemplateService formTemplateService;
     FileStorageService fileStorageService;
-    FormTemplateRepository formTemplateRepository;
-    TemplateFieldRepository templateFieldRepository;
-
-    /**
-     * Upload a .docx template file and scan it for placeholders.
-     * The response includes the list of detected placeholders.
-     */
-    @PostMapping(value = "/upload", consumes = "multipart/form-data")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
-    @Operation(summary = "Upload a .docx template and scan for placeholders")
-    ApiResponse<FormTemplateUploadResponse> uploadTemplate(
-            @RequestParam(value = "innovationRoundId", required = false) String innovationRoundId,
-            @RequestParam("name") String name,
-            @RequestParam(value = "templateType", required = false) String templateType,
-            @RequestParam(value = "targetAudience", required = false) String targetAudience,
-            @RequestParam("file") MultipartFile file) {
-        return ApiResponse.<FormTemplateUploadResponse>builder()
-                .result(formTemplateService.uploadTemplate(innovationRoundId, name, templateType, targetAudience, file))
-                .build();
-    }
-
-    /**
-     * Upload an image or digital signature to MinIO object storage.
-     * Returns the MinIO fileKey (e.g. signatures/uuid.png) and a presigned URL for preview.
-     */
-    @PostMapping(value = {"/upload-image", "/{id}/upload-image"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Upload image or digital signature to object storage (MinIO)")
-    public ApiResponse<java.util.Map<String, String>> uploadImage(
-            @RequestParam("file") MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new AppException(ErrorCode.TEMPLATE_INVALID_FILE);
-        }
-        String originalFilename = file.getOriginalFilename();
-        String ext = "png";
-        if (originalFilename != null && originalFilename.contains(".")) {
-            ext = originalFilename.substring(originalFilename.lastIndexOf(".") + 1).toLowerCase();
-        }
-        String uniqueName = java.util.UUID.randomUUID().toString() + "." + ext;
-        String subDir = "signatures";
-        String fileKey = fileStorageService.store(file, subDir, uniqueName);
-        String presignedUrl = fileStorageService.getPresignedUrl(fileKey, 60 * 24 * 7); // 7 days
-
-        return ApiResponse.<java.util.Map<String, String>>builder()
-                .message("Tải ảnh lên thành công")
-                .result(java.util.Map.of(
-                        "fileKey", fileKey,
-                        "url", presignedUrl
-                ))
-                .build();
-    }
 
     @PostMapping(value = {"/upload-file", "/{id}/upload-file"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Upload attachment file to object storage (MinIO)")
@@ -171,21 +101,6 @@ public class FormTemplateController {
     }
 
     /**
-     * Configure field metadata for a template's placeholders.
-     * Each field has a key, label, and type (required), plus optional metadata.
-     */
-    @PutMapping("/{templateId}/fields")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
-    @Operation(summary = "Configure field metadata for a template")
-    ApiResponse<FormTemplateDetailResponse> configureFields(
-            @PathVariable String templateId,
-            @RequestBody @Valid List<FormFieldConfigRequest> fields) {
-        return ApiResponse.<FormTemplateDetailResponse>builder()
-                .result(formTemplateService.configureFields(templateId, fields))
-                .build();
-    }
-
-    /**
      * Activate a template, making it available for users.
      */
     @PostMapping("/{templateId}/activate")
@@ -220,32 +135,6 @@ public class FormTemplateController {
     }
 
     /**
-     * Re-scan a template's .docx file for placeholders.
-     */
-    @GetMapping("/{templateId}/placeholders")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
-    @Operation(summary = "Re-scan template for placeholders")
-    public ApiResponse<List<PlaceholderInfoResponse>> rescanPlaceholders(@PathVariable String templateId) {
-        return ApiResponse.<List<PlaceholderInfoResponse>>builder()
-                .result(formTemplateService.rescanPlaceholders(templateId))
-                .build();
-    }
-
-    @Deprecated
-    @PostMapping("/{id}/apply-visual-editor")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
-    @Operation(summary = "[DEPRECATED] Apply visual editor changes — use POST /{id}/fields/run instead")
-    public ApiResponse<List<PlaceholderInfoResponse>> applyVisualEditor(
-            @PathVariable String id,
-            @RequestBody @Valid List<fit.iuh.innovation.dto.request.form.VisualReplacementRequest> requests) {
-        List<PlaceholderInfoResponse> placeholders = formTemplateService.applyVisualEditor(id, requests);
-        return ApiResponse.<List<PlaceholderInfoResponse>>builder()
-                .code(1000)
-                .result(placeholders)
-                .build();
-    }
-
-    /**
      * Delete a template and its associated files.
      */
     @DeleteMapping("/{templateId}")
@@ -256,89 +145,4 @@ public class FormTemplateController {
         return ApiResponse.<Void>builder().message("Template đã được xóa").build();
     }
 
-    /**
-     * Download the .docx template file.
-     */
-    @GetMapping("/{id}/download")
-    @Operation(summary = "Download .docx template document")
-    public ResponseEntity<Resource> downloadTemplate(@PathVariable String id) {
-        FormTemplate template = formTemplateRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
-
-        String fileKey = template.getTemplateFilePath();
-        TemplateVersion latest = null;
-        if (template.getVersions() != null && !template.getVersions().isEmpty()) {
-            latest = template.getVersions().stream()
-                    .max(java.util.Comparator.comparingInt(TemplateVersion::getVersionNumber))
-                    .orElse(null);
-            if (latest != null && latest.getFileKey() != null && !latest.getFileKey().isBlank()) {
-                fileKey = latest.getFileKey();
-            }
-        }
-
-        Resource resource = fileStorageService.loadAsResource(fileKey);
-
-        long contentLength = -1;
-        try {
-            contentLength = resource.contentLength();
-        } catch (Exception ignored) {}
-
-        String docxName = template.getOriginalFileName() != null ? template.getOriginalFileName() : "template.docx";
-        String disposition = ContentDisposition.attachment()
-                .filename(docxName, StandardCharsets.UTF_8)
-                .build().toString();
-
-        var builder = ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, disposition);
-
-        if (contentLength > 0) {
-            builder.contentLength(contentLength);
-        }
-        return builder.body(resource);
-    }
-
-    /**
-     * Download the .docx template converted to PDF.
-     */
-    @GetMapping("/{id}/download-pdf")
-    @Operation(summary = "Download .docx template converted to PDF")
-    public ResponseEntity<Resource> downloadTemplatePdf(@PathVariable String id) {
-        FormTemplate template = formTemplateRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
-
-        String fileKey = template.getTemplateFilePath();
-        if (template.getVersions() != null && !template.getVersions().isEmpty()) {
-            TemplateVersion latest = template.getVersions().stream()
-                    .max(java.util.Comparator.comparingInt(TemplateVersion::getVersionNumber))
-                    .orElse(null);
-            if (latest != null && latest.getFileKey() != null && !latest.getFileKey().isBlank()) {
-                fileKey = latest.getFileKey();
-            }
-        }
-
-        Resource resource = fileStorageService.loadAsResource(fileKey);
-        try (InputStream is = resource.getInputStream();
-             XWPFDocument document = new XWPFDocument(is);
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-
-            DocxPdf.convert(document, out);
-
-            ByteArrayResource pdfResource = new ByteArrayResource(out.toByteArray());
-            String pdfFileName = (template.getOriginalFileName() != null ? template.getOriginalFileName() : "template.docx")
-                    .replaceAll("(?i)\\.docx$", ".pdf");
-
-            String disposition = ContentDisposition.attachment()
-                    .filename(pdfFileName, StandardCharsets.UTF_8)
-                    .build().toString();
-
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_PDF)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
-                    .body(pdfResource);
-        } catch (Exception e) {
-            log.error("Failed to convert template {} to PDF: {}", id, e.getMessage(), e);
-            throw new AppException(ErrorCode.DOCUMENT_GENERATION_FAILED);
-        }
-    }
 }

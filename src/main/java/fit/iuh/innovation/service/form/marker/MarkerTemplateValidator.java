@@ -3,7 +3,6 @@ package fit.iuh.innovation.service.form.marker;
 import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
 import fit.iuh.shared.exception.MarkerTemplateValidationException;
 import org.springframework.stereotype.Component;
-import org.w3c.dom.Node;
 
 import java.text.Normalizer;
 import java.util.*;
@@ -11,45 +10,7 @@ import java.util.*;
 @Component
 public class MarkerTemplateValidator {
     public static final List<String> TYPES = List.of("text", "textarea", "date", "number", "currency", "tel", "email", "idNumber", "select", "radio", "checkbox", "signature", "table", "image", "file");
-    private final DocxMarkerInspector inspector = new DocxMarkerInspector();
-
-    public List<MarkerFieldSchema> validate(byte[] original, byte[] compiled, List<MarkerFieldSchema> fields) {
-        inspector.inspect(original); // Validate packaging without changing the original bytes.
-        var occurrences = inspector.inspect(compiled);
-        List<MarkerFieldSchema> normalized = normalize(fields);
-        Map<String, MarkerFieldSchema> byName = new LinkedHashMap<>();
-        for (var field : normalized) byName.put(field.name(), field);
-        List<String> issues = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (var occurrence : occurrences) {
-            var field = byName.get(occurrence.name());
-            if (field == null) { issues.add("Marker không có trong schema: " + occurrence.name()); continue; }
-            seen.add(field.name());
-            if (field.type().equals("table")) {
-                if (occurrence.column() == null && !Set.of("tableStart", "tableEnd").contains(occurrence.kind())) issues.add("Marker bảng sai kiểu: " + field.name());
-                if (occurrence.column() != null && field.columns().stream().noneMatch(c -> c.name().equals(occurrence.column()))) issues.add("Cột không có trong schema: " + field.name() + "." + occurrence.column());
-            } else if (occurrence.column() != null || Set.of("tableStart", "tableEnd").contains(occurrence.kind())) issues.add("Marker yêu cầu kiểu table: " + field.name());
-            else if (occurrence.kind().equals("signature") != Set.of("signature", "image").contains(field.type())) issues.add("Marker ảnh/chữ ký không khớp kiểu: " + field.name());
-            else if (occurrence.kind().equals("date") && !field.type().equals("date")) issues.add("Marker ngày không khớp kiểu: " + field.name());
-            else if (occurrence.kind().equals("check")) {
-                if (!Set.of("checkbox", "radio", "select").contains(field.type())) issues.add("Marker lựa chọn không khớp kiểu: " + field.name());
-                if (occurrence.option() != null && (field.optionKeys() == null || !field.optionKeys().contains(occurrence.option()))) issues.add("Lựa chọn không có trong schema: " + field.name() + ":" + occurrence.option());
-                if (occurrence.option() == null && field.type().equals("radio")) issues.add("Marker radio thiếu mã lựa chọn: " + field.name());
-            }
-        }
-        for (var field : normalized) {
-            if (!seen.contains(field.name())) issues.add("Trường không có marker: " + field.name());
-            var own = occurrences.stream().filter(o -> o.name().equals(field.name())).toList();
-            if (field.type().equals("table")) validateTable(field, own, issues);
-            if (field.type().equals("radio")) for (var option : field.optionKeys()) {
-                if (own.stream().noneMatch(o -> option.equals(o.option()))) issues.add("Lựa chọn radio không có marker: " + field.name() + ":" + option);
-            }
-        }
-        if (!issues.isEmpty()) throw new MarkerTemplateValidationException(issues.stream().distinct().toList());
-        return normalized;
-    }
-
-    /** Field-level rules shared by engine v2 (markers) and v3 (content controls). */
+    /** Field-level rules of a template schema (v3: the Word content controls are checked by SdtTemplateValidator). */
     public List<MarkerFieldSchema> normalize(List<MarkerFieldSchema> fields) {
         if (fields == null || fields.isEmpty() || fields.size() > 500) fail("Schema phải có từ 1 đến 500 trường.");
         List<MarkerFieldSchema> normalized = fields.stream().map(f -> validateField(f, false)).toList();
@@ -129,22 +90,6 @@ public class MarkerTemplateValidator {
             case "current_date" -> { if (!f.type().equals("date")) fail("Ngày hiện tại là trường ngày: " + f.name()); }
             default -> fail("Nguồn dữ liệu không được hỗ trợ: " + f.name());
         }
-    }
-
-    private void validateTable(MarkerFieldSchema field, List<DocxMarkerInspector.Occurrence> own, List<String> issues) {
-        var starts = own.stream().filter(o -> o.kind().equals("tableStart")).toList();
-        var ends = own.stream().filter(o -> o.kind().equals("tableEnd")).toList();
-        if (starts.size() != 1 || ends.size() != 1) { issues.add("Bảng cần đúng một marker mở/đóng: " + field.name()); return; }
-        var start = starts.getFirst();
-        var end = ends.getFirst();
-        if (start.row() == null || own.stream().anyMatch(o -> o.row() != start.row() || !o.part().equals(start.part()))) {
-            issues.add("Marker bảng phải trong cùng một hàng mẫu: " + field.name()); return;
-        }
-        if (start.paragraph() == end.paragraph() ? start.offset() >= end.offset()
-                : (start.paragraph().compareDocumentPosition(end.paragraph()) & Node.DOCUMENT_POSITION_FOLLOWING) == 0) issues.add("Marker đóng bảng đứng trước marker mở: " + field.name());
-        if (start.row().getElementsByTagNameNS(DocxMarkerInspector.W, "tbl").getLength() > 0
-                || start.row().getElementsByTagNameNS(DocxMarkerInspector.W, "vMerge").getLength() > 0) issues.add("Hàng mẫu chứa bảng lồng hoặc gộp dọc chưa được hỗ trợ: " + field.name());
-        for (var c : field.columns()) if (own.stream().noneMatch(o -> c.name().equals(o.column()))) issues.add("Cột không có marker: " + field.name() + "." + c.name());
     }
 
     /** Must match frontend slug/uniqueName; persisted keys are authoritative after saving. */

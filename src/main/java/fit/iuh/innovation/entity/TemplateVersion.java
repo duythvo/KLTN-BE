@@ -15,8 +15,8 @@ import org.hibernate.type.SqlTypes;
  * <p>
  * Every time a template's docx is re-uploaded after fields/documents have been
  * generated from it, a new TemplateVersion row is created (version number increments).
- * {@link TemplateField} records reference a TemplateVersion, not the FormTemplate
- * directly — so historical field mappings survive file updates.
+ * A version holds its own Word files and field schema (fieldsV2Json), so the documents generated from an
+ * older version keep their layout.
  * <p>
  * The first upload creates version 1. Re-uploads create version 2, 3, ...
  */
@@ -55,10 +55,10 @@ public class TemplateVersion {
     @Column(name = "file_key", nullable = false)
     String fileKey;
 
-    /** Null on historical rows means v1. Marker versions are immutable. */
+    /** "v3" (Word content controls). Older rows may hold v1 (null) or v2: those engines were removed. Versions are immutable. */
     @Column(name = "engine_version")
     @Builder.Default
-    String engineVersion = "v1";
+    String engineVersion = "v3";
 
     @Column(name = "schema_version")
     Integer schemaVersion;

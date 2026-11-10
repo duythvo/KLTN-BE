@@ -50,16 +50,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(apiResponse);
     }
 
-    @ExceptionHandler(value = TemplateFieldMismatchException.class)
-    ResponseEntity<ApiResponse<?>> handlingTemplateFieldMismatchException(TemplateFieldMismatchException exception) {
-        log.warn("Template field mismatch in template '{}' for key '{}': {}", exception.getTemplateId(), exception.getFieldKey(), exception.getMessage());
-        ApiResponse<?> apiResponse = ApiResponse.builder()
-                .code(400)
-                .message("Vị trí trường '" + exception.getFieldKey() + "' không khớp với mẫu văn bản: " + exception.getMessage())
-                .result(Map.of("field", exception.getFieldKey(), "templateId", String.valueOf(exception.getTemplateId())))
-                .build();
-        return ResponseEntity.badRequest().body(apiResponse);
-    }
     @ExceptionHandler(value = AppException.class)
     ResponseEntity<ApiResponse<?>> handlingAppException(AppException exception) {
         ErrorCode errorCode = exception.getErrorCode();

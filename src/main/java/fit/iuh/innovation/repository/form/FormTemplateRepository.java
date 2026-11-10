@@ -26,4 +26,5 @@ public interface FormTemplateRepository extends JpaRepository<FormTemplate, Stri
 
     /** Find all templates flagged for the system Template Library */
     List<FormTemplate> findByIsLibraryTemplateTrue();
+
 }

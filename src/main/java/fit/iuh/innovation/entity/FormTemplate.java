@@ -72,19 +72,11 @@ public class FormTemplate {
 
     @Builder.Default
     @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FormField> fields = new HashSet<>();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<TemplateVersion> versions = new HashSet<>();
 
     @Builder.Default
     @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<GeneratedDocument> generatedDocuments = new HashSet<>();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "formTemplate", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FormData> formDataList = new HashSet<>();
 
     @ManyToOne
     @JoinColumn(name = "innovation_round_id")

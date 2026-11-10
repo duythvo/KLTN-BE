@@ -53,9 +53,6 @@ public class Innovation {
     String basicText;
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FormData> formData= new HashSet<>();
-
-    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<Attachment> attachments= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
