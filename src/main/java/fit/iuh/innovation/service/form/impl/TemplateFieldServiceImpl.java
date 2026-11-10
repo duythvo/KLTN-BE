@@ -16,8 +16,7 @@ import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.innovation.repository.form.*;
 import fit.iuh.innovation.service.form.TemplateFieldService;
 import fit.iuh.shared.service.storage.FileStorageService;
-import fr.opensagres.poi.xwpf.converter.pdf.PdfConverter;
-import fit.iuh.shared.util.PdfFonts;
+import fit.iuh.shared.util.DocxPdf;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -840,7 +839,7 @@ public class TemplateFieldServiceImpl implements TemplateFieldService {
             java.util.concurrent.CompletableFuture.runAsync(() -> {
                 try (XWPFDocument docForPdf = new XWPFDocument(new ByteArrayInputStream(docxBytes));
                      ByteArrayOutputStream pdfOut = new ByteArrayOutputStream()) {
-                    PdfConverter.getInstance().convert(docForPdf, pdfOut, PdfFonts.options());
+                    DocxPdf.convert(docForPdf, pdfOut);
                     String asyncPdfKey = fileStorageService.store(
                             new ByteArrayInputStream(pdfOut.toByteArray()), subDir, "output.pdf");
                     generatedDocumentRepository.findById(savedDoc.getId()).ifPresent(d -> {
