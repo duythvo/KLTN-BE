@@ -5,7 +5,6 @@ import fit.iuh.shared.dto.response.ApiResponse;
 import fit.iuh.innovation.entity.GeneratedDocument;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
-import fit.iuh.innovation.repository.form.GeneratedDocumentRepository;
 import fit.iuh.innovation.service.form.DocumentGenerationService;
 import fit.iuh.shared.service.storage.FileStorageService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,7 +44,6 @@ public class DocumentController {
 
     DocumentGenerationService documentGenerationService;
     FileStorageService fileStorageService;
-    GeneratedDocumentRepository generatedDocumentRepository;
 
     /**
      * Submit form data and generate a document.
@@ -61,6 +59,13 @@ public class DocumentController {
                 .build();
     }
 
+    /** Files generated for an innovation (Mẫu 1, Mẫu 2…). */
+    @GetMapping("/innovation/{innovationId}")
+    public ApiResponse<java.util.List<fit.iuh.innovation.dto.response.form.InnovationDocumentResponse>> listForInnovation(@PathVariable String innovationId) {
+        return ApiResponse.<java.util.List<fit.iuh.innovation.dto.response.form.InnovationDocumentResponse>>builder()
+                .result(documentGenerationService.listForInnovation(innovationId)).build();
+    }
+
     /**
      * Download a generated .docx file.
      */
@@ -69,8 +74,7 @@ public class DocumentController {
     public ResponseEntity<Resource> downloadDocument(
             @PathVariable String id,
             @RequestParam(required = false, defaultValue = "docx") String format) {
-        GeneratedDocument doc = generatedDocumentRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.DOCUMENT_NOT_FOUND));
+        GeneratedDocument doc = documentGenerationService.readable(id);
 
         Resource resource = fileStorageService.loadAsResource(doc.getDocxFilePath());
 
@@ -117,8 +121,7 @@ public class DocumentController {
     public ApiResponse<String> getPresignedUrl(
             @PathVariable String id,
             @RequestParam(defaultValue = "docx") String format) {
-        GeneratedDocument doc = generatedDocumentRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.DOCUMENT_NOT_FOUND));
+        GeneratedDocument doc = documentGenerationService.readable(id);
         String key = "pdf".equalsIgnoreCase(format) ? doc.getPdfFilePath() : doc.getDocxFilePath();
         if (key == null) throw new AppException(ErrorCode.DOCUMENT_NOT_FOUND);
         return ApiResponse.<String>builder()

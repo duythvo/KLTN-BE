@@ -162,7 +162,9 @@ public class InnovationServiceImpl implements InnovationService {
         if (!Objects.equals(innovation.getCreatedBy(), currentUser.getPersonalId())) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
-        if (innovation.getStatus() != InnovationStatus.DRAFT) {
+        // a submitted innovation stays editable until its round leaves the submission phase (requireSubmission below)
+        boolean submitted = innovation.getStatus() == InnovationStatus.SUBMITTED;
+        if (innovation.getStatus() != InnovationStatus.DRAFT && !submitted) {
             throw new AppException(ErrorCode.INVALID_KEY);
         }
         if (!isValidAction(request.action())) throw new AppException(ErrorCode.INVALID_KEY);
@@ -172,7 +174,7 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.setInnovationName(request.innovationName());
         innovation.setBasicText(request.basicText());
         innovation.setScore(Boolean.TRUE.equals(request.isScore()));
-        innovation.setStatus(request.action() != null && request.action().equalsIgnoreCase("SUBMIT")
+        innovation.setStatus(submitted || request.action() != null && request.action().equalsIgnoreCase("SUBMIT")
                 ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
         innovation.setUpdateBy(currentUser.getPersonalId());
         innovation = innovationRepository.save(innovation);

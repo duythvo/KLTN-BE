@@ -14,4 +14,10 @@ public interface DocumentGenerationService {
      * @return The ID of the generated GeneratedDocument entity.
      */
     String generateDocument(DocumentGenerateRequest request);
+
+    /** Files of an innovation (its author, or faculty / council / administrators). */
+    java.util.List<fit.iuh.innovation.dto.response.form.InnovationDocumentResponse> listForInnovation(String innovationId);
+
+    /** A generated document the current user may read (author, generator, or faculty / council / administrators). */
+    fit.iuh.innovation.entity.GeneratedDocument readable(String documentId);
 }
