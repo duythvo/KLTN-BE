@@ -136,7 +136,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         evaluation.setUpdatedBy(actorPersonalId);
         PersonalEvaluation saved = evaluationRepository.save(evaluation);
 
-        return toResponseDto(saved, targetUser);
+        return toResponseDtoFast(saved, targetUser, null);
     }
 
     @Override
@@ -327,9 +327,17 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         List<String> userIds = new ArrayList<>(userMap.keySet());
 
         List<PersonalEvaluation> evals = evaluationRepository.findByPeriodIdAndUserIdIn(periodId, userIds);
-        return evals.stream()
+        List<PersonalEvaluation> nonDrafts = evals.stream()
                 .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT)
-                .map(e -> toResponseDto(e, userMap.get(e.getUserId())))
+                .toList();
+        if (nonDrafts.isEmpty()) return List.of();
+
+        List<String> evalIds = nonDrafts.stream().map(PersonalEvaluation::getId).toList();
+        Map<String, PartyCellReview> reviewMap = partyReviewRepository.findByEvaluation_IdIn(evalIds).stream()
+                .collect(Collectors.toMap(r -> r.getEvaluation().getId(), r -> r, (r1, r2) -> r1));
+
+        return nonDrafts.stream()
+                .map(e -> toResponseDtoFast(e, userMap.get(e.getUserId()), reviewMap.get(e.getId())))
                 .toList();
     }
 
@@ -337,22 +345,112 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @Transactional(readOnly = true)
     public List<PersonalEvaluationResponseDto> getEvaluationsForPartyCell(String periodId, String partyCellId) {
         List<PersonalEvaluation> evals;
+
         if (partyCellId != null && !partyCellId.isBlank() && !partyCellId.equalsIgnoreCase("ALL")) {
-            evals = evaluationRepository.findByPeriodIdAndPartyCellId(periodId, partyCellId);
-            if (evals.isEmpty()) {
-                evals = evaluationRepository.findByPeriodId(periodId);
+            // Kiểm tra xem partyCellId có phải là departmentId không
+            List<User> deptUsers = userRepository.findByDepartment_Id(partyCellId);
+            if (!deptUsers.isEmpty()) {
+                List<String> allowedUserIds = deptUsers.stream().map(User::getId).toList();
+                evals = evaluationRepository.findByPeriodIdAndUserIdIn(periodId, allowedUserIds);
+            } else {
+                evals = evaluationRepository.findByPeriodIdAndPartyCellId(periodId, partyCellId);
+                if (evals.isEmpty()) {
+                    evals = evaluationRepository.findByPeriodId(periodId);
+                }
             }
         } else {
             evals = evaluationRepository.findByPeriodId(periodId);
         }
-        return evals.stream()
+
+        List<PersonalEvaluation> partyEvals = evals.stream()
                 .filter(e -> Boolean.TRUE.equals(e.getIsPartyMember()))
                 .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT)
-                .map(e -> {
-                    User u = userRepository.findById(e.getUserId()).orElse(null);
-                    return toResponseDto(e, u);
-                })
                 .toList();
+        if (partyEvals.isEmpty()) return List.of();
+
+        List<String> userIds = partyEvals.stream().map(PersonalEvaluation::getUserId).distinct().toList();
+        Map<String, User> userMap = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u, (u1, u2) -> u1));
+
+        List<String> evalIds = partyEvals.stream().map(PersonalEvaluation::getId).toList();
+        Map<String, PartyCellReview> reviewMap = partyReviewRepository.findByEvaluation_IdIn(evalIds).stream()
+                .collect(Collectors.toMap(r -> r.getEvaluation().getId(), r -> r, (r1, r2) -> r1));
+
+        return partyEvals.stream()
+                .map(e -> toResponseDtoFast(e, userMap.get(e.getUserId()), reviewMap.get(e.getId())))
+                .toList();
+    }
+
+    private PersonalEvaluationResponseDto toResponseDtoFast(PersonalEvaluation eval, User targetUser, PartyCellReview review) {
+        EvaluationPeriod period = eval.getPeriod();
+        Department dept = (targetUser != null) ? targetUser.getDepartment() : null;
+
+        List<String> titles = new ArrayList<>();
+        if (eval.getRegisteredTitlesJson() != null && !eval.getRegisteredTitlesJson().isBlank()) {
+            try {
+                titles = objectMapper.readValue(eval.getRegisteredTitlesJson(), new TypeReference<List<String>>() {});
+            } catch (Exception ignored) {
+            }
+        }
+
+        PartyCellReviewResponseDto partyReviewDto = null;
+        if (review != null) {
+            partyReviewDto = PartyCellReviewResponseDto.builder()
+                    .id(review.getId())
+                    .evaluationId(eval.getId())
+                    .partyCellId(review.getPartyCellId())
+                    .reviewerId(review.getReviewerId())
+                    .reviewerName(review.getReviewerId() != null ? "Bí thư / Cấp ủy" : null)
+                    .politicalMoralAssessment(review.getPoliticalMoralAssessment())
+                    .dutyAssessment(review.getDutyAssessment())
+                    .leadershipAssessment(review.getLeadershipAssessment())
+                    .weaknesses(review.getWeaknesses())
+                    .suggestedRating(review.getSuggestedRating())
+                    .signatureUrl(review.getSignatureUrl())
+                    .reviewedAt(review.getReviewedAt())
+                    .build();
+        }
+
+        return PersonalEvaluationResponseDto.builder()
+                .id(eval.getId())
+                .periodId(period != null ? period.getId() : null)
+                .academicYear(period != null ? period.getAcademicYear() : null)
+                .periodName(period != null ? period.getName() : null)
+                .userId(eval.getUserId())
+                .personalId(targetUser != null ? targetUser.getPersonalId() : "")
+                .fullName(targetUser != null ? targetUser.getFullName() : "")
+                .departmentName(dept != null ? dept.getDepartmentName() : "")
+                .formType(eval.getFormType())
+                .status(eval.getStatus())
+                .selfRating(eval.getSelfRating())
+                .registeredTitles(titles)
+                .strengths(eval.getStrengths())
+                .weaknesses(eval.getWeaknesses())
+                .remedies(eval.getRemedies())
+                .criteriaScoresJson(eval.getCriteriaScoresJson())
+                .isProxy(eval.getIsProxy())
+                .proxyUserId(eval.getProxyUserId())
+                .proxySignatureScanUrl(eval.getProxySignatureScanUrl())
+                .isManager(eval.getIsManager())
+                .isPartyMember(eval.getIsPartyMember())
+                .partyCellId(eval.getPartyCellId())
+                .returnReason(eval.getReturnReason())
+                .signatureUrl(eval.getSignatureUrl())
+                .signedAt(eval.getSignedAt())
+                .submittedAt(eval.getSubmittedAt())
+                .cstdcsReportJson(eval.getCstdcsReportJson())
+                .partyCellReview(partyReviewDto)
+                .workingMonths(12)
+                .isUnderSixMonths(false)
+                .hasActiveDiscipline(false)
+                .isEligibleForEmulation(true)
+                .countMonthsA(0L)
+                .countMonthsB(0L)
+                .countMonthsC(0L)
+                .countMonthsD(0L)
+                .createdAt(eval.getCreatedAt())
+                .updatedAt(eval.getUpdatedAt())
+                .build();
     }
 
     private void updateEvaluationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request, User actor, User targetUser) {
