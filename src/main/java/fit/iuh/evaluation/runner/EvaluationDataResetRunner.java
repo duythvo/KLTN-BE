@@ -106,15 +106,21 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
                 log.warn("Could not query predefined users: {}", pe.getMessage());
             }
 
-            // Check existing tables in public schema to avoid non-existent relation errors
+            // Check existing tables in public schema that actually have a user_id column
             @SuppressWarnings("unchecked")
-            List<String> allPublicTables = entityManager.createNativeQuery(
-                    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+            List<String> tablesWithUserId = entityManager.createNativeQuery(
+                    "SELECT table_name FROM information_schema.columns " +
+                    "WHERE table_schema = 'public' AND column_name = 'user_id'"
             ).getResultList();
 
-            String[] candidateTables = {"innovations", "co_innovations", "council_members", "digital_signatures", "user_signature_profiles"};
+            String[] candidateTables = {
+                    "innovations", "co_innovations", "co_innovation",
+                    "council_members", "council_member",
+                    "digital_signatures", "digital_signature",
+                    "user_signature_profiles", "user_signature_profile"
+            };
             for (String table : candidateTables) {
-                if (allPublicTables.contains(table)) {
+                if (tablesWithUserId.contains(table)) {
                     try {
                         List<?> userIds = entityManager.createNativeQuery(
                                 "SELECT DISTINCT user_id FROM " + table + " WHERE user_id IS NOT NULL"

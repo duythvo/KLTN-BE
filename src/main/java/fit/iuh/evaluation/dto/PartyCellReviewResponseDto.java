@@ -18,7 +18,9 @@ public class PartyCellReviewResponseDto {
     String reviewerId;
     String reviewerName;
     String politicalMoralAssessment;
+    String dutyAssessment;
     String leadershipAssessment;
+    String weaknesses;
     AnnualEvaluationRating suggestedRating;
     String signatureUrl;
     Date reviewedAt;

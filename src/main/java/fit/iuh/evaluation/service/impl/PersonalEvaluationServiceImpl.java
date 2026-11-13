@@ -44,7 +44,9 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -239,7 +241,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         review.setReviewerId(reviewer.getId());
         review.setPoliticalMoralAssessment(request.getPoliticalMoralAssessment());
+        review.setDutyAssessment(request.getDutyAssessment());
         review.setLeadershipAssessment(request.getLeadershipAssessment());
+        review.setWeaknesses(request.getWeaknesses());
         review.setSuggestedRating(request.getSuggestedRating());
         review.setSignatureUrl(request.getSignatureUrl() != null ? request.getSignatureUrl() : reviewer.getSignatureUrl());
         review.setReviewedAt(new Date());
@@ -272,7 +276,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .reviewerId(reviewer.getId())
                 .reviewerName(reviewer.getFullName())
                 .politicalMoralAssessment(savedReview.getPoliticalMoralAssessment())
+                .dutyAssessment(savedReview.getDutyAssessment())
                 .leadershipAssessment(savedReview.getLeadershipAssessment())
+                .weaknesses(savedReview.getWeaknesses())
                 .suggestedRating(savedReview.getSuggestedRating())
                 .signatureUrl(savedReview.getSignatureUrl())
                 .reviewedAt(savedReview.getReviewedAt())
@@ -314,13 +320,17 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @Transactional(readOnly = true)
     public List<PersonalEvaluationResponseDto> getEvaluationsByDepartment(String periodId, String departmentId) {
         List<User> usersInDept = userRepository.findByDepartment_Id(departmentId);
-        List<PersonalEvaluationResponseDto> list = new ArrayList<>();
+        if (usersInDept.isEmpty()) return List.of();
 
-        for (User u : usersInDept) {
-            evaluationRepository.findByPeriodIdAndUserId(periodId, u.getId())
-                    .ifPresent(eval -> list.add(toResponseDto(eval, u)));
-        }
-        return list;
+        Map<String, User> userMap = usersInDept.stream()
+                .collect(Collectors.toMap(User::getId, u -> u, (u1, u2) -> u1));
+        List<String> userIds = new ArrayList<>(userMap.keySet());
+
+        List<PersonalEvaluation> evals = evaluationRepository.findByPeriodIdAndUserIdIn(periodId, userIds);
+        return evals.stream()
+                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT)
+                .map(e -> toResponseDto(e, userMap.get(e.getUserId())))
+                .toList();
     }
 
     @Override
@@ -337,6 +347,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         }
         return evals.stream()
                 .filter(e -> Boolean.TRUE.equals(e.getIsPartyMember()))
+                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT)
                 .map(e -> {
                     User u = userRepository.findById(e.getUserId()).orElse(null);
                     return toResponseDto(e, u);
@@ -387,14 +398,28 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         eval.setPartyCellId(targetUser.getPartyCellId());
 
         // Đăng ký danh hiệu thi đua:
-        // Nếu bị kỷ luật, hoặc công tác < 6 tháng, hoặc < 11 tháng, hoặc không đạt điều kiện LĐTT -> xóa danh hiệu
+        // Nếu bị kỷ luật, hoặc công tác < 6 tháng, hoặc < 11 tháng, hoặc không đạt điều kiện LĐTT -> không thể đăng ký
+        // Nếu tự xếp loại Hoàn thành nhiệm vụ hoặc Không hoàn thành -> không thuộc diện đăng ký danh hiệu
+        // Nếu tự xếp loại Hoàn thành tốt nhiệm vụ -> chỉ được đăng ký Lao động tiên tiến
+        // Nếu tự xếp loại Hoàn thành xuất sắc nhiệm vụ -> có thể đăng ký Chiến sĩ thi đua cơ sở
         boolean canRegisterEmulation = !hasActiveDiscipline &&
                 snapshot != null && snapshot.workingMonths() >= 11 &&
                 ldttResult != null && ldttResult.eligible();
 
-        List<String> finalTitles = (canRegisterEmulation && request.getRegisteredTitles() != null)
+        boolean isRatingBelowGood = eval.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_NHIEM_VU
+                || eval.getSelfRating() == AnnualEvaluationRating.KHONG_HOAN_THANH_NHIEM_VU;
+        boolean isRatingGoodOnly = eval.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
+
+        List<String> rawTitles = (canRegisterEmulation && !isRatingBelowGood && request.getRegisteredTitles() != null)
                 ? request.getRegisteredTitles()
                 : List.of();
+
+        List<String> finalTitles = rawTitles;
+        if (isRatingGoodOnly) {
+            finalTitles = rawTitles.stream()
+                    .filter(t -> !t.contains("CSTDCS") && !t.contains("CSTĐCS"))
+                    .collect(Collectors.toList());
+        }
 
         try {
             eval.setRegisteredTitlesJson(objectMapper.writeValueAsString(finalTitles));
@@ -457,7 +482,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .reviewerId(r.getReviewerId())
                     .reviewerName(revName)
                     .politicalMoralAssessment(r.getPoliticalMoralAssessment())
+                    .dutyAssessment(r.getDutyAssessment())
                     .leadershipAssessment(r.getLeadershipAssessment())
+                    .weaknesses(r.getWeaknesses())
                     .suggestedRating(r.getSuggestedRating())
                     .signatureUrl(r.getSignatureUrl())
                     .reviewedAt(r.getReviewedAt())

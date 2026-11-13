@@ -42,8 +42,14 @@ public class PartyCellReview {
     @Column(name = "political_moral_assessment", nullable = false, columnDefinition = "text")
     String politicalMoralAssessment;
 
-    @Column(name = "leadership_assessment", nullable = false, columnDefinition = "text")
+    @Column(name = "duty_assessment", columnDefinition = "text")
+    String dutyAssessment;
+
+    @Column(name = "leadership_assessment", columnDefinition = "text")
     String leadershipAssessment;
+
+    @Column(name = "weaknesses", columnDefinition = "text")
+    String weaknesses;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "suggested_rating", nullable = false, length = 50)

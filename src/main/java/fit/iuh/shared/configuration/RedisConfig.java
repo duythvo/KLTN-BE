@@ -21,6 +21,7 @@ import java.time.Duration;
 
 @Slf4j
 @Configuration
+@org.springframework.cache.annotation.EnableCaching
 public class RedisConfig implements CachingConfigurer {
 
     @Bean
