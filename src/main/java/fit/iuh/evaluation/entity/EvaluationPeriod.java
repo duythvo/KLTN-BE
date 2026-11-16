@@ -53,6 +53,9 @@ public class EvaluationPeriod {
     @Builder.Default
     PeriodStatus status = PeriodStatus.OPEN;
 
+    @Column(name = "active_stage")
+    String activeStage; // STAGE_1_INDIVIDUAL, STAGE_2_PARTY_REVIEW, STAGE_3_UNIT_MEETING, STAGE_4_COUNCIL_APPRAISAL, STAGE_5_DECISION_ARCHIVE
+
     @CreatedDate
     @Column(name = "created_at", updatable = false)
     Date createdAt;

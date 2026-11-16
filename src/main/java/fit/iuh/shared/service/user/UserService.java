@@ -18,6 +18,8 @@ public interface UserService {
 
     UserResponse updateUser(String userId, UserUpdateRequest request);
 
+    UserResponse updateMySignature(String signatureUrl);
+
     void deleteUser(String id);
 
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_DON_VI', 'THU_KY_DON_VI', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA', 'TRUONG_KHOA', 'THU_KY') or isAuthenticated()")

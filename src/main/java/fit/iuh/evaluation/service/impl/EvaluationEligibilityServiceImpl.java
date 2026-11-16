@@ -89,7 +89,7 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
                 searchUserIds.add(u.getId());
                 searchUserIds.add(u.getPersonalId());
             });
-        } else if ("admin".equalsIgnoreCase(user.getPersonalId()) || "superadmin".equalsIgnoreCase(user.getPersonalId())) {
+        } else if ("admin".equalsIgnoreCase(user.getPersonalId())) {
             userRepository.findByPersonalId("00000001").ifPresent(u -> {
                 searchUserIds.add(u.getId());
                 searchUserIds.add(u.getPersonalId());
@@ -168,6 +168,11 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
                 workingMonths = Math.max(0, Math.min(12, workingMonths));
             }
         }
+        // Trừ đi các tháng nghỉ thai sản / không xếp loại / nghỉ ốm dài hạn nếu có
+        long nonWorkingMonths = monthlyGrades.stream()
+                .filter(g -> g == MonthlyRatingGrade.NGHI_THAI_SAN || g == MonthlyRatingGrade.NGHI_OM || g == MonthlyRatingGrade.KHONG_XEP_LOAI)
+                .count();
+        workingMonths = Math.max(0, workingMonths - (int) nonWorkingMonths);
 
         return PersonalEvaluationSnapshot.builder()
                 .staffId(user.getPersonalId())

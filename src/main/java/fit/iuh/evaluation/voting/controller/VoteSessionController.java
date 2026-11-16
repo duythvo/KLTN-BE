@@ -27,7 +27,7 @@ public class VoteSessionController {
     VotingService votingService;
 
     @PostMapping("/sessions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
     @Operation(summary = "Tạo mới phiên bỏ phiếu kín điện tử")
     public ApiResponse<VoteSessionResponseDto> createSession(@RequestBody @Valid CreateVoteSessionRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -55,7 +55,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/open")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
     @Operation(summary = "Mở phiên bỏ phiếu để bắt đầu nhận phiếu")
     public ApiResponse<VoteSessionResponseDto> openSession(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -65,7 +65,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/close")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
     @Operation(summary = "Đóng phiên bỏ phiếu và thực hiện kiểm phiếu tự động")
     public ApiResponse<VoteSessionResponseDto> closeSession(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -75,8 +75,8 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/publish")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')")
-    @Operation(summary = "Công bố kết quả kiểm phiếu cho toàn thể Hội đồng")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @Operation(summary = "Công bố kết quả kiểm phiếu cho toàn thể Hội đồng / Đơn vị")
     public ApiResponse<VoteSessionResponseDto> publishResults(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<VoteSessionResponseDto>builder()
@@ -85,7 +85,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/vote")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Thực hiện bỏ phiếu kín ẩn danh (ADR-010)")
     public ApiResponse<String> submitBallot(@PathVariable String id, @RequestBody @Valid SubmitBallotRequest request) {
         String voterId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -105,8 +105,8 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/simulate-votes")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')")
-    @Operation(summary = "Mô phỏng bỏ phiếu tự động của 15 thành viên Hội đồng TĐ-KT")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @Operation(summary = "Mô phỏng bỏ phiếu tự động của các thành viên dự họp")
     public ApiResponse<VoteSessionResponseDto> simulateVotes(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<VoteSessionResponseDto>builder()

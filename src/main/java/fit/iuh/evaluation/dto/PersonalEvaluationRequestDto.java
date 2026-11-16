@@ -32,6 +32,10 @@ public class PersonalEvaluationRequestDto {
     String remedies;
     String criteriaScoresJson;
 
+    // Chữ ký cá nhân & Báo cáo sáng kiến/CSTĐCS
+    String signatureUrl;
+    String cstdcsReportJson;
+
     // Tính năng nhập hộ (Proxy Input)
     Boolean isProxy;
     String proxyTargetUserId; // Khi Thư ký nhập hộ cho cán bộ nào đó
