@@ -81,10 +81,21 @@ public class InnovationController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String roundId,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String stage) {
         Pageable pageable = PageRequest.of(page, size);
         return ApiResponse.<PageResponse<InnovationResponse>>builder()
-                .result(innovationService.getDepartmentInnovations(pageable, roundId, status, keyword))
+                .result(stage == null || stage.isBlank()
+                        ? innovationService.getDepartmentInnovations(pageable, roundId, status, keyword)
+                        : innovationService.getStageInnovations(fit.iuh.innovation.service.innovation.InnovationListStage.Scope.FACULTY, stage, pageable, null, roundId, status, keyword))
+                .build();
+    }
+
+    @GetMapping("/department/stage-counts")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    public ApiResponse<java.util.Map<String, Long>> departmentStageCounts(@RequestParam(required = false) String roundId) {
+        return ApiResponse.<java.util.Map<String, Long>>builder()
+                .result(innovationService.getStageCounts(fit.iuh.innovation.service.innovation.InnovationListStage.Scope.FACULTY, null, roundId))
                 .build();
     }
 
@@ -96,10 +107,22 @@ public class InnovationController {
             @RequestParam(required = false) String departmentId,
             @RequestParam(required = false) String roundId,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String stage) {
         Pageable pageable = PageRequest.of(page, size);
         return ApiResponse.<PageResponse<InnovationResponse>>builder()
-                .result(innovationService.getAllInnovations(pageable, departmentId, roundId, status, keyword))
+                .result(stage == null || stage.isBlank()
+                        ? innovationService.getAllInnovations(pageable, departmentId, roundId, status, keyword)
+                        : innovationService.getStageInnovations(fit.iuh.innovation.service.innovation.InnovationListStage.Scope.SCHOOL, stage, pageable, departmentId, roundId, status, keyword))
+                .build();
+    }
+
+    @GetMapping("/all/stage-counts")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    public ApiResponse<java.util.Map<String, Long>> schoolStageCounts(@RequestParam(required = false) String departmentId,
+            @RequestParam(required = false) String roundId) {
+        return ApiResponse.<java.util.Map<String, Long>>builder()
+                .result(innovationService.getStageCounts(fit.iuh.innovation.service.innovation.InnovationListStage.Scope.SCHOOL, departmentId, roundId))
                 .build();
     }
 

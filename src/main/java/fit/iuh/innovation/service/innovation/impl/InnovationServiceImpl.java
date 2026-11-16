@@ -255,6 +255,47 @@ public class InnovationServiceImpl implements InnovationService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<InnovationResponse> getStageInnovations(fit.iuh.innovation.service.innovation.InnovationListStage.Scope scope, String stageKey,
+            Pageable pageable, String departmentId, String roundId, String status, String keyword) {
+        var stage = fit.iuh.innovation.service.innovation.InnovationListStage.of(scope, stageKey);
+        String department = listDepartment(scope, departmentId);
+        if (scope == fit.iuh.innovation.service.innovation.InnovationListStage.Scope.FACULTY && department == null) return PageResponse.from(Page.empty(pageable));
+        var statuses = stage.query(blankToNull(status));
+        if (statuses.isEmpty()) return PageResponse.from(Page.empty(pageable));
+        return PageResponse.from(innovationRepository.searchByStage(statuses, stage.scored(), department, blankToNull(roundId),
+                blankToNull(keyword), pageable).map(innovationMapper::toInnovationResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> getStageCounts(fit.iuh.innovation.service.innovation.InnovationListStage.Scope scope, String departmentId, String roundId) {
+        var stages = fit.iuh.innovation.service.innovation.InnovationListStage.of(scope);
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        stages.forEach(s -> counts.put(s.key(), 0L));
+        String department = listDepartment(scope, departmentId);
+        if (scope == fit.iuh.innovation.service.innovation.InnovationListStage.Scope.FACULTY && department == null) return counts;
+        for (Object[] row : innovationRepository.dashboardCounts(blankToNull(roundId), department, null)) {
+            InnovationStatus rowStatus = (InnovationStatus) row[2];
+            boolean scored = (Boolean) row[3];
+            long count = (Long) row[4];
+            for (var s : stages) if (s.contains(rowStatus, scored)) counts.merge(s.key(), count, Long::sum);
+        }
+        return counts;
+    }
+
+    /** Faculty lists are always the viewer's own department; school lists may filter by any faculty. */
+    private String listDepartment(fit.iuh.innovation.service.innovation.InnovationListStage.Scope scope, String departmentId) {
+        if (scope == fit.iuh.innovation.service.innovation.InnovationListStage.Scope.SCHOOL) return blankToNull(departmentId);
+        User currentUser = getCurrentUser();
+        return currentUser.getDepartment() == null ? null : currentUser.getDepartment().getId();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<InnovationRoundResponse> getAcceptingRounds() {
         var today = today();
         return innovationRoundRepository.findAll().stream()

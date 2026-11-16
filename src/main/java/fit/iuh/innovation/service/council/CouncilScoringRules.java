@@ -137,6 +137,48 @@ public final class CouncilScoringRules {
         return total;
     }
 
+    /** Required written evaluation of a Khoa score sheet (phiếu nhận xét). */
+    public static final List<String[]> EVALUATION_FIELDS = List.of(
+            new String[]{"strengths", "Ưu điểm"}, new String[]{"weaknesses", "Hạn chế"}, new String[]{"recommendations", "Kiến nghị"});
+    public static final int EVALUATION_MAX = 5000;
+    public static final int CRITERION_NOTE_MAX = 2000;
+
+    /** Strengths, weaknesses and recommendations are required; a note per criterion is optional. */
+    public static void requireEvaluation(JsonNode content) {
+        if (content == null || !content.isObject()) throw invalid("Thiếu nội dung đánh giá.");
+        for (String[] field : EVALUATION_FIELDS) {
+            JsonNode value = content.get(field[0]);
+            if (value == null || !value.isString() || value.asString().isBlank())
+                throw invalid("Vui lòng nhập " + field[1].toLowerCase(Locale.ROOT) + " của sáng kiến.");
+            if (value.asString().length() > EVALUATION_MAX)
+                throw invalid(field[1] + " tối đa " + EVALUATION_MAX + " ký tự.");
+        }
+        JsonNode criteria = content.get("criteriaScores");
+        if (criteria != null && criteria.isArray()) for (JsonNode entry : criteria) {
+            JsonNode note = entry.get("note");
+            if (note != null && !note.isNull() && (!note.isString() || note.asString().length() > CRITERION_NOTE_MAX))
+                throw invalid("Nhận xét tiêu chí tối đa " + CRITERION_NOTE_MAX + " ký tự.");
+        }
+    }
+
+    /** Rating derived from the total: below the passing score is always "Không đạt". */
+    public static String rating(InnovationRound round, int total) {
+        int passing = passingScore(round);
+        if (total < passing) return "KHONG_DAT";
+        if (total >= Math.max(90, passing)) return "XUAT_SAC";
+        if (total >= Math.max(80, passing)) return "TOT";
+        return "DAT";
+    }
+
+    /** Validates the evaluation and stores the server-computed rating in the score content. */
+    public static void applyEvaluation(InnovationRound round, JsonNode content, int total) {
+        requireEvaluation(content);
+        if (content instanceof tools.jackson.databind.node.ObjectNode object) {
+            object.put("rating", rating(round, total));
+            for (String[] field : EVALUATION_FIELDS) object.put(field[0], content.get(field[0]).asString().trim());
+        }
+    }
+
     private static Map<String, JsonNode> entries(JsonNode nodes) {
         if (nodes == null || !nodes.isArray()) throw invalid("Điểm chi tiết phải là danh sách.");
         Map<String, JsonNode> result = new HashMap<>();

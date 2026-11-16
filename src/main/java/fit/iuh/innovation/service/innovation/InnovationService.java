@@ -22,6 +22,13 @@ public interface InnovationService {
 
     InnovationRoundResponse checkInnovationRound();
 
+    /** One tab of the faculty (own department) or school list; drafts are never included. */
+    PageResponse<InnovationResponse> getStageInnovations(fit.iuh.innovation.service.innovation.InnovationListStage.Scope scope, String stage,
+            Pageable pageable, String departmentId, String roundId, String status, String keyword);
+
+    /** Number of innovations in each tab of the faculty (own department) or school list. */
+    java.util.Map<String, Long> getStageCounts(fit.iuh.innovation.service.innovation.InnovationListStage.Scope scope, String departmentId, String roundId);
+
     /** Every round currently accepting submissions (the author picks one when several are open). */
     java.util.List<InnovationRoundResponse> getAcceptingRounds();
 

@@ -618,6 +618,7 @@ public class CouncilServiceImpl implements CouncilService {
         CouncilSchedule.requireWorkingDay(council, InnovationSchedule.today());
 
         int total = CouncilScoringRules.total(council.getInnovationRound(), request.content());
+        CouncilScoringRules.applyEvaluation(council.getInnovationRound(), request.content(), total);
 
         ReviewScore reviewScore = ReviewScore.builder()
                 .content(request.content())
@@ -770,6 +771,7 @@ public class CouncilServiceImpl implements CouncilService {
 
         CouncilScoringRules.requireNotAuthor(score.getInnovation(), currentUser);
         int total = CouncilScoringRules.total(score.getCouncilMember().getCouncil().getInnovationRound(), request.content());
+        CouncilScoringRules.applyEvaluation(score.getCouncilMember().getCouncil().getInnovationRound(), request.content(), total);
         score.setActualScore(total);
         score.setScoreLevel(total >= CouncilScoringRules.passingScore(score.getCouncilMember().getCouncil().getInnovationRound()) ? "DAT" : "KHONG_DAT");
         score.setContent(request.content());

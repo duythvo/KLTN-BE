@@ -152,6 +152,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         where u.department_id = :departmentId
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
                             and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
@@ -165,6 +166,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         where u.department_id = :departmentId
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
                             and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
@@ -184,6 +186,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         where (:departmentId is null or :departmentId = '' or u.department_id = :departmentId)
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
                             and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
@@ -197,6 +200,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         where (:departmentId is null or :departmentId = '' or u.department_id = :departmentId)
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
                             and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%')
@@ -216,4 +220,17 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
         WHERE i.innovationRound.id=:roundId AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.TRUONG_APPROVED
         """)
     int publishSchoolApproved(@Param("roundId") String roundId);
+
+    /** One tab of the faculty/school lists: given statuses, scored or tracking-only, optional faculty/round/keyword. */
+    @Query("""
+        SELECT i FROM Innovation i JOIN i.user u LEFT JOIN u.department d
+        WHERE i.status IN :statuses AND i.isScore = :scored
+          AND (:departmentId IS NULL OR d.id = :departmentId)
+          AND (:roundId IS NULL OR i.innovationRound.id = :roundId)
+          AND (:keyword IS NULL OR LOWER(i.innovationName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))
+               OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))
+        ORDER BY i.createdAt DESC, i.id
+        """)
+    Page<Innovation> searchByStage(@Param("statuses") java.util.Collection<InnovationStatus> statuses, @Param("scored") boolean scored,
+            @Param("departmentId") String departmentId, @Param("roundId") String roundId, @Param("keyword") String keyword, Pageable pageable);
 }

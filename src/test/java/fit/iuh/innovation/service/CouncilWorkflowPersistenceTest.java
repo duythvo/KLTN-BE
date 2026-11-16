@@ -163,7 +163,7 @@ class CouncilWorkflowPersistenceTest {
         var json=new ObjectMapper();
         for (int n=0;n<scoredIds.size();n++) {
             int points=n < 6 ? 80 : 79;
-            var content=json.readTree("{\"criteriaScores\":[{\"id\":\""+criterionId+"\",\"score\":"+points+"}]}");
+            var content=json.readTree("{\"criteriaScores\":[{\"id\":\""+criterionId+"\",\"score\":"+points+"}],\"strengths\":\"Ưu\",\"weaknesses\":\"Hạn chế\",\"recommendations\":\"Kiến nghị\"}");
             for (String person:logins) {
                 SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(person,"test","ROLE_QUAN_TRI_VIEN_HE_THONG"));
                 councils.scoreInnovation(created.id(),scoredIds.get(n),new CouncilScoreRequest(points,null,content));

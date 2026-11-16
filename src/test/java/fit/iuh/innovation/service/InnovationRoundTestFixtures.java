@@ -26,7 +26,7 @@ final class InnovationRoundTestFixtures {
                 fit.iuh.innovation.entity.ScoringCriteria.builder().id("criterion").name("Criteria").maxScore(100).build())).build();
     }
     static tools.jackson.databind.JsonNode scoreContent(int score) {
-        return new tools.jackson.databind.ObjectMapper().readTree("{\"criteriaScores\":[{\"id\":\"criterion\",\"score\":" + score + "}],\"comment\":\"Review\"}");
+        return new tools.jackson.databind.ObjectMapper().readTree("{\"criteriaScores\":[{\"id\":\"criterion\",\"score\":" + score + "}],\"comment\":\"Review\",\"strengths\":\"Giải pháp mới\",\"weaknesses\":\"Phạm vi hẹp\",\"recommendations\":\"Mở rộng áp dụng\"}");
     }
     private static InnovationRound round(int shift, ReviewCouncilLevelEnum level) {
         LocalDate start = InnovationSchedule.today().plusDays(shift - 2);

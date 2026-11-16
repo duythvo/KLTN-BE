@@ -496,6 +496,8 @@ class CouncilServiceStage2Test {
         assertEquals(95, result.actualScore());
         assertEquals("DAT", result.scoreLevel());
         assertEquals("Review", result.content().get("comment").asString());
+        assertEquals("XUAT_SAC", result.content().get("rating").asString());
+        assertEquals("Giải pháp mới", result.content().get("strengths").asString());
     }
 
     @Test
