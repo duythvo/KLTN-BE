@@ -13,7 +13,7 @@ Thống kê tính trên toàn bộ dữ liệu phù hợp bộ lọc, không ph�
 - Từ chối khi ngay cả các phiếu còn lại đồng ý cũng không thể vượt 50%. Không có thành viên hợp lệ thì chặn biểu quyết để điều chỉnh hội đồng.
 - Khóa danh sách thành viên sau phiếu đầu tiên. Khóa hàng hội đồng, chỉ mục duy nhất và transaction ngăn phiếu trùng khi gửi đồng thời. Phiếu và nhật ký `admin_audit_event` cùng transaction; lý do nằm trong `reviews`.
 - Chỉ đóng hội đồng Trường khi không còn hồ sơ có chấm điểm đã nộp trong đợt chờ Khoa hoặc Trường xử lý.
-- API duyệt/công bố trực tiếp trước đây không còn chốt kết quả cấp Trường. Áp dụng migration `V2_10__school_innovation_votes.sql` khi cập nhật database hiện có.
+- API duyệt/công bố trực tiếp trước đây không còn chốt kết quả cấp Trường. Áp dụng migration `V2_11__school_innovation_votes.sql` khi cập nhật database hiện có.
 
 ## Bộ demo đã tạo
 
@@ -113,6 +113,6 @@ Mặc định dùng bản dữ liệu 142/QĐ-ĐHCN đã đối chiếu với d�
 
 Chi tiết sáng kiến → **Nhận xét đánh giá** hiển thị thành viên thực tế, vai trò, điểm từng tiêu chí, nhận xét, thời gian, trạng thái chưa gửi và kết quả tạm tính; vòng Trường hiển thị phiếu đồng ý/không đồng ý riêng. Tác giả/đồng tác giả không tự chấm. Quản trị Khoa theo dõi tiến độ các hồ sơ đúng khoa; chỉ thành viên thực sự được phân công mới có thao tác chấm.
 
-`upgrade-rules` chỉ cập nhật các ID bộ demo và đặt lại luồng thực hành; giữ 60 Word. Chạy sau khi backend demo đã khởi động để bộ 142 mặc định được khởi tạo. File chuẩn: `src/main/resources/scoring/default-142.json`; migration: `V2_11__reusable_scoring_rules.sql`. Profile demo dùng Hibernate update; script nâng cấp áp dụng migration vào **database demo**. Khi đưa lên môi trường khác, áp dụng migration theo quy trình của môi trường đó, không chạy seed demo vào database thật.
+`upgrade-rules` chỉ cập nhật các ID bộ demo và đặt lại luồng thực hành; giữ 60 Word. Chạy sau khi backend demo đã khởi động để bộ 142 mặc định được khởi tạo. File chuẩn: `src/main/resources/scoring/default-142.json`; migration: `V2_12__reusable_scoring_rules.sql`. Profile demo dùng Hibernate update; script nâng cấp áp dụng migration vào **database demo**. Khi đưa lên môi trường khác, áp dụng migration theo quy trình của môi trường đó, không chạy seed demo vào database thật.
 
 `check_scoring_rules.py` xác minh bộ 142, tạo/sửa/đặt mặc định/ngừng dùng, khóa bộ đã dùng, bản sao đợt, lọc hội đồng có phân trang, quyền xem khác khoa và tiến độ Khoa; dọn đúng các ID tạm sau khi chạy. Báo cáo: `demo-output/scoring-rules-report.json`.

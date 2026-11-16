@@ -147,7 +147,7 @@ def upgrade_rules():
     # This command only touches deterministic demo rule/score IDs; Word files remain intact.
     with target() as connection,connection.cursor() as cursor:
         cursor.execute("SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='ck_scoring_passing_score')")
-        if not cursor.fetchone()[0]: cursor.execute((ROOT/'src/main/resources/db/migration/V2_11__reusable_scoring_rules.sql').read_text(encoding='utf-8'))
+        if not cursor.fetchone()[0]: cursor.execute((ROOT/'src/main/resources/db/migration/V2_12__reusable_scoring_rules.sql').read_text(encoding='utf-8'))
         for r in range(3):
             for statement in scoring_rows(r): cursor.execute(statement)
         cursor.execute("SELECT s.review_score_id,s.actual_score,c.round_id FROM review_score s JOIN council_member m ON m.council_member_id=s.council_member_id JOIN councils c ON c.council_id=m.council_id WHERE c.round_id=ANY(%s)",([ident(f'round-{r}') for r in range(3)],))
@@ -277,7 +277,7 @@ def build_sql(templates):
         f"UPDATE council_innovations ci SET assigned_at=c.start_date FROM councils c WHERE ci.council_id=c.council_id AND c.council_id IN ({council_set});",
         f"UPDATE review_score s SET created_at=c.start_date + INTERVAL '1 day',update_at=c.start_date + INTERVAL '1 day' FROM council_member m JOIN councils c ON c.council_id=m.council_id WHERE s.council_member_id=m.council_member_id AND s.innovation_id IN ({idea_set});",
         f"UPDATE reviews s SET created_at=c.start_date + INTERVAL '1 day',update_at=c.start_date + INTERVAL '1 day' FROM council_member m JOIN councils c ON c.council_id=m.council_id WHERE s.council_member_id=m.council_member_id AND s.innovation_id IN ({idea_set});",
-        (ROOT/"src/main/resources/db/migration/V2_10__school_innovation_votes.sql").read_text(encoding="utf-8"),"COMMIT;"]
+        (ROOT/"src/main/resources/db/migration/V2_11__school_innovation_votes.sql").read_text(encoding="utf-8"),"COMMIT;"]
     SQL.write_text("\n".join(lines)+"\n",encoding="utf-8")
     (OUT/"manifest.json").write_text(json.dumps({"database":DB,"api":f"http://localhost:{API_PORT}","password":"Demo@2026","users":users,"innovations":fixtures},ensure_ascii=False,indent=2),encoding="utf-8")
 

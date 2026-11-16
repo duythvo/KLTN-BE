@@ -22,4 +22,4 @@ Bảng Word có nhiều hàng cho một sáng kiến: bấm **Quét bảng**, ki
 
 Phạm vi cắt ngang ô gộp, mã biến trùng, không chọn biến hoặc có bảng lồng trong cụm sẽ bị chặn. Các hàng ngoài cụm không bị xóa. Khi quét lại, mã và nguồn của biến được giữ nếu không đổi mã; nội dung đã bị thay bằng biến không tự khôi phục, cần dùng Word gốc nếu muốn lấy lại chữ. Bảng lồng chưa được hỗ trợ tự quét.
 
-Migration `V2_9__document_source_context.sql` thêm ngữ cảnh đợt/đơn vị và liên kết dòng vào tài liệu đã sinh. Cấu hình Hibernate dùng Jackson 3 để đọc được nội dung JSON phiếu chấm. Cần khởi động lại backend và áp dụng migration theo quy trình hiện có.
+Migration `V2_10__document_source_context.sql` thêm ngữ cảnh đợt/đơn vị và liên kết dòng vào tài liệu đã sinh. Cấu hình Hibernate dùng Jackson 3 để đọc được nội dung JSON phiếu chấm. Cần khởi động lại backend và áp dụng migration theo quy trình hiện có.
