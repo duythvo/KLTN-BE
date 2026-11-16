@@ -6,16 +6,11 @@
 BEGIN;
 
 -- ==============================================================================
--- 0. XÓA SẠCH TOÀN BỘ DỮ LIỆU CŨ (TRUNCATE ALL 46 TABLES CASCADE, GIỮ FLYWAY)
+-- 0. XÓA DỮ LIỆU ĐÁNH GIÁ VIÊN CHỨC (CHỈ TRUNCATE CÁC BẢNG EES, BẢO TOÀN SÁNG KIẾN)
 -- ==============================================================================
+UPDATE users SET party_cell_id = NULL WHERE party_cell_id IS NOT NULL;
+
 TRUNCATE TABLE
-    attachments,
-    co_innovation,
-    council_innovations,
-    council_member,
-    councils,
-    departments,
-    digital_signature,
     ees_audit_logs,
     ees_ballots,
     ees_council_reviews,
@@ -36,31 +31,7 @@ TRUNCATE TABLE
     ees_unit_evaluations,
     ees_vote_candidates,
     ees_vote_participations,
-    ees_vote_sessions,
-    form_data,
-    form_field,
-    form_template,
-    generated_documents,
-    "innovation-phase",
-    innovation_decision,
-    innovation_rounds,
-    innovations,
-    permissions,
-    regulation,
-    report_innovation_detail,
-    reports,
-    review_comment,
-    review_score,
-    reviews,
-    role_permissions,
-    roles,
-    scoring_criteria,
-    sub_criteria,
-    template_field,
-    template_version,
-    user_roles,
-    user_signature_profile,
-    users
+    ees_vote_sessions
 RESTART IDENTITY CASCADE;
 
 -- ------------------------------------------------------------------------------

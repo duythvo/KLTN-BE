@@ -44,6 +44,7 @@ public class SecurityConfig {
                         request
                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                 .requestMatchers(HttpMethod.POST, PUBLIC_ENDPOINTS).permitAll()
+                                .requestMatchers("/api/ees/v1/dev/**").permitAll()
                                 .requestMatchers(HttpMethod.GET,
                                         "/swagger-ui/**",
                                         "/v3/api-docs/**")

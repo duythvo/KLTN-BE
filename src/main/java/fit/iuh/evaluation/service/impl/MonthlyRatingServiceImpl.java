@@ -125,8 +125,24 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
 
             boolean isMatrixMode = !monthColMap.isEmpty();
 
-            // Cache user lookup theo personalId để tối ưu tốc độ đọc file lớn
-            Map<String, Optional<User>> userCache = new HashMap<>();
+            // TỐI ƯU HIỆU NĂNG & TRÁNH TIMEOUT:
+            // 1. Preload toàn bộ Users theo personalId
+            Map<String, User> userCache = new HashMap<>();
+            userRepository.findAll().forEach(u -> {
+                if (u.getPersonalId() != null && !u.getPersonalId().isBlank()) {
+                    userCache.put(u.getPersonalId().trim().toUpperCase(), u);
+                }
+            });
+
+            // 2. Preload toàn bộ điểm tháng hiện có của đợt này
+            List<MonthlyRating> existingRatings = monthlyRatingRepository.findByPeriodId(period.getId());
+            Map<String, MonthlyRating> ratingLookup = new HashMap<>();
+            for (MonthlyRating r : existingRatings) {
+                ratingLookup.put(r.getUserId() + "_" + r.getMonth() + "_" + r.getYear(), r);
+            }
+
+            // Map chứa danh sách các bản ghi cần lưu (saveAll vào cuối đợt)
+            Map<String, MonthlyRating> toSaveRatings = new HashMap<>();
 
             int totalRows = 0;
             int successCount = 0;
@@ -143,8 +159,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 totalRows++;
                 final int currentRowNum = r + 1;
 
-                Optional<User> userOpt = userCache.computeIfAbsent(rawPersonalId, id -> userRepository.findByPersonalId(id));
-                if (userOpt.isEmpty()) {
+                User user = userCache.get(rawPersonalId.toUpperCase());
+                if (user == null) {
                     result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
                             .rowNumber(currentRowNum)
                             .personalId(rawPersonalId)
@@ -152,7 +168,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                             .build());
                     continue;
                 }
-                User user = userOpt.get();
 
                 if (isMatrixMode) {
                     // Chế độ nhiều cột tháng trên cùng 1 dòng
@@ -174,7 +189,22 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                         }
 
                         int year = (m >= 8) ? startYear : endYear;
-                        upsertRating(user.getId(), period, m, year, grade, null, createdBy);
+                        String key = user.getId() + "_" + m + "_" + year;
+                        MonthlyRating rating = ratingLookup.get(key);
+                        if (rating != null) {
+                            rating.setRating(grade);
+                            toSaveRatings.put(key, rating);
+                        } else {
+                            MonthlyRating newRating = toSaveRatings.computeIfAbsent(key, k -> MonthlyRating.builder()
+                                    .userId(user.getId())
+                                    .period(period)
+                                    .month(m)
+                                    .year(year)
+                                    .rating(grade)
+                                    .createdBy(createdBy)
+                                    .build());
+                            newRating.setRating(grade);
+                        }
                         hasAtLeastOne = true;
                     }
                     if (hasAtLeastOne) {
@@ -227,9 +257,36 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     }
 
                     int year = (month >= 8) ? startYear : endYear;
-                    upsertRating(user.getId(), period, month, year, grade, note, createdBy);
+                    String key = user.getId() + "_" + month + "_" + year;
+                    MonthlyRating rating = ratingLookup.get(key);
+                    if (rating != null) {
+                        rating.setRating(grade);
+                        if (note != null && !note.isBlank()) {
+                            rating.setNote(note);
+                        }
+                        toSaveRatings.put(key, rating);
+                    } else {
+                        MonthlyRating newRating = toSaveRatings.computeIfAbsent(key, k -> MonthlyRating.builder()
+                                .userId(user.getId())
+                                .period(period)
+                                .month(month)
+                                .year(year)
+                                .rating(grade)
+                                .note(note)
+                                .createdBy(createdBy)
+                                .build());
+                        newRating.setRating(grade);
+                        if (note != null && !note.isBlank()) {
+                            newRating.setNote(note);
+                        }
+                    }
                     successCount++;
                 }
+            }
+
+            // Lưu toàn bộ dữ liệu chỉ bằng 1 câu lệnh batch saveAll
+            if (!toSaveRatings.isEmpty()) {
+                monthlyRatingRepository.saveAll(toSaveRatings.values());
             }
 
             result.setTotalRows(totalRows);

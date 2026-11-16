@@ -56,7 +56,11 @@ public class AdminUserInitializer implements CommandLineRunner {
                 {PredefinedRole.THU_KY, "Thư ký hội đồng"},
                 {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"},
                 {PredefinedRole.TV_HOI_DONG_TRUONG, "Thành viên hội đồng trường"},
-                {PredefinedRole.CHU_TICH_HD_TRUONG, "Chủ tịch hội đồng trường"}
+                {PredefinedRole.CHU_TICH_HD_TRUONG, "Chủ tịch hội đồng trường"},
+                {"BI_THU_CHI_BO", "Bí thư Chi bộ"},
+                {"TRUONG_DON_VI", "Trưởng đơn vị"},
+                {"THU_KY_DON_VI", "Thư ký đơn vị"},
+                {"ADMIN_TCHC", "Quản trị viên Ban TCHC"}
         };
 
         for (String[] r : defaultRoles) {

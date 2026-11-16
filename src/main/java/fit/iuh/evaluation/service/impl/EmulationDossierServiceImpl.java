@@ -336,12 +336,14 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                                 .votePercentage(100.0)
                                 .build());
                     }
-                    if (ev.getRegisteredTitlesJson().contains("TITLE_CSTĐCS")) {
+                    boolean hasCstdcs = ev.getRegisteredTitlesJson().contains("TITLE_CSTĐCS") ||
+                                        ev.getRegisteredTitlesJson().contains("TITLE_CSTDCS");
+                    if (hasCstdcs) {
                         newNoms.add(EmulationNomination.builder()
                                 .dossier(dossier)
                                 .userId(u.getId())
                                 .nominationType(NominationType.INDIVIDUAL)
-                                .awardTitle("TITLE_CSTĐCS")
+                                .awardTitle("TITLE_CSTDCS")
                                 .isRecommended(true)
                                 .voteCount(10)
                                 .voteTotal(10)

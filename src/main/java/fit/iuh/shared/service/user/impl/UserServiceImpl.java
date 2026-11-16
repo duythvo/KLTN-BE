@@ -111,6 +111,24 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
     }
 
     @Override
+    @Transactional
+    @Caching(
+            evict = {
+                    @CacheEvict(value = "users", allEntries = true),
+                    @CacheEvict(value = "user", key = "'me:' + #result.personalId")
+            }
+    )
+    public UserResponse updateMySignature(String signatureUrl) {
+        var context = SecurityContextHolder.getContext();
+        String personalId = context.getAuthentication().getName();
+        User user = userRepository.findByPersonalId(personalId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        user.setSignatureUrl(signatureUrl);
+        User saved = userRepository.save(user);
+        return userMapper.toUserResponse(saved);
+    }
+
+    @Override
     @Caching(
             evict = {
                     @CacheEvict(value = "users", allEntries = true),

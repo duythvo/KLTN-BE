@@ -42,6 +42,10 @@ public class PersonalEvaluationResponseDto {
     String partyCellId;
     String returnReason;
 
+    String signatureUrl;
+    Date signedAt;
+    String cstdcsReportJson;
+
     Date submittedAt;
     Date createdAt;
     Date updatedAt;

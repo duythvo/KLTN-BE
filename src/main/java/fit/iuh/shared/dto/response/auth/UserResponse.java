@@ -20,6 +20,11 @@ public class UserResponse {
     String phoneNumber;
     Boolean noPassword;
     String departmentName;
+    String departmentId;
     Boolean isActive;
+    Boolean isManager;
+    Boolean isPartyMember;
+    String partyCellId;
+    String signatureUrl;
     Set<RoleResponse> roles;
 }

@@ -1,7 +1,9 @@
 package fit.iuh.evaluation.controller;
 
 import fit.iuh.evaluation.dto.CreatePeriodRequest;
+import fit.iuh.evaluation.dto.EndStageEarlyRequestDto;
 import fit.iuh.evaluation.dto.PeriodResponseDto;
+import fit.iuh.evaluation.dto.UpdatePeriodRequestDto;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.evaluation.service.EvaluationPeriodService;
 import fit.iuh.shared.dto.response.ApiResponse;
@@ -66,7 +68,7 @@ public class EvaluationPeriodController {
     }
 
     @RequestMapping(value = "/{periodId}/status", method = {RequestMethod.PATCH, RequestMethod.PUT})
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'HOI_DONG_THI_DUA_TRUONG', 'TV_HOI_DONG_TRUONG')")
     @Operation(summary = "Cập nhật trạng thái đợt đánh giá")
     public ApiResponse<PeriodResponseDto> updateStatus(
             @PathVariable String periodId,
@@ -74,6 +76,30 @@ public class EvaluationPeriodController {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<PeriodResponseDto>builder()
                 .result(periodService.updatePeriodStatus(periodId, status, actorId))
+                .build();
+    }
+
+    @PostMapping("/{periodId}/end-stage-early")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'HOI_DONG_THI_DUA_TRUONG', 'TV_HOI_DONG_TRUONG')")
+    @Operation(summary = "Kết thúc sớm một giai đoạn trong đợt đánh giá hoặc chuyển nhanh giai đoạn (cho phép phục vụ kiểm thử và nghiệp vụ thực tế)")
+    public ApiResponse<PeriodResponseDto> endStageEarly(
+            @PathVariable String periodId,
+            @RequestBody(required = false) EndStageEarlyRequestDto request) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<PeriodResponseDto>builder()
+                .result(periodService.endStageEarly(periodId, request, actorId))
+                .build();
+    }
+
+    @PutMapping("/{periodId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'HOI_DONG_THI_DUA_TRUONG', 'TV_HOI_DONG_TRUONG')")
+    @Operation(summary = "Cập nhật thông tin và các mốc thời hạn của đợt đánh giá")
+    public ApiResponse<PeriodResponseDto> updatePeriod(
+            @PathVariable String periodId,
+            @RequestBody @Valid UpdatePeriodRequestDto request) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<PeriodResponseDto>builder()
+                .result(periodService.updatePeriod(periodId, request, actorId))
                 .build();
     }
 }

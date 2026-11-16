@@ -20,6 +20,7 @@ public class PeriodResponseDto {
     Date unitDeadline;
     Date endDate;
     PeriodStatus status;
+    String activeStage;
     Date createdAt;
 }
 

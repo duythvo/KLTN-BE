@@ -54,6 +54,14 @@ public class UserController {
                 .build();
     }
 
+    @PutMapping("/my-signature")
+    ApiResponse<UserResponse> updateMySignature(@RequestBody java.util.Map<String, String> body) {
+        String signatureUrl = body.get("signatureUrl");
+        return ApiResponse.<UserResponse>builder()
+                .result(userService.updateMySignature(signatureUrl))
+                .build();
+    }
+
     @PostMapping("/create-password")
     ApiResponse<Void> createPassword(@RequestBody @Valid PasswordCreationRequest request) {
         userService.createPassword(request);

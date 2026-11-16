@@ -128,20 +128,19 @@ public final class EligibilityEngine {
             failedReasons.add("Không đạt danh hiệu nền: Lao động tiên tiến (" + String.join("; ", ldttResult.failedReasons()) + ")");
         }
 
-        // 2. Tiêu chuẩn thành tích theo Điều 23 Khoản 2 Luật TĐKT 2022 & CV 882:
-        // Đạt Hoàn thành xuất sắc nhiệm vụ HOẶC Có Sáng kiến kinh nghiệm / Đề tài NCKH nghiệm thu đạt
+        // 2. Tiêu chuẩn thành tích: BẮT BUỘC xếp loại năm phải là Hoàn thành xuất sắc nhiệm vụ
         boolean isExcellent = snapshot != null && snapshot.annualRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU;
         boolean hasInnovation = snapshot != null && snapshot.hasApprovedInnovation();
         metrics.put("isExcellent", isExcellent);
         metrics.put("hasApprovedInnovation", hasInnovation);
 
+        if (snapshot != null && snapshot.annualRating() != null && !isExcellent) {
+            failedReasons.add("Xếp loại năm chưa đạt 'Hoàn thành xuất sắc nhiệm vụ' (đạt mức: " + snapshot.annualRating().name() + ", yêu cầu bắt buộc đối với Chiến sĩ thi đua cơ sở)");
+        }
+
         if (rules.requireApprovedInnovationForCstdcs()) {
             if (!hasInnovation) {
                 failedReasons.add("Chưa có sáng kiến kinh nghiệm hoặc đề tài NCKH được Hội đồng cấp trường công nhận đạt");
-            }
-        } else {
-            if (!hasInnovation && !isExcellent) {
-                failedReasons.add("Chưa có sáng kiến kinh nghiệm hoặc đề tài NCKH được Hội đồng cấp trường công nhận và chưa đạt mức Hoàn thành xuất sắc nhiệm vụ");
             }
         }
 

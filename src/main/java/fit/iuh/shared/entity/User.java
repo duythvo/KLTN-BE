@@ -90,4 +90,7 @@ public class User {
 
     @Column(name = "hire_date")
     LocalDate hireDate;
+
+    @Column(name = "signature_url", columnDefinition = "text")
+    String signatureUrl;
 }
