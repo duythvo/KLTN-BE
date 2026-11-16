@@ -85,7 +85,8 @@ class InnovationPhaseDatabaseIT {
                 new InnovationPhaseRequest("Scoring", PhaseTypeEnum.SCORING, date(shift + 5), date(shift + 9), "", ReviewCouncilLevelEnum.KHOA, 2, false, false),
                 new InnovationPhaseRequest("Publication", PhaseTypeEnum.ANNOUNCEMENT, date(shift + 10), date(shift + 14), "", null, 3, false, false));
         var saved = roundService.createInnovationRound(new InnovationRoundCreationRequest("PHASE_IT_" + UUID.randomUUID(),
-                date(shift), date(shift + 14), "Rollback test fixture", "2026-2027", InnovationRoundStatus.OPEN, null, phases));
+                date(shift), date(shift + 14), "Rollback test fixture", "2026-2027", InnovationRoundStatus.DRAFT, null, phases));
+        roundService.activateInnovationRound(saved.innovationRound().id());
         em.flush();
         return rounds.findById(saved.innovationRound().id()).orElseThrow();
     }
@@ -195,11 +196,11 @@ class InnovationPhaseDatabaseIT {
         existing.getInnovationPhases().stream().sorted(java.util.Comparator.comparing(InnovationPhase::getPhaseOrder))
                 .filter(p -> p.getPhaseType() != missing).forEach(p -> filtered.add(new InnovationPhaseRequest(p.getName(), p.getPhaseType(),
                         p.getStartDate(), p.getEndDate(), p.getDescription(), p.getReviewCouncilLevel(), filtered.size() + 1, false, false)));
-        for (var status : List.of(InnovationRoundStatus.DRAFT, InnovationRoundStatus.OPEN)) {
+        for (var status : List.of(InnovationRoundStatus.DRAFT, InnovationRoundStatus.ACTIVE)) {
             var incomplete = new InnovationRoundCreationRequest("PHASE_IT_Incomplete", existing.getStartDate(), existing.getEndDate(), "", "2026-2027", status, null, filtered);
             assertEquals(ErrorCode.ROUND_PHASES_REQUIRED, assertThrows(AppException.class,
                     () -> roundService.createInnovationRound(incomplete)).getErrorCode());
-            assertEquals(ErrorCode.ROUND_PHASES_REQUIRED, assertThrows(AppException.class,
+            assertEquals(status == InnovationRoundStatus.DRAFT ? ErrorCode.ROUND_PHASES_REQUIRED : ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED, assertThrows(AppException.class,
                     () -> roundService.updateInnovationRound(existing.getId(), incomplete)).getErrorCode());
         }
         em.flush();
@@ -240,7 +241,7 @@ class InnovationPhaseDatabaseIT {
                 .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(), p.getDescription(),
                         p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission())).toList();
         return new InnovationRoundCreationRequest("PHASE_IT_AuthorizedRound", round.getStartDate(), round.getEndDate(), "", "2026-2027",
-                InnovationRoundStatus.OPEN, null, phases);
+                InnovationRoundStatus.DRAFT, null, phases);
     }
     @Test void teacherCannotCreateAnOpenRoundToBypassSubmissionRestrictions() {
         var request = copySchedule(round(-2, false));

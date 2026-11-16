@@ -13,6 +13,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class MarkerTemplateValidatorTest {
     static final ObjectMapper JSON = new ObjectMapper();
     final MarkerTemplateValidator validator = new MarkerTemplateValidator();
+    @Test void placeholdersSurviveNormalizationAndJsonRoundTripIncludingChildFields() throws Exception {
+        var hint = "Nhập họ và tên đầy đủ";
+        var field = new MarkerFieldSchema("name", "Họ tên", "text", null, null, null, null, null, null, null, 1.0, null, null, null, null, hint);
+        var group = new MarkerFieldSchema("items", "Items", "repeat", null, null, null, List.of(field), null, null, null, 1.0);
+        var table = new MarkerFieldSchema("rows", "Rows", "table", null, null, null, List.of(field), null, null, null, 1.0);
+        var normalized = validator.normalize(List.of(field, group, table));
+        var saved = JSON.readValue(JSON.writeValueAsString(normalized), MarkerFieldSchema[].class);
+        assertEquals(hint, saved[0].placeholder());
+        assertEquals(hint, saved[1].columns().getFirst().placeholder());
+        assertEquals(hint, saved[2].columns().getFirst().placeholder());
+        var old = JSON.readValue("{\"name\":\"name\",\"label\":\"Name\",\"type\":\"text\",\"confidence\":1}", MarkerFieldSchema.class);
+        assertNull(validator.normalize(List.of(old)).getFirst().placeholder());
+        var tooLong = new MarkerFieldSchema("name", "Name", "text", null, null, null, null, null, null, null, 1.0, null, null, null, null, "x".repeat(2001));
+        assertThrows(MarkerTemplateValidationException.class, () -> validator.normalize(List.of(tooLong)));
+    }
     @Test void rejectsInvalidValidationPatternsAndOutputFormatsBeforeSave() {
         var badRegex = new MarkerFieldSchema("value", "Value", "text", null, null, null, null, "[", null, null, 1.0);
         var badDate = new MarkerFieldSchema("value", "Value", "date", null, null, null, null, null, "yyyy-MM-dd'", null, 1.0);

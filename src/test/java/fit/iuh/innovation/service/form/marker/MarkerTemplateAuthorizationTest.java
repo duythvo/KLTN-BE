@@ -15,6 +15,7 @@ import static org.mockito.Mockito.*;
 class MarkerTemplateAuthorizationTest {
     @Configuration @EnableMethodSecurity
     static class Config {
+        @Bean TemplateSourceResolver sourceResolver() { return mock(TemplateSourceResolver.class); }
         @Bean MarkerTemplateService service() { return mock(MarkerTemplateService.class); }
         @Bean MarkerTemplateController controller(MarkerTemplateService service) { return new MarkerTemplateController(service); }
     }
@@ -22,6 +23,7 @@ class MarkerTemplateAuthorizationTest {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var controller = context.getBean(MarkerTemplateController.class);
             var service = context.getBean(MarkerTemplateService.class);
+            clearInvocations(service);
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("user", "unused", AuthorityUtils.createAuthorityList("ROLE_VIEN_CHUC")));
             assertThrows(AccessDeniedException.class, () -> controller.create(null, null, null));
             verifyNoInteractions(service);

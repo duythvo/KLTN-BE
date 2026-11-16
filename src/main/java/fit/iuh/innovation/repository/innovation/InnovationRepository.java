@@ -14,6 +14,62 @@ import java.util.List;
 
 @Repository
 public interface InnovationRepository extends JpaRepository<Innovation, String> {
+    boolean existsByInnovationRound_IdAndIsScoreTrueAndStatusNotIn(String roundId,List<InnovationStatus> statuses);
+    @Query("""
+        SELECT i FROM Innovation i JOIN i.user u WHERE i.isScore=true AND i.status IN :statuses
+          AND (:roundId IS NULL OR i.innovationRound.id=:roundId)
+          AND (:departmentId IS NULL OR u.department.id=:departmentId) AND (:owner IS NULL OR u.id=:owner)
+          AND (:keyword IS NULL OR LOWER(i.innovationName) LIKE LOWER(CONCAT('%',CAST(:keyword AS string),'%'))
+               OR LOWER(u.fullName) LIKE LOWER(CONCAT('%',CAST(:keyword AS string),'%')))
+        ORDER BY i.createdAt DESC,i.id
+        """)
+    Page<Innovation> dashboardRecords(@Param("roundId") String roundId,@Param("departmentId") String departmentId,
+            @Param("owner") String owner,@Param("statuses") List<InnovationStatus> statuses,@Param("keyword") String keyword,Pageable pageable);
+    @Query("""
+        SELECT d.id,d.departmentName,i.status,i.isScore,COUNT(i) FROM Innovation i
+        JOIN i.user u LEFT JOIN u.department d
+        WHERE (:roundId IS NULL OR i.innovationRound.id=:roundId)
+          AND (:departmentId IS NULL OR d.id=:departmentId) AND (:owner IS NULL OR u.id=:owner)
+        GROUP BY d.id,d.departmentName,i.status,i.isScore
+        """)
+    List<Object[]> dashboardCounts(@Param("roundId") String roundId,@Param("departmentId") String departmentId,@Param("owner") String owner);
+    @Query("""
+        SELECT i FROM Innovation i WHERE i.innovationRound.id=:roundId AND i.isScore=true
+          AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.KHOA_APPROVED
+          AND EXISTS (SELECT ci.id FROM CouncilInnovation ci WHERE ci.innovation=i
+            AND ci.council.innovationRound=i.innovationRound
+            AND ci.council.reviewCouncilLevelEnum=fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA
+            AND ci.council.status=fit.iuh.innovation.entity.enums.CouncilStatus.COMPLETED)
+        """)
+    List<Innovation> findReadyForSchool(@Param("roundId") String roundId);
+    @Query("""
+            SELECT i FROM Innovation i JOIN i.user u
+            WHERE i.isScore = true AND i.status IN (fit.iuh.innovation.entity.enums.InnovationStatus.KHOA_APPROVED, fit.iuh.innovation.entity.enums.InnovationStatus.PENDING_TRUONG_REVIEW)
+              AND (:roundId IS NULL OR i.innovationRound.id = :roundId)
+              AND (:departmentId IS NULL OR u.department.id = :departmentId)
+              AND (:keyword IS NULL OR :keyword = '' OR LOWER(i.innovationName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))
+                   OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))
+              AND EXISTS (SELECT ci.id FROM CouncilInnovation ci WHERE ci.innovation = i
+                AND ci.council.innovationRound = i.innovationRound
+                AND ci.council.reviewCouncilLevelEnum = fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA
+                AND ci.council.status = fit.iuh.innovation.entity.enums.CouncilStatus.COMPLETED)
+            ORDER BY i.createdAt DESC, i.id
+            """)
+    Page<Innovation> findSchoolPending(@Param("roundId") String roundId, @Param("departmentId") String departmentId,
+                                      @Param("keyword") String keyword, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Innovation i WHERE i.id = :id")
+    java.util.Optional<Innovation> findForSchoolDecision(@Param("id") String id);
+
+    @Query("""
+            SELECT i FROM Innovation i JOIN FETCH i.user u
+            WHERE i.innovationRound.id = :roundId AND u.department.id = :departmentId
+              AND i.status = fit.iuh.innovation.entity.enums.InnovationStatus.SUBMITTED
+            ORDER BY i.createdAt, i.id
+            """)
+    List<Innovation> findSubmittedForCouncil(@Param("roundId") String roundId, @Param("departmentId") String departmentId);
+
     Page<Innovation> findByUser(User currentUser, Pageable pageable);
 
     Page<Innovation> findByIsScoreTrue(Pageable pageable);

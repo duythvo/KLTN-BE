@@ -43,6 +43,8 @@ import java.util.concurrent.Executors;
 @Slf4j
 public class MarkerTemplateService {
     private final FormTemplateRepository templates;
+    private TemplateSourceResolver sourceResolver;
+    @Autowired public void setSourceResolver(TemplateSourceResolver resolver) { this.sourceResolver=resolver; }
     private final TemplateVersionRepository versions;
     private final InnovationRoundRepository rounds;
     private final FileStorageService storage;
@@ -104,6 +106,7 @@ public class MarkerTemplateService {
         byte[] compiledBytes = fit.iuh.innovation.service.form.sdt.OoxmlRepair.repair(read(compiled));
         timing.mark("read");
         var fields = sdtValidator.validate(originalBytes, compiledBytes, request.fields());
+        if(sourceResolver!=null) sourceResolver.validateConfiguration(templateId,fields,request.innovationRoundId());
         String fieldsJson = mapper.valueToTree(fields).toString();
         String originalHash = reuseOriginal ? request.originalSha256() : hash(originalBytes), compiledHash = hash(compiledBytes);
         timing.mark("validate");

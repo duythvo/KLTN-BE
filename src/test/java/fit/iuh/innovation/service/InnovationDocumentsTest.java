@@ -40,6 +40,7 @@ class InnovationDocumentsTest {
     @Mock MarkerDocumentService markerDocuments;
     @Mock GeneratedDocumentRepository documents;
     @Mock FileStorageService storage;
+    @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
     @InjectMocks DocumentGenerationServiceImpl service;
 
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
@@ -121,8 +122,39 @@ class InnovationDocumentsTest {
         assertSame(file, service.readable("d1"));
         assertEquals("MAU_1", service.listForInnovation("i1").getFirst().templateType());
 
+        doThrow(new AppException(ErrorCode.UNAUTHORIZED)).when(innovationAccess).requireRead(any());
         login("other-lecturer", "GIANG_VIEN", "USER");
         assertEquals(ErrorCode.UNAUTHORIZED, assertThrows(AppException.class, () -> service.readable("d1")).getErrorCode());
         assertEquals(ErrorCode.UNAUTHORIZED, assertThrows(AppException.class, () -> service.listForInnovation("i1")).getErrorCode());
     }
+
+    @Test void savedFormUsesTheDocumentReadPermissionsAndSavedSnapshot() {
+        var file = doc("d1", template("t1"), innovation(InnovationStatus.SUBMITTED, InnovationRoundTestFixtures.accepting()));
+        file.setGeneratedBy("author");
+        var saved = new MarkerDocumentService.SavedInput("t1", null, Map.of("notes", "Submitted text"));
+        when(documents.findById("d1")).thenReturn(Optional.of(file));
+        when(markerDocuments.savedInputOf(file)).thenReturn(saved);
+
+        login("author", "GIANG_VIEN");
+        assertSame(saved, service.readInput("d1"));
+        login("council-member", "TV_HOI_DONG");
+        assertSame(saved, service.readInput("d1"));
+        verify(markerDocuments, times(2)).savedInputOf(file);
+
+        doThrow(new AppException(ErrorCode.UNAUTHORIZED)).when(innovationAccess).requireRead(any());
+        login("other-lecturer", "GIANG_VIEN");
+        assertEquals(ErrorCode.UNAUTHORIZED, assertThrows(AppException.class, () -> service.readInput("d1")).getErrorCode());
+        verifyNoMoreInteractions(markerDocuments);
+    }
+    @Test void sourceRowBindingsAreForwardedWhileInnovationIdentityIsBoundToTheAuthorizedDocument() {
+        login("author","GIANG_VIEN");var template=template("t1");
+        var innovation=innovation(InnovationStatus.DRAFT,InnovationRoundTestFixtures.accepting());ready(innovation,template);
+        var request=request("t1");var bindings=Map.of("ideas",List.of("i0","i2"));
+        request.setContext(new fit.iuh.innovation.dto.request.form.SourceContext("forged",null,null,bindings));
+        var expected=new fit.iuh.innovation.dto.request.form.SourceContext("i1",null,null,bindings);
+        when(markerDocuments.generate(eq("t1"),eq("v"),any(),eq("blank"),eq(innovation),eq(expected))).thenReturn(doc("new",template,innovation));
+        assertEquals("new",service.generateDocument(request));
+        verify(markerDocuments).generate(eq("t1"),eq("v"),any(),eq("blank"),eq(innovation),eq(expected));
+    }
+
 }

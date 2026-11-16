@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Date;
 
 @Service
 @RequiredArgsConstructor
@@ -53,6 +54,14 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private final FileStorageService fileStorageService;
     private final InnovationPhaseRepository innovationPhaseRepository;
     private final ScoringCriteriaMapper scoringCriteriaMapper;
+    private final fit.iuh.innovation.service.innovation.ScoringRuleSetService ruleSets;
+
+    private void validateRequestedCriteria(InnovationRoundCreationRequest request) {
+        if (request.innovationDecisionRequest() == null
+                || request.innovationDecisionRequest().scoringCriteriaRequests() == null) return;
+        var mapped = scoringCriteriaMapper.toScoringCriteria(request.innovationDecisionRequest().scoringCriteriaRequests());
+        fit.iuh.innovation.service.council.CouncilScoringRules.validateDefinition(mapped);
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -63,18 +72,18 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         return new fit.iuh.innovation.dto.response.InnovationOperationWindowResponse(round.getId(), today,
                 InnovationSchedule.canSubmit(round, today),
                 InnovationSchedule.canScore(round, fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA, today),
-                InnovationSchedule.canScore(round, fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG, today));
+                InnovationSchedule.canScore(round, fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG, today),
+                InnovationSchedule.canPublish(round, today));
     }
 
     @Override
     @Transactional
     @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
     public InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request) {
+        validateRequestedCriteria(request);
         InnovationSchedule.validate(request.startDate(), request.endDate(), request.innovationPhaseRequests());
         InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
-        if (innovationRound.getInnovationRoundStatus() == null) {
-            innovationRound.setInnovationRoundStatus(fit.iuh.innovation.entity.enums.InnovationRoundStatus.DRAFT);
-        }
+        innovationRound.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
 
         // Gắn phase vào round TRƯỚC khi lưu decision: decision cascade ALL sang round nên lưu decision
         // sẽ persist round (kèm phase). Nếu gắn phase sau, lần save(round) kế tiếp thành merge → copy phase,
@@ -85,8 +94,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             innovationRound.setInnovationPhases(new HashSet<>(innovationPhases));
         }
 
-        if (request.innovationDecisionRequest() != null) {
-            InnovationDecision innovationDecision = innovationDecisionMapper.toInnovationDecision(request.innovationDecisionRequest());
+        {
+            InnovationDecision innovationDecision = ruleSets.forRound(request.innovationDecisionRequest());
             innovationRound.setInnovationDecision(innovationDecision);
             innovationDecision.getInnovationRounds().add(innovationRound);
 
@@ -104,6 +113,9 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         }
 
         // Phase được persist qua cascade của round (hoặc của decision) — không saveAll riêng.
+        if (InnovationSchedule.shouldActivateToday(innovationRound, InnovationSchedule.today())) {
+            innovationRound.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
+        }
         InnovationRound savedRound = innovationRoundRepository.save(innovationRound);
         return innovationRoundMapper.toInnovationRoundCreationResponse(savedRound);
     }
@@ -191,7 +203,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 .orElseThrow(() -> new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_NOT_FOUND));
 
         // Chỉ đợt ở trạng thái Bản nháp (DRAFT) mới được phép chỉnh sửa
-        if (round.getInnovationRoundStatus() != fit.iuh.innovation.entity.enums.InnovationRoundStatus.DRAFT) {
+        if (round.getInnovationRoundStatus() != InnovationRoundStatus.DRAFT
+                || request.innovationRoundStatus() != null && request.innovationRoundStatus() != InnovationRoundStatus.DRAFT) {
             throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED);
         }
 
@@ -218,41 +231,28 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         if (request.academicYear() != null) {
             round.setAcedamicYear(request.academicYear());
         }
-        if (request.innovationRoundStatus() != null) round.setInnovationRoundStatus(request.innovationRoundStatus());
 
+        validateRequestedCriteria(request);
+        if (request.innovationDecisionRequest() != null) {
+            if (councilRepository.findByInnovationRound_IdAndStatusIn(round.getId(),
+                    java.util.EnumSet.allOf(fit.iuh.innovation.entity.enums.CouncilStatus.class)).stream()
+                    .anyMatch(council -> council.getStatus() != fit.iuh.innovation.entity.enums.CouncilStatus.NEW
+                            || !council.getCouncilInnovations().isEmpty())
+                    || round.getInnovationDecision() != null && round.getInnovationDecision().getInnovationRounds().size() > 1) {
+                throw new AppException(ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED,
+                        "Bộ tiêu chí đã được hội đồng sử dụng hoặc thuộc nhiều đợt. Hãy cấu hình tiêu chí ở đợt mới.");
+            }
+        }
         // Update Decision & Scoring Criteria if provided
         if (request.innovationDecisionRequest() != null) {
             var dReq = request.innovationDecisionRequest();
             InnovationDecision decision = round.getInnovationDecision();
             if (decision == null) {
-                decision = innovationDecisionMapper.toInnovationDecision(dReq);
+                decision=ruleSets.forRound(dReq);
                 round.setInnovationDecision(decision);
                 decision.getInnovationRounds().add(round);
             } else {
-                if (dReq.decisionNumber() != null) decision.setDecisionNumber(dReq.decisionNumber());
-                if (dReq.title() != null) decision.setTitle(dReq.title());
-                if (dReq.yearDecision() != null) decision.setYearDecision(dReq.yearDecision());
-                if (dReq.issuedDate() != null) decision.setIssuedDate(dReq.issuedDate());
-                if (dReq.contentGuide() != null) decision.setContentGuide(dReq.contentGuide());
-
-                if (dReq.scoringCriteriaRequests() != null) {
-                    decision.getScoringCriteria().clear();
-                    List<ScoringCriteria> newCriteria = scoringCriteriaMapper.toScoringCriteria(dReq.scoringCriteriaRequests());
-                    if (newCriteria != null) {
-                        decision.getScoringCriteria().addAll(newCriteria);
-                    }
-                }
-            }
-            if (decision.getScoringCriteria() != null) {
-                final InnovationDecision finalDecision = decision;
-                decision.getScoringCriteria().forEach(criteria -> {
-                    criteria.setInnovationDecision(finalDecision);
-                    if (criteria.getSubCriteria() == null) {
-                        criteria.setSubCriteria(new HashSet<>());
-                    } else {
-                        criteria.getSubCriteria().forEach(sub -> sub.setScoringCriteria(criteria));
-                    }
-                });
+                ruleSets.configure(decision,dReq);
             }
             innovationDecisionRepository.save(decision);
         }
@@ -274,8 +274,50 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             }
         }
 
+        if (InnovationSchedule.shouldActivateToday(round, InnovationSchedule.today())) {
+            round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
+        }
         round = innovationRoundRepository.save(round);
         return innovationRoundMapper.toInnovationRoundCreationResponse(round);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
+    public InnovationRoundCreationResponse activateInnovationRound(String innovationRoundId) {
+        var round = innovationRoundRepository.findById(innovationRoundId)
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        if (round.getInnovationRoundStatus() != InnovationRoundStatus.DRAFT) {
+            throw new AppException(ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED);
+        }
+        var phases = innovationPhaseRepository.findByInnovationRound_Id(round.getId()).stream()
+                .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
+                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission()))
+                .toList();
+        InnovationSchedule.validate(round.getStartDate(), round.getEndDate(), phases);
+        round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
+        return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.save(round));
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true, condition = "#result > 0")
+    public int activateDueInnovationRounds() {
+        var day = InnovationSchedule.today();
+        var today = Date.from(day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+        var nextDay = Date.from(day.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+        int activated = 0;
+        for (var round : innovationRoundRepository.findStartingOnDate(InnovationRoundStatus.DRAFT, today, nextDay)) {
+            if (!InnovationSchedule.shouldActivateToday(round, day)) {
+                log.warn("Skipping automatic activation of round {}: invalid schedule", round.getId());
+                continue;
+            }
+            // Another request may have activated, cancelled or rescheduled it after the read.
+            activated += innovationRoundRepository.activateDraftIfDue(round.getId(), nextDay, today);
+        }
+        if (activated > 0) log.info("Automatically activated {} innovation rounds", activated);
+        return activated;
     }
 
     /**
@@ -301,7 +343,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "innovation-rounds", key = "'list:' + #keyword + ':' + #status + ':' + #year + ':' + #active + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
+    // Skip cached responses serialized with the removed OPEN enum.
+    @Cacheable(value = "innovation-rounds", key = "'list:v3:' + #keyword + ':' + #status + ':' + #year + ':' + #active + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<InnovationRoundResponse> getAll(String keyword, String status, String year, Boolean active, Pageable pageable) {
         var page = innovationRoundRepository.searchInnovationRounds(keyword, status, year, active, pageable)
                 .map(innovationRoundMapper::toInnovationRoundResponse);

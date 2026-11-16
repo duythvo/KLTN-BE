@@ -14,4 +14,6 @@ public interface InnovationRoundService{
     InnovationRoundCreationResponse getInnovationRoundDetail(String innovationRoundId);
     void deleteInnovationRound(String innovationRoundId);
     InnovationRoundCreationResponse updateInnovationRound(String innovationRoundId, InnovationRoundCreationRequest request);
+    InnovationRoundCreationResponse activateInnovationRound(String innovationRoundId);
+    int activateDueInnovationRounds();
 }

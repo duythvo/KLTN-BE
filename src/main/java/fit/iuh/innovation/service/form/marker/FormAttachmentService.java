@@ -1,0 +1,144 @@
+package fit.iuh.innovation.service.form.marker;
+
+import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
+import fit.iuh.shared.configuration.StorageProperties;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
+import fit.iuh.shared.service.storage.FileStorageService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+
+/** Durable links require both a valid attachment signature and the application's authenticated session. */
+@Service
+public class FormAttachmentService {
+    private final FileStorageService storage;
+    private final StorageProperties properties;
+    private final byte[] signingKey;
+
+    public FormAttachmentService(FileStorageService storage, StorageProperties properties,
+            @Value("${app.attachments.signing-key:${jwt.signerKey}}") String signingKey) {
+        this.storage = storage;
+        this.properties = properties;
+        this.signingKey = signingKey.getBytes(StandardCharsets.UTF_8);
+    }
+
+    public Map<String, String> upload(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw invalid("Chọn tệp đính kèm có dữ liệu.");
+        if (file.getSize() > properties.getMaxFileSize()) throw invalid("Tệp đính kèm vượt quá dung lượng cho phép.");
+        String name = Objects.requireNonNullElse(file.getOriginalFilename(), "tep-dinh-kem");
+        name = name.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "_").replace("..", "_").strip();
+        if (name.isBlank()) name = "tep-dinh-kem";
+        if (name.length() > 180) throw invalid("Tên tệp đính kèm quá dài (tối đa 180 ký tự).");
+        String key = "attachments/" + UUID.randomUUID() + "/" + name;
+        // Resolve configuration before writing, so an invalid public URL does not leave an orphaned upload.
+        Map<String, String> value = descriptor(key);
+        try (var stream = file.getInputStream()) {
+            storage.store(stream, key.substring(0, key.lastIndexOf('/')), name);
+        } catch (java.io.IOException error) {
+            throw invalid("Không đọc được tệp đính kèm tải lên.");
+        }
+        return value;
+    }
+
+    public record OpenedFile(Resource resource, String name, MediaType mediaType) {}
+
+    public OpenedFile open(String token) {
+        String key = verify(token);
+        String name = key.substring(key.lastIndexOf('/') + 1);
+        String lower = name.toLowerCase(Locale.ROOT);
+        MediaType type = lower.endsWith(".pdf") ? MediaType.APPLICATION_PDF
+                : lower.endsWith(".png") ? MediaType.IMAGE_PNG
+                : lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? MediaType.IMAGE_JPEG
+                : MediaType.APPLICATION_OCTET_STREAM;
+        return new OpenedFile(storage.loadAsResource(key), name, type);
+    }
+
+    /** Ignore client-provided URLs: only issue links for signed, previously uploaded attachment values. */
+    public Map<String, Object> resolve(List<MarkerFieldSchema> fields, Map<String, Object> input) {
+        Map<String, Object> result = new LinkedHashMap<>(input == null ? Map.of() : input);
+        for (var field : fields) {
+            Object raw = result.get(field.name());
+            if ("file".equals(field.type()) && !MarkerValueValidator.empty(raw)) {
+                List<?> files = raw instanceof List<?> list ? list : List.of(raw);
+                List<Map<String, String>> resolved = new ArrayList<>();
+                for (Object file : files) {
+                    if (!(file instanceof Map<?, ?> value) || !(value.get("fileToken") instanceof String token))
+                        throw invalid("Tệp ở “" + field.label() + "” chưa có liên kết hợp lệ. Vui lòng tải lại tệp.");
+                    String key = verify(token);
+                    if (!key.equals(value.get("fileKey"))) throw invalid("Thông tin tệp đính kèm không khớp.");
+                    resolved.add(descriptor(key));
+                }
+                result.put(field.name(), resolved);
+            } else if (("table".equals(field.type()) || "repeat".equals(field.type())) && raw instanceof List<?> rows) {
+                List<Object> resolved = new ArrayList<>();
+                for (Object row : rows) {
+                    if (!(row instanceof Map<?, ?> cells)) { resolved.add(row); continue; }
+                    Map<String, Object> values = new LinkedHashMap<>();
+                    cells.forEach((key, value) -> { if (key instanceof String name) values.put(name, value); });
+                    resolved.add(resolve(field.columns(), values));
+                }
+                result.put(field.name(), resolved);
+            }
+        }
+        return result;
+    }
+
+    private Map<String, String> descriptor(String key) {
+        validateKey(key);
+        String payload = Base64.getUrlEncoder().withoutPadding().encodeToString(key.getBytes(StandardCharsets.UTF_8));
+        String token = payload + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(sign(payload));
+        String base = properties.getPublicAppUrl().replaceAll("/+$", "");
+        try {
+            URI uri = URI.create(base);
+            if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null
+                    || uri.getQuery() != null || uri.getFragment() != null) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException error) {
+            throw invalid("Chưa cấu hình địa chỉ hệ thống hợp lệ cho liên kết tệp đính kèm.");
+        }
+        return Map.of("fileName", key.substring(key.lastIndexOf('/') + 1), "fileKey", key,
+                "fileToken", token, "fileUrl", base + "/form-attachments/" + token);
+    }
+
+    private String verify(String token) {
+        if (token == null || token.length() > 4096) throw invalid("Liên kết tệp đính kèm không hợp lệ.");
+        try {
+            String[] parts = token.split("\\.", -1);
+            if (parts.length != 2 || !MessageDigest.isEqual(sign(parts[0]), Base64.getUrlDecoder().decode(parts[1])))
+                throw new IllegalArgumentException();
+            String key = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
+            validateKey(key);
+            return key;
+        } catch (IllegalArgumentException error) {
+            throw invalid("Liên kết tệp đính kèm không hợp lệ hoặc đã bị thay đổi.");
+        }
+    }
+
+    private static void validateKey(String key) {
+        if (!key.matches("attachments/[a-f0-9-]{36}/[^/\\\\\\p{Cntrl}]+") || key.contains(".."))
+            throw invalid("Đường dẫn tệp đính kèm không hợp lệ.");
+    }
+
+    private byte[] sign(String payload) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(signingKey, "HmacSHA256"));
+            return mac.doFinal(("form-attachment-v1:" + payload).getBytes(StandardCharsets.UTF_8));
+        } catch (java.security.GeneralSecurityException error) {
+            throw new IllegalStateException("Không ký được liên kết tệp đính kèm.", error);
+        }
+    }
+
+    private static MarkerTemplateValidationException invalid(String message) {
+        return new MarkerTemplateValidationException(message);
+    }
+}

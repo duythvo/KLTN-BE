@@ -54,8 +54,8 @@ public final class InnovationSchedule {
             }
             int stage = switch (phase.phaseTypeEnum()) {
                 case SUBMISSION -> 0;
-                case SCORING -> 1;
-                case ANNOUNCEMENT -> 2;
+                case SCORING -> phase.reviewCouncilLevel() == ReviewCouncilLevelEnum.KHOA ? 1 : 2;
+                case ANNOUNCEMENT -> 3;
             };
             if (stage < previousStage) throw new AppException(ErrorCode.PHASE_SEQUENCE_INVALID);
             previousStage = stage;
@@ -86,9 +86,14 @@ public final class InnovationSchedule {
         }
     }
 
+    public static boolean shouldActivateToday(InnovationRound round, LocalDate today) {
+        return round != null && round.getInnovationRoundStatus() == InnovationRoundStatus.DRAFT
+                && round.getStartDate() != null && day(round.getStartDate()).equals(today)
+                && hasValidSchedule(round);
+    }
+
     public static boolean isOpen(InnovationRound round, LocalDate today) {
-        return round != null && (round.getInnovationRoundStatus() == InnovationRoundStatus.OPEN
-                || round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE)
+        return round != null && round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE
                 && round.getStartDate() != null && round.getEndDate() != null
                 && !today.isBefore(day(round.getStartDate())) && !today.isAfter(day(round.getEndDate()));
     }
@@ -128,5 +133,15 @@ public final class InnovationSchedule {
 
     public static void requireScoring(InnovationRound round, ReviewCouncilLevelEnum level, LocalDate today) {
         if (!canScore(round, level, today)) throw new AppException(ErrorCode.SCORING_WINDOW_CLOSED);
+    }
+
+    public static boolean canPublish(InnovationRound round, LocalDate today) {
+        if (!isOpen(round, today) || !hasValidSchedule(round)) return false;
+        return round.getInnovationPhases().stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT
+                && !today.isBefore(day(p.getStartDate())) && !today.isAfter(day(p.getEndDate())));
+    }
+
+    public static void requirePublication(InnovationRound round, LocalDate today) {
+        if (!canPublish(round, today)) throw new AppException(ErrorCode.PUBLICATION_WINDOW_CLOSED);
     }
 }

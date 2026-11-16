@@ -14,6 +14,10 @@ import org.springframework.data.repository.query.Param;
 
 @Repository
 public interface UserRepository extends JpaRepository<User,String> {
+    @EntityGraph(attributePaths = "department")
+    @Query("select u from User u where u.disabled = false and (lower(u.fullName) like lower(concat('%', :keyword, '%')) or lower(u.personalId) like lower(concat('%', :keyword, '%'))) ")
+    List<User> findCoauthorOptions(@Param("keyword") String keyword, Pageable pageable);
+
     boolean existsByPersonalId(String personalId);
 
     boolean existsByEmail(String email);

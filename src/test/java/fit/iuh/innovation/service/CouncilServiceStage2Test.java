@@ -28,6 +28,12 @@ import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.shared.repository.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import fit.iuh.innovation.dto.request.council.CouncilAssignInnovationRequest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -68,6 +74,8 @@ class CouncilServiceStage2Test {
     @Mock
     private CouncilMapper councilMapper;
 
+    @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
+
     @InjectMocks
     private CouncilServiceImpl councilService;
 
@@ -75,6 +83,9 @@ class CouncilServiceStage2Test {
 
     @BeforeEach
     void setUp() {
+        lenient().when(councilRepository.lockById(anyString())).thenAnswer(inv -> councilRepository.findDetailById(inv.getArgument(0)).or(() -> councilRepository.findById(inv.getArgument(0))));
+        lenient().when(innovationRoundRepository.findForCouncilCreation(anyString()))
+                .thenAnswer(inv -> innovationRoundRepository.findById(inv.getArgument(0)));
         currentUser = User.builder().id("u-me").personalId("me").fullName("Tôi")
                 .roles(Set.of(Role.builder().name(PredefinedRole.QUAN_TRI_VIEN_HE_THONG).build()))
                 .build();
@@ -98,6 +109,33 @@ class CouncilServiceStage2Test {
 
     private CouncilMember member(Council council, User user, CouncilRole role) {
         return CouncilMember.builder().id("cm-" + user.getId()).council(council).user(user).user(user).role(role).build();
+    }
+
+    @Test
+    void trackingOnlyInnovationDoesNotBlockClosingCouncil() {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        var tracked = Innovation.builder().id("tracking").isScore(false).status(InnovationStatus.SUBMITTED).build();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(
+                CouncilInnovation.builder().council(council).innovation(tracked).build()));
+        councilService.completeCouncil("c1");
+        assertEquals(CouncilStatus.COMPLETED, council.getStatus());
+        assertEquals(InnovationStatus.SUBMITTED, tracked.getStatus());
+        verifyNoInteractions(reviewScoreRepository);
+    }
+
+    @Test
+    void trackingOnlyInnovationCannotReceiveAScore() {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        var tracked = Innovation.builder().id("tracking").isScore(false).status(InnovationStatus.SUBMITTED).build();
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
+        when(innovationRepository.findById("tracking")).thenReturn(Optional.of(tracked));
+        when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1","tracking")).thenReturn(true);
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", currentUser.getId()))
+                .thenReturn(Optional.of(member(council,currentUser,CouncilRole.UY_VIEN)));
+        assertEquals(ErrorCode.INVALID_INNOVATION_STATUS, assertThrows(AppException.class, () ->
+                councilService.scoreInnovation("c1","tracking",new CouncilScoreRequest(80,null,null))).getErrorCode());
+        verifyNoInteractions(reviewScoreRepository);
     }
 
     // ── T2.1: state machine ────────────────────────────────────────────────────
@@ -190,12 +228,13 @@ class CouncilServiceStage2Test {
 
         CouncilInnovation ci = CouncilInnovation.builder().id("ci1")
                 .council(council)
-                .innovation(Innovation.builder().id("i1").build())
+                .innovation(Innovation.builder().isScore(true).id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build())
                 .build();
 
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(ci));
-        when(reviewScoreRepository.countByCouncilMember_Council_IdAndInnovation_Id("c1", "i1")).thenReturn(2L);
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(List.of(score(council, u1, ci.getInnovation()), score(council, u2, ci.getInnovation())));
 
         AppException ex = assertThrows(AppException.class,
                 () -> councilService.completeCouncil("c1"));
@@ -212,17 +251,20 @@ class CouncilServiceStage2Test {
 
         CouncilInnovation ci = CouncilInnovation.builder().id("ci1")
                 .council(council)
-                .innovation(Innovation.builder().id("i1").build())
+                .innovation(Innovation.builder().isScore(true).id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build())
                 .build();
 
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(ci));
-        when(reviewScoreRepository.countByCouncilMember_Council_IdAndInnovation_Id("c1", "i1")).thenReturn(3L);
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(council.getCouncilMembers().stream().map(m -> ReviewScore.builder()
+                        .councilMember(m).innovation(ci.getInnovation()).actualScore(80).build()).toList());
         when(councilRepository.save(any(Council.class))).thenAnswer(i -> i.getArgument(0));
         when(councilMapper.toCouncilResponse(any(Council.class))).thenReturn(null);
 
         councilService.completeCouncil("c1");
         assertEquals(CouncilStatus.COMPLETED, council.getStatus());
+        assertEquals(InnovationStatus.KHOA_APPROVED, ci.getInnovation().getStatus());
     }
 
     // ── T2.3: decision ─────────────────────────────────────────────────────────
@@ -251,8 +293,12 @@ class CouncilServiceStage2Test {
     @Test
     void decision_approveKhoa_setsKhoaApproved() {
         Council council = council(CouncilStatus.COMPLETED, ReviewCouncilLevelEnum.KHOA);
-        Innovation innovation = Innovation.builder().id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
 
+        ReviewScore submitted = score(council, currentUser, innovation);
+        submitted.setActualScore(80);
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(List.of(submitted));
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
         when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
                 .thenReturn(Optional.of(CouncilInnovation.builder().id("ci1").council(council).innovation(innovation).build()));
@@ -269,24 +315,19 @@ class CouncilServiceStage2Test {
     @Test
     void decision_rejectTruong_setsTruongRejected() {
         Council council = council(CouncilStatus.COMPLETED, ReviewCouncilLevelEnum.TRUONG);
-        Innovation innovation = Innovation.builder().id("i1").status(InnovationStatus.PENDING_TRUONG_REVIEW).build();
-
+        Innovation innovation = Innovation.builder().id("i1").isScore(true).status(InnovationStatus.PENDING_TRUONG_REVIEW).build();
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
-        when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
-                .thenReturn(Optional.of(CouncilInnovation.builder().id("ci1").council(council).innovation(innovation).build()));
+        when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1","i1")).thenReturn(Optional.of(CouncilInnovation.builder().innovation(innovation).build()));
         when(innovationRepository.findById("i1")).thenReturn(Optional.of(innovation));
-        when(innovationRepository.save(any(Innovation.class))).thenAnswer(i -> i.getArgument(0));
-
-        var result = councilService.decideInnovation("c1", "i1", new CouncilDecisionRequest("REJECTED", null));
-
-        assertEquals(InnovationStatus.TRUONG_REJECTED, innovation.getStatus());
-        assertEquals(InnovationStatus.TRUONG_REJECTED, result.newStatus());
+        assertThrows(AppException.class,()->councilService.decideInnovation("c1","i1",new CouncilDecisionRequest("REJECTED",null)));
+        assertEquals(InnovationStatus.PENDING_TRUONG_REVIEW,innovation.getStatus());
+        verify(innovationRepository,never()).save(any());
     }
 
     @Test
     void decision_rejectsAlreadyDecidedInnovation() {
         Council council = council(CouncilStatus.COMPLETED, ReviewCouncilLevelEnum.KHOA);
-        Innovation innovation = Innovation.builder().id("i1").status(InnovationStatus.KHOA_APPROVED).build();
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").status(InnovationStatus.KHOA_APPROVED).build();
 
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
         when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
@@ -299,10 +340,99 @@ class CouncilServiceStage2Test {
         assertEquals(InnovationStatus.KHOA_APPROVED, innovation.getStatus());
     }
 
+    static java.util.stream.Stream<Arguments> scoreOutcomes() {
+        return java.util.stream.Stream.of(ReviewCouncilLevelEnum.KHOA)
+                .flatMap(level -> java.util.stream.Stream.of(
+                        Arguments.of(level, java.util.Arrays.asList(0), false),
+                        Arguments.of(level, java.util.Arrays.asList(79, 80), false),
+                        Arguments.of(level, java.util.Arrays.asList(79, 80, 80), false),
+                        Arguments.of(level, java.util.Arrays.asList(80), true),
+                        Arguments.of(level, java.util.Arrays.asList(70, 90), true),
+                        Arguments.of(level, java.util.Arrays.asList(80, 81, 80), true),
+                        Arguments.of(level, java.util.Arrays.asList(100), true),
+                        Arguments.of(level, java.util.Arrays.asList(80, 80), true)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("scoreOutcomes")
+    void decision_usesUnroundedMeanOfScoredPeopleInsteadOfRequestedDecision(
+            ReviewCouncilLevelEnum level, List<Integer> points, boolean approved) {
+        Council council = council(CouncilStatus.COMPLETED, level);
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").status(level == ReviewCouncilLevelEnum.KHOA
+                ? InnovationStatus.PENDING_KHOA_REVIEW : InnovationStatus.PENDING_TRUONG_REVIEW).build();
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(Optional.of(CouncilInnovation.builder().innovation(innovation).build()));
+        when(innovationRepository.findById("i1")).thenReturn(Optional.of(innovation));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(java.util.stream.IntStream.range(0, points.size()).mapToObj(index -> {
+                    var submitted = score(council, User.builder().id("voter-" + index).build(), innovation);
+                    submitted.setActualScore(points.get(index));
+                    return submitted;
+                }).toList());
+
+        var result = councilService.decideInnovation("c1", "i1", new CouncilDecisionRequest(approved ? "REJECTED" : "APPROVED", null));
+
+        assertEquals(approved ? "APPROVED" : "REJECTED", result.decision());
+        assertEquals(level == ReviewCouncilLevelEnum.KHOA
+                ? (approved ? InnovationStatus.KHOA_APPROVED : InnovationStatus.KHOA_REJECTED)
+                : (approved ? InnovationStatus.FINAL_APPROVED : InnovationStatus.TRUONG_REJECTED), innovation.getStatus());
+        verify(innovationRepository).save(innovation);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = InnovationStatus.class, names = {"SUBMITTED", "PENDING_KHOA_REVIEW", "KHOA_REJECTED", "PENDING_TRUONG_REVIEW"})
+    void schoolAssignment_requiresFacultyApproval(InnovationStatus status) {
+        Council council = council(CouncilStatus.NEW, ReviewCouncilLevelEnum.TRUONG);
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").status(status).innovationRound(council.getInnovationRound()).build();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(innovationRepository.findAllById(List.of("i1"))).thenReturn(List.of(innovation));
+        AppException ex = assertThrows(AppException.class, () -> councilService.assignInnovationsToCouncil(
+                "c1", new CouncilAssignInnovationRequest(List.of("i1"))));
+        assertEquals(ErrorCode.INVALID_INNOVATION_STATUS, ex.getErrorCode());
+        verify(councilInnovationRepository, never()).saveAll(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = InnovationStatus.class, names = {"DRAFT", "KHOA_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"})
+    void publishing_requiresSchoolApproval(InnovationStatus status) {
+        AppException error=assertThrows(AppException.class,()->councilService.publishInnovation("c1","i1"));
+        assertEquals(ErrorCode.INVALID_INNOVATION_STATUS,error.getErrorCode());
+        verifyNoInteractions(innovationRepository,reviewScoreRepository);
+    }
+
+    @Test
+    void publishing_keepsSchoolApprovalSeparateFromPublication() {
+        AppException error=assertThrows(AppException.class,()->councilService.publishInnovation("c1","i1"));
+        assertEquals(ErrorCode.INVALID_INNOVATION_STATUS,error.getErrorCode());
+        verifyNoInteractions(innovationRepository,reviewScoreRepository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"KHOA,COMPLETED", "TRUONG,IN_PROGRESS", "TRUONG,CANCELLED"})
+    void publishing_requiresCompletedSchoolCouncil(ReviewCouncilLevelEnum level, CouncilStatus status) {
+        AppException error=assertThrows(AppException.class,()->councilService.publishInnovation("c1","i1"));
+        assertEquals(ErrorCode.INVALID_INNOVATION_STATUS,error.getErrorCode());
+        verifyNoInteractions(innovationRepository,reviewScoreRepository);
+    }
+
+    @Test
+    void decision_doesNotApproveWithoutScores() {
+        Council council = council(CouncilStatus.COMPLETED, ReviewCouncilLevelEnum.KHOA);
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(Optional.of(CouncilInnovation.builder().innovation(innovation).build()));
+        when(innovationRepository.findById("i1")).thenReturn(Optional.of(innovation));
+        assertThrows(AppException.class, () -> councilService.decideInnovation("c1", "i1", new CouncilDecisionRequest("APPROVED", null)));
+        verify(innovationRepository, never()).save(any());
+    }
+
     // ── T2.4/T2.5: update & delete score ───────────────────────────────────────
 
     private ReviewScore score(Council council, User owner, Innovation innovation) {
-        CouncilMember cm = CouncilMember.builder().id("cm-owner").council(council).user(owner).role(CouncilRole.UY_VIEN).build();
+        CouncilMember cm = CouncilMember.builder().id("cm-" + owner.getId()).council(council).user(owner).role(CouncilRole.UY_VIEN).build();
+        council.getCouncilMembers().add(cm);
         return ReviewScore.builder().id("s1").innovation(innovation).councilMember(cm).actualScore(70).build();
     }
 
@@ -327,7 +457,7 @@ class CouncilServiceStage2Test {
     @Test
     void updateScore_rejectsScoreOutOfRange() {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
-        ReviewScore score = score(council, currentUser, Innovation.builder().id("i1").build());
+        ReviewScore score = score(council, currentUser, Innovation.builder().isScore(true).id("i1").build());
 
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
         when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
@@ -337,14 +467,14 @@ class CouncilServiceStage2Test {
         AppException ex = assertThrows(AppException.class,
                 () -> councilService.updateScore("c1", "i1", "s1", new CouncilScoreRequest(150, null, null)));
         assertEquals(ErrorCode.SCORE_OUT_OF_RANGE, ex.getErrorCode());
-        verify(userRepository, never()).findByPersonalId(any());
+        verify(reviewScoreRepository, never()).save(any());
     }
 
     @Test
     void updateScore_rejectsWhenNotOwner() {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         User other = User.builder().id("u-other").personalId("other").fullName("Người khác").build();
-        ReviewScore score = score(council, other, Innovation.builder().id("i1").build());
+        ReviewScore score = score(council, other, Innovation.builder().isScore(true).id("i1").build());
         prepareScoreFixture(council, score);
 
         AppException ex = assertThrows(AppException.class,
@@ -356,21 +486,22 @@ class CouncilServiceStage2Test {
     @Test
     void updateScore_ownerCanUpdate() {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
-        ReviewScore score = score(council, currentUser, Innovation.builder().id("i1").build());
+        ReviewScore score = score(council, currentUser, Innovation.builder().isScore(true).id("i1").build());
         prepareScoreFixture(council, score);
         when(reviewScoreRepository.save(any(ReviewScore.class))).thenAnswer(i -> i.getArgument(0));
 
-        var result = councilService.updateScore("c1", "i1", "s1", new CouncilScoreRequest(95, "Tốt", null));
+        var result = councilService.updateScore("c1", "i1", "s1", new CouncilScoreRequest(1, "KHONG_DAT", InnovationRoundTestFixtures.scoreContent(95)));
 
         assertEquals(95, score.getActualScore());
         assertEquals(95, result.actualScore());
-        assertEquals("Tốt", result.scoreLevel());
+        assertEquals("DAT", result.scoreLevel());
+        assertEquals("Review", result.content().get("comment").asString());
     }
 
     @Test
     void deleteScore_allowsOwner() {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
-        ReviewScore score = score(council, currentUser, Innovation.builder().id("i1").build());
+        ReviewScore score = score(council, currentUser, Innovation.builder().isScore(true).id("i1").build());
         prepareScoreFixture(council, score);
 
         councilService.deleteScore("c1", "i1", "s1");
@@ -381,7 +512,7 @@ class CouncilServiceStage2Test {
     void deleteScore_allowsSecretaryOfSameCouncil() {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         User owner = User.builder().id("u-other").personalId("other").fullName("Người khác").build();
-        ReviewScore score = score(council, owner, Innovation.builder().id("i1").build());
+        ReviewScore score = score(council, owner, Innovation.builder().isScore(true).id("i1").build());
         prepareScoreFixture(council, score);
         when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u-me"))
                 .thenReturn(Optional.of(CouncilMember.builder().id("cm-me").council(council).user(currentUser).role(CouncilRole.THU_KY).build()));
@@ -394,7 +525,7 @@ class CouncilServiceStage2Test {
     void deleteScore_deniesPlainMemberForOthersScore() {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         User owner = User.builder().id("u-other").personalId("other").fullName("Người khác").build();
-        ReviewScore score = score(council, owner, Innovation.builder().id("i1").build());
+        ReviewScore score = score(council, owner, Innovation.builder().isScore(true).id("i1").build());
         prepareScoreFixture(council, score);
         when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u-me"))
                 .thenReturn(Optional.of(CouncilMember.builder().id("cm-me").council(council).user(currentUser).role(CouncilRole.UY_VIEN).build()));
@@ -431,7 +562,7 @@ class CouncilServiceStage2Test {
     @Test
     void getScores_returnsScoresOfInnovation() {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
-        Innovation innovation = Innovation.builder().id("i1").innovationName("Sáng kiến A").build();
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").innovationName("Sáng kiến A").build();
         ReviewScore score = score(council, currentUser, innovation);
         score.setActualScore(88);
 
@@ -455,7 +586,7 @@ class CouncilServiceStage2Test {
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         council.getCouncilMembers().add(CouncilMember.builder().id("cm-owner").council(council).user(currentUser).role(CouncilRole.UY_VIEN).build());
         council.getCouncilInnovations().add(CouncilInnovation.builder().id("ci1").council(council)
-                .innovation(Innovation.builder().id("i1").build()).build());
+                .innovation(Innovation.builder().isScore(true).id("i1").build()).build());
 
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(councilRepository.save(any(Council.class))).thenAnswer(i -> i.getArgument(0));
@@ -512,5 +643,105 @@ class CouncilServiceStage2Test {
         assertEquals("QUAN_TRI_VIEN_QLKH_HTQT", PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
         assertEquals(Set.of("CHU_TICH", "THU_KY", "UY_VIEN"),
                 Set.of(CouncilRole.CHU_TICH.name(), CouncilRole.THU_KY.name(), CouncilRole.UY_VIEN.name()));
+    }
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void authorsAndCoauthorsCannotCreateOrUpdateOwnScores(boolean coauthor) {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        var innovation = Innovation.builder().isScore(true).id("i1").build();
+        if (coauthor) innovation.setCoInnovation(Set.of(CoInnovation.builder().user(currentUser).build()));
+        else innovation.setUser(currentUser);
+        var ownScore = score(council, currentUser, innovation);
+        prepareScoreFixture(council, ownScore);
+        when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(true);
+        when(innovationRepository.findById("i1")).thenReturn(Optional.of(innovation));
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", currentUser.getId()))
+                .thenReturn(Optional.of(ownScore.getCouncilMember()));
+        var request = new CouncilScoreRequest(90, null, InnovationRoundTestFixtures.scoreContent(90));
+        assertEquals(ErrorCode.CONFLICT_OF_INTEREST, assertThrows(AppException.class,
+                () -> councilService.scoreInnovation("c1", "i1", request)).getErrorCode());
+        assertEquals(ErrorCode.CONFLICT_OF_INTEREST, assertThrows(AppException.class,
+                () -> councilService.updateScore("c1", "i1", "s1", request)).getErrorCode());
+        verify(reviewScoreRepository, never()).save(any());
+    }
+
+    @Test
+    void legacyOwnScoreCanBeOpenedWithoutInventingDetailedScores() {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        var innovation = Innovation.builder().isScore(true).id("i1").build();
+        var ownScore = score(council, currentUser, innovation);
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", currentUser.getId()))
+                .thenReturn(Optional.of(ownScore.getCouncilMember()));
+        when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(Optional.of(CouncilInnovation.builder().innovation(innovation).build()));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(List.of(ownScore));
+        var context = councilService.getScoringContext("c1", "i1");
+        assertTrue(context.canScore());
+        assertEquals(70, context.ownScore().actualScore());
+        assertNull(context.ownScore().content());
+        assertEquals(100, context.criteria().getFirst().maxScore());
+    }
+
+    @Test
+    void completionDoesNotWaitForAuthorsAndIgnoresTheirLegacyVotes() {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        var author = User.builder().id("author").build();
+        var innovation = Innovation.builder().isScore(true).id("i1").user(author).status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        var self = score(council, author, innovation);
+        self.setActualScore(100);
+        var eligible = score(council, currentUser, innovation);
+        eligible.setActualScore(79);
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1"))
+                .thenReturn(List.of(CouncilInnovation.builder().innovation(innovation).build()));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(List.of(self, eligible));
+        when(councilRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        councilService.completeCouncil("c1");
+        assertEquals(CouncilStatus.COMPLETED, council.getStatus());
+        assertEquals(InnovationStatus.KHOA_REJECTED, innovation.getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"KHOA,80,KHOA_APPROVED", "KHOA,79,KHOA_REJECTED"})
+    void completionAutomaticallyConcludesEveryLevel(ReviewCouncilLevelEnum level, int points, InnovationStatus expected) {
+        var council = council(CouncilStatus.IN_PROGRESS, level);
+        var pending = level == ReviewCouncilLevelEnum.KHOA ? InnovationStatus.PENDING_KHOA_REVIEW : InnovationStatus.PENDING_TRUONG_REVIEW;
+        var innovation = Innovation.builder().isScore(true).id("i1").status(pending).build();
+        var submitted = score(council, currentUser, innovation);
+        submitted.setActualScore(points);
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1"))
+                .thenReturn(List.of(CouncilInnovation.builder().innovation(innovation).build()));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(List.of(submitted));
+        when(councilRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        councilService.completeCouncil("c1");
+        assertEquals(expected, innovation.getStatus());
+        assertEquals(CouncilStatus.COMPLETED, council.getStatus());
+        verify(innovationRepository).save(innovation);
+    }
+
+    @Test
+    void approvedSchoolResultCannotBePublishedDuringScoring() {
+        AppException error=assertThrows(AppException.class,()->councilService.publishInnovation("c1","i1"));
+        assertEquals(ErrorCode.INVALID_INNOVATION_STATUS,error.getErrorCode());
+        verifyNoInteractions(innovationRepository,reviewScoreRepository);
+    }
+
+    @Test
+    void assignmentCannotLockASubmissionBeforeScoringStarts() {
+        var council = council(CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound(InnovationRoundTestFixtures.accepting());
+        var innovation = Innovation.builder().isScore(true).id("i1").status(InnovationStatus.SUBMITTED)
+                .innovationRound(council.getInnovationRound()).build();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(innovationRepository.findAllById(List.of("i1"))).thenReturn(List.of(innovation));
+        assertEquals(ErrorCode.SCORING_WINDOW_CLOSED, assertThrows(AppException.class,
+                () -> councilService.assignInnovationsToCouncil("c1", new CouncilAssignInnovationRequest(List.of("i1")))).getErrorCode());
+        assertEquals(InnovationStatus.SUBMITTED, innovation.getStatus());
+        verify(councilInnovationRepository, never()).saveAll(any());
     }
 }

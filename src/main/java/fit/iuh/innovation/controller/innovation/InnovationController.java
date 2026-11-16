@@ -24,6 +24,29 @@ import org.springframework.web.bind.annotation.*;
 @SecurityRequirement(name = "bearer-key")
 public class InnovationController {
     InnovationService innovationService;
+    fit.iuh.innovation.service.innovation.InnovationReviewService reviewService;
+    @GetMapping("/review-progress")
+    public ApiResponse<java.util.List<fit.iuh.innovation.service.innovation.InnovationReviewService.Progress>> reviewProgress(@RequestParam java.util.List<String> ids){
+        return ApiResponse.<java.util.List<fit.iuh.innovation.service.innovation.InnovationReviewService.Progress>>builder().result(reviewService.progress(ids)).build();
+    }
+    @GetMapping("/{innovationId}/reviews")
+    public ApiResponse<java.util.List<fit.iuh.innovation.service.innovation.InnovationReviewService.Group>> reviews(@PathVariable String innovationId){
+        return ApiResponse.<java.util.List<fit.iuh.innovation.service.innovation.InnovationReviewService.Group>>builder().result(reviewService.reviews(innovationId)).build();
+    }
+    fit.iuh.innovation.service.innovation.DashboardStatisticsService dashboard;
+    fit.iuh.innovation.service.innovation.SchoolInnovationDecisionService schoolDecisions;
+    fit.iuh.shared.repository.user.UserRepository userRepository;
+
+    public record CoauthorOption(String id, String fullName, String personalId, String departmentName) {}
+    @GetMapping("/coauthor-options")
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    public ApiResponse<java.util.List<CoauthorOption>> coauthorOptions(@RequestParam(defaultValue = "") String keyword) {
+        String term = keyword.trim();
+        if (term.length() < 2) return ApiResponse.<java.util.List<CoauthorOption>>builder().result(java.util.List.of()).build();
+        if (term.length() > 100) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Từ khóa quá dài.");
+        return ApiResponse.<java.util.List<CoauthorOption>>builder().result(userRepository.findCoauthorOptions(term, PageRequest.of(0, 20)).stream()
+                .map(u -> new CoauthorOption(u.getId(), u.getFullName(), u.getPersonalId(), u.getDepartment() == null ? null : u.getDepartment().getDepartmentName())).toList()).build();
+    }
 
     @PostMapping
     public ApiResponse<InnovationResponse> createInnovation(@RequestBody @Valid InnovationCreateRequest request) {
@@ -80,6 +103,23 @@ public class InnovationController {
                 .build();
     }
 
+    @GetMapping("/school-pending")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    public ApiResponse<PageResponse<InnovationResponse>> schoolPending(
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String roundId, @RequestParam(required = false) String departmentId,
+            @RequestParam(required = false) String keyword) {
+        return ApiResponse.<PageResponse<InnovationResponse>>builder().result(schoolDecisions.pending(
+                roundId, departmentId, keyword, PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size))))).build();
+    }
+
+    @PostMapping("/{innovationId}/school-decision")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    public ApiResponse<InnovationResponse> schoolDecision(@PathVariable String innovationId,
+            @RequestBody @Valid fit.iuh.innovation.dto.request.innovation.SchoolDecisionRequest request) {
+        return ApiResponse.<InnovationResponse>builder().result(schoolDecisions.decide(innovationId, request)).build();
+    }
+
     @GetMapping("/{innovationId}")
     public ApiResponse<InnovationResponse> getInnovation(@PathVariable String innovationId) {
         return ApiResponse.<InnovationResponse>builder()
@@ -96,10 +136,21 @@ public class InnovationController {
     }
 
     @GetMapping("/statistics")
-    public ApiResponse<InnovationStatisticsResponse> getStatistics() {
-        return ApiResponse.<InnovationStatisticsResponse>builder()
-                .result(innovationService.getStatistics())
+    public ApiResponse<fit.iuh.innovation.dto.response.innovation.DashboardStatisticsResponse> getStatistics(
+            @RequestParam(required=false) String roundId,@RequestParam(required=false) String departmentId,
+            @RequestParam(required=false) String scope) {
+        return ApiResponse.<fit.iuh.innovation.dto.response.innovation.DashboardStatisticsResponse>builder()
+                .result(dashboard.statistics(roundId,departmentId,scope))
                 .build();
+    }
+
+    @GetMapping("/statistics/records")
+    public ApiResponse<PageResponse<InnovationResponse>> statisticsRecords(@RequestParam String stage,
+            @RequestParam(required=false) String roundId,@RequestParam(required=false) String departmentId,
+            @RequestParam(required=false) String scope,@RequestParam(required=false) String keyword,
+            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="10") int size) {
+        return ApiResponse.<PageResponse<InnovationResponse>>builder().result(dashboard.records(roundId,departmentId,scope,stage,keyword,
+                PageRequest.of(Math.max(0,page),Math.min(100,Math.max(1,size))))).build();
     }
 
     @GetMapping("/check-active-round")

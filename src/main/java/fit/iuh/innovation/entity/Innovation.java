@@ -62,6 +62,8 @@ public class Innovation {
     Set<DigitalSignature> digitalSignatures= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    @org.hibernate.annotations.BatchSize(size = 100)
     Set<CoInnovation> coInnovation= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)

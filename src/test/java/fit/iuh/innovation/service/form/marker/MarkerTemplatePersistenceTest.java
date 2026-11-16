@@ -45,8 +45,12 @@ class MarkerTemplatePersistenceTest {
             fit.iuh.innovation.service.form.LegacyTemplateRows.class,
             fit.iuh.innovation.service.form.sdt.SdtTemplateValidator.class, fit.iuh.innovation.service.form.sdt.SdtFillService.class, fit.iuh.innovation.service.form.sdt.SdtInspector.class})
     static class Config {
+        @Bean TemplateSourceResolver sourceResolver(EntityManager em,ObjectMapper mapper) { return new TemplateSourceResolver(em,mock(fit.iuh.shared.repository.user.UserRepository.class),mapper); }
         @Bean ObjectMapper mapper() { return new ObjectMapper(); }
         @Bean StorageProperties properties() { return new StorageProperties(); }
+        @Bean FormAttachmentService attachments(FileStorageService storage, StorageProperties properties) {
+            return new FormAttachmentService(storage, properties, "test-fixture-attachment-signing-key");
+        }
         @Bean InnovationRoundRepository rounds() { return mock(InnovationRoundRepository.class); }
         @Bean Map<String, byte[]> objects() { return new ConcurrentHashMap<>(); }
         /** The tables of the removed v1 engine, as a database created before its removal still has them (no entity maps them). */

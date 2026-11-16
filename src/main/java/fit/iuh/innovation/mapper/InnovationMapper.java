@@ -12,5 +12,13 @@ public interface InnovationMapper {
     InnovationRoundResponse toInnovationRoundResponse(InnovationRound innovationRound);
 
     @org.mapstruct.Mapping(source = "innovationRound", target = "innovationRoundResponse")
+    @org.mapstruct.Mapping(source = "score", target = "isScore")
+    @org.mapstruct.Mapping(source = "coInnovation", target = "coInnovations")
+    @org.mapstruct.Mapping(source="user.id",target="authorId")
+    @org.mapstruct.Mapping(source="user.fullName",target="authorName")
+    @org.mapstruct.Mapping(source="user.email",target="authorEmail")
+    @org.mapstruct.Mapping(source="user.department.departmentName",target="departmentName")
     InnovationResponse toInnovationResponse(Innovation innovation);
+    @org.mapstruct.Mapping(source = "user.id", target = "userId")
+    fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest toCoAuthor(fit.iuh.innovation.entity.CoInnovation author);
 }

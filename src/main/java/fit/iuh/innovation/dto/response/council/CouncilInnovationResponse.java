@@ -14,6 +14,27 @@ public record CouncilInnovationResponse(
         Date assignedAt,
         String assignedBy,
         Double averageScore,
-        Long scoreCount
+        Long scoreCount,
+        Integer eligibleMemberCount,
+        Boolean canScore,
+        String ownScoreId,
+        Boolean isScore, Integer coAuthorCount, SchoolVoteSummary schoolVote
 ) {
+    public CouncilInnovationResponse(String id,String innovationId,String innovationName,InnovationStatus status,String authorName,String departmentName,
+            Date assignedAt,String assignedBy,Double averageScore,Long scoreCount,Integer eligibleMemberCount,Boolean canScore,String ownScoreId,Boolean isScore,Integer coAuthorCount) {
+        this(id,innovationId,innovationName,status,authorName,departmentName,assignedAt,assignedBy,averageScore,scoreCount,eligibleMemberCount,canScore,ownScoreId,isScore,coAuthorCount,null);
+    }
+    public CouncilInnovationResponse withSchoolVote(SchoolVoteSummary vote) {
+        return new CouncilInnovationResponse(id,innovationId,innovationName,status,authorName,departmentName,assignedAt,assignedBy,
+                null,(long)(vote.yes()+vote.no()),vote.eligibleCount(),vote.canVote(),null,isScore,coAuthorCount,vote);
+    }
+    public CouncilInnovationResponse(String id,String innovationId,String innovationName,InnovationStatus status,String authorName,String departmentName,
+            Date assignedAt,String assignedBy,Double averageScore,Long scoreCount,Integer eligibleMemberCount,Boolean canScore,String ownScoreId) {
+        this(id,innovationId,innovationName,status,authorName,departmentName,assignedAt,assignedBy,averageScore,scoreCount,eligibleMemberCount,canScore,ownScoreId,null,null);
+    }
+    public CouncilInnovationResponse(String id, String innovationId, String innovationName, InnovationStatus status,
+            String authorName, String departmentName, Date assignedAt, String assignedBy, Double averageScore, Long scoreCount) {
+        this(id, innovationId, innovationName, status, authorName, departmentName, assignedAt, assignedBy,
+                averageScore, scoreCount, null, null, null, null, null);
+    }
 }

@@ -20,6 +20,7 @@ import java.util.List;
 public interface CouncilMapper {
 
     @Mapping(target = "reviewCouncilLevel", source = "reviewCouncilLevelEnum")
+    @Mapping(target = "progress", ignore = true)
     @Mapping(target = "departmentId", source = "department.id")
     @Mapping(target = "departmentName", source = "department.departmentName")
     @Mapping(target = "roundId", source = "innovationRound.id")
@@ -44,12 +45,17 @@ public interface CouncilMapper {
     @Mapping(target = "innovationId", source = "innovation.id")
     @Mapping(target = "innovationName", source = "innovation.innovationName")
     @Mapping(target = "status", source = "innovation.status")
+    @Mapping(target = "isScore", source = "innovation.score")
+    @Mapping(target = "coAuthorCount", expression = "java(councilInnovation.getInnovation().getCoInnovation() == null ? 0 : councilInnovation.getInnovation().getCoInnovation().size())")
     @Mapping(target = "authorName", source = "innovation.user.fullName")
     @Mapping(target = "departmentName", source = "innovation.user.department.departmentName")
     @Mapping(target = "assignedAt", source = "assignedAt")
     @Mapping(target = "assignedBy", source = "assignedBy")
     @Mapping(target = "averageScore", ignore = true)
     @Mapping(target = "scoreCount", ignore = true)
+    @Mapping(target = "eligibleMemberCount", ignore = true)
+    @Mapping(target = "canScore", ignore = true)
+    @Mapping(target = "ownScoreId", ignore = true)
     CouncilInnovationResponse toCouncilInnovationResponse(CouncilInnovation councilInnovation);
 
     List<CouncilInnovationResponse> toCouncilInnovationResponseList(List<CouncilInnovation> councilInnovations);

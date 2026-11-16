@@ -68,6 +68,8 @@ class CouncilServiceStage1Test {
     @Mock
     private CouncilMapper councilMapper;
 
+    @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
+
     @InjectMocks
     private CouncilServiceImpl councilService;
 
@@ -75,6 +77,9 @@ class CouncilServiceStage1Test {
 
     @BeforeEach
     void setUp() {
+        lenient().when(councilRepository.lockById(anyString())).thenAnswer(inv -> councilRepository.findDetailById(inv.getArgument(0)).or(() -> councilRepository.findById(inv.getArgument(0))));
+        lenient().when(innovationRoundRepository.findForCouncilCreation(anyString()))
+                .thenAnswer(inv -> innovationRoundRepository.findById(inv.getArgument(0)));
         currentUser = User.builder().id("u-admin").personalId("admin").fullName("Admin")
                 .roles(Set.of(Role.builder().name(PredefinedRole.QUAN_TRI_VIEN_HE_THONG).build()))
                 .build();
@@ -112,11 +117,14 @@ class CouncilServiceStage1Test {
                 .name("Đợt 1")
                 .startDate(new Date(System.currentTimeMillis() - 30 * DAY))
                 .endDate(new Date(System.currentTimeMillis() + 30 * DAY))
-                .innovationRoundStatus(InnovationRoundStatus.OPEN)
+                .innovationRoundStatus(InnovationRoundStatus.ACTIVE)
                 .build();
+        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
         round.setInnovationPhases(new HashSet<>(List.of(
-                scoringPhase(ReviewCouncilLevelEnum.KHOA, -10, 10),
-                scoringPhase(ReviewCouncilLevelEnum.TRUONG, -10, 10))));
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.SUBMISSION, 1, today.minusDays(25), today.minusDays(11), null),
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.SCORING, 2, today.minusDays(10), today.plusDays(10), ReviewCouncilLevelEnum.KHOA),
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.SCORING, 3, today.plusDays(11), today.plusDays(20), ReviewCouncilLevelEnum.TRUONG),
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.ANNOUNCEMENT, 4, today.plusDays(21), today.plusDays(25), null))));
         return round;
     }
 
@@ -148,7 +156,7 @@ class CouncilServiceStage1Test {
     void scoreInnovation_rejectsWhenInnovationNotAssignedToCouncil() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
-        when(innovationRepository.findById("i1")).thenReturn(Optional.of(Innovation.builder().id("i1").build()));
+        when(innovationRepository.findById("i1")).thenReturn(Optional.of(Innovation.builder().isScore(true).id("i1").build()));
         when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(false);
 
         AppException ex = assertThrows(AppException.class,
@@ -168,26 +176,25 @@ class CouncilServiceStage1Test {
     }
 
     @Test
-    void scoreInnovation_rejectsScoreOutOfRange() {
+    void scoreInnovation_rejectsMissingDetailedScores() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setInnovationRound(InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA));
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
-        when(innovationRepository.findById("i1")).thenReturn(Optional.of(Innovation.builder().id("i1").build()));
+        when(innovationRepository.findById("i1")).thenReturn(Optional.of(Innovation.builder().isScore(true).id("i1").build()));
         when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(true);
-
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u-admin"))
+                .thenReturn(Optional.of(CouncilMember.builder().id("cm-admin").build()));
         AppException ex = assertThrows(AppException.class,
-                () -> councilService.scoreInnovation("c1", "i1", new CouncilScoreRequest(101, null, null)));
+                () -> councilService.scoreInnovation("c1", "i1", new CouncilScoreRequest(80, null, null)));
         assertEquals(ErrorCode.SCORE_OUT_OF_RANGE, ex.getErrorCode());
-
-        AppException ex2 = assertThrows(AppException.class,
-                () -> councilService.scoreInnovation("c1", "i1", new CouncilScoreRequest(-1, null, null)));
-        assertEquals(ErrorCode.SCORE_OUT_OF_RANGE, ex2.getErrorCode());
+        verify(reviewScoreRepository, never()).save(any());
     }
 
     @Test
     void scoreInnovation_rejectsWhenCurrentUserNotMember() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
-        when(innovationRepository.findById("i1")).thenReturn(Optional.of(Innovation.builder().id("i1").build()));
+        when(innovationRepository.findById("i1")).thenReturn(Optional.of(Innovation.builder().isScore(true).id("i1").build()));
         when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(true);
         when(userRepository.findByPersonalId("admin")).thenReturn(Optional.of(currentUser));
         when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u-admin")).thenReturn(Optional.empty());
@@ -222,7 +229,7 @@ class CouncilServiceStage1Test {
     @Test
     void removeInnovation_revertsStatusToSubmittedAndDeletesScores() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
-        Innovation innovation = Innovation.builder().id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
         CouncilInnovation ci = CouncilInnovation.builder().id("ci1").council(council).innovation(innovation).build();
 
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
@@ -240,7 +247,7 @@ class CouncilServiceStage1Test {
     @Test
     void removeInnovation_resetsCouncilToNewWhenLastInnovationRemoved() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
-        Innovation innovation = Innovation.builder().id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
         CouncilInnovation ci = CouncilInnovation.builder().id("ci1").council(council).innovation(innovation).build();
 
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
@@ -280,7 +287,7 @@ class CouncilServiceStage1Test {
         Council council = council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA);
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(innovationRepository.findAllById(List.of("i1")))
-                .thenReturn(List.of(Innovation.builder().id("i1").status(InnovationStatus.SUBMITTED).build()));
+                .thenReturn(List.of(Innovation.builder().isScore(true).id("i1").status(InnovationStatus.SUBMITTED).build()));
         when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(false);
         when(councilInnovationRepository.existsElsewhere(eq("i1"), eq(ReviewCouncilLevelEnum.KHOA), isNull(), eq("c1")))
                 .thenReturn(true);
@@ -445,7 +452,7 @@ class CouncilServiceStage1Test {
     }
 
     @Test
-    void addMember_rejectsAuthorOfAssignedInnovation() {
+    void addMember_allowsAuthorOfAssignedInnovation() {
         Department khoaA = Department.builder().id("d1").departmentName("Khoa A").build();
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         council.setDepartment(khoaA);
@@ -454,17 +461,15 @@ class CouncilServiceStage1Test {
                 .department(khoaA)
                 .roles(Set.of(roleNamed(PredefinedRole.TV_HOI_DONG)))
                 .build();
-        Innovation innovation = Innovation.builder().id("i1").user(author).build();
+        Innovation innovation = Innovation.builder().isScore(true).id("i1").user(author).build();
         council.getCouncilInnovations().add(CouncilInnovation.builder().id("ci1").council(council).innovation(innovation).build());
 
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(userRepository.findById("u1")).thenReturn(Optional.of(author));
         when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u1")).thenReturn(false);
-        when(innovationRepository.findById("i1")).thenReturn(Optional.of(innovation));
 
-        AppException ex = assertThrows(AppException.class,
-                () -> councilService.addMember("c1", new CouncilMemberCreateRequest("u1", CouncilRole.UY_VIEN)));
-        assertEquals(ErrorCode.CONFLICT_OF_INTEREST, ex.getErrorCode());
+        assertDoesNotThrow(() -> councilService.addMember("c1", new CouncilMemberCreateRequest("u1", CouncilRole.UY_VIEN)));
+        verify(councilMemberRepository).saveAndFlush(any(CouncilMember.class));
     }
 
     @Test
@@ -516,7 +521,7 @@ class CouncilServiceStage1Test {
     @Test
     void createDepartmentCouncil_rejectsCancelledRound() {
         InnovationRound cancelled = openRound();
-        cancelled.setInnovationRoundStatus(InnovationRoundStatus.CANCELLED);
+        cancelled.setInnovationRoundStatus(InnovationRoundStatus.DISABLED);
 
         when(departmentRepository.findById("d1")).thenReturn(Optional.of(Department.builder().id("d1").build()));
         when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(cancelled));

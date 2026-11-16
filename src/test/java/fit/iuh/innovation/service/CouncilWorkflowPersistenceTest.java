@@ -1,0 +1,179 @@
+package fit.iuh.innovation.service;
+
+import fit.iuh.evaluation.audit.*;
+import fit.iuh.innovation.dto.request.council.*;
+import fit.iuh.innovation.dto.request.innovation.SchoolDecisionRequest;
+import fit.iuh.innovation.entity.*;
+import fit.iuh.innovation.entity.enums.*;
+import fit.iuh.innovation.mapper.*;
+import fit.iuh.innovation.repository.council.*;
+import fit.iuh.innovation.repository.innovation.*;
+import fit.iuh.innovation.service.council.impl.CouncilServiceImpl;
+import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionService;
+import fit.iuh.shared.constant.PredefinedRole;
+import fit.iuh.shared.entity.*;
+import fit.iuh.shared.entity.Role;
+import fit.iuh.shared.repository.user.UserRepository;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.annotation.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@DataJpaTest(showSql = false, properties = {
+        "spring.datasource.url=jdbc:h2:mem:council-workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=VALUE,USER,YEAR;LOCK_TIMEOUT=10000",
+        "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect", "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.show-sql=false" })
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ContextConfiguration(classes = CouncilWorkflowPersistenceTest.Config.class)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class CouncilWorkflowPersistenceTest {
+    @Configuration
+    @EnableMethodSecurity
+    @EntityScan(basePackageClasses = {Innovation.class, User.class, AuditLog.class})
+    @EnableJpaRepositories(basePackageClasses = {UserRepository.class,
+            fit.iuh.shared.repository.department.DepartmentRepository.class, AuditLogRepository.class, fit.iuh.innovation.repository.AdminAuditRepository.class})
+    @Import({CouncilServiceImpl.class, SchoolInnovationDecisionService.class, fit.iuh.innovation.service.council.SchoolVotingService.class})
+    static class Config {
+        @Bean CouncilMapper councilMapper() { return new CouncilMapperImpl(); }
+        @Bean InnovationMapper innovationMapper() { return new InnovationMapperImpl(); }
+        @Bean ObjectMapper json() { return new ObjectMapper(); }
+    }
+    @Autowired EntityManager em;
+    @Autowired PlatformTransactionManager transactions;
+    @Autowired CouncilServiceImpl councils;
+    @Autowired SchoolInnovationDecisionService school;
+    @Autowired InnovationRepository ideas;
+    @Autowired CouncilInnovationRepository assignments;
+    @Autowired CouncilRepository councilRepository;
+    @Autowired AuditLogRepository audit;
+    record Fixture(String login, String roundId, String departmentId, List<CouncilMemberCreateRequest> members,
+                   String scoredId, String trackedId) {}
+
+    Fixture fixture() {
+        return new TransactionTemplate(transactions).execute(tx -> {
+            String suffix = UUID.randomUUID().toString();
+            var department = Department.builder().departmentName("Department " + suffix).departmentCode(suffix).build();
+            em.persist(department);
+            Role role = em.find(Role.class, PredefinedRole.QUAN_TRI_VIEN_HE_THONG);
+            if (role == null) { role = Role.builder().name(PredefinedRole.QUAN_TRI_VIEN_HE_THONG).build(); em.persist(role); }
+            var users = new ArrayList<User>();
+            for (int n=0;n<4;n++) {
+                var user = User.builder().personalId(suffix + n).fullName("Fixture " + n).department(department)
+                        .roles(Set.of(role)).build(); em.persist(user); users.add(user);
+            }
+            var round = InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA);
+            round.setId(null);
+            round.setInnovationDecision(null);
+            round.getInnovationPhases().forEach(phase -> phase.setInnovationRound(round));
+            em.persist(round);
+            List<Innovation> all = new ArrayList<>();
+            for (int n=0;n<14;n++) {
+                var idea = Innovation.builder().innovationName("Workflow " + suffix + n).user(users.get(3))
+                        .innovationRound(round).status(n == 13 ? InnovationStatus.DRAFT : InnovationStatus.SUBMITTED)
+                        .isScore(n < 12).build(); em.persist(idea); all.add(idea);
+            }
+            em.flush();
+            return new Fixture(users.getFirst().getPersonalId(), round.getId(), department.getId(), List.of(
+                    new CouncilMemberCreateRequest(users.get(0).getId(),CouncilRole.CHU_TICH),
+                    new CouncilMemberCreateRequest(users.get(1).getId(),CouncilRole.THU_KY),
+                    new CouncilMemberCreateRequest(users.get(2).getId(),CouncilRole.UY_VIEN)), all.get(0).getId(), all.get(12).getId());
+        });
+    }
+    void login(Fixture f) { SecurityContextHolder.getContext().setAuthentication(
+            new TestingAuthenticationToken(f.login(), "test", "ROLE_QUAN_TRI_VIEN_HE_THONG")); }
+    CouncilCreateRequest request(Fixture f) {
+        return new CouncilCreateRequest(null,"Workflow council",null,ReviewCouncilLevelEnum.KHOA,
+                f.departmentId(),f.roundId(),f.members());
+    }
+    @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+
+    @Test void assignsAllPagesAndPreservesTrackingStatusWithoutBackfill() {
+        var f=fixture(); login(f);
+        var created=councils.createDepartmentCouncil(request(f));
+        var detail=councils.getCouncil(created.id());
+        assertEquals(13, detail.assignedInnovationsCount());
+        assertEquals(12,detail.progress().pending()); assertEquals(1,detail.progress().trackingOnly());
+        assertEquals(10,councils.getCouncilInnovations(created.id(),PageRequest.of(0,10),null).getContent().size());
+        assertEquals(3,councils.getCouncilInnovations(created.id(),PageRequest.of(1,10),null).getContent().size());
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            assertEquals(InnovationStatus.SUBMITTED,ideas.findById(f.trackedId()).orElseThrow().getStatus());
+            assertEquals(InnovationStatus.PENDING_KHOA_REVIEW,ideas.findById(f.scoredId()).orElseThrow().getStatus());
+        });
+        assertEquals(13,councils.getCouncil(created.id()).assignedInnovationsCount());
+    }
+
+    @Test void concurrentCreationOnlyCreatesOneCouncil() throws Exception {
+        var f=fixture(); var ready=new CountDownLatch(2); var start=new CountDownLatch(1);
+        try (var pool=Executors.newFixedThreadPool(2)) {
+            Callable<Boolean> create=()-> {
+                login(f); ready.countDown(); start.await();
+                try { councils.createDepartmentCouncil(request(f)); return true; }
+                catch (fit.iuh.shared.exception.AppException ex) {
+                    assertEquals(fit.iuh.shared.exception.ErrorCode.COUNCIL_EXISTED,ex.getErrorCode()); return false;
+                } finally { SecurityContextHolder.clearContext(); }
+            };
+            var a=pool.submit(create); var b=pool.submit(create); assertTrue(ready.await(10,TimeUnit.SECONDS)); start.countDown();
+            assertNotEquals(a.get(20,TimeUnit.SECONDS),b.get(20,TimeUnit.SECONDS));
+        }
+        assertEquals(1,councilRepository.findByInnovationRound_Id(f.roundId()).size());
+    }
+
+    @Test void schoolDecisionsAreAuthorizedAndSerialized() throws Exception {
+        var f=fixture(); login(f); var created=councils.createDepartmentCouncil(request(f));
+        new TransactionTemplate(transactions).executeWithoutResult(tx->{
+            councilRepository.findById(created.id()).orElseThrow().setStatus(CouncilStatus.COMPLETED);
+            ideas.findById(f.scoredId()).orElseThrow().setStatus(InnovationStatus.KHOA_APPROVED);
+        });
+        assertThrows(fit.iuh.shared.exception.AppException.class,()->school.decide(f.scoredId(),new SchoolDecisionRequest(true,null)));
+        new TransactionTemplate(transactions).executeWithoutResult(tx->assertEquals(InnovationStatus.KHOA_APPROVED,ideas.findById(f.scoredId()).orElseThrow().getStatus()));
+    }
+
+    @Test void fullWorkflowScoresClosesAndRecognizesAtSchool() {
+        var f=fixture(); login(f);
+        String criterionId=new TransactionTemplate(transactions).execute(tx -> {
+            var decision=InnovationDecision.builder().title("Workflow criteria").build(); em.persist(decision);
+            var criterion=ScoringCriteria.builder().name("Overall").maxScore(100).innovationDecision(decision).build();
+            em.persist(criterion); decision.getScoringCriteria().add(criterion);
+            em.find(InnovationRound.class,f.roundId()).setInnovationDecision(decision);
+            return criterion.getId();
+        });
+        var created=councils.createDepartmentCouncil(request(f));
+        assertThrows(fit.iuh.shared.exception.AppException.class,()->councils.completeCouncil(created.id()));
+        List<String> scoredIds=new TransactionTemplate(transactions).execute(tx -> assignments.findByCouncil_Id(created.id())
+                .stream().filter(ci->ci.getInnovation().isScore()).map(ci->ci.getInnovation().getId()).toList());
+        List<String> logins=new TransactionTemplate(transactions).execute(tx -> f.members().stream()
+                .map(m->em.find(User.class,m.userId()).getPersonalId()).toList());
+        var json=new ObjectMapper();
+        for (int n=0;n<scoredIds.size();n++) {
+            int points=n < 6 ? 80 : 79;
+            var content=json.readTree("{\"criteriaScores\":[{\"id\":\""+criterionId+"\",\"score\":"+points+"}]}");
+            for (String person:logins) {
+                SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(person,"test","ROLE_QUAN_TRI_VIEN_HE_THONG"));
+                councils.scoreInnovation(created.id(),scoredIds.get(n),new CouncilScoreRequest(points,null,content));
+            }
+        }
+        login(f);
+        assertEquals(new fit.iuh.innovation.dto.response.council.CouncilProgress(6,6,0,1),councils.getCouncil(created.id()).progress());
+        councils.completeCouncil(created.id());
+        assertEquals(6,school.pending(f.roundId(),f.departmentId(),null,PageRequest.of(0,10)).getTotalElements());
+        assertThrows(fit.iuh.shared.exception.AppException.class,()->school.decide(scoredIds.getFirst(),new SchoolDecisionRequest(true,null)));
+        assertEquals(new fit.iuh.innovation.dto.response.council.CouncilProgress(6,6,0,1),councils.getCouncil(created.id()).progress());
+    }
+}

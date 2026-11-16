@@ -7,5 +7,6 @@ public record InnovationOperationWindowResponse(
         LocalDate serverDate,
         boolean submissionAllowed,
         boolean khoaScoringAllowed,
-        boolean truongScoringAllowed
+        boolean truongScoringAllowed,
+        boolean publicationAllowed
 ) {}

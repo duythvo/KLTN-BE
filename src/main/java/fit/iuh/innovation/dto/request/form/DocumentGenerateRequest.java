@@ -31,4 +31,9 @@ public class DocumentGenerateRequest {
      * Value can be a String, or a complex object (like a List of Maps for a table).
      */
     Map<String, Object> formData;
+    SourceContext context;
+
+    public DocumentGenerateRequest(String innovationId,String formTemplateId,String templateVersionId,Map<String,Object> formData) {
+        this(innovationId,formTemplateId,templateVersionId,formData,null);
+    }
 }

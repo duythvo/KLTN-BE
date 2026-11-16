@@ -4,14 +4,38 @@ import fit.iuh.innovation.entity.InnovationRound;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Modifying;
+import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Date;
 
 @Repository
 public interface InnovationRoundRepository extends JpaRepository<InnovationRound, String> {
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT r FROM InnovationRound r WHERE r.id = :id")
+        java.util.Optional<InnovationRound> findForCouncilCreation(@Param("id") String id);
+
+        @EntityGraph(attributePaths = "innovationPhases")
+        @Query("""
+                SELECT r FROM InnovationRound r WHERE r.innovationRoundStatus = :status
+                  AND r.startDate >= :today AND r.startDate < :nextDay AND r.endDate >= :today
+                """)
+        List<InnovationRound> findStartingOnDate(@Param("status") InnovationRoundStatus status,
+                @Param("today") Date today, @Param("nextDay") Date nextDay);
+
+        @Modifying
+        @Query(value = """
+                UPDATE innovation_rounds SET innovation_round_status = 'ACTIVE'
+                WHERE id = :id AND innovation_round_status = 'DRAFT'
+                  AND start_date >= :today AND start_date < :nextDay AND end_date >= :today
+                """, nativeQuery = true)
+        int activateDraftIfDue(@Param("id") String id, @Param("nextDay") Date nextDay, @Param("today") Date today);
+
 		@Query(value = """
 						select exists(
 							select 1
@@ -20,7 +44,7 @@ public interface InnovationRoundRepository extends JpaRepository<InnovationRound
 							  and ir.end_date is not null
 							  and ir.start_date <= now()
 							  and ir.end_date >= now()
-							  and ir.innovation_round_status in ('ACTIVE', 'OPEN')
+							  and ir.innovation_round_status = 'ACTIVE'
 						)
 						""", nativeQuery = true)
 		boolean existsActiveInnovationRound();
@@ -34,7 +58,7 @@ public interface InnovationRoundRepository extends JpaRepository<InnovationRound
 							 or coalesce(ir.description, '') ilike concat('%', :keyword, '%'))
 							and (:status is null or :status = '' or ir.innovation_round_status = cast(:status as varchar))
 							and (:year is null or :year = '' or coalesce(ir.acedamic_year, '') ilike concat('%', :year, '%'))
-							and (:active is null or (:active = true and ir.innovation_round_status in ('ACTIVE', 'OPEN')) or (:active = false and ir.innovation_round_status not in ('ACTIVE', 'OPEN')))
+							and (:active is null or (:active = true and ir.innovation_round_status = 'ACTIVE') or (:active = false and ir.innovation_round_status <> 'ACTIVE'))
 						order by ir.created_at desc
 						""",
 						countQuery = """
@@ -46,7 +70,7 @@ public interface InnovationRoundRepository extends JpaRepository<InnovationRound
 							 or coalesce(ir.description, '') ilike concat('%', :keyword, '%'))
 							and (:status is null or :status = '' or ir.innovation_round_status = cast(:status as varchar))
 							and (:year is null or :year = '' or coalesce(ir.acedamic_year, '') ilike concat('%', :year, '%'))
-							and (:active is null or (:active = true and ir.innovation_round_status in ('ACTIVE', 'OPEN')) or (:active = false and ir.innovation_round_status not in ('ACTIVE', 'OPEN')))
+							and (:active is null or (:active = true and ir.innovation_round_status = 'ACTIVE') or (:active = false and ir.innovation_round_status <> 'ACTIVE'))
 						""",
 						nativeQuery = true)
 		Page<InnovationRound> searchInnovationRounds(@Param("keyword") String keyword,

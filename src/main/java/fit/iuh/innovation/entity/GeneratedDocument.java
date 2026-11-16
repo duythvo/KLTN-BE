@@ -67,6 +67,10 @@ public class GeneratedDocument {
     @Column(name = "input_values_json", columnDefinition = "jsonb")
     String inputValuesJson;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "source_context_json", columnDefinition = "jsonb")
+    String sourceContextJson;
+
     /** ID of the user who generated this document */
     @Column(name = "generated_by")
     String generatedBy;

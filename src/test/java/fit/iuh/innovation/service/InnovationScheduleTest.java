@@ -41,7 +41,7 @@ class InnovationScheduleTest {
         var round = new InnovationRound();
         round.setStartDate(date("2026-11-01"));
         round.setEndDate(date("2026-11-30"));
-        round.setInnovationRoundStatus(InnovationRoundStatus.OPEN);
+        round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
         var mapper = Mappers.getMapper(InnovationPhaseMapper.class);
         round.setInnovationPhases(Set.of(p,
                 mapper.toInnovationPhase(phase("2026-11-15", "2026-11-20", 2, PhaseTypeEnum.SCORING, false, false)),
@@ -119,7 +119,7 @@ class InnovationScheduleTest {
         assertThrows(AppException.class, () -> InnovationSchedule.requireSubmission(round(true, true), LocalDate.parse("2026-11-11")));
     }
     @Test void draftAndClosedRoundsNeverAcceptSubmissions() {
-        for (var status : List.of(InnovationRoundStatus.DRAFT, InnovationRoundStatus.CANCELLED, InnovationRoundStatus.COMPLETED, InnovationRoundStatus.INACTIVE)) {
+        for (var status : List.of(InnovationRoundStatus.DRAFT, InnovationRoundStatus.DISABLED, InnovationRoundStatus.COMPLETE)) {
             var round = round(false, true);
             round.setInnovationRoundStatus(status);
             assertThrows(AppException.class, () -> InnovationSchedule.requireSubmission(round, LocalDate.parse("2026-11-05")));
@@ -189,6 +189,24 @@ class InnovationScheduleTest {
         round.setInnovationPhases(new java.util.HashSet<>(mapper.toInnovationPhase(filtered)));
         assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-05")));
         assertFalse(InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, LocalDate.parse("2026-11-16")));
+    }
+
+    @Test void publicationRequiresAnActiveRoundAndInclusiveAnnouncementDates() {
+        var round = round(false, false);
+        assertFalse(InnovationSchedule.canPublish(round, LocalDate.parse("2026-11-20")));
+        assertTrue(InnovationSchedule.canPublish(round, LocalDate.parse("2026-11-21")));
+        assertTrue(InnovationSchedule.canPublish(round, LocalDate.parse("2026-11-30")));
+        assertFalse(InnovationSchedule.canPublish(round, LocalDate.parse("2026-12-01")));
+        round.setInnovationRoundStatus(InnovationRoundStatus.DISABLED);
+        assertFalse(InnovationSchedule.canPublish(round, LocalDate.parse("2026-11-25")));
+    }
+
+    @Test void rejectsSchoolScoringBeforeFacultyScoring() {
+        rejects(ErrorCode.PHASE_SEQUENCE_INVALID, List.of(
+                phase("2026-11-01", "2026-11-10", 1, PhaseTypeEnum.SUBMISSION, true, false),
+                new InnovationPhaseRequest("School", PhaseTypeEnum.SCORING, date("2026-11-11"), date("2026-11-15"), "", ReviewCouncilLevelEnum.TRUONG, 2, false, false),
+                phase("2026-11-16", "2026-11-20", 3, PhaseTypeEnum.SCORING, false, false),
+                phase("2026-11-21", "2026-11-30", 4, PhaseTypeEnum.ANNOUNCEMENT, false, false)));
     }
 
     @Test void allowsSeparateKhoaAndTruongScoringPhases() {

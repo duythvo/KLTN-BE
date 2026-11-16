@@ -1,0 +1,22 @@
+package fit.iuh.innovation.controller.innovation;
+import fit.iuh.innovation.service.innovation.ScoringRuleSetService;
+import fit.iuh.innovation.dto.request.innovation.InnovationDecisionRequest;
+import fit.iuh.shared.dto.response.ApiResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController @RequestMapping("/api/scoring-rule-sets") @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_QLKH_HTQT')")
+public class ScoringRuleSetController {
+    private final ScoringRuleSetService service;
+    private <T> ApiResponse<T> response(T result){return ApiResponse.<T>builder().result(result).build();}
+    @GetMapping public ApiResponse<List<ScoringRuleSetService.RuleSet>> list(@RequestParam(defaultValue="false") boolean includeArchived){return response(service.list(includeArchived));}
+    @GetMapping("/default") public ApiResponse<ScoringRuleSetService.RuleSet> defaults(){return response(service.defaults());}
+    @GetMapping("/{id}") public ApiResponse<ScoringRuleSetService.RuleSet> get(@PathVariable String id){return response(service.get(id));}
+    @PostMapping public ApiResponse<ScoringRuleSetService.RuleSet> create(@RequestBody InnovationDecisionRequest request){return response(service.create(request));}
+    @PutMapping("/{id}") public ApiResponse<ScoringRuleSetService.RuleSet> update(@PathVariable String id,@RequestBody InnovationDecisionRequest request){return response(service.update(id,request));}
+    @PatchMapping("/{id}/default") public ApiResponse<ScoringRuleSetService.RuleSet> makeDefault(@PathVariable String id){return response(service.makeDefault(id));}
+    @PatchMapping("/{id}/archive") public ApiResponse<ScoringRuleSetService.RuleSet> archive(@PathVariable String id){return response(service.archive(id));}
+}

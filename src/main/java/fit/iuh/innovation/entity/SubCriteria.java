@@ -23,9 +23,12 @@ public class SubCriteria {
     String name;
     @Column(name = "max_score")
     Integer maxScore;
+    @Builder.Default
+    @Column(columnDefinition="integer default 0")
+    Integer sortOrder = 0;
 
     @com.fasterxml.jackson.annotation.JsonIgnore
-    @ManyToOne(cascade = CascadeType.ALL)
+    @ManyToOne
     @JoinColumn(name = "scoring_criteria_id")
     ScoringCriteria scoringCriteria;
 }

@@ -17,12 +17,13 @@ import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
  *   kltn:&lt;key&gt;:&lt;option&gt;        one option of a checkbox / radio group
  *   kltn:table:&lt;tableKey&gt;        prototype row of a data table
  *   kltn:&lt;tableKey&gt;.&lt;column&gt;     cell variable inside the prototype row
+ *   kltn:repeat:&lt;key&gt;           block group containing fixed text and nested controls
  * </pre>
  */
 @Component
 public class SdtInspector {
 
-    public enum Kind { SCALAR, OPTION, TABLE, COLUMN }
+    public enum Kind { SCALAR, OPTION, TABLE, COLUMN, REPEAT }
 
     public record SdtInfo(String part, String tag, Kind kind, String key, String option, String tableKey,
                           String column, String alias, String controlType, String scope, Element element) {}
@@ -51,6 +52,10 @@ public class SdtInspector {
         Map<String, Integer> tables = new HashMap<>();
         for (var c : controls) {
             switch (c.kind()) {
+                case REPEAT -> {
+                    if (!"block".equals(c.scope()) || groupKey(c.element()) != null)
+                        issues.add("Nhóm lặp lại phải là một khối văn bản độc lập: " + c.key());
+                }
                 case TABLE -> tables.merge(c.tableKey(), 1, Integer::sum);
                 case COLUMN -> {
                     if (controls.stream().noneMatch(t -> t.kind() == Kind.TABLE && t.tableKey().equals(c.tableKey())))
@@ -72,7 +77,10 @@ public class SdtInspector {
         String body = tag.substring(VariableKeys.TAG_PREFIX.length());
         Kind kind;
         String key = null, option = null, tableKey = null, column = null;
-        if (tag.startsWith(VariableKeys.TABLE_TAG_PREFIX)) {
+        if (tag.startsWith("kltn:repeat:")) {
+            kind = Kind.REPEAT;
+            key = tag.substring("kltn:repeat:".length());
+        } else if (tag.startsWith(VariableKeys.TABLE_TAG_PREFIX)) {
             kind = Kind.TABLE;
             tableKey = tag.substring(VariableKeys.TABLE_TAG_PREFIX.length());
         } else if (body.contains(".")) {
@@ -89,6 +97,15 @@ public class SdtInspector {
             key = body;
         }
         return new SdtInfo(part, tag, kind, key, option, tableKey, column, alias, controlType(pr), scope(sdt), sdt);
+    }
+
+    public static String groupKey(Element element) {
+        for (Node node = element.getParentNode(); node instanceof Element parent; node = parent.getParentNode()) {
+            if (!is(parent, "sdt")) continue;
+            String tag = val(child(child(parent, "sdtPr"), "tag"));
+            if (tag != null && tag.startsWith("kltn:repeat:")) return tag.substring("kltn:repeat:".length());
+        }
+        return null;
     }
 
     static String controlType(Element pr) {

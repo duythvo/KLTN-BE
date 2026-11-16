@@ -66,6 +66,7 @@ class InnovationServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
     @InjectMocks
     private InnovationServiceImpl innovationService;
 
@@ -201,7 +202,7 @@ class InnovationServiceTest {
                 () -> innovationService.createInnovation(request("missing", "DRAFT"))).getErrorCode());
         verify(innovationRepository, never()).save(any());
     }
-    @ParameterizedTest @EnumSource(value = InnovationRoundStatus.class, names = {"DRAFT", "CANCELLED", "COMPLETED", "INACTIVE"})
+    @ParameterizedTest @EnumSource(value = InnovationRoundStatus.class, names = {"DRAFT", "DISABLED", "COMPLETE"})
     void creationRejectsClosedOrUnpublishedRound(InnovationRoundStatus status) {
         login();
         var round = InnovationRoundTestFixtures.accepting();

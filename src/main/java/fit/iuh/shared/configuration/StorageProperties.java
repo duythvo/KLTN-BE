@@ -29,4 +29,7 @@ public class StorageProperties {
 
     /** Maximum allowed file size in bytes (default: 10MB) */
     private long maxFileSize = 10_485_760L;
+
+    /** Public frontend URL used by durable attachment links inside generated Word documents. */
+    private String publicAppUrl = "http://localhost:5173";
 }

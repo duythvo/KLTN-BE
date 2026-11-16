@@ -15,9 +15,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
-import fit.iuh.shared.service.storage.FileStorageService;
-import fit.iuh.shared.exception.AppException;
-import fit.iuh.shared.exception.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 
@@ -37,28 +34,30 @@ import org.springframework.http.MediaType;
 public class FormTemplateController {
 
     FormTemplateService formTemplateService;
-    FileStorageService fileStorageService;
+    fit.iuh.innovation.service.form.marker.FormAttachmentService attachments;
 
     @PostMapping(value = {"/upload-file", "/{id}/upload-file"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Upload attachment file to object storage (MinIO)")
     public ApiResponse<java.util.Map<String, String>> uploadAttachmentFile(
             @RequestParam("file") MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new AppException(ErrorCode.TEMPLATE_INVALID_FILE);
-        }
-        String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.pdf";
-        String subDir = "attachments/" + java.util.UUID.randomUUID();
-        String fileKey = fileStorageService.store(file, subDir, originalFilename);
-        String presignedUrl = fileStorageService.getPresignedUrl(fileKey, 60 * 24 * 7); // 7 days
-
         return ApiResponse.<java.util.Map<String, String>>builder()
                 .message("Tải tệp đính kèm lên thành công")
-                .result(java.util.Map.of(
-                        "fileName", originalFilename,
-                        "fileKey", fileKey,
-                        "fileUrl", presignedUrl
-                ))
+                .result(attachments.upload(file))
                 .build();
+    }
+
+    @GetMapping("/attachments/{token:.+}")
+    @Operation(summary = "Open an attachment from its signed link (authentication required)")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> openAttachment(@PathVariable String token) {
+        var file = attachments.open(token);
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(file.mediaType())
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment()
+                                .filename(file.name(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(file.resource());
     }
 
     @PutMapping("/{templateId}/toggle-library")
@@ -137,6 +136,14 @@ public class FormTemplateController {
     /**
      * Delete a template and its associated files.
      */
+    @DeleteMapping("/{templateId}/rounds/{roundId}")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Remove a template from a round, keeping its library entry")
+    ApiResponse<Void> removeTemplateFromRound(@PathVariable String templateId, @PathVariable String roundId) {
+        formTemplateService.removeTemplateFromRound(templateId, roundId);
+        return ApiResponse.<Void>builder().message("Đã xóa mẫu khỏi đợt").build();
+    }
+
     @DeleteMapping("/{templateId}")
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Delete a template")

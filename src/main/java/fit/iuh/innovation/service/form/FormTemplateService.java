@@ -40,6 +40,8 @@ public interface FormTemplateService {
      */
     void deleteTemplate(String templateId);
 
+    void removeTemplateFromRound(String templateId, String roundId);
+
     /**
      * Mark or unmark a template as part of the system Template Library.
      */

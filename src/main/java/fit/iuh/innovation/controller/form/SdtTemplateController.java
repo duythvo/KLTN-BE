@@ -37,7 +37,10 @@ public class SdtTemplateController {
     public record AnalysisResponse(List<TableClassifier.TableAnalysis> tables, List<ControlView> controls,
                                    List<String> problems) {}
 
-    public record TableApplyRequest(String tableKey, List<TableFieldTransformer.ColumnSpec> columns) {}
+    public record TableApplyRequest(String tableKey,List<TableFieldTransformer.ColumnSpec> columns,Integer templateRowCount,Integer templateRow) {
+        public TableApplyRequest(String tableKey,List<TableFieldTransformer.ColumnSpec> columns){this(tableKey,columns,null,null);}
+        public TableApplyRequest(String tableKey,List<TableFieldTransformer.ColumnSpec> columns,Integer templateRowCount){this(tableKey,columns,templateRowCount,null);}
+    }
 
     @PostMapping(value = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
@@ -55,7 +58,7 @@ public class SdtTemplateController {
     public ResponseEntity<byte[]> applyTable(@PathVariable int index, @RequestPart("file") MultipartFile file,
                                              @RequestPart(value = "spec", required = false) TableApplyRequest spec) {
         var result = transformer.apply(read(file), index, spec == null ? null : spec.tableKey(),
-                spec == null ? null : spec.columns());
+                spec == null ? null : spec.columns(), spec == null ? null : spec.templateRowCount(), spec == null ? null : spec.templateRow());
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"template.docx\"")

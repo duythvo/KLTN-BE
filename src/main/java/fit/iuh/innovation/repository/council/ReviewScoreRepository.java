@@ -10,6 +10,12 @@ import java.util.List;
 
 @Repository
 public interface ReviewScoreRepository extends JpaRepository<ReviewScore, String> {
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT s FROM ReviewScore s JOIN FETCH s.councilMember m JOIN FETCH m.council
+            JOIN FETCH s.innovation WHERE m.council.id IN :ids
+            """)
+    List<ReviewScore> findForProgress(@org.springframework.data.repository.query.Param("ids") java.util.Collection<String> ids);
+
     List<ReviewScore> findByCouncilMember_Council_Id(String councilId);
 
     List<ReviewScore> findByInnovation_Id(String innovationId);

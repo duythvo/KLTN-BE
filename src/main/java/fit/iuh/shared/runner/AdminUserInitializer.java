@@ -22,6 +22,7 @@ import java.util.*;
  * Runner to ensure that all standard roles, default departments, and demo user accounts exist upon startup.
  */
 @Component
+@org.springframework.context.annotation.Profile("!demo")
 @Order(1)
 @RequiredArgsConstructor
 @Slf4j

@@ -70,11 +70,18 @@ class CouncilServiceStage3Test {
     @Mock
     private CouncilMapper councilMapper;
 
+    @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
+
     @InjectMocks
     private CouncilServiceImpl councilService;
 
     @BeforeEach
     void setUp() {
+        lenient().when(councilMapper.toCouncilResponse(any())).thenAnswer(inv ->
+                new fit.iuh.innovation.mapper.CouncilMapperImpl().toCouncilResponse(inv.getArgument(0)));
+        lenient().when(councilRepository.lockById(anyString())).thenAnswer(inv -> councilRepository.findDetailById(inv.getArgument(0)).or(() -> councilRepository.findById(inv.getArgument(0))));
+        lenient().when(innovationRoundRepository.findForCouncilCreation(anyString()))
+                .thenAnswer(inv -> innovationRoundRepository.findById(inv.getArgument(0)));
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", "pwd"));
     }
 
@@ -129,15 +136,11 @@ class CouncilServiceStage3Test {
     }
 
     @Test
-    void getCouncil_allowsSameDepartmentUser() {
-        Council council = council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA, dept("d1"));
+    void getCouncil_deniesUnassignedUserEvenInSameDepartment() {
+        Council council=council("c1",CouncilStatus.NEW,ReviewCouncilLevelEnum.KHOA,dept("d1"));
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u2", "gv2", dept("d1"), PredefinedRole.TV_HOI_DONG));
-        when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u2")).thenReturn(false);
-        when(councilMapper.toCouncilResponse(any(Council.class))).thenReturn(null);
-
-        assertDoesNotThrow(() -> councilService.getCouncil("c1"));
-        verify(councilMapper).toCouncilResponse(council);
+        loginAsUser(user("u2","gv2",dept("d1"),PredefinedRole.TV_HOI_DONG));
+        assertEquals(ErrorCode.COUNCIL_ACCESS_DENIED,assertThrows(AppException.class,()->councilService.getCouncil("c1")).getErrorCode());
     }
 
     @Test
@@ -146,22 +149,18 @@ class CouncilServiceStage3Test {
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         loginAsUser(user("u3", "gv3", dept("d2"), PredefinedRole.TV_HOI_DONG));
         when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u3")).thenReturn(true);
-        when(councilMapper.toCouncilResponse(any(Council.class))).thenReturn(null);
+        when(councilMapper.toCouncilResponse(any(Council.class))).thenAnswer(inv -> new fit.iuh.innovation.mapper.CouncilMapperImpl().toCouncilResponse(inv.getArgument(0)));
 
         assertDoesNotThrow(() -> councilService.getCouncil("c1"));
         verify(councilMapper).toCouncilResponse(council);
     }
 
     @Test
-    void getCouncil_allowsAnyCouncilRoleUserForSchoolCouncil() {
-        Council council = council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.TRUONG, null);
+    void getCouncil_deniesSchoolRoleWithoutActualMembership() {
+        Council council=council("c1",CouncilStatus.NEW,ReviewCouncilLevelEnum.TRUONG,null);
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u4", "gv4", dept("d2"), PredefinedRole.TV_HOI_DONG_TRUONG));
-        when(councilMapper.toCouncilResponse(any(Council.class))).thenReturn(null);
-
-        assertDoesNotThrow(() -> councilService.getCouncil("c1"));
-        verify(councilMapper).toCouncilResponse(council);
-        verify(councilMemberRepository, never()).existsByCouncil_IdAndUser_Id(anyString(), anyString());
+        loginAsUser(user("u4","gv4",dept("d2"),PredefinedRole.TV_HOI_DONG_TRUONG));
+        assertEquals(ErrorCode.COUNCIL_ACCESS_DENIED,assertThrows(AppException.class,()->councilService.getCouncil("c1")).getErrorCode());
     }
 
     @Test
@@ -211,7 +210,7 @@ class CouncilServiceStage3Test {
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         loginAsUser(user("u8", "tk1", dept("d1"), PredefinedRole.TRUONG_KHOA));
         when(councilRepository.save(any(Council.class))).thenAnswer(i -> i.getArgument(0));
-        when(councilMapper.toCouncilResponse(any(Council.class))).thenReturn(null);
+        when(councilMapper.toCouncilResponse(any(Council.class))).thenAnswer(inv -> new fit.iuh.innovation.mapper.CouncilMapperImpl().toCouncilResponse(inv.getArgument(0)));
 
         councilService.updateCouncil("c1", new CouncilUpdateRequest(null, null, CouncilStatus.IN_PROGRESS));
 
@@ -294,7 +293,7 @@ class CouncilServiceStage3Test {
 
         verify(councilRepository).searchCouncils(
                 isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq("u20"), eq("d5"), eq(false), any(Pageable.class));
+                eq("u20"), eq(""), eq(false), any(Pageable.class));
     }
 
     @Test
@@ -333,7 +332,7 @@ class CouncilServiceStage3Test {
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(userRepository.findByPersonalId("admin")).thenReturn(Optional.of(
                 user("u30", "admin", null, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT)));
-        when(councilMapper.toCouncilResponse(any(Council.class))).thenReturn(null);
+        when(councilMapper.toCouncilResponse(any(Council.class))).thenAnswer(inv -> new fit.iuh.innovation.mapper.CouncilMapperImpl().toCouncilResponse(inv.getArgument(0)));
 
         assertDoesNotThrow(() -> councilService.getCouncil("c1"));
         verify(councilMapper).toCouncilResponse(council);

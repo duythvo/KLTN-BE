@@ -9,7 +9,7 @@ import java.util.*;
 
 @Component
 public class MarkerTemplateValidator {
-    public static final List<String> TYPES = List.of("text", "textarea", "date", "number", "currency", "tel", "email", "idNumber", "select", "radio", "checkbox", "signature", "table", "image", "file");
+    public static final List<String> TYPES = List.of("text", "textarea", "date", "number", "currency", "tel", "email", "idNumber", "select", "radio", "checkbox", "signature", "table", "image", "file", "repeat");
     /** Field-level rules of a template schema (v3: the Word content controls are checked by SdtTemplateValidator). */
     public List<MarkerFieldSchema> normalize(List<MarkerFieldSchema> fields) {
         if (fields == null || fields.isEmpty() || fields.size() > 500) fail("Schema phải có từ 1 đến 500 trường.");
@@ -22,15 +22,23 @@ public class MarkerTemplateValidator {
     private MarkerFieldSchema validateField(MarkerFieldSchema f, boolean column) {
         if (f == null || f.name() == null || !f.name().matches("[A-Za-z_][A-Za-z0-9_]*")) fail("Tên trường không hợp lệ.");
         if (f.label() == null || f.label().isBlank() || f.label().length() > 2000) fail("Nhãn trường không hợp lệ: " + f.name());
+        if (f.placeholder() != null && f.placeholder().length() > 2000) fail("Chú thích không được quá 2000 ký tự: " + f.name());
         if (f.type() == null || !TYPES.contains(f.type())) fail("Kiểu trường không được hỗ trợ: " + f.name());
         if (f.confidence() == null || !Double.isFinite(f.confidence()) || f.confidence() < 0 || f.confidence() > 1) fail("Độ tin cậy phải nằm trong [0, 1]: " + f.name());
-        if (column && Set.of("table", "signature").contains(f.type())) fail("Cột bảng chưa hỗ trợ kiểu " + f.type());
+        if (column && Set.of("table", "signature", "repeat").contains(f.type())) fail("Trường con chưa hỗ trợ kiểu " + f.type());
         List<MarkerFieldSchema> columns = null;
         if (f.type().equals("table")) {
             if (f.columns() == null || f.columns().isEmpty() || f.columns().size() > 100) fail("Bảng cần từ 1 đến 100 cột: " + f.name());
             columns = f.columns().stream().map(c -> validateField(c, true)).toList();
             if (columns.stream().map(MarkerFieldSchema::name).distinct().count() != columns.size()) fail("Trùng tên cột: " + f.name());
-        } else if (f.columns() != null) fail("Chỉ trường table mới có columns: " + f.name());
+        } else if (f.type().equals("repeat")) {
+            if (f.columns() == null || f.columns().size() > 100) fail("Nhóm cần danh sách biến con, tối đa 100 biến: " + f.name());
+            columns = f.columns().stream().map(c -> {
+                if (c != null && Set.of("table", "repeat").contains(c.type())) fail("Chưa hỗ trợ bảng hoặc nhóm lồng trong nhóm: " + f.name());
+                return validateField(c, false);
+            }).toList();
+            if (columns.stream().map(MarkerFieldSchema::name).distinct().count() != columns.size()) fail("Trùng tên biến con: " + f.name());
+        } else if (f.columns() != null) fail("Chỉ bảng hoặc nhóm mới có biến con: " + f.name());
         List<String> optionKeys = f.optionKeys();
         if (f.options() != null) {
             if (!Set.of("radio", "select", "checkbox").contains(f.type()) || f.options().isEmpty() || f.options().size() > 200
@@ -53,7 +61,7 @@ public class MarkerTemplateValidator {
             } catch (IllegalArgumentException e) { fail("Định dạng không hợp lệ: " + f.name()); }
         }
         if (f.textStyle() != null) {
-            if (Set.of("table","image","signature").contains(f.type())) fail("Chuẩn hóa chữ chỉ dùng cho giá trị văn bản: " + f.name());
+            if (Set.of("table","repeat","image","signature").contains(f.type())) fail("Chuẩn hóa chữ chỉ dùng cho giá trị văn bản: " + f.name());
             var style=f.textStyle();
             if (style.fontSizePt()!=null&&!Set.of(12,13).contains(style.fontSizePt())) fail("Cỡ chữ phải là 12 hoặc 13pt: " + f.name());
             if (style.lineSpacing()!=null&&(!Double.isFinite(style.lineSpacing())||style.lineSpacing()<1.15||style.lineSpacing()>1.3)) fail("Giãn dòng phải trong 1.15–1.3: " + f.name());
@@ -66,7 +74,7 @@ public class MarkerTemplateValidator {
         }
         validateSource(f);
         return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), optionKeys, columns, f.pattern(), f.format(), f.signature(), f.confidence(), f.textStyle(),
-                f.smartType(), f.smartType() == null ? null : f.userFieldKey());
+                f.smartType(), f.smartType() == null ? null : f.userFieldKey(), f.type().equals("repeat") ? !Boolean.FALSE.equals(f.repeatable()) : null, f.placeholder(), f.source());
     }
 
     /** Attributes the form can prefill from; mirrors KLTN-FE features/templateEditorV3/sources.ts. */
@@ -75,11 +83,38 @@ public class MarkerTemplateValidator {
             "innovation_data", Set.of("innovationName"));
 
     private void validateSource(MarkerFieldSchema f) {
+        if (f.source() != null) {
+            var source = f.source();
+            if (f.smartType() != null || source.kind() == null || !Set.of("innovation", "user", "reference", "score", "innovations").contains(source.kind()))
+                fail("Nguồn dữ liệu không hợp lệ: " + f.name());
+            if ("innovations".equals(source.kind())) {
+                if (!Set.of("table", "repeat").contains(f.type())) fail("Danh sách sáng kiến cần bảng hoặc nhóm lặp.");
+                if (source.statuses() != null && (source.statuses().isEmpty() || source.statuses().stream().anyMatch(s -> {
+                    try { fit.iuh.innovation.entity.enums.InnovationStatus.valueOf(s); return false; } catch (Exception e) { return true; }
+                }))) fail("Bộ lọc trạng thái không hợp lệ.");
+            } else {
+                if (Set.of("table", "repeat").contains(f.type())) fail("Chọn nguồn danh sách cho bảng/nhóm.");
+                if ("reference".equals(source.kind())) {
+                    if (source.templateId() == null || source.templateId().isBlank() || source.paths() == null || source.paths().isEmpty()
+                            || source.paths().size() > 100 || source.paths().stream().anyMatch(k -> k == null || !k.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?"))) fail("Tham chiếu cần mẫu nguồn và biến hợp lệ.");
+                    if (source.displayFormat() != null) {
+                        if (!Set.of("text", "textarea").contains(f.type()) || source.displayFormat().length() > 10000) fail("Định dạng tham chiếu chỉ dùng cho văn bản, tối đa 10000 ký tự.");
+                        var tokens = java.util.regex.Pattern.compile("\\{([^{}]+)\\}").matcher(source.displayFormat());
+                        while(tokens.find()) if (!source.paths().contains(tokens.group(1))) fail("Định dạng dùng biến chưa được chọn.");
+                    } else if (source.paths().size() > 1 && !Set.of("text", "textarea").contains(f.type())) fail("Nhiều biến tham chiếu cần đầu ra văn bản.");
+                } else if ("user".equals(source.kind())) {
+                    if (source.key() == null || !SOURCE_KEYS.get("user_data").contains(source.key())) fail("Thuộc tính người dùng không hợp lệ.");
+                } else if ("innovation".equals(source.kind())) {
+                    if (source.key() == null || !Set.of("innovationName", "isScore", "basicText", "status", "result", "authors", "authorName", "departmentName", "academicYear", "sequence").contains(source.key())) fail("Thuộc tính sáng kiến không hợp lệ.");
+                } else if ("score".equals(source.kind()) && (source.key() == null || !Set.of("total", "criterion", "summary").contains(source.key()))) fail("Nguồn điểm không hợp lệ.");
+            }
+            return;
+        }
         if (f.smartType() == null) {
             if (f.userFieldKey() != null) fail("userFieldKey cần đi kèm smartType: " + f.name());
             return;
         }
-        if (Set.of("table", "signature", "image", "file", "checkbox", "radio", "select").contains(f.type()))
+        if (Set.of("table", "repeat", "signature", "image", "file", "checkbox", "radio", "select").contains(f.type()))
             fail("Kiểu " + f.type() + " không lấy dữ liệu tự động được: " + f.name());
         switch (f.smartType()) {
             case "user_data", "innovation_data" -> {

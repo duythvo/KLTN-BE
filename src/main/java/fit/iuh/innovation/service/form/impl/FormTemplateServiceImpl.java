@@ -122,6 +122,18 @@ public class FormTemplateServiceImpl implements FormTemplateService {
 
     @Override
     @Transactional
+    public void removeTemplateFromRound(String templateId, String roundId) {
+        FormTemplate template = findTemplateOrThrow(templateId);
+        if (template.getInnovationRound() == null || !roundId.equals(template.getInnovationRound().getId())) {
+            throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
+        }
+        // Detach only: keep files and generated documents, and avoid the round collection's orphan removal.
+        template.setInnovationRound(null);
+        formTemplateRepository.save(template);
+    }
+
+    @Override
+    @Transactional
     public void deleteTemplate(String templateId) {
         FormTemplate template = findTemplateOrThrow(templateId);
 

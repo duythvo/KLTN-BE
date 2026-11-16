@@ -41,6 +41,20 @@ public class InnovationDecision {
     @Column(name = "content_guide", columnDefinition = "TEXT")
     String contentGuide;
 
+    @Builder.Default
+    @Column(nullable=false, columnDefinition="integer default 80")
+    Integer passingScore = 80;
+    @Builder.Default
+    @Column(nullable=false, columnDefinition="boolean default false")
+    boolean libraryTemplate = false;
+    @Builder.Default
+    @Column(nullable=false, columnDefinition="boolean default false")
+    boolean defaultRule = false;
+    @Builder.Default
+    @Column(nullable=false, columnDefinition="boolean default false")
+    boolean archived = false;
+    String sourceDecisionId;
+
     @com.fasterxml.jackson.annotation.JsonIgnore
     @Builder.Default
     @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)

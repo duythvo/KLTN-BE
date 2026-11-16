@@ -20,4 +20,6 @@ public interface DocumentGenerationService {
 
     /** A generated document the current user may read (author, generator, or faculty / council / administrators). */
     fit.iuh.innovation.entity.GeneratedDocument readable(String documentId);
+
+    fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput readInput(String documentId);
 }

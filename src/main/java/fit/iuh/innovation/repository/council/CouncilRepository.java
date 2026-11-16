@@ -20,6 +20,18 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
 
     boolean existsByCode(String code);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Council c WHERE c.id=:id")
+    Optional<Council> lockById(@Param("id") String id);
+
+    boolean existsByInnovationRound_IdAndReviewCouncilLevelEnum(String roundId, fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level);
+
+    boolean existsByInnovationRound_IdAndDepartment_IdAndReviewCouncilLevelEnum(
+            String roundId, String departmentId, ReviewCouncilLevelEnum level);
+
+    @Query("SELECT DISTINCT c FROM Council c LEFT JOIN FETCH c.councilMembers m LEFT JOIN FETCH m.user WHERE c.id IN :ids")
+    List<Council> findWithMembersByIds(@Param("ids") java.util.Collection<String> ids);
+
     Optional<Council> findByCode(String code);
 
     List<Council> findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum reviewCouncilLevelEnum);
@@ -36,6 +48,9 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
     @EntityGraph(attributePaths = {"department", "innovationRound", "councilMembers", "councilMembers.user"})
     @Query("SELECT c FROM Council c WHERE c.id = :id")
     Optional<Council> findDetailById(@Param("id") String id);
+
+    @Query("SELECT DISTINCT c FROM Council c JOIN c.councilMembers m WHERE m.user.id=:userId AND (:roundId IS NULL OR c.innovationRound.id=:roundId) AND (:level IS NULL OR c.reviewCouncilLevelEnum=:level) ORDER BY c.createdAt DESC")
+    Page<Council> findOwnFiltered(@Param("userId") String userId,@Param("roundId") String roundId,@Param("level") ReviewCouncilLevelEnum level,Pageable pageable);
 
     @Query("""
            SELECT DISTINCT c FROM Council c
@@ -61,7 +76,6 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
                   OR (:active = true AND (c.finish_at IS NULL OR c.finish_at > NOW()))
                   OR (:active = false AND c.finish_at IS NOT NULL AND c.finish_at <= NOW()))
              AND (:viewerIsGlobal = true
-                  OR c.review_council_level = 'TRUONG'
                   OR (:viewerDepartmentId IS NOT NULL AND :viewerDepartmentId <> '' AND c.department_id = :viewerDepartmentId)
                   OR EXISTS (SELECT 1 FROM council_member cm
                              WHERE cm.council_id = c.council_id AND cm.user_id = :viewerId))
@@ -83,7 +97,6 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
                   OR (:active = true AND (c.finish_at IS NULL OR c.finish_at > NOW()))
                   OR (:active = false AND c.finish_at IS NOT NULL AND c.finish_at <= NOW()))
              AND (:viewerIsGlobal = true
-                  OR c.review_council_level = 'TRUONG'
                   OR (:viewerDepartmentId IS NOT NULL AND :viewerDepartmentId <> '' AND c.department_id = :viewerDepartmentId)
                   OR EXISTS (SELECT 1 FROM council_member cm
                              WHERE cm.council_id = c.council_id AND cm.user_id = :viewerId))

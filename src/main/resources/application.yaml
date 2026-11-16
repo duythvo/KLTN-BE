@@ -13,6 +13,8 @@ spring:
     password: ${DB_PASSWORD:npg_XxKE5cpmHZM3}
     driver-class-name: org.postgresql.Driver
   jpa:
+    properties:
+      hibernate.type.json_format_mapper: org.hibernate.type.format.jackson.Jackson3JsonFormatMapper
     hibernate:
       ddl-auto: update
     # true prints every SQL statement on the console (slow); turn on locally when debugging a query
@@ -42,6 +44,7 @@ storage:
   templates-dir: templates
   generated-dir: generated
   max-file-size: 10485760  # 10MB in bytes
+  public-app-url: ${PUBLIC_APP_URL:http://localhost:5173}
 
 # ── MinIO object storage ─────────────────────────────────────────────────────
 minio:

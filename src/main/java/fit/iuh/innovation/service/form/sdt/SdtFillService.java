@@ -60,9 +60,10 @@ public class SdtFillService {
             for (String part : pkg.storyParts()) {
                 Document doc = pkg.doc(part);
                 ids.scan(doc);
-                boolean touched = expandTables(part, doc, byName, data, ids);
+                boolean touched = expandRepeats(pkg, part, doc, byName, data, ids);
+                touched |= expandTables(pkg, part, doc, byName, data, ids);
                 for (var c : inspector.inspect(pkg).stream().filter(c -> c.part().equals(part)).toList()) {
-                    if (c.kind() == Kind.TABLE || c.kind() == Kind.COLUMN) continue;
+                    if (c.kind() == Kind.TABLE || c.kind() == Kind.COLUMN || c.kind() == Kind.REPEAT || SdtInspector.groupKey(c.element()) != null) continue;
                     var field = byName.get(c.key());
                     if (field == null) continue;
                     fillControl(pkg, part, c, field, data.get(field.name()), ids);
@@ -82,9 +83,102 @@ public class SdtFillService {
         }
     }
 
+    private boolean expandRepeats(DocxXml pkg, String part, Document doc, Map<String, MarkerFieldSchema> byName,
+                                  Map<String, Object> data, DrawingIds ids) throws Exception {
+        var wrappers = inspector.inspect(pkg).stream().filter(c -> c.part().equals(part) && c.kind() == Kind.REPEAT).toList();
+        if (wrappers.isEmpty()) return false;
+        var numbering = new RepeatNumbering(pkg);
+        for (var info : wrappers) {
+            var field = byName.get(info.key());
+            var original = info.element();
+            Object raw = data.get(field.name());
+            List<?> items = raw instanceof List<?> list ? list : List.of();
+            for (Object item : items) {
+                Map<?, ?> values = item instanceof Map<?, ?> map ? map : Map.of();
+                var clone = (Element) original.cloneNode(true);
+                ids.refresh(clone);
+                numbering.restart(clone);
+                var nodes = clone.getElementsByTagNameNS(W, "sdt");
+                List<Element> controls = new ArrayList<>();
+                for (int i = 0; i < nodes.getLength(); i++) controls.add((Element) nodes.item(i));
+                for (var node : controls) {
+                    var control = SdtInspector.describe(part, node);
+                    if (control == null || control.kind() == Kind.REPEAT) continue;
+                    var childField = field.columns().stream().filter(f -> f.name().equals(control.key())).findFirst().orElse(null);
+                    if (childField != null) fillControl(pkg, part, control, childField, values.get(childField.name()), ids);
+                }
+                original.getParentNode().insertBefore(clone, original);
+            }
+            original.getParentNode().removeChild(original);
+        }
+        return !wrappers.isEmpty();
+    }
+
+    /** Give each repeated item its own list instances, keeping list definitions and indentation intact. */
+    private static final class RepeatNumbering {
+        private static final String PART = "word/numbering.xml";
+        private final DocxXml pkg;
+        private final Document numbering;
+        private final Map<String, Element> definitions = new HashMap<>();
+        private int nextId;
+
+        RepeatNumbering(DocxXml pkg) {
+            this.pkg = pkg;
+            numbering = pkg.has(PART) ? pkg.doc(PART) : null;
+            if (numbering == null) return;
+            for (var num : children(numbering.getDocumentElement(), "num")) {
+                String id = num.getAttributeNS(W, "numId");
+                definitions.put(id, num);
+                nextId = Math.max(nextId, Integer.parseInt(id));
+            }
+        }
+
+        void restart(Element item) {
+            if (numbering == null) return;
+            Map<String, Element> instances = new HashMap<>();
+            var properties = item.getElementsByTagNameNS(W, "numPr");
+            for (int i = 0; i < properties.getLength(); i++) {
+                var pr = (Element) properties.item(i);
+                var ref = child(pr, "numId");
+                String id = val(ref);
+                var source = definitions.get(id);
+                if (source == null || "0".equals(id)) continue;
+                var instance = instances.get(id);
+                if (instance == null) {
+                    instance = (Element) source.cloneNode(true);
+                    instance.setAttributeNS(W, "w:numId", Integer.toString(++nextId));
+                    var root = numbering.getDocumentElement();
+                    root.insertBefore(instance, child(root, "numIdMacAtCleanup"));
+                    instances.put(id, instance);
+                }
+                String level = Optional.ofNullable(val(child(pr, "ilvl"))).orElse("0");
+                Element override = null;
+                for (var candidate : children(instance, "lvlOverride"))
+                    if (level.equals(candidate.getAttributeNS(W, "ilvl"))) override = candidate;
+                if (override == null) {
+                    override = el(numbering, "lvlOverride");
+                    override.setAttributeNS(W, "w:ilvl", level);
+                    instance.appendChild(override);
+                }
+                if (child(override, "startOverride") == null) {
+                    String start = "1";
+                    String abstractId = val(child(source, "abstractNumId"));
+                    for (var abstractNum : children(numbering.getDocumentElement(), "abstractNum")) {
+                        if (!abstractNum.getAttributeNS(W, "abstractNumId").equals(abstractId)) continue;
+                        for (var lvl : children(abstractNum, "lvl"))
+                            if (level.equals(lvl.getAttributeNS(W, "ilvl"))) start = Optional.ofNullable(val(child(lvl, "start"))).orElse("1");
+                    }
+                    override.insertBefore(el(numbering, "startOverride", start), override.getFirstChild());
+                }
+                ref.setAttributeNS(W, "w:val", instance.getAttributeNS(W, "numId"));
+                pkg.markChanged(PART);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ tables
 
-    private boolean expandTables(String part, Document doc, Map<String, MarkerFieldSchema> byName,
+    private boolean expandTables(DocxXml pkg, String part, Document doc, Map<String, MarkerFieldSchema> byName,
                                  Map<String, Object> data, DrawingIds ids) {
         boolean touched = false;
         var all = doc.getElementsByTagNameNS(W, "sdt");
@@ -107,7 +201,7 @@ public class SdtFillService {
                 for (var proto : prototypes) {
                     var clone = (Element) proto.cloneNode(true);
                     ids.refresh(clone);
-                    fillRow(clone, part, field, row);
+                    fillRow(pkg, clone, part, field, row);
                     parent.insertBefore(clone, wrapper);
                 }
             }
@@ -117,7 +211,7 @@ public class SdtFillService {
         return touched;
     }
 
-    private void fillRow(Element tr, String part, MarkerFieldSchema table, Map<?, ?> row) {
+    private void fillRow(DocxXml pkg, Element tr, String part, MarkerFieldSchema table, Map<?, ?> row) {
         var nodes = tr.getElementsByTagNameNS(W, "sdt");
         List<Element> cells = new ArrayList<>();
         for (int i = 0; i < nodes.getLength(); i++) cells.add((Element) nodes.item(i));
@@ -126,7 +220,8 @@ public class SdtFillService {
             if (info == null || info.kind() != Kind.COLUMN || table == null) continue;
             var column = table.columns().stream().filter(c -> c.name().equals(info.column())).findFirst().orElse(null);
             if (column == null) continue;
-            setText(sdt, format(column, row.get(column.name())));
+            if ("file".equals(column.type())) setFileLink(pkg, part, sdt, row.get(column.name()));
+            else setText(sdt, format(column, row.get(column.name())));
         }
     }
 
@@ -147,10 +242,7 @@ public class SdtFillService {
                 if ("checkbox".equals(c.controlType())) setChecked(sdt, Boolean.TRUE.equals(raw));
                 else setText(sdt, Boolean.TRUE.equals(raw) ? "☒" : "☐");
             }
-            case "file" -> {
-                Object name = raw instanceof Map<?, ?> m ? m.get("fileName") : null;
-                setText(sdt, name == null ? "" : String.valueOf(name));
-            }
+            case "file" -> setFileLink(pkg, part, sdt, raw);
             default -> {
                 String shown = "date".equals(field.type()) ? datePart(sdt) : null;
                 setText(sdt, shown == null || MarkerValueValidator.empty(raw) ? format(field, raw)
@@ -183,7 +275,7 @@ public class SdtFillService {
                     field.format() == null ? "dd/MM/yyyy" : field.format()));
             case "number", "currency" -> {
                 var symbols = new DecimalFormatSymbols(Locale.of("vi", "VN"));
-                yield new DecimalFormat(field.format() == null ? "#,##0.##" : field.format(), symbols).format(new BigDecimal(text));
+                yield new DecimalFormat(field.format() == null ? (field.source()!=null && "score".equals(field.source().kind()) ? "0.0" : "#,##0.##") : field.format(), symbols).format(new BigDecimal(text));
             }
             case "select", "radio" -> {
                 int idx = field.optionKeys() == null ? -1 : field.optionKeys().indexOf(text);
@@ -195,6 +287,71 @@ public class SdtFillService {
     }
 
     // ------------------------------------------------------------------ content writers
+
+    static void setFileLink(DocxXml pkg, String part, Element sdt, Object raw) {
+        List<?> files = raw instanceof List<?> list ? list : raw instanceof Map<?, ?> ? List.of(raw) : List.of();
+        setText(sdt, "");
+        var content = child(sdt, "sdtContent");
+        if (content == null) return;
+        var paragraph = child(content, "p");
+        var host = paragraph == null ? content : paragraph;
+        var prototype = child(host, "r");
+        if (prototype == null || files.isEmpty()) return;
+        // Manual line breaks in a justified paragraph stretch filenames such as "Screenshot (1).png".
+        // Inline controls inherit the outer paragraph; block controls carry their own paragraph.
+        var fileParagraph = paragraph == null ? ancestor(sdt, W, "p") : paragraph;
+        if (fileParagraph != null) {
+            var pPr = child(fileParagraph, "pPr");
+            if (pPr == null) {
+                pPr = el(sdt.getOwnerDocument(), "pPr");
+                fileParagraph.insertBefore(pPr, fileParagraph.getFirstChild());
+            }
+            var alignment = child(pPr, "jc");
+            if (alignment == null) { alignment = el(sdt.getOwnerDocument(), "jc"); pPr.appendChild(alignment); }
+            alignment.setAttributeNS(W, "w:val", "left");
+        }
+        host.removeChild(prototype);
+        var d = sdt.getOwnerDocument();
+        boolean first = true;
+        for (Object file : files) {
+            if (!(file instanceof Map<?, ?> value)) throw fail("Tệp đính kèm không hợp lệ.");
+            String name = Objects.toString(value.get("fileName"), "");
+            String url = Objects.toString(value.get("fileUrl"), "");
+            if (!first) {
+                var separator = el(d, "r");
+                separator.appendChild(el(d, "br"));
+                host.appendChild(separator);
+            }
+            first = false;
+            var run = (Element) prototype.cloneNode(true);
+            child(run, "t").setTextContent(name);
+            if (url.isBlank()) { host.appendChild(run); continue; }
+            java.net.URI uri;
+            try { uri = java.net.URI.create(url); }
+            catch (IllegalArgumentException error) { throw fail("Liên kết tệp đính kèm không hợp lệ."); }
+            if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null)
+                throw fail("Liên kết tệp đính kèm phải dùng HTTP hoặc HTTPS.");
+            var hyperlink = el(d, "hyperlink");
+            hyperlink.setAttributeNS(R, "r:id", addRelationship(pkg, part, url, R + "/hyperlink", true));
+            hyperlink.setAttributeNS(W, "w:history", "1");
+            hyperlink.appendChild(run);
+            host.appendChild(hyperlink);
+            var rPr = child(run, "rPr");
+            if (rPr == null) { rPr = el(d, "rPr"); run.insertBefore(rPr, run.getFirstChild()); }
+            var color = child(rPr, "color");
+            if (color == null) { color = el(d, "color"); rPr.appendChild(color); }
+            color.setAttributeNS(W, "w:val", "0563C1");
+            for (String attribute : List.of("themeColor", "themeTint", "themeShade")) color.removeAttributeNS(W, attribute);
+            var underline = child(rPr, "u");
+            if (underline == null) { underline = el(d, "u"); rPr.appendChild(underline); }
+            underline.setAttributeNS(W, "w:val", "single");
+            underline.setAttributeNS(W, "w:color", "0563C1");
+            for (String attribute : List.of("themeColor", "themeTint", "themeShade")) underline.removeAttributeNS(W, attribute);
+        }
+        // A hyperlink is rich content; do not leave a plain-text-only restriction around it on refill exports.
+        var textType = child(child(sdt, "sdtPr"), "text");
+        if (textType != null) textType.getParentNode().removeChild(textType);
+    }
 
     /** Replaces the control content by {@code value}, keeping the first run's formatting and paragraph props. */
     static void setText(Element sdt, String value) {
@@ -312,6 +469,10 @@ public class SdtFillService {
     }
 
     static String addRelationship(DocxXml pkg, String part, String target) {
+        return addRelationship(pkg, part, target, IMAGE_REL, false);
+    }
+
+    static String addRelationship(DocxXml pkg, String part, String target, String type, boolean external) {
         String relsPart = relsOf(part);
         if (!pkg.has(relsPart)) pkg.put(relsPart, ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\""
                 + REL + "\"/>").getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -324,8 +485,9 @@ public class SdtFillService {
         String id = "rIdKltn" + n;
         var rel = doc.createElementNS(REL, "Relationship");
         rel.setAttribute("Id", id);
-        rel.setAttribute("Type", IMAGE_REL);
+        rel.setAttribute("Type", type);
         rel.setAttribute("Target", target);
+        if (external) rel.setAttribute("TargetMode", "External");
         doc.getDocumentElement().appendChild(rel);
         pkg.markChanged(relsPart);
         return id;

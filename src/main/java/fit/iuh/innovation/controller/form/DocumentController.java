@@ -44,6 +44,7 @@ public class DocumentController {
 
     DocumentGenerationService documentGenerationService;
     FileStorageService fileStorageService;
+    fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocuments;
 
     /**
      * Submit form data and generate a document.
@@ -69,6 +70,13 @@ public class DocumentController {
     /**
      * Download a generated .docx file.
      */
+    @GetMapping("/{id}/input")
+    @Operation(summary = "Read the submitted form values and their saved template version")
+    public ApiResponse<fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput> readInput(@PathVariable String id) {
+        return ApiResponse.<fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput>builder()
+                .result(documentGenerationService.readInput(id)).build();
+    }
+
     @GetMapping("/{id}/download")
     @Operation(summary = "Download generated .docx document")
     public ResponseEntity<Resource> downloadDocument(
@@ -76,7 +84,7 @@ public class DocumentController {
             @RequestParam(required = false, defaultValue = "docx") String format) {
         GeneratedDocument doc = documentGenerationService.readable(id);
 
-        Resource resource = fileStorageService.loadAsResource(doc.getDocxFilePath());
+        Resource resource = markerDocuments.currentOutput(doc);
 
         try {
             if ("pdf".equalsIgnoreCase(format)) {
@@ -122,6 +130,10 @@ public class DocumentController {
             @PathVariable String id,
             @RequestParam(defaultValue = "docx") String format) {
         GeneratedDocument doc = documentGenerationService.readable(id);
+        if(markerDocuments.dynamic(doc)) {
+            // Dynamic reports must resolve sources at download time; a storage URL would bypass that step.
+            return ApiResponse.<String>builder().result("/api/documents/"+id+"/download?format="+("pdf".equalsIgnoreCase(format)?"pdf":"docx")).build();
+        }
         String key = "pdf".equalsIgnoreCase(format) ? doc.getPdfFilePath() : doc.getDocxFilePath();
         if (key == null) throw new AppException(ErrorCode.DOCUMENT_NOT_FOUND);
         return ApiResponse.<String>builder()

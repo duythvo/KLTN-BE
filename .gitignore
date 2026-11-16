@@ -43,3 +43,7 @@ build/
 /backups/
 
 /target-admin-*.log
+
+# Reproducible local dashboard demo files and process logs
+/demo-output/
+/scripts/__pycache__/

@@ -26,8 +26,15 @@ public class MarkerDocumentService {
     private final StorageProperties properties;
     private final ObjectMapper mapper;
     private final fit.iuh.innovation.service.form.sdt.SdtFillService sdtFill;
+    private final FormAttachmentService attachments;
 
-    public record SavedInput(String templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo version, Map<String,Object> values) {}
+    private TemplateSourceResolver sourceResolver;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setSourceResolver(TemplateSourceResolver resolver) { this.sourceResolver = resolver; }
+
+    public record SavedInput(String templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo version, Map<String,Object> values, fit.iuh.innovation.dto.request.form.SourceContext context, java.util.List<TemplateSourceResolver.Issue> warnings) {
+        public SavedInput(String templateId,fit.iuh.innovation.dto.response.form.TemplateVersionInfo version,Map<String,Object> values) {this(templateId,version,values,null,List.of());}
+    }
 
     @Transactional(readOnly = true)
     public SavedInput readInput(String templateId, String documentId) {
@@ -36,17 +43,25 @@ public class MarkerDocumentService {
         var actor = SecurityContextHolder.getContext().getAuthentication();
         boolean administrator = actor.getAuthorities().stream().anyMatch(a -> Set.of("ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_QUAN_TRI_VIEN_QLKH_HTQT").contains(a.getAuthority()));
         if (!administrator && !actor.getName().equals(document.getGeneratedBy())) throw new AppException(ErrorCode.UNAUTHORIZED);
+        return savedInputOf(document);
+    }
+
+    /** The caller must authorize access to this document inside its read transaction. */
+    public SavedInput savedInputOf(GeneratedDocument document) {
         if (document.getTemplateVersion() == null || document.getInputValuesJson() == null)
             throw new MarkerTemplateValidationException("Tài liệu này chưa có dữ liệu đã nhập được lưu.");
         TemplateEngines.requireV3(document.getTemplateVersion());
         Map<String,Object> values = mapper.readValue(document.getInputValuesJson(), new tools.jackson.core.type.TypeReference<Map<String,Object>>() {});
-        return new SavedInput(templateId, fit.iuh.innovation.dto.response.form.TemplateVersionInfo.from(document.getTemplateVersion()), values);
+        var resolved = sourceResolver != null && sourceResolver.dynamic(sourceResolver.fields(document.getTemplateVersion()))
+                ? sourceResolver.resolve(document.getTemplateVersion(), values, contextOf(document)) : null;
+        return new SavedInput(document.getTemplateVersion().getFormTemplate().getId(), fit.iuh.innovation.dto.response.form.TemplateVersionInfo.from(document.getTemplateVersion()),
+                resolved == null ? values : resolved.values(), resolved == null ? contextOf(document) : resolved.context(), resolved == null ? List.of() : resolved.warnings());
     }
 
-    private record Rendered(fit.iuh.innovation.entity.TemplateVersion version, byte[] output) {}
+    private record Rendered(fit.iuh.innovation.entity.TemplateVersion version, byte[] output, Map<String,Object> values, fit.iuh.innovation.dto.request.form.SourceContext context) {}
 
     /** Fills the compiled template of a version; nothing is stored. */
-    private Rendered render(String templateId,String versionId,Map<String,Object> values,String missingPolicy){
+    private Rendered render(String templateId,String versionId,Map<String,Object> values,String missingPolicy,fit.iuh.innovation.dto.request.form.SourceContext context,boolean strict){
         if(versionId==null||versionId.isBlank())throw new MarkerTemplateValidationException("Cần chọn phiên bản template để tạo tài liệu.");
         if(missingPolicy!=null&&!Set.of("blank","error").contains(missingPolicy))throw new MarkerTemplateValidationException("Chính sách dữ liệu thiếu phải là blank hoặc error.");
         var version=versions.findById(versionId).filter(v->v.getFormTemplate().getId().equals(templateId)).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
@@ -56,19 +71,30 @@ public class MarkerDocumentService {
         catch(IOException e){throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);}
         if(!sha(compiled).equals(version.getCompiledSha256()))throw new MarkerTemplateValidationException("File biên dịch không khớp hash của phiên bản đã lưu.");
         var fields=Arrays.asList(mapper.readValue(version.getFieldsV2Json(),MarkerFieldSchema[].class));
-        byte[] output=sdtFill.fill(compiled,fields,values,"error".equals(missingPolicy),true);
-        return new Rendered(version,output);
+        var resolved=sourceResolver==null || !sourceResolver.dynamic(fields) ? null : sourceResolver.resolve(version,values,context);
+        if(resolved!=null) {
+            if(strict && resolved.warnings().stream().anyMatch(TemplateSourceResolver.Issue::required)) throw new MarkerTemplateValidationException(
+                    resolved.warnings().stream().filter(TemplateSourceResolver.Issue::required).map(w->w.path()+": "+w.message()).toList());
+            values=resolved.values(); context=resolved.context();
+        }
+        byte[] output=sdtFill.fill(compiled,fields,attachments.resolve(fields,values),"error".equals(missingPolicy),true);
+        return new Rendered(version,output,values,context);
     }
 
     /** "Xem trước": the filled document as it would be generated, without saving a generated document. */
     @Transactional(readOnly = true)
     public byte[] preview(String templateId,String versionId,Map<String,Object> values){
-        return render(templateId,versionId,values,"blank").output();
+        return render(templateId,versionId,values,"blank",null,false).output();
     }
 
     @Transactional
     public GeneratedDocument generate(String templateId,String versionId,Map<String,Object> values,String missingPolicy,Innovation innovation){
-        var rendered=render(templateId,versionId,values,missingPolicy);
+        return generate(templateId,versionId,values,missingPolicy,innovation,
+                innovation==null?null:new fit.iuh.innovation.dto.request.form.SourceContext(innovation.getId(),null,null,null));
+    }
+    @Transactional
+    public GeneratedDocument generate(String templateId,String versionId,Map<String,Object> values,String missingPolicy,Innovation innovation,fit.iuh.innovation.dto.request.form.SourceContext context){
+        var rendered=render(templateId,versionId,values,missingPolicy,context,true);
         var version=rendered.version();
         byte[] output=rendered.output();
         String key=properties.getGeneratedDir()+"/marker/"+UUID.randomUUID()+"/output.docx";
@@ -77,7 +103,8 @@ public class MarkerDocumentService {
         try{
             storage.store(new ByteArrayInputStream(output),"",key);
             var generated=GeneratedDocument.builder().formTemplate(version.getFormTemplate()).templateVersion(version).innovation(innovation)
-                    .inputValuesJson(mapper.writeValueAsString(values==null?Map.of():values)).generatedBy(SecurityContextHolder.getContext().getAuthentication().getName())
+                    .sourceContextJson(rendered.context()==null?null:mapper.writeValueAsString(rendered.context()))
+                    .inputValuesJson(mapper.writeValueAsString(rendered.values()==null?Map.of():rendered.values())).generatedBy(SecurityContextHolder.getContext().getAuthentication().getName())
                     .docxFilePath(key).generatedFileName(version.getFormTemplate().getName().replaceAll("[\\r\\n/\\\\]","_")+".docx")
                     .originalTemplateName(version.getFormTemplate().getOriginalFileName()).fileSize((long)output.length).build();
             return documents.saveAndFlush(generated);
@@ -88,6 +115,35 @@ public class MarkerDocumentService {
         var generated=generate(templateId,versionId,values,missingPolicy,null);
         return DocumentGenerateResponse.builder().generatedDocumentId(generated.getId()).templateVersionId(versionId)
                 .docxPresignedUrl(storage.getPresignedUrl(generated.getDocxFilePath(),15)).build();
+    }
+    @Transactional(readOnly = true)
+    public byte[] preview(String templateId,String versionId,Map<String,Object> values,fit.iuh.innovation.dto.request.form.SourceContext context) {
+        return render(templateId,versionId,values,"blank",context,false).output();
+    }
+    public fit.iuh.innovation.dto.request.form.SourceContext contextOf(GeneratedDocument document) {
+        if(document.getSourceContextJson()!=null) return mapper.readValue(document.getSourceContextJson(),fit.iuh.innovation.dto.request.form.SourceContext.class);
+        return document.getInnovation()==null?null:new fit.iuh.innovation.dto.request.form.SourceContext(document.getInnovation().getId(),null,null,null);
+    }
+    public boolean dynamic(GeneratedDocument document) {
+        return sourceResolver!=null && document.getTemplateVersion()!=null && sourceResolver.dynamic(sourceResolver.fields(document.getTemplateVersion()));
+    }
+    @Transactional(readOnly = true)
+    public org.springframework.core.io.Resource currentOutput(GeneratedDocument document) {
+        if(!dynamic(document)) return storage.loadAsResource(document.getDocxFilePath());
+        Map<String,Object> values=mapper.readValue(document.getInputValuesJson(),new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
+        return new org.springframework.core.io.ByteArrayResource(render(document.getFormTemplate().getId(),document.getTemplateVersion().getId(),values,"blank",contextOf(document),true).output());
+    }
+    @Transactional(readOnly = true)
+    public TemplateSourceResolver.Resolved resolve(String templateId,String versionId,Map<String,Object> values,fit.iuh.innovation.dto.request.form.SourceContext context) {
+        var version=versions.findById(versionId).filter(v->v.getFormTemplate().getId().equals(templateId)).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
+        TemplateEngines.requireV3(version);
+        return sourceResolver.resolve(version,values,context);
+    }
+    @Transactional
+    public DocumentGenerateResponse generateForContext(String templateId,String versionId,Map<String,Object> values,String missingPolicy,fit.iuh.innovation.dto.request.form.SourceContext context) {
+        var document=generate(templateId,versionId,values,missingPolicy,null,context);
+        return DocumentGenerateResponse.builder().generatedDocumentId(document.getId()).templateVersionId(versionId)
+                .docxPresignedUrl("/api/documents/"+document.getId()+"/download").build();
     }
     private static String sha(byte[] data){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));}catch(Exception e){throw new IllegalStateException(e);}}
     private void cleanup(String key){try{storage.delete(key);}catch(RuntimeException e){log.warn("Could not clean failed marker output {}",key,e);}}

@@ -47,6 +47,7 @@ import java.util.*;
 @Slf4j
 public class InnovationServiceImpl implements InnovationService {
     InnovationRepository innovationRepository;
+    fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
     AttachmentRepository attachmentRepository;
     CoInnovationRepository coInnovationRepository;
     InnovationRoundRepository innovationRoundRepository;
@@ -60,6 +61,7 @@ public class InnovationServiceImpl implements InnovationService {
     @CacheEvict(value = "innovations", allEntries = true)
     public InnovationResponse createInnovation(InnovationCreateRequest request) {
         User currentUser = getCurrentUser();
+        if (request.isScore() == null) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Vui lòng chọn có chấm điểm hoặc không chấm điểm.");
 
         if (!isValidAction(request.action())) {
             throw new AppException(ErrorCode.INVALID_KEY);
@@ -67,7 +69,7 @@ public class InnovationServiceImpl implements InnovationService {
 
 
         Innovation innovation = Innovation.builder()
-                .innovationName(request.innovationName())
+                .innovationName(request.innovationName().trim())
                 .basicText(request.basicText())
                 .status(request.action() != null && request.action().equalsIgnoreCase("SUBMIT")
                         ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT)
@@ -118,6 +120,7 @@ public class InnovationServiceImpl implements InnovationService {
 
     @Override
     @Cacheable(value = "innovations", key = "'my:' + T(org.springframework.security.core.context.SecurityContextHolder).getContext().getAuthentication().getName() + ':' + #status + ':' + #keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
+    @Transactional(readOnly = true)
     public PageResponse<InnovationResponse> getMyInnovations(Pageable pageable, String status, String keyword) {
         User currentUser = getCurrentUser();
         Page<Innovation> page = innovationRepository.searchMyInnovations(currentUser.getId(), status, keyword, pageable);
@@ -125,6 +128,7 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<InnovationResponse> getDepartmentInnovations(Pageable pageable, String roundId, String status, String keyword) {
         User currentUser = getCurrentUser();
         String departmentId = currentUser.getDepartment() != null ? currentUser.getDepartment().getId() : null;
@@ -136,16 +140,18 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<InnovationResponse> getAllInnovations(Pageable pageable, String departmentId, String roundId, String status, String keyword) {
         Page<Innovation> page = innovationRepository.searchAllInnovations(departmentId, roundId, status, keyword, pageable);
         return PageResponse.from(page.map(innovationMapper::toInnovationResponse));
     }
 
     @Override
-    @Cacheable(value = "innovation", key = "#innovationId")
+    @Transactional(readOnly = true)
     public InnovationResponse getInnovationById(String innovationId) {
         Innovation innovation = innovationRepository.findById(innovationId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        innovationAccess.requireRead(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
 
@@ -171,12 +177,17 @@ public class InnovationServiceImpl implements InnovationService {
         InnovationRound round = resolveRound(innovation.getInnovationRound(), request.innovationRoundId());
         InnovationSchedule.requireSubmission(round, today());
         innovation.setInnovationRound(round);
-        innovation.setInnovationName(request.innovationName());
+        innovation.setInnovationName(request.innovationName().trim());
         innovation.setBasicText(request.basicText());
-        innovation.setScore(Boolean.TRUE.equals(request.isScore()));
+        if (request.isScore() != null) innovation.setScore(request.isScore());
         innovation.setStatus(submitted || request.action() != null && request.action().equalsIgnoreCase("SUBMIT")
                 ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
         innovation.setUpdateBy(currentUser.getPersonalId());
+        if (request.coInnovations() != null) {
+            innovation.getCoInnovation().clear();
+            innovationRepository.flush();
+            saveCoInnovations(innovation, request.coInnovations());
+        }
         innovation = innovationRepository.save(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
@@ -325,14 +336,23 @@ public class InnovationServiceImpl implements InnovationService {
 
     private void saveCoInnovations(Innovation innovation, List<InnovationCoInnovationRequest> coInnovations) {
         if (coInnovations == null) return;
-        for (InnovationCoInnovationRequest item : coInnovations) {
-            CoInnovation coInnovation = CoInnovation.builder()
-                    .innovation(innovation)
-                    .coInnovatorFullName(item.coInnovatorFullName())
-                    .coInnovatorDepartmentName(item.coInnovatorDepartmentName())
-                    .contactInfo(item.contactInfo())
-                    .build();
-            coInnovationRepository.save(coInnovation);
+        if (coInnovations.size() > 100) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Tối đa 100 đồng tác giả.");
+        var seen = new java.util.HashSet<String>();
+        for (var item : coInnovations) {
+            if (item == null) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Đồng tác giả không hợp lệ.");
+            User linked = item.userId() == null || item.userId().isBlank() ? null : userRepository.findById(item.userId())
+                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+            if (linked != null && (linked.isDisabled() || innovation.getUser() != null && linked.getId().equals(innovation.getUser().getId())
+                    || !seen.add(linked.getId()))) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Đồng tác giả trùng, bị khóa hoặc là tác giả chính.");
+            String name = linked == null ? item.coInnovatorFullName() : linked.getFullName();
+            if (name == null || name.isBlank() || name.length() > 255) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Vui lòng nhập họ tên đồng tác giả, tối đa 255 ký tự.");
+            String department = linked == null ? item.coInnovatorDepartmentName() : linked.getDepartment() == null ? null : linked.getDepartment().getDepartmentName();
+            if (department != null && department.length() > 255 || item.contactInfo() != null && item.contactInfo().length() > 255)
+                throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Thông tin đồng tác giả quá dài.");
+            var co = CoInnovation.builder().innovation(innovation).user(linked).coInnovatorFullName(name.trim())
+                    .coInnovatorDepartmentName(department).contactInfo(item.contactInfo()).build();
+            innovation.getCoInnovation().add(co);
+            coInnovationRepository.save(co);
         }
     }
 

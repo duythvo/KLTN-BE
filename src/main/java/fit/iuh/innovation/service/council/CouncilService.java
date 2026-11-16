@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 
 public interface CouncilService {
+    CouncilScoringContext getScoringContext(String councilId, String innovationId);
     CouncilResponse createDepartmentCouncil(CouncilCreateRequest request);
 
     CouncilResponse createSchoolCouncil(CouncilCreateRequest request);
@@ -19,6 +20,7 @@ public interface CouncilService {
     PageResponse<CouncilResponse> getCouncils(String level, String departmentId, String roundId, String status, String keyword, Boolean active, Pageable pageable);
 
     PageResponse<CouncilResponse> getMyCouncils(Pageable pageable);
+    PageResponse<CouncilResponse> getMyCouncils(Pageable pageable,String roundId,fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level);
 
     CouncilResponse addMember(String councilId, CouncilMemberCreateRequest request);
 
@@ -37,6 +39,8 @@ public interface CouncilService {
     CouncilResponse completeCouncil(String councilId);
 
     CouncilDecisionResponse decideInnovation(String councilId, String innovationId, CouncilDecisionRequest request);
+
+    CouncilDecisionResponse publishInnovation(String councilId, String innovationId);
 
     CouncilScoreResponse updateScore(String councilId, String innovationId, String scoreId, CouncilScoreRequest request);
 

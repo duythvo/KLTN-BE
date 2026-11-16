@@ -1,0 +1,70 @@
+{
+  "title": "Quy định về hoạt động sáng kiến Trường ĐHCN TP.HCM năm học 2024-2025",
+  "decisionNumber": "142/QĐ-ĐHCN",
+  "issuedDate": "2024-09-01",
+  "contentGuide": "<p><strong>Điều 4. Tiêu chuẩn công nhận sáng kiến</strong></p>\n<p>1. Sáng kiến được công nhận phải đáp ứng đầy đủ các điều kiện sau:</p>\n<ul>\n  <li><strong>Tính mới:</strong> Không trùng lặp với các giải pháp đã được công nhận trước đó; không bị trùng lặp trong phạm vi Nhà trường.</li>\n  <li><strong>Tính khả thi:</strong> Đã được áp dụng hoặc áp dụng thử thành công tại đơn vị, có khả năng nhân rộng trong và ngoài trường.</li>\n  <li><strong>Tính hiệu quả:</strong> Mang lại lợi ích kinh tế - xã hội, nâng cao chất lượng giảng dạy, nghiên cứu khoa học hoặc quản lý công tác.</li>\n</ul>",
+  "passingScore": 80,
+  "scoringCriteriaRequests": [
+    {
+      "name": "Tính mới của sáng kiến",
+      "maxScore": 30,
+      "scoringMode": "LEVEL",
+      "subCriteriaRequests": [
+        {
+          "name": "Có cải tiến so với giải pháp trước đây.",
+          "maxScore": 10
+        },
+        {
+          "name": "Hoàn toàn mới, được áp dụng lần đầu tiên tại đơn vị.",
+          "maxScore": 20
+        },
+        {
+          "name": "Hoàn toàn mới, lần đầu tiên được áp dụng tại đơn vị và có khả năng áp dụng tại một số đơn vị.",
+          "maxScore": 30
+        }
+      ]
+    },
+    {
+      "name": "Tính khả thi của sáng kiến",
+      "maxScore": 30,
+      "scoringMode": "LEVEL",
+      "subCriteriaRequests": [
+        {
+          "name": "Có khả năng áp dụng trong phạm vi đơn vị.",
+          "maxScore": 10
+        },
+        {
+          "name": "Phù hợp với điều kiện thực hiện nhiệm vụ của đơn vị tại thời điểm đưa ra sáng kiến và có khả năng áp dụng ngay tại đơn vị và một số đơn vị trong Nhà trường.",
+          "maxScore": 20
+        },
+        {
+          "name": "Phù hợp với điều kiện thực hiện nhiệm vụ của đơn vị tại thời điểm đưa ra sáng kiến và có khả năng áp dụng ngay tại một số đơn vị trong và ngoài Nhà trường.",
+          "maxScore": 30
+        }
+      ]
+    },
+    {
+      "name": "Tính hiệu quả của sáng kiến",
+      "maxScore": 40,
+      "scoringMode": "LEVEL",
+      "subCriteriaRequests": [
+        {
+          "name": "Có khả năng mang lại hiệu quả nếu được áp dụng tại đơn vị.",
+          "maxScore": 10
+        },
+        {
+          "name": "Đã áp dụng thử và mang lại hiệu quả tại đơn vị.",
+          "maxScore": 20
+        },
+        {
+          "name": "Đã áp dụng và mang lại hiệu quả tại đơn vị.",
+          "maxScore": 30
+        },
+        {
+          "name": "Đã áp dụng và mang lại hiệu quả tại đơn vị và có khả năng mang lại hiệu quả cho các đơn vị khác đáp ứng đủ các điều kiện áp dụng.",
+          "maxScore": 40
+        }
+      ]
+    }
+  ]
+}

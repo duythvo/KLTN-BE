@@ -40,7 +40,7 @@ public class InnovationRound {
     @Column(name = "acedamic_year")
     String acedamicYear;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = fit.iuh.innovation.entity.converter.InnovationRoundStatusConverter.class)
     @Column(name = "innovation_round_status")
     InnovationRoundStatus innovationRoundStatus;
 

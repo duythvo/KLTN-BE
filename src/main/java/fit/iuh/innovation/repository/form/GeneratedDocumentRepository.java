@@ -10,6 +10,10 @@ import java.util.Optional;
 @Repository
 public interface GeneratedDocumentRepository extends JpaRepository<GeneratedDocument, String> {
 
+    @Override
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"formTemplate", "templateVersion", "innovation"})
+    Optional<GeneratedDocument> findById(String id);
+
     /** Find all generated documents for an innovation */
     List<GeneratedDocument> findByInnovationId(String innovationId);
 

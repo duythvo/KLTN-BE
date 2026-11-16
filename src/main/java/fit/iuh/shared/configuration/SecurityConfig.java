@@ -78,6 +78,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(allowedOrigins != null && !allowedOrigins.isEmpty() ? allowedOrigins : List.of("http://localhost:5173"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"));
         configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("Content-Disposition"));
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source =

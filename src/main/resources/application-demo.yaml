@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:55433/kltn_dashboard_demo
+    username: kltn
+    password: kltn
+  data:
+    redis:
+      database: 6
+  flyway:
+    enabled: false
+server:
+  port: 8098
+storage:
+  provider: minio
+  public-app-url: http://localhost:5198
+minio:
+  endpoint: ${DEMO_MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${DEMO_MINIO_ACCESS_KEY}
+  secret-key: ${DEMO_MINIO_SECRET_KEY}
+  bucket-name: kltn-dashboard-demo
+migration:
+  minio:
+    enabled: false
+app:
+  cors:
+    allowed-origins: http://localhost:5198,http://localhost:5173
+  attachments:
+    signing-key: dashboard-demo-only-attachment-key-2026
+jwt:
+  signerKey: dashboard-demo-only-signing-key-at-least-sixty-four-characters-2026-for-local-use

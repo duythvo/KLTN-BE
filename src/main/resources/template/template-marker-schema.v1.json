@@ -12,6 +12,24 @@
     "Field": {
       "type": "object",
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "table"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "columns": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ],
       "required": [
         "name",
         "label",
@@ -26,6 +44,10 @@
         "label": {
           "type": "string",
           "minLength": 1,
+          "maxLength": 2000
+        },
+        "placeholder": {
+          "type": "string",
           "maxLength": 2000
         },
         "type": {
@@ -45,7 +67,8 @@
             "signature",
             "table",
             "image",
-            "file"
+            "file",
+            "repeat"
           ]
         },
         "required": {
@@ -73,11 +96,14 @@
         },
         "columns": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "maxItems": 100,
           "items": {
             "$ref": "#/$defs/Field"
           }
+        },
+        "repeatable": {
+          "type": "boolean"
         },
         "pattern": {
           "type": "string"
@@ -138,6 +164,55 @@
         "userFieldKey": {
           "type": "string",
           "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "innovation",
+                "user",
+                "reference",
+                "score",
+                "innovations"
+              ]
+            },
+            "key": {
+              "type": "string"
+            },
+            "templateId": {
+              "type": "string"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "displayFormat": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "statuses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "isScore": {
+              "type": "boolean"
+            },
+            "roundId": {
+              "type": "string"
+            },
+            "criterionId": {
+              "type": "string"
+            }
+          }
         }
       }
     }

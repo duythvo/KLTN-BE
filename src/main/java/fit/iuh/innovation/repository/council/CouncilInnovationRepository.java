@@ -17,6 +17,34 @@ import java.util.Optional;
 
 @Repository
 public interface CouncilInnovationRepository extends JpaRepository<CouncilInnovation, String> {
+    @Query("SELECT ci FROM CouncilInnovation ci JOIN FETCH ci.council WHERE ci.innovation.id IN :ids AND ci.council.reviewCouncilLevelEnum=fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA")
+    List<CouncilInnovation> findFacultyForIdeas(@Param("ids") java.util.Collection<String> ids);
+    @Query("""
+        SELECT DISTINCT ci FROM CouncilInnovation ci JOIN FETCH ci.innovation i JOIN FETCH i.user u
+        LEFT JOIN FETCH i.coInnovation co LEFT JOIN FETCH co.user JOIN FETCH ci.council c
+        WHERE i.isScore=true AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.PENDING_KHOA_REVIEW
+          AND c.reviewCouncilLevelEnum=fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA
+          AND c.status<>fit.iuh.innovation.entity.enums.CouncilStatus.CANCELLED
+          AND (:roundId IS NULL OR i.innovationRound.id=:roundId)
+          AND (:departmentId IS NULL OR u.department.id=:departmentId) AND (:owner IS NULL OR u.id=:owner)
+        """)
+    List<CouncilInnovation> findPendingForDashboard(@Param("roundId") String roundId,@Param("departmentId") String departmentId,@Param("owner") String owner);
+    @Query("""
+            SELECT DISTINCT ci FROM CouncilInnovation ci JOIN FETCH ci.innovation i
+            LEFT JOIN FETCH i.user LEFT JOIN FETCH i.coInnovation co LEFT JOIN FETCH co.user
+            WHERE ci.council.id IN :ids
+            """)
+    List<CouncilInnovation> findForProgress(@Param("ids") java.util.Collection<String> ids);
+
+    @Query("""
+            SELECT COUNT(ci) > 0 FROM CouncilInnovation ci
+            WHERE ci.innovation.id = :innovationId
+              AND ci.council.reviewCouncilLevelEnum = fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA
+              AND ci.council.status = fit.iuh.innovation.entity.enums.CouncilStatus.COMPLETED
+              AND ci.council.innovationRound = ci.innovation.innovationRound
+            """)
+    boolean hasCompletedFacultyReview(@Param("innovationId") String innovationId);
+
     List<CouncilInnovation> findByCouncil_Id(String councilId);
 
     Page<CouncilInnovation> findByCouncil_Id(String councilId, Pageable pageable);
@@ -60,6 +88,9 @@ public interface CouncilInnovationRepository extends JpaRepository<CouncilInnova
     void deleteByInnovation_Id(String innovationId);
 
     long countByCouncil_Id(String councilId);
+    List<CouncilInnovation> findByInnovation_Id(String innovationId);
+    @Query("SELECT COUNT(ci)>0 FROM CouncilInnovation ci JOIN ci.council.councilMembers m WHERE ci.innovation.id=:innovationId AND m.user.id=:userId")
+    boolean hasReader(@Param("innovationId") String innovationId,@Param("userId") String userId);
 
     @Query("""
            SELECT ci FROM CouncilInnovation ci

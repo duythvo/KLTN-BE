@@ -39,6 +39,42 @@ class InnovationRoundCouncilGuardTest {
 
     private Date d(String day) { return Date.from(Instant.parse(day + "T00:00:00Z")); }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = CouncilStatus.class, names = {"NEW", "IN_PROGRESS", "COMPLETED", "CANCELLED"})
+    void usedCriteriaCannotBeChanged(CouncilStatus status) {
+        var round = InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA);
+        round.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
+        var definition = round.getInnovationDecision().getScoringCriteria().iterator().next();
+        when(rounds.findById(round.getId())).thenReturn(Optional.of(round));
+        when(phases.findByInnovationRound_Id(round.getId())).thenReturn(List.copyOf(round.getInnovationPhases()));
+        var council = Council.builder().status(status).build();
+        if (status == CouncilStatus.NEW) council.getCouncilInnovations().add(new fit.iuh.innovation.entity.CouncilInnovation());
+        when(councils.findByInnovationRound_IdAndStatusIn(eq(round.getId()), anyCollection()))
+                .thenReturn(List.of(council));
+        var decision = new fit.iuh.innovation.dto.request.innovation.InnovationDecisionRequest("new", null, null, null, null, null);
+        var request = new InnovationRoundCreationRequest(null, null, null, null, null, null, decision, null);
+        assertEquals(ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED, assertThrows(AppException.class,
+                () -> service.updateInnovationRound(round.getId(), request)).getErrorCode());
+        assertSame(definition, round.getInnovationDecision().getScoringCriteria().iterator().next());
+        assertEquals(100, definition.getMaxScore());
+        verify(rounds, never()).save(any());
+    }
+
+    @Test
+    void sharedDecisionCannotBeEditedThroughAnotherRound() {
+        var round = InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA);
+        round.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
+        var other = InnovationRound.builder().id("older-round").innovationDecision(round.getInnovationDecision()).build();
+        round.getInnovationDecision().getInnovationRounds().addAll(List.of(round, other));
+        when(rounds.findById(round.getId())).thenReturn(Optional.of(round));
+        when(phases.findByInnovationRound_Id(round.getId())).thenReturn(List.copyOf(round.getInnovationPhases()));
+        var decision = new fit.iuh.innovation.dto.request.innovation.InnovationDecisionRequest("new", null, null, null, null, null);
+        assertThrows(AppException.class, () -> service.updateInnovationRound(round.getId(),
+                new InnovationRoundCreationRequest(null, null, null, null, null, null, decision, null)));
+        assertEquals(100, other.getInnovationDecision().getScoringCriteria().iterator().next().getMaxScore());
+        verify(rounds, never()).save(any());
+    }
+
     @Test
     void shrinkingScoringPhaseBelowActiveCouncilIsRejectedBeforeAnyWrite() {
         InnovationRound round = new InnovationRound();

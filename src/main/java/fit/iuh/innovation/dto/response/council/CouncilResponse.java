@@ -23,8 +23,24 @@ public record CouncilResponse(
         int assignedInnovationsCount,
         Date createdAt,
         Date startDate,
-        Date endDate
+        Date endDate,
+        CouncilProgress progress
 ) {
+    public CouncilResponse withProgress(CouncilProgress progress) {
+        return new CouncilResponse(id, code, name, finishAt, reviewCouncilLevel, status, departmentId,
+                departmentName, roundId, roundName, createdBy, updatedBy, members, assignedInnovationsCount,
+                createdAt, startDate, endDate, progress);
+    }
+
+    public CouncilResponse(String id, String code, String name, Date finishAt,
+                           ReviewCouncilLevelEnum reviewCouncilLevel, CouncilStatus status,
+                           String departmentId, String departmentName, String roundId, String roundName,
+                           String createdBy, String updatedBy, List<CouncilMemberResponse> members,
+                           int assignedInnovationsCount, Date createdAt, Date startDate, Date endDate) {
+        this(id, code, name, finishAt, reviewCouncilLevel, status, departmentId, departmentName,
+                roundId, roundName, createdBy, updatedBy, members, assignedInnovationsCount, createdAt,
+                startDate, endDate, null);
+    }
     public CouncilResponse(String id, String code, String name, Date finishAt,
                            ReviewCouncilLevelEnum reviewCouncilLevel, CouncilStatus status,
                            String departmentId, String departmentName, String roundId, String roundName,

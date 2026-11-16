@@ -9,6 +9,12 @@ public record InnovationDecisionRequest(
         Date issuedDate,
         String title,
         String contentGuide,
-        List<ScoringCriteriaRequest> scoringCriteriaRequests
-){}
+        List<ScoringCriteriaRequest> scoringCriteriaRequests,
+        Integer passingScore,
+        String sourceDecisionId
+){
+    public InnovationDecisionRequest(String number,Integer year,Date date,String title,String guide,List<ScoringCriteriaRequest> criteria) {
+        this(number,year,date,title,guide,criteria,80,null);
+    }
+}
 //

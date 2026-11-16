@@ -1,4 +1,5 @@
 package fit.iuh.innovation.controller.council;
+import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
 import fit.iuh.shared.entity.Department;
 
 import fit.iuh.innovation.dto.request.council.*;
@@ -30,6 +31,20 @@ import java.util.List;
 @SecurityRequirement(name = "bearer-key")
 public class CouncilController {
     CouncilService councilService;
+    fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
+
+    @GetMapping("/{councilId}/innovations/{innovationId}/vote-summary")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<SchoolVoteSummary> voteSummary(@PathVariable String councilId,@PathVariable String innovationId) {
+        return ApiResponse.<SchoolVoteSummary>builder().result(schoolVoting.summary(councilId,innovationId)).build();
+    }
+
+    @PostMapping("/{councilId}/innovations/{innovationId}/vote")
+    @PreAuthorize("@councilAccess.isMember(#councilId)")
+    public ApiResponse<SchoolVoteSummary> vote(@PathVariable String councilId,@PathVariable String innovationId,
+            @RequestBody @jakarta.validation.Valid fit.iuh.innovation.dto.request.innovation.SchoolDecisionRequest request) {
+        return ApiResponse.<SchoolVoteSummary>builder().result(schoolVoting.vote(councilId,innovationId,request)).build();
+    }
 
     @PostMapping("/department")
     @PreAuthorize("hasAnyRole('ADMIN','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG')")
@@ -87,13 +102,13 @@ public class CouncilController {
     }
 
     @GetMapping("/my-councils")
-    @PreAuthorize("hasAnyRole('TV_HOI_DONG','THU_KY','TRUONG_KHOA','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.hasAnyMembership()")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Danh sách Hội đồng của tôi", description = "Lấy danh sách các Hội đồng thẩm định mà người dùng hiện tại được phân công là thành viên.")
     public ApiResponse<PageResponse<CouncilResponse>> getMyCouncils(@RequestParam(defaultValue = "0") int page,
-                                                                    @RequestParam(defaultValue = "10") int size) {
+                                                                    @RequestParam(defaultValue = "10") int size, @RequestParam(required=false) String roundId, @RequestParam(required=false) ReviewCouncilLevelEnum level) {
         Pageable pageable = buildPageable(page, size);
         return ApiResponse.<PageResponse<CouncilResponse>>builder()
-                .result(councilService.getMyCouncils(pageable))
+                .result(councilService.getMyCouncils(pageable,roundId,level))
                 .build();
     }
 
@@ -174,6 +189,12 @@ public class CouncilController {
                 .build();
     }
 
+    @GetMapping("/{councilId}/innovations/{innovationId}/scoring-context")
+    @PreAuthorize("@councilAccess.isMember(#councilId)")
+    public ApiResponse<CouncilScoringContext> getScoringContext(@PathVariable String councilId, @PathVariable String innovationId) {
+        return ApiResponse.<CouncilScoringContext>builder().result(councilService.getScoringContext(councilId, innovationId)).build();
+    }
+
     @PostMapping("/{councilId}/innovations/{innovationId}/scores")
     @PreAuthorize("hasAnyRole('TRUONG_KHOA','TV_HOI_DONG','THU_KY','QUAN_TRI_VIEN_QLKH_HTQT','TV_HOI_DONG_TRUONG','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_HE_THONG') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Nhập điểm và Nhận xét Sáng kiến", description = "Thành viên Hội đồng thực hiện chấm điểm và nhận xét cho Sáng kiến được phân công.")
@@ -234,7 +255,7 @@ public class CouncilController {
 
     @PostMapping("/{councilId}/innovations/{innovationId}/decision")
     @PreAuthorize("hasAnyRole('TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
-    @Operation(summary = "Ra quyết định cho sáng kiến", description = "Trưởng khoa (cấp Khoa) hoặc Chủ tịch HĐ Trường quyết định Thông qua/Từ chối cho sáng kiến sau khi hội đồng đã kết thúc.")
+    @Operation(summary = "Xác nhận kết quả sáng kiến", description = "Sau khi hội đồng kết thúc, hệ thống xác định thông qua khi điểm trung bình các phiếu đã chấm từ 80 trở lên; quyết định gửi từ phía người dùng không thay đổi kết quả này.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Ra quyết định thành công"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Hội đồng chưa kết thúc hoặc sáng kiến đã được quyết định")
@@ -245,6 +266,15 @@ public class CouncilController {
         return ApiResponse.<CouncilDecisionResponse>builder()
                 .result(councilService.decideInnovation(councilId, innovationId, request))
                 .build();
+    }
+
+    @PostMapping("/{councilId}/innovations/{innovationId}/publish")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','QUAN_TRI_VIEN_HE_THONG')")
+    @Operation(summary = "Công bố sáng kiến đã thông qua hội đồng Trường")
+    public ApiResponse<CouncilDecisionResponse> publishInnovation(@PathVariable String councilId,
+                                                                 @PathVariable String innovationId) {
+        return ApiResponse.<CouncilDecisionResponse>builder()
+                .result(councilService.publishInnovation(councilId, innovationId)).build();
     }
 
     @DeleteMapping("/{councilId}")

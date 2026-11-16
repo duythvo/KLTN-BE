@@ -22,8 +22,9 @@ public class MarkerValueValidator {
             String text=String.valueOf(value);
             try {
                 switch(field.type()){
-                    case "table" -> {
+                    case "table", "repeat" -> {
                         if(!(value instanceof List<?> rows)) throw new IllegalArgumentException();
+                        if ("repeat".equals(field.type()) && (rows.size() > 100 || Boolean.FALSE.equals(field.repeatable()) && rows.size() > 1)) throw new IllegalArgumentException();
                         for(int i=0;i<rows.size();i++) { if(!(rows.get(i) instanceof Map<?,?> row)) throw new IllegalArgumentException(); validate(field.columns(),row,missingIsError,key+"."+i+".",issues); }
                     }
                     case "checkbox" -> {
@@ -37,7 +38,13 @@ public class MarkerValueValidator {
                     case "email" -> { if(!text.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw new IllegalArgumentException(); }
                     case "tel" -> { if(!(value instanceof String) || !text.matches("[+\\d ()-]{7,20}")) throw new IllegalArgumentException(); }
                     case "signature","image" -> { if(!(value instanceof String) || !text.matches("data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+") || text.length()>6*1024*1024) throw new IllegalArgumentException(); }
-                    case "file" -> { if(!(value instanceof Map<?,?> file) || !(file.get("fileKey") instanceof String) || !(file.get("fileName") instanceof String)) throw new IllegalArgumentException(); }
+                    case "file" -> {
+                        List<?> files = value instanceof List<?> list ? list : List.of(value);
+                        for (Object item : files) {
+                            if (!(item instanceof Map<?, ?> file) || !(file.get("fileKey") instanceof String fileKey) || fileKey.isBlank()
+                                    || !(file.get("fileName") instanceof String fileName) || fileName.isBlank()) throw new IllegalArgumentException();
+                        }
+                    }
                     default -> { if(!(value instanceof String)) throw new IllegalArgumentException(); }
                 }
                 if(field.pattern()!=null && !Pattern.compile(field.pattern()).matcher(text).find()) throw new IllegalArgumentException();
