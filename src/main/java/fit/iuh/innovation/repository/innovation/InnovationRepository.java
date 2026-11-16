@@ -34,6 +34,14 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
         """)
     List<Object[]> dashboardCounts(@Param("roundId") String roundId,@Param("departmentId") String departmentId,@Param("owner") String owner);
     @Query("""
+        SELECT i.createdAt FROM Innovation i JOIN i.user u LEFT JOIN u.department d
+        WHERE i.createdAt>=:since AND i.status<>fit.iuh.innovation.entity.enums.InnovationStatus.DRAFT
+          AND (:roundId IS NULL OR i.innovationRound.id=:roundId)
+          AND (:departmentId IS NULL OR d.id=:departmentId) AND (:owner IS NULL OR u.id=:owner)
+        """)
+    List<java.util.Date> dashboardCreatedSince(@Param("since") java.util.Date since,@Param("roundId") String roundId,
+            @Param("departmentId") String departmentId,@Param("owner") String owner);
+    @Query("""
         SELECT i FROM Innovation i WHERE i.innovationRound.id=:roundId AND i.isScore=true
           AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.KHOA_APPROVED
           AND EXISTS (SELECT ci.id FROM CouncilInnovation ci WHERE ci.innovation=i

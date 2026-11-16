@@ -86,7 +86,20 @@ public class DashboardStatisticsService {
         final long denominator=total;
         var ratios=byStatus.entrySet().stream().map(e->new InnovationStatisticsResponse.StatusRatio(e.getKey().name(),e.getValue(),
                 denominator==0?0:Math.round(e.getValue()*10000.0/denominator)/100.0)).toList();
-        return new DashboardStatisticsResponse(total,submitted,approved,khoa,truong,khoa+truong,rejected,tracking,stages,faculties,ratios,List.of());
+        return new DashboardStatisticsResponse(total,submitted,approved,khoa,truong,khoa+truong,rejected,tracking,stages,faculties,ratios,monthly(roundId,departmentId,owner));
+    }
+    /** Submitted (non-draft) innovations per month for the last 12 months, oldest first, empty months included. */
+    private List<InnovationStatisticsResponse.MonthlyCount> monthly(String roundId,String departmentId,String owner) {
+        var zone=java.time.ZoneId.systemDefault();
+        var first=java.time.YearMonth.now(zone).minusMonths(11);
+        var since=Date.from(first.atDay(1).atStartOfDay(zone).toInstant());
+        Map<java.time.YearMonth,Long> counts=new LinkedHashMap<>();
+        for(int i=0;i<12;i++) counts.put(first.plusMonths(i),0L);
+        for(Date created:innovations.dashboardCreatedSince(since,roundId,departmentId,owner)) {
+            if(created==null) continue;
+            counts.computeIfPresent(java.time.YearMonth.from(created.toInstant().atZone(zone)),(k,v)->v+1);
+        }
+        return counts.entrySet().stream().map(e->new InnovationStatisticsResponse.MonthlyCount(e.getKey().toString(),e.getValue())).toList();
     }
     private record Scope(String departmentId,String owner) {}
     private Scope scope(String departmentId,String scope) {
