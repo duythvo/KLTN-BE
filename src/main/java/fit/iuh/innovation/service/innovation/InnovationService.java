@@ -22,6 +22,9 @@ public interface InnovationService {
 
     InnovationRoundResponse checkInnovationRound();
 
+    /** Every round currently accepting submissions (the author picks one when several are open). */
+    java.util.List<InnovationRoundResponse> getAcceptingRounds();
+
     void deleteInnovation(String innovationId);
 
     PageResponse<InnovationResponse> getDepartmentInnovations(Pageable pageable, String roundId, String status, String keyword);

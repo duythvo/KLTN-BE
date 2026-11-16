@@ -59,6 +59,8 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         InnovationSchedule.requireSubmission(innovation.getInnovationRound(), InnovationSchedule.today());
         fit.iuh.innovation.service.form.marker.TemplateEngines.requireV3(version);
         if (!java.util.Objects.equals(innovation.getCreatedBy(), currentUser())) throw new AppException(ErrorCode.UNAUTHORIZED);
+        if (template.getStatus() != fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE)
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Biểu mẫu chưa được kích hoạt. Vui lòng liên hệ quản trị viên.");
         var context=request.getContext();
         var generated = context==null ? markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation)
                 : markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation,

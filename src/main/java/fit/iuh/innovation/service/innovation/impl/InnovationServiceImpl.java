@@ -99,7 +99,7 @@ public class InnovationServiceImpl implements InnovationService {
     )
     public InnovationResponse submitInnovation(String innovationId) {
         Innovation innovation = innovationRepository.findById(innovationId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
         User currentUser = getCurrentUser();
 
         if (!Objects.equals(innovation.getCreatedBy(), currentUser.getPersonalId())) {
@@ -150,7 +150,7 @@ public class InnovationServiceImpl implements InnovationService {
     @Transactional(readOnly = true)
     public InnovationResponse getInnovationById(String innovationId) {
         Innovation innovation = innovationRepository.findById(innovationId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
         innovationAccess.requireRead(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
@@ -163,7 +163,7 @@ public class InnovationServiceImpl implements InnovationService {
     )
     public InnovationResponse updateInnovation(String innovationId, InnovationCreateRequest request) {
         Innovation innovation = innovationRepository.findById(innovationId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
         User currentUser = getCurrentUser();
         if (!Objects.equals(innovation.getCreatedBy(), currentUser.getPersonalId())) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
@@ -254,6 +254,17 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<InnovationRoundResponse> getAcceptingRounds() {
+        var today = today();
+        return innovationRoundRepository.findAll().stream()
+                .filter(round -> InnovationSchedule.canSubmit(round, today))
+                .sorted(java.util.Comparator.comparing(InnovationRound::getStartDate, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .map(innovationMapper::toInnovationRoundResponse)
+                .toList();
+    }
+
+    @Override
     @Transactional
     @CacheEvict(value = {"innovations", "innovation"}, allEntries = true)
     public void deleteInnovation(String innovationId) {
@@ -276,6 +287,11 @@ public class InnovationServiceImpl implements InnovationService {
         // Tác giả chỉ được phép xóa khi sáng kiến ở trạng thái DRAFT
         if (!isAdmin && innovation.getStatus() != null && innovation.getStatus() != InnovationStatus.DRAFT) {
             throw new AppException(ErrorCode.ROLE_NOT_ALLOWED);
+        }
+        // Quản trị chỉ xóa hồ sơ chưa vào xét duyệt: Nháp/Đã nộp và chưa được gán vào hội đồng nào
+        if (isAdmin && !isAuthor && (innovation.getStatus() != InnovationStatus.DRAFT && innovation.getStatus() != InnovationStatus.SUBMITTED
+                || councilInnovationRepository.existsByInnovation_Id(innovationId))) {
+            throw new AppException(ErrorCode.ROLE_NOT_ALLOWED, "Sáng kiến đã vào xét duyệt của hội đồng, không thể xóa.");
         }
 
         // Gỡ liên kết hội đồng nếu có

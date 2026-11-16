@@ -56,7 +56,7 @@ class SchoolVotingTest {
     void ballot(int n,boolean yes) {ballots.add(Review.builder().councilMember(members.get(n)).scoreLevel(yes?"SCHOOL_APPROVE":"SCHOOL_REJECT").build());}
     @AfterEach void clear(){SecurityContextHolder.clearContext();}
 
-    @ParameterizedTest @CsvSource({"2,0,true,FINAL_APPROVED","1,1,true,PENDING_TRUONG_REVIEW","0,2,false,TRUONG_REJECTED","0,1,false,PENDING_TRUONG_REVIEW","2,1,false,PENDING_TRUONG_REVIEW"})
+    @ParameterizedTest @CsvSource({"2,0,true,TRUONG_APPROVED","1,1,true,PENDING_TRUONG_REVIEW","0,2,false,TRUONG_REJECTED","0,1,false,PENDING_TRUONG_REVIEW","2,1,false,PENDING_TRUONG_REVIEW"})
     void finalizesOnlyWhenThresholdIsDecisive(int yes,int no,boolean approval,InnovationStatus expected) {
         for(int n=0;n<yes+no;n++) ballot(n,n<yes);
         var result=service.vote("c","i",new SchoolDecisionRequest(approval,approval?null:"Thiếu minh chứng"));
@@ -72,7 +72,7 @@ class SchoolVotingTest {
         idea.setUser(members.get(0).getUser()); idea.getCoInnovation().add(CoInnovation.builder().user(members.get(1).getUser()).build());
         ballot(0,true); ballot(1,true); ballot(2,true); login(3);
         var result=service.vote("c","i",new SchoolDecisionRequest(true,null));
-        assertEquals(3,result.eligibleCount()); assertEquals(2,result.yes()); assertEquals(InnovationStatus.FINAL_APPROVED,idea.getStatus());
+        assertEquals(3,result.eligibleCount()); assertEquals(2,result.yes()); assertEquals(InnovationStatus.TRUONG_APPROVED,idea.getStatus());
     }
     @Test void authorCannotVote() {
         idea.setUser(members.get(4).getUser());

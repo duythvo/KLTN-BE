@@ -42,7 +42,7 @@ class CouncilControllerAuthorizationContractTest {
 
     /** Endpoint dành cho thành viên hội đồng (đọc + chấm điểm) — phải có vai trò TV_HOI_DONG. */
     private static final List<String> COUNCIL_MEMBER_ENDPOINTS = List.of(
-            "getCouncils", "getMyCouncils", "getCouncil", "getCouncilInnovations",
+            "getCouncils", "getCouncil", "getCouncilInnovations",
             "getCouncilResults", "scoreInnovation", "updateScore", "deleteScore",
             "getInnovationScores"
     );
@@ -101,5 +101,11 @@ class CouncilControllerAuthorizationContractTest {
             assertTrue(expr.contains("'TV_HOI_DONG'"),
                     name + " phải cho phép TV_HOI_DONG nhưng expr = " + expr);
         }
+    }
+
+    /** "Hội đồng của tôi" depends on membership, not on a global role: any signed-in user may ask. */
+    @Test
+    void myCouncils_isOpenToEverySignedInUser() {
+        assertTrue(preAuthorizeOf("getMyCouncils").contains("isAuthenticated()"));
     }
 }

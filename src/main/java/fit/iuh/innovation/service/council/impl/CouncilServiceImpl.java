@@ -656,8 +656,10 @@ public class CouncilServiceImpl implements CouncilService {
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA)
             innovationRoundRepository.findForCouncilCreation(council.getInnovationRound().getId());
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG
-                && innovationRepository.existsByInnovationRound_IdAndIsScoreTrueAndStatusNotIn(council.getInnovationRound().getId(),
-                List.of(InnovationStatus.DRAFT,InnovationStatus.FINAL_APPROVED,InnovationStatus.KHOA_REJECTED,InnovationStatus.TRUONG_REJECTED)))
+                // only innovations already in a council's pipeline block completion; never-assigned ones (e.g. a faculty
+                // without a council) stay SUBMITTED and must not lock the school council forever
+                && innovationRepository.existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(council.getInnovationRound().getId(),
+                List.of(InnovationStatus.PENDING_KHOA_REVIEW,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW)))
             throw new AppException(ErrorCode.COUNCIL_INNOVATION_NOT_ALL_SCORED,"Đợt còn hồ sơ chờ Khoa hoặc Trường xử lý.");
 
         if (council.getStatus() == CouncilStatus.CANCELLED) {
@@ -674,7 +676,7 @@ public class CouncilServiceImpl implements CouncilService {
 
         for (CouncilInnovation ci : assignments) {
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
-                if (!Set.of(InnovationStatus.FINAL_APPROVED, InnovationStatus.TRUONG_REJECTED).contains(ci.getInnovation().getStatus()))
+                if (!Set.of(InnovationStatus.TRUONG_APPROVED, InnovationStatus.FINAL_APPROVED, InnovationStatus.TRUONG_REJECTED).contains(ci.getInnovation().getStatus()))
                     throw new AppException(ErrorCode.COUNCIL_INNOVATION_NOT_ALL_SCORED, "Còn sáng kiến chưa chốt biểu quyết.");
             } else if (ci.getInnovation().isScore()) concludeInnovation(council, ci.getInnovation());
         }
@@ -751,7 +753,7 @@ public class CouncilServiceImpl implements CouncilService {
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
     public CouncilDecisionResponse publishInnovation(String councilId, String innovationId) {
-        throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Sáng kiến được công nhận tự động khi phiếu Trường vượt 50%.");
+        throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Sáng kiến đạt khi trên 50% phiếu Trường đồng ý và được công bố tự động khi tới giai đoạn Công bố.");
     }
 
     @Override
@@ -785,13 +787,9 @@ public class CouncilServiceImpl implements CouncilService {
         ReviewScore score = loadScoreInCouncil(councilId, innovationId, scoreId);
 
         User currentUser = getCurrentUser();
+        // Chỉ chủ phiếu được xóa phiếu của mình
         boolean isOwner = currentUser.getId().equals(score.getCouncilMember().getUser().getId());
-        boolean isSecretaryOrChair = councilMemberRepository
-                .findByCouncil_IdAndUser_Id(councilId, currentUser.getId())
-                .map(m -> m.getRole() == CouncilRole.THU_KY || m.getRole() == CouncilRole.CHU_TICH)
-                .orElse(false);
-
-        if (!isOwner && !isSecretaryOrChair) {
+        if (!isOwner) {
             throw new AppException(ErrorCode.SCORE_ACCESS_DENIED);
         }
 

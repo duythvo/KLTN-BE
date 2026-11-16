@@ -20,7 +20,7 @@ public record CouncilProgress(int passed, int rejected, int pending, int trackin
                 continue;
             }
             if (council.getReviewCouncilLevelEnum() == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG) {
-                if (innovation.getStatus() == InnovationStatus.FINAL_APPROVED) passed++;
+                if (innovation.getStatus() == InnovationStatus.TRUONG_APPROVED || innovation.getStatus() == InnovationStatus.FINAL_APPROVED) passed++;
                 else if (innovation.getStatus() == InnovationStatus.TRUONG_REJECTED) rejected++;
                 else pending++;
                 continue;

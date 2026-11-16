@@ -509,16 +509,17 @@ class CouncilServiceStage2Test {
     }
 
     @Test
-    void deleteScore_allowsSecretaryOfSameCouncil() {
+    void deleteScore_deniesSecretaryForOthersScore() {
+        // only the owner may delete a score; a secretary or chair can no longer remove other members' scores
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         User owner = User.builder().id("u-other").personalId("other").fullName("Người khác").build();
         ReviewScore score = score(council, owner, Innovation.builder().isScore(true).id("i1").build());
         prepareScoreFixture(council, score);
-        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u-me"))
-                .thenReturn(Optional.of(CouncilMember.builder().id("cm-me").council(council).user(currentUser).role(CouncilRole.THU_KY).build()));
 
-        councilService.deleteScore("c1", "i1", "s1");
-        verify(reviewScoreRepository).delete(score);
+        AppException ex = assertThrows(AppException.class,
+                () -> councilService.deleteScore("c1", "i1", "s1"));
+        assertEquals(ErrorCode.SCORE_ACCESS_DENIED, ex.getErrorCode());
+        verify(reviewScoreRepository, never()).delete(any());
     }
 
     @Test
@@ -527,8 +528,6 @@ class CouncilServiceStage2Test {
         User owner = User.builder().id("u-other").personalId("other").fullName("Người khác").build();
         ReviewScore score = score(council, owner, Innovation.builder().isScore(true).id("i1").build());
         prepareScoreFixture(council, score);
-        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u-me"))
-                .thenReturn(Optional.of(CouncilMember.builder().id("cm-me").council(council).user(currentUser).role(CouncilRole.UY_VIEN).build()));
 
         AppException ex = assertThrows(AppException.class,
                 () -> councilService.deleteScore("c1", "i1", "s1"));

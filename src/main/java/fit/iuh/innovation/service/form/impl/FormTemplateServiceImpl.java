@@ -52,6 +52,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         if (template.getStatus() == TemplateStatus.ACTIVE) {
             throw new AppException(ErrorCode.TEMPLATE_ALREADY_ACTIVE);
         }
+        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
         var version = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
         TemplateEngines.requireV3(version);
         if (version.getFieldsV2Json() == null || objectMapper.readTree(version.getFieldsV2Json()).isEmpty()) {
@@ -127,6 +128,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         if (template.getInnovationRound() == null || !roundId.equals(template.getInnovationRound().getId())) {
             throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
         }
+        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
         // Detach only: keep files and generated documents, and avoid the round collection's orphan removal.
         template.setInnovationRound(null);
         formTemplateRepository.save(template);
@@ -136,8 +138,15 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Transactional
     public void deleteTemplate(String templateId) {
         FormTemplate template = findTemplateOrThrow(templateId);
+        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
 
         List<GeneratedDocument> genDocs = generatedDocumentRepository.findByFormTemplateId(template.getId());
+        // deleting would also delete the Mẫu files of submitted innovations
+        if (genDocs.stream().anyMatch(gd -> gd.getInnovation() != null && gd.getInnovation().getStatus() != null
+                && gd.getInnovation().getStatus() != fit.iuh.innovation.entity.enums.InnovationStatus.DRAFT)) {
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException(
+                    "Mẫu đã được dùng cho hồ sơ đã nộp; hãy gỡ mẫu khỏi đợt thay vì xóa.");
+        }
         for (GeneratedDocument gd : genDocs) {
             deleteQuietly(gd.getDocxFilePath());
             deleteQuietly(gd.getPdfFilePath());

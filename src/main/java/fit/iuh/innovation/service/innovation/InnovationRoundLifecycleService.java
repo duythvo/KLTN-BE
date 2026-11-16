@@ -1,0 +1,55 @@
+package fit.iuh.innovation.service.innovation;
+
+import fit.iuh.innovation.entity.InnovationRound;
+import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
+import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
+import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+
+/**
+ * Daily round housekeeping:
+ * - publication: once a round's ANNOUNCEMENT phase has started, innovations the school council approved
+ *   (TRUONG_APPROVED) become recognized (FINAL_APPROVED);
+ * - completion: ACTIVE rounds whose end date has passed become COMPLETE.
+ * Both are idempotent, so running at startup catches days the server was down.
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class InnovationRoundLifecycleService {
+    private final InnovationRoundRepository rounds;
+    private final InnovationRepository innovations;
+
+    @Transactional
+    @CacheEvict(value = {"innovations", "innovation", "innovation-rounds", "innovation-round", "councils"}, allEntries = true)
+    public void runDaily() {
+        LocalDate today = InnovationSchedule.today();
+        int published = 0, completed = 0;
+        for (InnovationRound round : rounds.findAll()) {
+            if (announcementStarted(round, today)) published += innovations.publishSchoolApproved(round.getId());
+            if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE && round.getEndDate() != null
+                    && today.isAfter(InnovationSchedule.day(round.getEndDate()))) {
+                round.setInnovationRoundStatus(InnovationRoundStatus.COMPLETE);
+                rounds.save(round);
+                completed++;
+            }
+        }
+        if (published > 0) log.info("Published {} school-approved innovations", published);
+        if (completed > 0) log.info("Completed {} innovation rounds past their end date", completed);
+    }
+
+    static boolean announcementStarted(InnovationRound round, LocalDate today) {
+        if (round.getInnovationRoundStatus() == InnovationRoundStatus.DRAFT
+                || round.getInnovationRoundStatus() == InnovationRoundStatus.DISABLED
+                || round.getInnovationPhases() == null) return false;
+        return round.getInnovationPhases().stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT
+                && p.getStartDate() != null && !today.isBefore(InnovationSchedule.day(p.getStartDate())));
+    }
+}

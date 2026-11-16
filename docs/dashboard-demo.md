@@ -9,10 +9,11 @@ Thống kê tính trên toàn bộ dữ liệu phù hợp bộ lọc, không ph�
 - Mỗi đợt có một hội đồng Trường. Hồ sơ có chấm điểm, đã được hội đồng Khoa đóng và thông qua sẽ tự chuyển sang hội đồng Trường.
 - Tác giả và đồng tác giả liên kết tài khoản bị loại khỏi người bỏ phiếu và mẫu số.
 - Mỗi thành viên hợp lệ gửi một phiếu; không đồng ý phải ghi lý do. Phiếu không được sửa.
-- Công nhận ngay khi `2 × số phiếu đồng ý > số thành viên hợp lệ`. Ví dụ 5 thành viên cần 3 phiếu, 4 thành viên cũng cần 3 phiếu.
+- Đạt (`TRUONG_APPROVED`, "Trường đạt – chờ công bố") khi `2 × số phiếu đồng ý > số thành viên hợp lệ`. Ví dụ 5 thành viên cần 3 phiếu, 4 thành viên cũng cần 3 phiếu.
+- Công bố tự động: job 0h hằng ngày (và lúc khởi động) chuyển hồ sơ "Trường đạt" sang "Đã công nhận" (`FINAL_APPROVED`) khi giai đoạn Công bố của đợt đã bắt đầu; cùng job chuyển đợt đã quá ngày kết thúc sang `COMPLETE`.
 - Từ chối khi ngay cả các phiếu còn lại đồng ý cũng không thể vượt 50%. Không có thành viên hợp lệ thì chặn biểu quyết để điều chỉnh hội đồng.
 - Khóa danh sách thành viên sau phiếu đầu tiên. Khóa hàng hội đồng, chỉ mục duy nhất và transaction ngăn phiếu trùng khi gửi đồng thời. Phiếu và nhật ký `admin_audit_event` cùng transaction; lý do nằm trong `reviews`.
-- Chỉ đóng hội đồng Trường khi không còn hồ sơ có chấm điểm đã nộp trong đợt chờ Khoa hoặc Trường xử lý.
+- Chỉ đóng hội đồng Trường khi không còn hồ sơ có chấm điểm đang chờ Khoa hoặc Trường xử lý. Hồ sơ chưa từng vào hội đồng Khoa (ví dụ khoa không lập hội đồng) không chặn việc đóng.
 - API duyệt/công bố trực tiếp trước đây không còn chốt kết quả cấp Trường. Áp dụng migration `V2_11__school_innovation_votes.sql` khi cập nhật database hiện có.
 
 ## Bộ demo đã tạo

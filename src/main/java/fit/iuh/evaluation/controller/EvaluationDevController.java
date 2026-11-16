@@ -15,6 +15,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/ees/v1/dev")
+@org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @Tag(name = "EES - Dev Utilities", description = "Tiện ích reset data và seed dữ liệu thử nghiệm quy trình")
@@ -25,6 +26,7 @@ public class EvaluationDevController {
     jakarta.persistence.EntityManager entityManager;
     javax.sql.DataSource dataSource;
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
     @PostMapping("/run-flyway-migration")
     @Operation(summary = "Thực thi Flyway migration (áp dụng các migration mới)")
     public ApiResponse<Object> runFlywayMigration() {
@@ -49,6 +51,7 @@ public class EvaluationDevController {
         }
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
     @PostMapping("/run-v2-6-clean")
     @Operation(summary = "Thực thi dọn sạch dữ liệu EES của Migration V2_6 và tái tạo dữ liệu thử nghiệm mới")
     public ApiResponse<Object> runV26Clean() {
@@ -65,6 +68,7 @@ public class EvaluationDevController {
         }
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
     @GetMapping("/flyway-history")
     @Operation(summary = "Xem lịch sử các migration đã chạy của Flyway")
     public ApiResponse<Object> getFlywayHistory() {
@@ -78,6 +82,7 @@ public class EvaluationDevController {
         }
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
     @PostMapping("/reset-and-seed")
     @Operation(summary = "Reset toàn bộ dữ liệu đánh giá viên chức (bảo toàn 100% dữ liệu sáng kiến) và khởi tạo tài khoản demo")
     public ApiResponse<String> resetAndSeed() {
@@ -87,6 +92,7 @@ public class EvaluationDevController {
                 .build();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
     @GetMapping("/users-summary")
     @Operation(summary = "Xem tổng quan danh sách user đang có trên database")
     public ApiResponse<Object> getUsersSummary() {
@@ -95,6 +101,7 @@ public class EvaluationDevController {
                 .build();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-department-evaluations")
     @Operation(summary = "Tự động sinh và nộp hồ sơ kê khai cho toàn bộ viên chức trong Khoa (gồm 9 LĐTT, 3 ứng viên CSTĐCS có sáng kiến Mẫu 06)")
     public ApiResponse<String> seedDepartmentEvaluations(
@@ -105,6 +112,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-party-reviews")
     @Operation(summary = "Tự động hoàn thành nhận xét Chi bộ Đảng (Mẫu 03) cho tất cả Đảng viên")
     public ApiResponse<String> seedPartyReviews(
@@ -115,6 +123,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-unit-voting")
     @Operation(summary = "Tự động điền dữ liệu cuộc họp đơn vị và kết quả bỏ phiếu kín CSTĐCS trong trần 15%")
     public ApiResponse<String> seedUnitVoting(
@@ -139,6 +148,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @GetMapping("/department-summary")
     @Operation(summary = "Xem tóm tắt số liệu hồ sơ đã nộp của đơn vị")
     public ApiResponse<Map<String, Object>> getDepartmentSummary(

@@ -42,15 +42,15 @@ class DocumentRoundValidationTest {
         var round = InnovationRoundTestFixtures.accepting();
         var other = InnovationRoundTestFixtures.accepting();
         other.setId("other");
-        fixture(Innovation.builder().innovationRound(round).status(InnovationStatus.DRAFT).build(), FormTemplate.builder().innovationRound(other).build());
+        fixture(Innovation.builder().innovationRound(round).status(InnovationStatus.DRAFT).build(), FormTemplate.builder().innovationRound(other).status(fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE).build());
         assertEquals(ErrorCode.INVALID_INNOVATION_ROUND, assertThrows(AppException.class, () -> service.generateDocument(request())).getErrorCode());
     }
     @Test void formDataCannotBeEditedDuringScoring() {
-        fixture(Innovation.builder().innovationRound(InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA)).status(InnovationStatus.DRAFT).build(), new FormTemplate());
+        fixture(Innovation.builder().innovationRound(InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA)).status(InnovationStatus.DRAFT).build(), FormTemplate.builder().status(fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE).build());
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class, () -> service.generateDocument(request())).getErrorCode());
     }
     @Test void globalTemplateStillWorksForBoundDraftDuringSubmission() {
-        fixture(Innovation.builder().innovationRound(InnovationRoundTestFixtures.accepting()).status(InnovationStatus.DRAFT).build(), new FormTemplate());
+        fixture(Innovation.builder().innovationRound(InnovationRoundTestFixtures.accepting()).status(InnovationStatus.DRAFT).build(), FormTemplate.builder().status(fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE).build());
         // Reaching the template check (no v3 version here) proves the round guards allow a shared template.
         var ex = assertThrows(fit.iuh.shared.exception.MarkerTemplateValidationException.class, () -> service.generateDocument(request()));
         assertTrue(ex.getMessage().contains("v3"), ex.getMessage());

@@ -208,4 +208,12 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                                              @Param("status") String status,
                                              @Param("keyword") String keyword,
                                              Pageable pageable);
+    boolean existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(String roundId, java.util.Collection<InnovationStatus> statuses);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("""
+        UPDATE Innovation i SET i.status=fit.iuh.innovation.entity.enums.InnovationStatus.FINAL_APPROVED
+        WHERE i.innovationRound.id=:roundId AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.TRUONG_APPROVED
+        """)
+    int publishSchoolApproved(@Param("roundId") String roundId);
 }

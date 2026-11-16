@@ -50,7 +50,7 @@ class InnovationDocumentsTest {
                 java.util.Arrays.stream(roles).map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList()));
     }
 
-    FormTemplate template(String id) { return FormTemplate.builder().id(id).templateType("MAU_1").build(); }
+    FormTemplate template(String id) { return FormTemplate.builder().id(id).templateType("MAU_1").status(fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE).build(); }
 
     Innovation innovation(InnovationStatus status, InnovationRound round) {
         return Innovation.builder().id("i1").createdBy("author").status(status).innovationRound(round).build();

@@ -132,7 +132,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             boolean hasActiveInnovations = round.getInnovations().stream()
                     .anyMatch(i -> i.getStatus() != null && i.getStatus() != InnovationStatus.DRAFT);
             if (hasActiveInnovations) {
-                throw new AppException(ErrorCode.ROLE_NOT_ALLOWED);
+                throw new AppException(ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED, "Đợt đã có hồ sơ được nộp, không thể xóa.");
             }
             // Dọn dẹp các hồ sơ sáng kiến nháp thuộc đợt này
             for (Innovation inv : new ArrayList<>(round.getInnovations())) {
@@ -202,6 +202,10 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         InnovationRound round = innovationRoundRepository.findById(innovationRoundId)
                 .orElseThrow(() -> new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_NOT_FOUND));
 
+        // Đợt đang hoạt động: chỉ được gia hạn (xem extendActiveRound)
+        if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE) {
+            return extendActiveRound(round, request);
+        }
         // Chỉ đợt ở trạng thái Bản nháp (DRAFT) mới được phép chỉnh sửa
         if (round.getInnovationRoundStatus() != InnovationRoundStatus.DRAFT
                 || request.innovationRoundStatus() != null && request.innovationRoundStatus() != InnovationRoundStatus.DRAFT) {
@@ -279,6 +283,76 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         }
         round = innovationRoundRepository.save(round);
         return innovationRoundMapper.toInnovationRoundCreationResponse(round);
+    }
+
+    /**
+     * Gia hạn đợt đang hoạt động: chỉ lùi ngày kết thúc của đợt / giai đoạn; ngày bắt đầu của giai đoạn
+     * chỉ được dời muộn hơn khi giai đoạn đó chưa bắt đầu. Không đổi cấu trúc giai đoạn hay bộ tiêu chí.
+     */
+    private InnovationRoundCreationResponse extendActiveRound(InnovationRound round, InnovationRoundCreationRequest request) {
+        if (request.innovationDecisionRequest() != null
+                || request.innovationRoundStatus() != null && request.innovationRoundStatus() != InnovationRoundStatus.ACTIVE) {
+            throw extensionDenied("Đợt đang hoạt động chỉ được gia hạn; không đổi bộ tiêu chí hay trạng thái.");
+        }
+        var today = InnovationSchedule.today();
+        if (request.startDate() != null && !InnovationSchedule.day(request.startDate()).equals(InnovationSchedule.day(round.getStartDate()))) {
+            throw extensionDenied("Không được đổi ngày bắt đầu của đợt đang hoạt động.");
+        }
+        Date newEnd = request.endDate() != null ? request.endDate() : round.getEndDate();
+        if (InnovationSchedule.day(newEnd).isBefore(InnovationSchedule.day(round.getEndDate()))) {
+            throw extensionDenied("Chỉ được lùi ngày kết thúc của đợt, không được rút ngắn.");
+        }
+        List<InnovationPhase> current = innovationPhaseRepository.findByInnovationRound_Id(round.getId()).stream()
+                .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        List<InnovationPhaseRequest> requested = request.innovationPhaseRequests();
+        if (requested != null) {
+            if (requested.size() != current.size()) throw extensionDenied("Không được thêm hoặc bớt giai đoạn của đợt đang hoạt động.");
+            for (int i = 0; i < current.size(); i++) {
+                InnovationPhase old = current.get(i);
+                InnovationPhaseRequest next = requested.get(i);
+                if (!java.util.Objects.equals(old.getName(), next.name()) || old.getPhaseType() != next.phaseTypeEnum()
+                        || old.getReviewCouncilLevel() != next.reviewCouncilLevel()
+                        || !java.util.Objects.equals(old.getPhaseOrder(), next.phaseOrer())
+                        || old.isDeadline() != next.isDeadline() || old.isAllowLateSubmission() != next.allowLateSubmission()) {
+                    throw extensionDenied("Chỉ được đổi ngày của giai đoạn \"" + old.getName() + "\".");
+                }
+                if (next.startDate() == null || next.endDate() == null
+                        || InnovationSchedule.day(next.endDate()).isBefore(InnovationSchedule.day(old.getEndDate()))) {
+                    throw extensionDenied("Không được rút ngắn giai đoạn \"" + old.getName() + "\".");
+                }
+                var oldStart = InnovationSchedule.day(old.getStartDate());
+                var newStart = InnovationSchedule.day(next.startDate());
+                boolean unchanged = newStart.equals(oldStart);
+                boolean postponedBeforeStart = today.isBefore(oldStart) && newStart.isAfter(oldStart);
+                if (!unchanged && !postponedBeforeStart) {
+                    throw extensionDenied("Chỉ được dời ngày bắt đầu của giai đoạn chưa diễn ra: \"" + old.getName() + "\".");
+                }
+            }
+        }
+        var effectivePhases = requested != null ? requested : current.stream()
+                .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
+                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission()))
+                .toList();
+        InnovationSchedule.validate(round.getStartDate(), newEnd, effectivePhases);
+        assertCouncilsStillFitScoringPhases(round.getId(), effectivePhases);
+
+        if (request.name() != null) round.setName(request.name());
+        if (request.description() != null) round.setDescription(request.description());
+        if (request.academicYear() != null) round.setAcedamicYear(request.academicYear());
+        round.setEndDate(newEnd);
+        if (requested != null) {
+            for (int i = 0; i < current.size(); i++) {
+                current.get(i).setStartDate(requested.get(i).startDate());
+                current.get(i).setEndDate(requested.get(i).endDate());
+            }
+            innovationPhaseRepository.saveAll(current);
+        }
+        return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.save(round));
+    }
+
+    private static AppException extensionDenied(String message) {
+        return new AppException(ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED, message);
     }
 
     @Override

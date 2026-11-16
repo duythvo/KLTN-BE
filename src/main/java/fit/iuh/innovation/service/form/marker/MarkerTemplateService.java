@@ -176,10 +176,12 @@ public class MarkerTemplateService {
         if (templateId == null) {
             var round = roundId == null || roundId.isBlank() || roundId.equals("library") ? null
                     : rounds.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+            fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(round);
             template = FormTemplate.builder().innovationRound(round).isLibraryTemplate(round == null).createdBy(user).build();
             number = 1;
         } else {
             template = templates.findForMarkerUpdate(templateId).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
+            fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
             var latest = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
                     .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
             previous = latest;

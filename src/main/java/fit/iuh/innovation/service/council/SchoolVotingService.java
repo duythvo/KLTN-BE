@@ -61,7 +61,8 @@ public class SchoolVotingService {
         votes.saveAndFlush(vote); existing.add(vote);
         SchoolVoteSummary after=summarize(council,innovation,actor,existing);
         if(after.eligibleCount()>0) {
-            if(2*after.yes()>after.eligibleCount()) innovation.setStatus(InnovationStatus.FINAL_APPROVED);
+            // a majority only decides; publication (FINAL_APPROVED) happens when the ANNOUNCEMENT phase starts
+            if(2*after.yes()>after.eligibleCount()) innovation.setStatus(InnovationStatus.TRUONG_APPROVED);
             else if(2*(after.yes()+after.pending())<=after.eligibleCount()) innovation.setStatus(InnovationStatus.TRUONG_REJECTED);
         }
         innovation.setUpdateBy(actor.getPersonalId());

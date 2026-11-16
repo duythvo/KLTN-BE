@@ -67,6 +67,7 @@ class InnovationServiceTest {
     private UserRepository userRepository;
 
     @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
+    @Mock fit.iuh.innovation.repository.council.CouncilInnovationRepository councilInnovationRepository;
     @InjectMocks
     private InnovationServiceImpl innovationService;
 
@@ -237,5 +238,37 @@ class InnovationServiceTest {
         when(innovationRoundRepository.findAll()).thenReturn(List.of(InnovationRoundTestFixtures.scoring(fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA)));
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
                 () -> innovationService.checkInnovationRound()).getErrorCode());
+    }
+
+    private Innovation adminDeletionFixture(InnovationStatus status) {
+        var admin = new User(); admin.setId("admin"); admin.setPersonalId("teacher");
+        admin.setRoles(java.util.Set.of(fit.iuh.shared.entity.Role.builder().name("QUAN_TRI_VIEN_QLKH_HTQT").build()));
+        var author = new User(); author.setId("author");
+        var innovation = new Innovation(); innovation.setId("inn-1"); innovation.setUser(author); innovation.setStatus(status);
+        when(innovationRepository.findById("inn-1")).thenReturn(Optional.of(innovation));
+        when(userRepository.findByPersonalId("teacher")).thenReturn(Optional.of(admin));
+        return innovation;
+    }
+
+    @Test
+    void adminCannotDeleteAnInnovationThatEnteredReview() {
+        var approved = adminDeletionFixture(InnovationStatus.FINAL_APPROVED);
+        assertThrows(AppException.class, () -> innovationService.deleteInnovation("inn-1"));
+        org.mockito.Mockito.verify(innovationRepository, org.mockito.Mockito.never()).delete(approved);
+    }
+
+    @Test
+    void adminCannotDeleteASubmittedInnovationAlreadyInACouncil() {
+        var submitted = adminDeletionFixture(InnovationStatus.SUBMITTED);
+        when(councilInnovationRepository.existsByInnovation_Id("inn-1")).thenReturn(true);
+        assertThrows(AppException.class, () -> innovationService.deleteInnovation("inn-1"));
+        org.mockito.Mockito.verify(innovationRepository, org.mockito.Mockito.never()).delete(submitted);
+    }
+
+    @Test
+    void adminDeletesASubmittedInnovationNotYetInACouncil() {
+        var submitted = adminDeletionFixture(InnovationStatus.SUBMITTED);
+        innovationService.deleteInnovation("inn-1");
+        org.mockito.Mockito.verify(innovationRepository).delete(submitted);
     }
 }

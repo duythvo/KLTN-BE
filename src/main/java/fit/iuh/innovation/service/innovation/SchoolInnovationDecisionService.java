@@ -40,6 +40,6 @@ public class SchoolInnovationDecisionService {
     @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
     public InnovationResponse decide(String id, SchoolDecisionRequest request) {
         throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS,
-                "Duyệt trực tiếp đã dừng. Thành viên phải bỏ phiếu tại hội đồng Trường; cần trên 50% phiếu đồng ý.");
+                "Duyệt trực tiếp đã dừng. Thành viên bỏ phiếu tại hội đồng Trường (cần trên 50% đồng ý); kết quả công bố tự động khi tới giai đoạn Công bố.");
     }
 }

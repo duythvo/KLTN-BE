@@ -160,6 +160,13 @@ public class InnovationController {
                 .build();
     }
 
+    @GetMapping("/accepting-rounds")
+    public ApiResponse<java.util.List<InnovationRoundResponse>> acceptingRounds() {
+        return ApiResponse.<java.util.List<InnovationRoundResponse>>builder()
+                .result(innovationService.getAcceptingRounds())
+                .build();
+    }
+
     @DeleteMapping("/{innovationId}")
     public ApiResponse<Void> deleteInnovation(@PathVariable String innovationId) {
         innovationService.deleteInnovation(innovationId);

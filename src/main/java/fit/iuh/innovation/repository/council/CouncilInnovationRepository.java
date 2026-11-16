@@ -87,6 +87,8 @@ public interface CouncilInnovationRepository extends JpaRepository<CouncilInnova
 
     void deleteByInnovation_Id(String innovationId);
 
+    boolean existsByInnovation_Id(String innovationId);
+
     long countByCouncil_Id(String councilId);
     List<CouncilInnovation> findByInnovation_Id(String innovationId);
     @Query("SELECT COUNT(ci)>0 FROM CouncilInnovation ci JOIN ci.council.councilMembers m WHERE ci.innovation.id=:innovationId AND m.user.id=:userId")
