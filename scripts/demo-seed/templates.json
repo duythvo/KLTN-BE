@@ -1,0 +1,297 @@
+{
+  "templates": [
+    {
+      "formt_template_id": "54a088e1-b483-4fa6-8526-cdd7d0d45f6b",
+      "created_at": "2026-11-10 21:24:09.130000",
+      "created_by": "superadmin",
+      "description": null,
+      "is_library_template": true,
+      "name": "Mau_01. Đơn đề nghị xét sáng kiến",
+      "original_file_name": "Mau_01. Đơn đề nghị xét sáng kiến.docx",
+      "status": "DRAFT",
+      "target_audience": "Viên chức/Người lao động",
+      "template_file_path": "templates/marker/54a088e1-b483-4fa6-8526-cdd7d0d45f6b/82165ff4-e92b-4684-9287-bc687a2e2547/compiled.docx",
+      "template_type": "MAU_1",
+      "updated_at": "2026-11-11 18:19:01.798000",
+      "updated_by": "superadmin",
+      "innovation_round_id": null,
+      "template_version_id": "7ffa466f-9a42-4d6c-bd13-d2119d85b8b3",
+      "version_number": 13,
+      "file_key": "templates/marker/54a088e1-b483-4fa6-8526-cdd7d0d45f6b/82165ff4-e92b-4684-9287-bc687a2e2547/compiled.docx",
+      "engine_version": "v3",
+      "schema_version": 2,
+      "original_file_path": "templates/marker/new/0a2f3ae9-9630-4e36-b3b7-6f520c0b81a2/original.docx",
+      "compiled_file_path": "templates/marker/54a088e1-b483-4fa6-8526-cdd7d0d45f6b/82165ff4-e92b-4684-9287-bc687a2e2547/compiled.docx",
+      "original_sha256": "c05519371054b17a8c9cee443f329d11f8b9b1281a9f9f92055be701325caca6",
+      "compiled_sha256": "5f19e9d69678924b66e6e7c11b8b3cc1e94d8ce021c8563ba4ee37c0534e958f",
+      "fields_v2_json": [
+        {
+          "name": "bang_2",
+          "type": "table",
+          "label": "Bảng 2",
+          "columns": [
+            {
+              "name": "so_tt",
+              "type": "text",
+              "label": "Số TT",
+              "confidence": 1.0
+            },
+            {
+              "name": "ho_va_ten",
+              "type": "text",
+              "label": "Họ và tên",
+              "confidence": 1.0
+            },
+            {
+              "name": "ngay_thang_nam_sinh",
+              "type": "text",
+              "label": "Ngày tháng năm sinh",
+              "confidence": 1.0
+            },
+            {
+              "name": "noi_cong_tac_hoac",
+              "type": "text",
+              "label": "Nơi công tác (hoặc nơi thường trú)",
+              "confidence": 1.0
+            },
+            {
+              "name": "chuc_danh",
+              "type": "text",
+              "label": "Chức danh",
+              "confidence": 1.0
+            },
+            {
+              "name": "trinh_do_chuyen_mon",
+              "type": "text",
+              "label": "Trình độ chuyên môn",
+              "confidence": 1.0
+            },
+            {
+              "name": "ty_le_dong_gop",
+              "type": "text",
+              "label": "Tỷ lệ (%) đóng góp vào việc tạo ra sáng kiến (ghi rõ đối với từng đồng tác giả (nếu có))",
+              "confidence": 1.0
+            }
+          ],
+          "required": false,
+          "confidence": 1.0
+        },
+        {
+          "name": "kinh_gui",
+          "type": "text",
+          "label": "Kính gửi",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "ten_sang_kien",
+          "type": "text",
+          "label": "Tên sáng kiến",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "chu_dau_tu_tao_ra_sang_kien",
+          "type": "text",
+          "label": "Chủ đầu tư tạo ra sáng kiến",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "linh_vua_ap_dung",
+          "type": "text",
+          "label": "Lĩnh vựa áp dụng",
+          "required": false,
+          "confidence": 1.0
+        },
+        {
+          "name": "nhung_thong_tin_can_bao_mat",
+          "type": "text",
+          "label": "Những thông tin cần được bảo mật",
+          "required": false,
+          "confidence": 1.0
+        },
+        {
+          "name": "cac_dieu_kien_can_thiet_de_ap_dung_sang_kien",
+          "type": "text",
+          "label": "Các điều kiện cần thiết để áp dụng sáng kiến",
+          "required": false,
+          "confidence": 1.0
+        },
+        {
+          "name": "danh_gia_loi_ich",
+          "type": "text",
+          "label": "Đánh giá lợi ích thu được hoặc dự kiến có thể thu được do áp dụng sáng kiến theo ý kiến của tác giả",
+          "required": false,
+          "confidence": 1.0
+        },
+        {
+          "name": "ngay_ky",
+          "type": "date",
+          "label": "Ngày ký",
+          "required": false,
+          "smartType": "current_date",
+          "confidence": 1.0
+        },
+        {
+          "name": "khoa_vien",
+          "type": "text",
+          "label": "KHOA/VIỆN",
+          "required": false,
+          "smartType": "user_data",
+          "confidence": 1.0,
+          "userFieldKey": "departmentName"
+        },
+        {
+          "name": "tac_gia_sang_kien",
+          "type": "signature",
+          "label": "Chữ ký [tac_gia_sang_kien]",
+          "required": false,
+          "signature": {
+            "widthPt": 150.0
+          },
+          "confidence": 1.0
+        }
+      ]
+    },
+    {
+      "formt_template_id": "e6d4ceed-0931-427d-9455-4b5b03bad552",
+      "created_at": "2026-11-10 22:31:02.705000",
+      "created_by": "superadmin",
+      "description": null,
+      "is_library_template": true,
+      "name": "Mẫu 2 - Báo cáo mô tả sáng kiến",
+      "original_file_name": "Mau_02. Báo cáo mô tả sáng kiến.docx",
+      "status": "DRAFT",
+      "target_audience": "Viên chức/Người lao động",
+      "template_file_path": "templates/marker/e6d4ceed-0931-427d-9455-4b5b03bad552/24d4ec4e-156b-4369-9248-f4eed73008ac/compiled.docx",
+      "template_type": "MAU_2",
+      "updated_at": "2026-11-10 23:12:16.597000",
+      "updated_by": "superadmin",
+      "innovation_round_id": null,
+      "template_version_id": "7f26363c-2f16-458d-907d-9e6f72847c33",
+      "version_number": 7,
+      "file_key": "templates/marker/e6d4ceed-0931-427d-9455-4b5b03bad552/24d4ec4e-156b-4369-9248-f4eed73008ac/compiled.docx",
+      "engine_version": "v3",
+      "schema_version": 2,
+      "original_file_path": "templates/marker/new/54687758-5f59-45ab-bc6b-8975b14a4860/original.docx",
+      "compiled_file_path": "templates/marker/e6d4ceed-0931-427d-9455-4b5b03bad552/24d4ec4e-156b-4369-9248-f4eed73008ac/compiled.docx",
+      "original_sha256": "e5aad617bcdf199d81904eaa98ee5e6dcb3ce53082f642698a5098a20e775f16",
+      "compiled_sha256": "83d86dfd129471e772fd4f3afdf7873d7dfd36216d4c2f43d7a0fc17610d678f",
+      "fields_v2_json": [
+        {
+          "name": "khoa_vien",
+          "type": "text",
+          "label": "KHOA/VIỆN",
+          "required": false,
+          "smartType": "user_data",
+          "confidence": 1.0,
+          "userFieldKey": "departmentName"
+        },
+        {
+          "name": "xac_nhan_cua_don",
+          "type": "signature",
+          "label": "Xác nhận của đơn vị",
+          "required": false,
+          "signature": {
+            "widthPt": 150.0
+          },
+          "confidence": 1.0
+        },
+        {
+          "name": "tac_gia",
+          "type": "signature",
+          "label": "Tác giả",
+          "required": false,
+          "signature": {
+            "widthPt": 150.0
+          },
+          "confidence": 1.0
+        },
+        {
+          "name": "ten_sang_kien",
+          "type": "text",
+          "label": "Tên sáng kiến",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "linh_vuc_ap_dung",
+          "type": "text",
+          "label": "Lĩnh vực áp dụng sáng kiến",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "tinh_trang_giai_phap",
+          "type": "textarea",
+          "label": "Tình trạng giải pháp đã biết",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "muc_dich_cua_giai",
+          "type": "textarea",
+          "label": "Mục đích của giải pháp",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "noi_dung_giai_phap",
+          "type": "textarea",
+          "label": "Nội dung giải pháp",
+          "required": false,
+          "confidence": 1.0
+        },
+        {
+          "name": "kha_nang_ap_dung",
+          "type": "textarea",
+          "label": "Khả năng áp dụng giải pháp",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "hieu_qua_loi_ich",
+          "type": "textarea",
+          "label": "Hiệu quả, lợi ích thu được hoặc dự kiến có thể thu được do áp dụng giải pháp",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "cac_thong_tin_can",
+          "type": "textarea",
+          "label": "Các thông tin cần được bảo mật",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "cac_dieu_kien_can",
+          "type": "text",
+          "label": "Các điều kiện cần thiết để áp dụng sáng kiến",
+          "required": false,
+          "confidence": 1.0
+        },
+        {
+          "name": "cam_ket_khong_sao",
+          "type": "textarea",
+          "label": "Cam kết không sao chép hoặc vi phạm bản quyền",
+          "required": true,
+          "confidence": 1.0
+        },
+        {
+          "name": "tai_lieu_kem",
+          "type": "file",
+          "label": "Tài liệu kèm",
+          "required": false,
+          "confidence": 1.0
+        }
+      ]
+    }
+  ],
+  "objects": {
+    "templates/marker/new/0a2f3ae9-9630-4e36-b3b7-6f520c0b81a2/original.docx": "2b7b236769d7d38c2552717507b1c4bd2d4b11cca126cc7ccd77275ea6ddd23f.docx",
+    "templates/marker/54a088e1-b483-4fa6-8526-cdd7d0d45f6b/82165ff4-e92b-4684-9287-bc687a2e2547/compiled.docx": "f8db65b93afb00a53e7123e4dc1d62b0dfd25ec376daa5a283ccc80f60902c05.docx",
+    "templates/marker/new/54687758-5f59-45ab-bc6b-8975b14a4860/original.docx": "ef1257340351f32a4c841fc6c7fc40993fc70e8797fda2f49d90a83b10531483.docx",
+    "templates/marker/e6d4ceed-0931-427d-9455-4b5b03bad552/24d4ec4e-156b-4369-9248-f4eed73008ac/compiled.docx": "91ee6ee84fe3b4b833fe032c7e79f98f3af27503c4568eeac4bad76dcc44eee6.docx"
+  }
+}

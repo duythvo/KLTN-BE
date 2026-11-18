@@ -432,9 +432,36 @@ def verify():
     print("Verified: 30 innovations; 10 per faculty; 24 scored + 6 tracking; 60 Word files.")
 
 
+def bootstrap():
+    """One command on a fresh clone: infra -> backend -> import -> Word files -> verify."""
+    import shutil, socket
+    OUT.mkdir(exist_ok=True)
+    if not (OUT/"templates.json").exists():
+        for f in (ROOT/"scripts/demo-seed").iterdir(): shutil.copy2(f,OUT/f.name)
+    os.environ.setdefault("SOURCE_MINIO_ENDPOINT","http://localhost:9000")
+    os.environ.setdefault("SOURCE_MINIO_ACCESS_KEY",os.environ.get("MINIO_ACCESS_KEY","minioadmin"))
+    os.environ.setdefault("SOURCE_MINIO_SECRET_KEY",os.environ.get("MINIO_SECRET_KEY","minioadmin123"))
+    os.environ.setdefault("SOURCE_MINIO_BUCKET","kltn-docs")
+    subprocess.run(["docker","compose","up","-d","redis","minio"],cwd=ROOT,check=True)
+    mvnw=str(ROOT/("mvnw.cmd" if os.name=="nt" else "mvnw"))
+    subprocess.run([mvnw,"-q","-DskipTests","compile"],cwd=ROOT,check=True)
+    up()
+    for _ in range(120):
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1",API_PORT))==0: break
+        time.sleep(2)
+    else:
+        raise RuntimeError("Backend did not start; see demo-output/backend.log")
+    time.sleep(5)
+    import_data(); generate(); verify()
+    print("Done. API http://localhost:%d. Start the frontend:" % API_PORT)
+    print("  cd ../KLTN-FE; $env:VITE_API_BASE_URL='http://localhost:%d'; $env:VITE_DEMO_MODE='true'; npm run dev -- --host 127.0.0.1 --port 5198 --strictPort" % API_PORT)
+    print("Login: demo.admin / Demo@2026")
+
+
 if __name__=="__main__":
     if hasattr(sys.stdout,"reconfigure"): sys.stdout.reconfigure(encoding="utf-8")
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command",choices=["prepare","up","stop","import","generate","verify","reset-flow","upgrade-rules"])
+    parser.add_argument("command",choices=["bootstrap","prepare","up","stop","import","generate","verify","reset-flow","upgrade-rules"])
     args=parser.parse_args()
-    {"prepare":prepare,"up":up,"stop":stop,"import":import_data,"generate":generate,"verify":verify,"reset-flow":reset_flow,"upgrade-rules":upgrade_rules}[args.command]()
+    {"bootstrap":bootstrap,"prepare":prepare,"up":up,"stop":stop,"import":import_data,"generate":generate,"verify":verify,"reset-flow":reset_flow,"upgrade-rules":upgrade_rules}[args.command]()

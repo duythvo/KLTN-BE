@@ -75,7 +75,7 @@ public class SecurityConfig {
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(allowedOrigins != null && !allowedOrigins.isEmpty() ? allowedOrigins : List.of("http://localhost:5173"));
+        configuration.setAllowedOriginPatterns(allowedOrigins != null && !allowedOrigins.isEmpty() ? allowedOrigins : List.of("http://localhost:5173"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setExposedHeaders(List.of("Content-Disposition"));

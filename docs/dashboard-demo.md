@@ -57,6 +57,10 @@ Bạn cũng có thể chọn **Hội đồng Trường - DEMO - Đợt đang bi�
 
 Muốn làm lại luồng thực hành, chạy `python scripts/seed_dashboard_demo.py reset-flow`. Lệnh chỉ đặt lại 7 hồ sơ thực hành và hội đồng của đợt này, xóa điểm/phiếu thực hành đã tạo và cache hội đồng trong Redis database 6; giữ 30 sáng kiến và 60 file Word. SQL riêng: `src/main/resources/sql/seed_dashboard_flow.sql`. Lệnh cần container Redis tên `redis`.
 
+## Dựng nhanh sau khi clone
+
+Cần Docker, Java 21, Python. Tại `KLTN-BE` chạy `.\scripts\demo-setup.ps1` (hoặc `python scripts/seed_dashboard_demo.py bootstrap`). Lệnh bật Redis/MinIO/Postgres demo, khởi động API cổng 8098, nạp 30 sáng kiến, tạo 60 file Word rồi kiểm tra. Template Word lấy từ `scripts/demo-seed/` nên không cần database nguồn. Sau đó chạy frontend theo lệnh in ra cuối.
+
 ## Tạo lại và chạy
 
 Yêu cầu Java 21, Docker, MinIO và Redis đang chạy; Python có `psycopg2`, `minio`, `urllib3`; các thư viện Maven đã tải. Chạy tại `KLTN-BE`:

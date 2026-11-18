@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
+@org.springframework.context.annotation.Profile("!demo")
 @RequestMapping("/api/ees/v1/dev")
 @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
 @RequiredArgsConstructor

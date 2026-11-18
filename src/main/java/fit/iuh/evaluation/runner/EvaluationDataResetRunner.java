@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 @Component
+@org.springframework.context.annotation.Profile("!demo")
 @Order(5)
 @RequiredArgsConstructor
 @Slf4j
