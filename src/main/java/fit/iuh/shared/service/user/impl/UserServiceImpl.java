@@ -144,7 +144,9 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         var auth = SecurityContextHolder.getContext().getAuthentication();
         boolean admin = auth.getAuthorities().stream().anyMatch(a ->
                 a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_QUAN_TRI_VIEN_HE_THONG"));
-        if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null)) {
+        boolean staffFields = request.isManager() != null || request.isPartyMember() != null
+                || request.partyCellId() != null || request.hireDate() != null;
+        if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null || staffFields)) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
@@ -161,6 +163,10 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
             if (!currentNames.equals(names)) user.setTokenVersion(user.getTokenVersion() + 1);
         }
         userMapper.updateUser(user, request);
+        if (request.isManager() != null) user.setIsManager(request.isManager());
+        if (request.isPartyMember() != null) user.setIsPartyMember(request.isPartyMember());
+        if (request.partyCellId() != null) user.setPartyCellId(request.partyCellId().isBlank() ? null : request.partyCellId());
+        if (request.hireDate() != null) user.setHireDate(request.hireDate());
 
         var saved = userRepository.save(user);
         audit.save(new AdminAuditEvent(auth.getName(), request.roles() == null ? "ACCOUNT_UPDATED" : "ACCOUNT_ROLES_UPDATED", userId));

@@ -94,7 +94,10 @@ public class AdminUserInitializer implements CommandLineRunner {
                 {"QTKD", "Khoa Quản trị kinh doanh"},
                 {"TCNH", "Khoa Tài chính - Ngân hàng"},
                 {"NN", "Khoa Ngoại ngữ"},
-                {"HOA", "Khoa Công nghệ Hóa học"}
+                {"HOA", "Khoa Công nghệ Hóa học"},
+                {"BGH", "Ban Giám hiệu"},
+                {"PDT", "Phòng Đào tạo"},
+                {"TCHC", "Phòng Tổ chức - Hành chính"}
         };
 
         for (String[] d : defaultDepartments) {
