@@ -203,9 +203,8 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
-                    <!-- dev/demo config (test tools, demo accounts, demo keys) must not ship; server runs with SPRING_PROFILES_ACTIVE=prod -->
+                    <!-- local dashboard demo config (demo keys) must not ship; the server gets everything from environment variables -->
                     <excludes>
-                        <exclude>application-dev.yaml</exclude>
                         <exclude>application-demo.yaml</exclude>
                     </excludes>
                 </configuration>

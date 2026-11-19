@@ -37,25 +37,24 @@ def ident(name):
 
 
 def settings():
-    source = (ROOT / "src/main/resources/application-dev.yaml").read_text(encoding="utf-8")
-    def read(section, key, env):
-        if os.environ.get(env):
-            return os.environ[env]
-        if section:
-            text = re.search(r"(?ms)^" + section + r":\s*\n(.*?)(?=^\S|\Z)", source).group(1)
-        else:
-            text = source
-        raw = re.search(r"(?m)^\s+" + key + r":\s*(.+)$", text).group(1).strip().strip("\"'")
-        match = re.fullmatch(r"\$\{([^:}]+)(?::(.*))?\}", raw)
-        return os.environ.get(match[1], match[2]) if match else raw
+    # source = the dev database/MinIO, from the environment or KLTN-BE/.env (SOURCE_* variables take precedence)
+    env = {}
+    dotenv = ROOT / ".env"
+    if dotenv.exists():
+        for line in dotenv.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, value = line.split("=", 1)
+                env[key.strip()] = value.strip()
+    env.update(os.environ)
+    pick = lambda source, name: env.get(source) or env.get(name)
     return {
-        "dsn": read(None, "url", "SOURCE_DB_URL").removeprefix("jdbc:"),
-        "user": read(None, "username", "SOURCE_DB_USER"),
-        "password": read(None, "password", "SOURCE_DB_PASSWORD"),
-        "endpoint": read("minio", "endpoint", "SOURCE_MINIO_ENDPOINT"),
-        "access": read("minio", "access-key", "SOURCE_MINIO_ACCESS_KEY"),
-        "secret": read("minio", "secret-key", "SOURCE_MINIO_SECRET_KEY"),
-        "bucket": read("minio", "bucket-name", "SOURCE_MINIO_BUCKET"),
+        "dsn": pick("SOURCE_DB_URL", "DB_URL").removeprefix("jdbc:"),
+        "user": pick("SOURCE_DB_USER", "DB_USERNAME"),
+        "password": pick("SOURCE_DB_PASSWORD", "DB_PASSWORD"),
+        "endpoint": pick("SOURCE_MINIO_ENDPOINT", "MINIO_ENDPOINT"),
+        "access": pick("SOURCE_MINIO_ACCESS_KEY", "MINIO_ACCESS_KEY"),
+        "secret": pick("SOURCE_MINIO_SECRET_KEY", "MINIO_SECRET_KEY"),
+        "bucket": pick("SOURCE_MINIO_BUCKET", "MINIO_BUCKET"),
     }
 
 

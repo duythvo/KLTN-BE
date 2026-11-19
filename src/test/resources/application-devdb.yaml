@@ -1,0 +1,14 @@
+# Tests that need the real dev database (Postgres SQL such as ON CONFLICT), as they had when the dev profile was always on.
+# Values come from KLTN-BE/.env, like the app.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true

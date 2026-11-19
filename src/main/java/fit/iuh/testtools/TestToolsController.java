@@ -30,9 +30,9 @@ import java.util.Map;
  * starts today, then runs the daily lifecycle job (auto-publication, completion) exactly as production would.
  * Nothing else in the app depends on this package.
  *
- * Enabled only with {@code app.test-tools.enabled=true} (set in application-dev.yaml) and only for system admins.
+ * Enabled only with {@code app.test-tools.enabled=true} (APP_TEST_TOOLS_ENABLED=true in .env) and only for system admins.
  * To remove: delete this package, the folder KLTN-FE/src/features/testTools, the {@code <RoundPhaseJumpPanel/>} line
- * in RoundOverviewTab.tsx and the {@code app.test-tools} line in application-dev.yaml.
+ * in RoundOverviewTab.tsx and APP_TEST_TOOLS_ENABLED from .env and application.yaml.
  */
 @RestController
 @RequestMapping("/api/test-tools")

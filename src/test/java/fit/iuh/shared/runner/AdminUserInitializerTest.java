@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.Commit;
 import org.springframework.transaction.annotation.Transactional;
 
+@org.springframework.test.context.ActiveProfiles("devdb")
 @SpringBootTest
 public class AdminUserInitializerTest {
 

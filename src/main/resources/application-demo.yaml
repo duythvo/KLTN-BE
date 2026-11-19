@@ -21,7 +21,13 @@ minio:
 migration:
   minio:
     enabled: false
+security:
+  encryption:
+    # the key the demo database was always encrypted with (code default)
+    master-key: default_insecure_key_for_dev_must_override_2026
 app:
+  test-tools:
+    enabled: false
   cors:
     allowed-origins: http://localhost:*,http://127.0.0.1:*
   attachments:
