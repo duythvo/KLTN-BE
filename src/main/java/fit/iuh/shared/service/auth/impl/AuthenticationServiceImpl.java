@@ -116,14 +116,16 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
-        var user = userRepository
-                .findByPersonalId(request.personalId())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-
-        if (user.isDisabled()) throw new AppException(ErrorCode.UNAUTHENTICATED);
-        boolean authenticated = passwordEncoder.matches(request.password(), user.getPassword());
-
-        if (!authenticated) throw new AppException(ErrorCode.UNAUTHENTICATED);
+        String failKey = "login-fail:" + request.personalId();
+        if (Boolean.TRUE.equals(redisCall(() -> redisTemplate.hasKey("login-lock:" + request.personalId()))))
+            throw new AppException(ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
+        // same error for unknown account and wrong password, so account ids cannot be probed
+        var user = userRepository.findByPersonalId(request.personalId()).orElse(null);
+        if (user == null || user.isDisabled() || !passwordEncoder.matches(request.password(), user.getPassword())) {
+            recordFailedLogin(request.personalId());
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+        redisCall(() -> redisTemplate.delete(failKey));
 
         var token = generateToken(user);
 
@@ -147,6 +149,31 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .authenticated(true)
                 .user(userResponse)
                 .build();
+    }
+
+    static final int MAX_FAILED_LOGINS = 5;
+
+    // 5 wrong passwords within 15 minutes lock the account id for 15 minutes
+    private void recordFailedLogin(String personalId) {
+        String key = "login-fail:" + personalId;
+        redisCall(() -> {
+            Long failures = redisTemplate.opsForValue().increment(key);
+            if (failures != null && failures == 1) redisTemplate.expire(key, 15, TimeUnit.MINUTES);
+            if (failures != null && failures >= MAX_FAILED_LOGINS)
+                redisTemplate.opsForValue().set("login-lock:" + personalId, "true", 15, TimeUnit.MINUTES);
+            return failures;
+        });
+    }
+
+    // shortcut: without Redis the login limit is skipped (as the token blacklist is), so local runs keep working
+    private <T> T redisCall(java.util.function.Supplier<T> call) {
+        if (redisTemplate == null) return null;
+        try {
+            return call.get();
+        } catch (Exception ex) {
+            log.warn("Redis unavailable for login throttling: {}", ex.getMessage());
+            return null;
+        }
     }
 
     @Override

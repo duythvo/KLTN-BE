@@ -20,6 +20,7 @@ public enum ErrorCode {
     INVALID_PASSWORD(1004, "Mật khẩu phải có ít nhất {min} ký tự", HttpStatus.BAD_REQUEST),
     USER_NOT_EXISTED(1005, "Người dùng không tồn tại", HttpStatus.NOT_FOUND),
     UNAUTHENTICATED(1006, "Chưa xác thực", HttpStatus.UNAUTHORIZED),
+    LOGIN_TOO_MANY_ATTEMPTS(1990, "Đăng nhập sai quá nhiều lần, vui lòng thử lại sau 15 phút", HttpStatus.TOO_MANY_REQUESTS),
     UNAUTHORIZED(1007, "Bạn không có quyền truy cập", HttpStatus.FORBIDDEN),
     INVALID_DOB(1008, "Tuổi của bạn phải ít nhất {min}", HttpStatus.BAD_REQUEST),
     INVALID_CREDENTIALS(1009, "Thông tin đăng nhập không hợp lệ, vui lòng thử lại", HttpStatus.BAD_REQUEST),

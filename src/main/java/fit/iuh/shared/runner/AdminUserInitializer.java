@@ -32,13 +32,22 @@ public class AdminUserInitializer implements CommandLineRunner {
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
 
+    // demo accounts (admin/admin, password123…) only where the dev tools are on; never in production
+    @org.springframework.beans.factory.annotation.Value("${app.test-tools.enabled:false}")
+    private boolean seedDemoUsers;
+
+    // production: the first "admin" account is created from this env value (BOOTSTRAP_ADMIN_PASSWORD) when set
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap-admin-password:}")
+    private String bootstrapAdminPassword;
+
     @Override
     @Transactional
     public void run(String... args) {
         try {
             initRoles();
             initDepartments();
-            initUsers();
+            if (seedDemoUsers) initUsers();
+            else initBootstrapAdmin();
         } catch (Exception e) {
             log.error("Failed to initialize user accounts or roles: {}", e.getMessage(), e);
         }
@@ -100,6 +109,13 @@ public class AdminUserInitializer implements CommandLineRunner {
                 log.info("Initialized department: {} - {}", code, name);
             }
         }
+    }
+
+    private void initBootstrapAdmin() {
+        if (bootstrapAdminPassword == null || bootstrapAdminPassword.isBlank()) return;
+        createOrUpdateUser("admin", bootstrapAdminPassword, "Quản Trị Viên Hệ Thống", "admin@iuh.edu.vn", "",
+                departmentRepository.findByDepartmentCode("CNTT").orElse(null),
+                new HashSet<>(roleRepository.findAll()), new BCryptPasswordEncoder(10));
     }
 
     private void initUsers() {

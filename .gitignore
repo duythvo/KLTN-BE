@@ -38,6 +38,10 @@ build/
 # Ignore .env files
 .env
 .env.*
+!.env.example
+
+# generated documents may hold real staff data
+/storage/
 
 .jqwik-database
 /backups/

@@ -41,9 +41,13 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
     private final AdminUserInitializer adminUserInitializer;
     private final fit.iuh.evaluation.history.PersonalHistoryRepository personalHistoryRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${app.test-tools.enabled:false}")
+    private boolean seedDemoData;
+
     @Override
     @Transactional
     public void run(String... args) {
+        if (!seedDemoData) return; // demo accounts (Password123!) and demo period are dev-only
         log.info("==> Checking Evaluation Environment Setup...");
         try {
             adminUserInitializer.run();

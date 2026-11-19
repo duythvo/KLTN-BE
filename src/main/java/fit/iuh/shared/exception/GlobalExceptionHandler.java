@@ -31,7 +31,7 @@ public class GlobalExceptionHandler {
 
         ApiResponse<?> apiResponse = ApiResponse.builder()
                 .code(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode())
-                .message(exception.getClass().getName() + ": " + exception.getMessage())
+                .message(ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage()) // details stay in the server log
                 .result(null)
                 .build();
 
