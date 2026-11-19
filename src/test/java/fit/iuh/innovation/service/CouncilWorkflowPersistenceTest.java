@@ -1,6 +1,5 @@
 package fit.iuh.innovation.service;
 
-import fit.iuh.evaluation.audit.*;
 import fit.iuh.innovation.dto.request.council.*;
 import fit.iuh.innovation.dto.request.innovation.SchoolDecisionRequest;
 import fit.iuh.innovation.entity.*;
@@ -46,9 +45,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class CouncilWorkflowPersistenceTest {
     @Configuration
     @EnableMethodSecurity
-    @EntityScan(basePackageClasses = {Innovation.class, User.class, AuditLog.class})
+    @EntityScan(basePackageClasses = {Innovation.class, User.class})
     @EnableJpaRepositories(basePackageClasses = {UserRepository.class,
-            fit.iuh.shared.repository.department.DepartmentRepository.class, AuditLogRepository.class, fit.iuh.innovation.repository.AdminAuditRepository.class})
+            fit.iuh.shared.repository.department.DepartmentRepository.class, fit.iuh.innovation.repository.AdminAuditRepository.class})
     @Import({CouncilServiceImpl.class, SchoolInnovationDecisionService.class, fit.iuh.innovation.service.council.SchoolVotingService.class})
     static class Config {
         @Bean CouncilMapper councilMapper() { return new CouncilMapperImpl(); }
@@ -62,7 +61,6 @@ class CouncilWorkflowPersistenceTest {
     @Autowired InnovationRepository ideas;
     @Autowired CouncilInnovationRepository assignments;
     @Autowired CouncilRepository councilRepository;
-    @Autowired AuditLogRepository audit;
     record Fixture(String login, String roundId, String departmentId, List<CouncilMemberCreateRequest> members,
                    String scoredId, String trackedId) {}
 

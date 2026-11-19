@@ -13,6 +13,9 @@ public interface EvaluationPeriodService {
     EvaluationPeriod getActivePeriod();
     EvaluationPeriod getPeriodById(String id);
     List<PeriodResponseDto> getAllPeriods();
+
+    /** Paged list for the management table, newest first; CLOSED also covers ARCHIVED. */
+    fit.iuh.shared.dto.response.PageResponse<PeriodResponseDto> searchPeriods(String keyword, fit.iuh.evaluation.entity.enums.PeriodStatus status, int page, int size);
     PeriodResponseDto createPeriod(CreatePeriodRequest request, String actorId);
     PeriodResponseDto updatePeriodStatus(String periodId, PeriodStatus status, String actorId);
     PeriodResponseDto endStageEarly(String periodId, EndStageEarlyRequestDto request, String actorId);

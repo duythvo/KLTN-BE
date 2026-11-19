@@ -67,5 +67,13 @@ public class VoteCandidate {
     @Column(name = "order_index")
     @Builder.Default
     private Integer orderIndex = 0;
+
+    /** The personal evaluation this candidate comes from (unit meeting rounds). */
+    @Column(name = "evaluation_id", length = 36)
+    private String evaluationId;
+
+    /** Self rating being voted on in round 1. */
+    @Column(name = "rating", length = 50)
+    private String rating;
 }
 

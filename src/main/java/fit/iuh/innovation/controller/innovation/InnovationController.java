@@ -42,7 +42,6 @@ public class InnovationController {
     @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
     public ApiResponse<java.util.List<CoauthorOption>> coauthorOptions(@RequestParam(defaultValue = "") String keyword) {
         String term = keyword.trim();
-        if (term.length() < 2) return ApiResponse.<java.util.List<CoauthorOption>>builder().result(java.util.List.of()).build();
         if (term.length() > 100) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Từ khóa quá dài.");
         return ApiResponse.<java.util.List<CoauthorOption>>builder().result(userRepository.findCoauthorOptions(term, PageRequest.of(0, 20)).stream()
                 .map(u -> new CoauthorOption(u.getId(), u.getFullName(), u.getPersonalId(), u.getDepartment() == null ? null : u.getDepartment().getDepartmentName())).toList()).build();

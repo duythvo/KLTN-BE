@@ -1,7 +1,5 @@
 package fit.iuh.evaluation.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLog;
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.MonthlyRatingImportResultDto;
 import fit.iuh.evaluation.dto.MonthlyRatingRequestDto;
@@ -39,7 +37,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     EvaluationPeriodRepository periodRepository;
     MonthlyRatingRepository monthlyRatingRepository;
     UserRepository userRepository;
-    AuditLogRepository auditLogRepository;
 
     @Override
     @Transactional
@@ -293,24 +290,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             result.setSuccessCount(successCount);
             result.setErrorCount(result.getErrors().size());
 
-            // Ghi nhật ký kiểm toán (AuditLog)
-            try {
-                auditLogRepository.save(AuditLog.builder()
-                        .actorId(createdBy != null ? createdBy : "SYSTEM")
-                        .actorRole("ADMIN_TCHC")
-                        .actionType("IMPORT_MONTHLY_RATINGS")
-                        .targetEntityType("EvaluationPeriod")
-                        .targetEntityId(periodId)
-                        .status("SUCCESS")
-                        .detailsJson(JsonUtils.mapToJson(
-                                "totalRows", totalRows,
-                                "successCount", successCount,
-                                "errorCount", result.getErrorCount()
-                        ))
-                        .build());
-            } catch (Exception logEx) {
-                log.warn("Không thể ghi audit log: {}", logEx.getMessage());
-            }
 
             return result;
         } catch (AppException ae) {

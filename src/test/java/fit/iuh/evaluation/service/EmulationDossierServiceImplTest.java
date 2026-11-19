@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.service;
 
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.evaluation.dto.EmulationDossierRequestDto;
 import fit.iuh.evaluation.dto.EmulationDossierResponseDto;
 import fit.iuh.evaluation.dto.EmulationNominationDto;
@@ -47,7 +46,8 @@ class EmulationDossierServiceImplTest {
     @Mock DepartmentRepository departmentRepository;
     @Mock UserRepository userRepository;
     @Mock PersonalEvaluationRepository personalEvaluationRepository;
-    @Mock AuditLogRepository auditLogRepository;
+    @Mock fit.iuh.evaluation.voting.repository.VoteSessionRepository voteSessionRepository;
+    @Mock fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidateRepository;
 
     @InjectMocks
     EmulationDossierServiceImpl emulationDossierService;
@@ -92,6 +92,7 @@ class EmulationDossierServiceImplTest {
         for (int i = 0; i < count; i++) {
             evals.add(PersonalEvaluation.builder()
                     .userId(staffList.get(i).getId())
+                    .status(fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus.SUBMITTED) // only submitted dossiers count
                     .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
                     .registeredTitlesJson("[\"TITLE_LDTT_CN\"]")
                     .build());

@@ -23,5 +23,15 @@ public interface VotingService {
     VoteSessionResponseDto simulateCouncilVotes(String sessionId, String actorId);
 
     VotingResultsSummaryDto getResultsSummary(String sessionId, String actorId);
-}
 
+    /** Opens (or returns the running) unit vote of a faculty for a period; candidates are its staff declaring CSTĐCS. */
+    VoteSessionResponseDto startUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, int durationMinutes, String actorId);
+
+    VoteSessionResponseDto currentUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, String actorId);
+
+    VoteSessionResponseDto extendUnitSession(String sessionId, int minutes, String actorId);
+
+    fit.iuh.evaluation.entity.PersonalEvaluation rerate(String evaluationId, fit.iuh.evaluation.engine.enums.AnnualEvaluationRating rating, String note, String actorId);
+
+    List<VoteSessionResponseDto> openForMe(String actorId);
+}

@@ -1,7 +1,5 @@
 package fit.iuh.evaluation.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLog;
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.CreatePeriodRequest;
 import fit.iuh.evaluation.dto.EndStageEarlyRequestDto;
@@ -35,7 +33,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
     EvaluationPeriodRepository periodRepository;
     RuleSetRepository ruleSetRepository;
-    AuditLogRepository auditLogRepository;
     ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -50,6 +47,18 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     public EvaluationPeriod getPeriodById(String id) {
         return periodRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public fit.iuh.shared.dto.response.PageResponse<PeriodResponseDto> searchPeriods(String keyword, PeriodStatus status, int page, int size) {
+        List<PeriodStatus> statuses = status == null ? List.of(PeriodStatus.values())
+                : status == PeriodStatus.CLOSED ? List.of(PeriodStatus.CLOSED, PeriodStatus.ARCHIVED) : List.of(status);
+        var pageable = org.springframework.data.domain.PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100),
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Order.desc("createdAt").nullsLast(),
+                        org.springframework.data.domain.Sort.Order.desc("startDate")));
+        var result = periodRepository.search(status == null, statuses, keyword == null ? "" : keyword.trim(), pageable);
+        return fit.iuh.shared.dto.response.PageResponse.from(result.map(this::toResponseDto));
     }
 
     @Override
@@ -78,7 +87,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .personalDeadline(request.getPersonalDeadline())
                 .unitDeadline(request.getUnitDeadline())
                 .endDate(request.getEndDate())
-                .status(PeriodStatus.OPEN)
+                .status(PeriodStatus.DRAFT) // admin reviews deadlines, then opens explicitly
                 .build();
 
         EvaluationPeriod saved = periodRepository.save(period);
@@ -100,20 +109,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             log.warn("Không thể serialize RuleSet mặc định: {}", e.getMessage());
         }
 
-        // Ghi AuditLog
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorId != null ? actorId : "SYSTEM")
-                    .actorRole("ADMIN_TCHC")
-                    .actionType("CREATE_EVALUATION_PERIOD")
-                    .targetEntityType("EvaluationPeriod")
-                    .targetEntityId(saved.getId())
-                    .status("SUCCESS")
-                    .detailsJson(JsonUtils.mapToJson("academicYear", saved.getAcademicYear()))
-                    .build());
-        } catch (Exception logEx) {
-            log.warn("Không thể ghi audit log: {}", logEx.getMessage());
-        }
 
         return toResponseDto(saved);
     }
@@ -125,19 +120,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         period.setStatus(status);
         EvaluationPeriod updated = periodRepository.save(period);
 
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorId != null ? actorId : "SYSTEM")
-                    .actorRole("ADMIN_TCHC")
-                    .actionType("UPDATE_PERIOD_STATUS")
-                    .targetEntityType("EvaluationPeriod")
-                    .targetEntityId(updated.getId())
-                    .status("SUCCESS")
-                    .detailsJson(JsonUtils.mapToJson("status", status != null ? status.name() : null))
-                    .build());
-        } catch (Exception logEx) {
-            log.warn("Không thể ghi audit log: {}", logEx.getMessage());
-        }
 
         return toResponseDto(updated);
     }
@@ -253,26 +235,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
         EvaluationPeriod updated = periodRepository.save(period);
 
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorId != null ? actorId : "SYSTEM")
-                    .actorRole("ADMIN_TCHC")
-                    .actionType("END_STAGE_EARLY")
-                    .targetEntityType("EvaluationPeriod")
-                    .targetEntityId(updated.getId())
-                    .status("SUCCESS")
-                    .detailsJson(JsonUtils.mapToJson(
-                            "stage", stage,
-                            "action", action,
-                            "activeStage", updated.getActiveStage(),
-                            "personalDeadline", updated.getPersonalDeadline() != null ? updated.getPersonalDeadline().toString() : null,
-                            "unitDeadline", updated.getUnitDeadline() != null ? updated.getUnitDeadline().toString() : null,
-                            "note", request != null ? request.getNote() : null
-                    ))
-                    .build());
-        } catch (Exception logEx) {
-            log.warn("Không thể ghi audit log: {}", logEx.getMessage());
-        }
 
         return toResponseDto(updated);
     }
@@ -305,19 +267,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
         EvaluationPeriod updated = periodRepository.save(period);
 
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorId != null ? actorId : "SYSTEM")
-                    .actorRole("ADMIN_TCHC")
-                    .actionType("UPDATE_PERIOD_DETAILS")
-                    .targetEntityType("EvaluationPeriod")
-                    .targetEntityId(updated.getId())
-                    .status("SUCCESS")
-                    .detailsJson(JsonUtils.mapToJson("academicYear", updated.getAcademicYear(), "activeStage", updated.getActiveStage()))
-                    .build());
-        } catch (Exception logEx) {
-            log.warn("Không thể ghi audit log: {}", logEx.getMessage());
-        }
 
         return toResponseDto(updated);
     }

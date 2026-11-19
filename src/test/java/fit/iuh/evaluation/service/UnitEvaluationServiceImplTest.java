@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.service;
 
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.evaluation.dto.UnitEvaluationRequestDto;
 import fit.iuh.evaluation.dto.UnitEvaluationResponseDto;
 import fit.iuh.evaluation.engine.enums.AnnualEvaluationRating;
@@ -46,7 +45,6 @@ class UnitEvaluationServiceImplTest {
     @Mock UserRepository userRepository;
     @Mock PersonalEvaluationRepository personalEvaluationRepository;
     @Mock DisciplineRecordRepository disciplineRecordRepository;
-    @Mock AuditLogRepository auditLogRepository;
 
     @InjectMocks
     UnitEvaluationServiceImpl unitEvaluationService;

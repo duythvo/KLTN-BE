@@ -61,7 +61,7 @@ public class EvaluationDevController {
             return ApiResponse.builder()
                     .result(Map.of(
                             "success", true,
-                            "message", "Đã dọn sạch dữ liệu 21 bảng ees_*, bảo toàn 100% dữ liệu sáng kiến, và tái tạo tài khoản demo cùng đợt đánh giá 2024-2025!"
+                            "message", "Đã dọn sạch dữ liệu 21 bảng ees_*, bảo toàn 100% dữ liệu sáng kiến, và tái tạo tài khoản demo!"
                     ))
                     .build();
         } catch (Exception e) {
@@ -141,9 +141,14 @@ public class EvaluationDevController {
             @RequestParam(required = false) String personalId,
             @RequestParam(required = false) String periodId
     ) {
-        String actorPersonalId = personalId;
-        if (actorPersonalId == null || actorPersonalId.isBlank()) {
-            actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        String actorPersonalId = auth.getName();
+        if (personalId != null && !personalId.isBlank() && !personalId.equals(actorPersonalId)) {
+            // only system admins may reopen someone else's submitted dossier
+            boolean admin = auth.getAuthorities().stream().anyMatch(a ->
+                    a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_QUAN_TRI_VIEN_HE_THONG"));
+            if (!admin) throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED);
+            actorPersonalId = personalId;
         }
         String msg = devService.resetMyEvaluationDraft(actorPersonalId, periodId);
         return ApiResponse.<String>builder().result(msg).build();

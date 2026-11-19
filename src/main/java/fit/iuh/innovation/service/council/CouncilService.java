@@ -30,13 +30,21 @@ public interface CouncilService {
 
     void removeInnovationFromCouncil(String councilId, String innovationId);
 
-    PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword);
+    default PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword) {
+        return getCouncilInnovations(councilId, pageable, keyword, null);
+    }
+
+    PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword,
+                                                                  fit.iuh.innovation.entity.enums.InnovationStatus status);
 
     List<CouncilResultResponse> getCouncilResults(String councilId);
 
     CouncilScoreResponse scoreInnovation(String councilId, String innovationId, CouncilScoreRequest request);
 
     CouncilResponse completeCouncil(String councilId);
+
+    /** Settles pending innovations of faculty councils whose time is over; returns how many were settled. */
+    int concludeExpiredKhoaCouncils(java.time.LocalDate today);
 
     CouncilDecisionResponse decideInnovation(String councilId, String innovationId, CouncilDecisionRequest request);
 

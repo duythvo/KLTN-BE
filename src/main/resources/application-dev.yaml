@@ -78,3 +78,12 @@ springdoc:
 security:
   encryption:
     master-key: "${MASTER_ENCRYPTION_KEY:iuh_ees_256bit_master_key_secret_2026}"
+# TEMPORARY test tools (jump to a phase without waiting for its date). Remove with package fit.iuh.testtools.
+app:
+  test-tools:
+    enabled: true
+
+# Backups: this machine has no pg_dump, so run it from Docker. The image must match the server major version (Neon = PostgreSQL 18).
+admin:
+  backup:
+    command-prefix: [docker, run, --rm, -e, PGHOST, -e, PGPORT, -e, PGDATABASE, -e, PGUSER, -e, PGPASSWORD, -e, PGSSLMODE, -e, PGCONNECT_TIMEOUT, postgres:18-alpine]

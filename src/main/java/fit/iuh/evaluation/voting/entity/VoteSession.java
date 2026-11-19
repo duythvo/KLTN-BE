@@ -74,6 +74,20 @@ public class VoteSession {
     @Column(columnDefinition = "TEXT")
     private String note;
 
+    /** Set for a unit (faculty) vote; null for the school council vote. */
+    @Column(name = "department_id", length = 36)
+    private String departmentId;
+
+    /** Unit votes close by themselves at this time. */
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "expires_at")
+    private Date expiresAt;
+
+    /** Round of a unit meeting; null for the school council vote. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", length = 30)
+    private fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     @OrderBy("orderIndex ASC")

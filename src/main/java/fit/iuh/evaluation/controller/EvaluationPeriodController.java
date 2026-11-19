@@ -48,6 +48,18 @@ public class EvaluationPeriodController {
                 .build();
     }
 
+    @GetMapping("/page")
+    @Operation(summary = "Danh sách đợt đánh giá có tìm kiếm, lọc trạng thái và phân trang (mới nhất trước)")
+    public ApiResponse<fit.iuh.shared.dto.response.PageResponse<PeriodResponseDto>> searchPeriods(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) fit.iuh.evaluation.entity.enums.PeriodStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.<fit.iuh.shared.dto.response.PageResponse<PeriodResponseDto>>builder()
+                .result(periodService.searchPeriods(keyword, status, page, size))
+                .build();
+    }
+
     @GetMapping("/active")
     @Operation(summary = "Lấy thông tin đợt đánh giá hiện hành (OPEN)")
     public ApiResponse<PeriodResponseDto> getActivePeriod() {

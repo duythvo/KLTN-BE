@@ -1,7 +1,5 @@
 package fit.iuh.innovation.service.innovation;
 
-import fit.iuh.evaluation.audit.AuditLog;
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.innovation.dto.request.innovation.SchoolDecisionRequest;
 import fit.iuh.innovation.dto.response.innovation.InnovationResponse;
 import fit.iuh.innovation.entity.enums.InnovationStatus;

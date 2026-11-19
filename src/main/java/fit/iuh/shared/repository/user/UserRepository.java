@@ -15,7 +15,8 @@ import org.springframework.data.repository.query.Param;
 @Repository
 public interface UserRepository extends JpaRepository<User,String> {
     @EntityGraph(attributePaths = "department")
-    @Query("select u from User u where u.disabled = false and (lower(u.fullName) like lower(concat('%', :keyword, '%')) or lower(u.personalId) like lower(concat('%', :keyword, '%'))) ")
+    // active lecturers; an empty keyword lists them all (alphabetically) so the picker can show a list on focus
+    @Query("select distinct u from User u join u.roles r where u.disabled = false and r.name = 'GIANG_VIEN' and (lower(u.fullName) like lower(concat('%', :keyword, '%')) or lower(u.personalId) like lower(concat('%', :keyword, '%'))) order by u.fullName")
     List<User> findCoauthorOptions(@Param("keyword") String keyword, Pageable pageable);
 
     boolean existsByPersonalId(String personalId);

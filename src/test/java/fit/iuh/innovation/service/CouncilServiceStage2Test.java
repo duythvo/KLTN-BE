@@ -745,4 +745,110 @@ class CouncilServiceStage2Test {
         assertEquals(InnovationStatus.SUBMITTED, innovation.getStatus());
         verify(councilInnovationRepository, never()).saveAll(any());
     }
+
+    // ── Faculty result settles automatically ────────────────────────────────────
+
+    private Innovation pendingInnovation(String id) {
+        return Innovation.builder().id(id).isScore(true).status(InnovationStatus.PENDING_KHOA_REVIEW)
+                .user(User.builder().id("author").personalId("author").build()).build();
+    }
+
+    private ReviewScore given(CouncilMember member, Innovation innovation, int total) {
+        return ReviewScore.builder().id("s-" + member.getId()).councilMember(member).innovation(innovation).actualScore(total).build();
+    }
+
+    private Council councilWithTwoMembers(java.util.Date endDate) {
+        Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setEndDate(endDate);
+        council.getCouncilMembers().add(member(council, currentUser, CouncilRole.CHU_TICH));
+        council.getCouncilMembers().add(member(council, User.builder().id("u-2").personalId("p2").build(), CouncilRole.UY_VIEN));
+        return council;
+    }
+
+    private CouncilMember memberOf(Council council, boolean me) {
+        return council.getCouncilMembers().stream().filter(m -> (m.getUser() == currentUser) == me).findFirst().orElseThrow();
+    }
+
+    private static java.util.Date daysFromToday(int days) {
+        return java.util.Date.from(fit.iuh.innovation.service.innovation.InnovationSchedule.today().plusDays(days)
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+    }
+
+    private void prepareScoring(Council council, Innovation innovation, int otherScore, int myScore) {
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
+        when(innovationRepository.findById(innovation.getId())).thenReturn(Optional.of(innovation));
+        when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", innovation.getId())).thenReturn(true);
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", currentUser.getId())).thenReturn(Optional.of(memberOf(council, true)));
+        when(reviewScoreRepository.save(any(ReviewScore.class))).thenAnswer(i -> i.getArgument(0));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", innovation.getId()))
+                .thenReturn(List.of(given(memberOf(council, false), innovation, otherScore), given(memberOf(council, true), innovation, myScore)));
+    }
+
+    @Test
+    void lastPassingScoreApprovesAtFacultyRightAway() {
+        Council council = councilWithTwoMembers(daysFromToday(1));
+        Innovation innovation = pendingInnovation("i1");
+        prepareScoring(council, innovation, 80, 90);
+
+        councilService.scoreInnovation("c1", "i1", new CouncilScoreRequest(90, null, InnovationRoundTestFixtures.scoreContent(90)));
+
+        assertEquals(InnovationStatus.KHOA_APPROVED, innovation.getStatus());
+    }
+
+    @Test
+    void allScoredButBelowPassingWaitsForTheDeadline() {
+        Council council = councilWithTwoMembers(daysFromToday(1));
+        Innovation innovation = pendingInnovation("i1");
+        prepareScoring(council, innovation, 60, 70);
+
+        councilService.scoreInnovation("c1", "i1", new CouncilScoreRequest(70, null, InnovationRoundTestFixtures.scoreContent(70)));
+
+        assertEquals(InnovationStatus.PENDING_KHOA_REVIEW, innovation.getStatus());
+    }
+
+    @Test
+    void expiredFacultyCouncilSettlesOnTheScoresGiven() {
+        Council council = councilWithTwoMembers(daysFromToday(-1));
+        var oneMember = memberOf(council, false);
+        Innovation passed = pendingInnovation("pass"), failed = pendingInnovation("fail"), unscored = pendingInnovation("none");
+        when(councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)).thenReturn(List.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(
+                CouncilInnovation.builder().council(council).innovation(passed).build(),
+                CouncilInnovation.builder().council(council).innovation(failed).build(),
+                CouncilInnovation.builder().council(council).innovation(unscored).build()));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "pass")).thenReturn(List.of(given(oneMember, passed, 85)));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "fail")).thenReturn(List.of(given(oneMember, failed, 79)));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "none")).thenReturn(List.of());
+
+        assertEquals(3, councilService.concludeExpiredKhoaCouncils(fit.iuh.innovation.service.innovation.InnovationSchedule.today()));
+
+        assertEquals(InnovationStatus.KHOA_APPROVED, passed.getStatus());
+        assertEquals(InnovationStatus.KHOA_REJECTED, failed.getStatus());
+        assertEquals(InnovationStatus.KHOA_REJECTED, unscored.getStatus());
+        assertEquals(CouncilStatus.COMPLETED, council.getStatus());
+    }
+
+    @Test
+    void runningFacultyCouncilIsLeftAlone() {
+        Council council = councilWithTwoMembers(daysFromToday(1));
+        when(councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)).thenReturn(List.of(council));
+
+        assertEquals(0, councilService.concludeExpiredKhoaCouncils(fit.iuh.innovation.service.innovation.InnovationSchedule.today()));
+        assertEquals(CouncilStatus.IN_PROGRESS, council.getStatus());
+    }
+
+    @Test
+    void closingCouncilSkipsInnovationsAlreadyApproved() {
+        Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        Innovation approved = pendingInnovation("i1");
+        approved.setStatus(InnovationStatus.KHOA_APPROVED);
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(
+                CouncilInnovation.builder().council(council).innovation(approved).build()));
+
+        councilService.completeCouncil("c1");
+
+        assertEquals(CouncilStatus.COMPLETED, council.getStatus());
+        assertEquals(InnovationStatus.KHOA_APPROVED, approved.getStatus());
+    }
 }

@@ -26,12 +26,15 @@ import java.time.LocalDate;
 public class InnovationRoundLifecycleService {
     private final InnovationRoundRepository rounds;
     private final InnovationRepository innovations;
+    private final fit.iuh.innovation.service.council.CouncilService councils;
 
     @Transactional
     @CacheEvict(value = {"innovations", "innovation", "innovation-rounds", "innovation-round", "councils"}, allEntries = true)
     public void runDaily() {
         LocalDate today = InnovationSchedule.today();
         int published = 0, completed = 0;
+        int settled = councils.concludeExpiredKhoaCouncils(today);
+        if (settled > 0) log.info("Settled {} innovations of faculty councils past their deadline", settled);
         for (InnovationRound round : rounds.findAll()) {
             if (announcementStarted(round, today)) published += innovations.publishSchoolApproved(round.getId());
             if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE && round.getEndDate() != null

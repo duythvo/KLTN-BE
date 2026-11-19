@@ -95,7 +95,7 @@ class InnovationRoundWorkflowFixesTest {
 
     @Test
     void publicationStartsWithTheAnnouncementPhaseAndPastRoundsComplete() {
-        var lifecycle = new InnovationRoundLifecycleService(rounds, innovations);
+        var lifecycle = new InnovationRoundLifecycleService(rounds, innovations, org.mockito.Mockito.mock(fit.iuh.innovation.service.council.CouncilService.class));
         var announcing = InnovationRoundTestFixtures.accepting();
         announcing.setId("announcing");
         var start = InnovationSchedule.today().minusDays(12);

@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.voting.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLogService;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.repository.EmulationDossierRepository;
 import fit.iuh.evaluation.repository.EmulationNominationRepository;
@@ -9,6 +8,11 @@ import fit.iuh.evaluation.voting.dto.*;
 import fit.iuh.evaluation.voting.entity.*;
 import fit.iuh.evaluation.voting.entity.enums.VoteChoice;
 import fit.iuh.evaluation.voting.entity.enums.VoteSessionStatus;
+import fit.iuh.evaluation.voting.entity.enums.VoteSessionKind;
+import fit.iuh.evaluation.engine.EligibilityEngine;
+import fit.iuh.evaluation.engine.enums.AnnualEvaluationRating;
+import fit.iuh.evaluation.entity.PersonalEvaluation;
+import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import fit.iuh.evaluation.voting.repository.*;
 import fit.iuh.evaluation.voting.service.VotingService;
 import fit.iuh.shared.entity.Department;
@@ -44,7 +48,7 @@ public class VotingServiceImpl implements VotingService {
     EmulationNominationRepository nominationRepository;
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
-    AuditLogService auditLogService;
+    fit.iuh.evaluation.repository.PersonalEvaluationRepository evaluationRepository;
 
     @Override
     @Transactional
@@ -114,7 +118,8 @@ public class VotingServiceImpl implements VotingService {
                 }
                 var noms = nominationRepository.findByDossierId(d.getId());
                 for (var nom : noms) {
-                    if ("CHIEN_SI_THI_DUA_CO_SO".equalsIgnoreCase(nom.getAwardTitle())) {
+                    if (("CHIEN_SI_THI_DUA_CO_SO".equalsIgnoreCase(nom.getAwardTitle()) || "TITLE_CSTDCS".equalsIgnoreCase(nom.getAwardTitle()))
+                            && Boolean.TRUE.equals(nom.getIsRecommended())) {
                         User u = nom.getUserId() != null ? userRepository.findById(nom.getUserId()).orElse(null) : null;
                         String fullName = u != null ? u.getFullName() : "Cán bộ";
                         String personalId = u != null ? u.getPersonalId() : nom.getUserId();
@@ -132,36 +137,11 @@ public class VotingServiceImpl implements VotingService {
                     }
                 }
             }
-
-            // Nếu DB chưa có nomination nào, tạo 2 ứng viên mẫu để sẵn sàng bỏ phiếu
-            if (candidates.isEmpty()) {
-                candidates.add(VoteCandidate.builder()
-                        .session(session)
-                        .nomineeId("01003001")
-                        .nomineeName("TS. Nguyễn Văn Giảng")
-                        .departmentId("d-cntt-001")
-                        .departmentName("Khoa Công nghệ Thông tin")
-                        .awardTitle("CHIEN_SI_THI_DUA_CO_SO")
-                        .orderIndex(1)
-                        .build());
-                candidates.add(VoteCandidate.builder()
-                        .session(session)
-                        .nomineeId("01003002")
-                        .nomineeName("ThS. Trần Thị Giảng")
-                        .departmentId("d-cntt-001")
-                        .departmentName("Khoa Công nghệ Thông tin")
-                        .awardTitle("CHIEN_SI_THI_DUA_CO_SO")
-                        .orderIndex(2)
-                        .build());
-            }
         }
 
         candidateRepository.saveAll(candidates);
         session.setCandidates(candidates);
 
-        auditLogService.logAction(actorId, "COUNCIL_ADMIN", "CREATE_VOTE_SESSION",
-                "ees_vote_sessions", session.getId(), null, null,
-                String.format("{\"title\":\"%s\",\"totalEligible\":%d}", session.getTitle(), session.getTotalEligibleVoters()));
 
         return toResponseDto(session, actorId);
     }
@@ -175,6 +155,7 @@ public class VotingServiceImpl implements VotingService {
         } else {
             sessions = sessionRepository.findAllByOrderByCreatedAtDesc();
         }
+        sessions = sessions.stream().filter(s -> s.getDepartmentId() == null).toList();
         return sessions.stream().map(s -> toResponseDto(s, actorId)).collect(Collectors.toList());
     }
 
@@ -200,8 +181,6 @@ public class VotingServiceImpl implements VotingService {
         session.setOpenedAt(new Date());
         VoteSession saved = sessionRepository.save(session);
 
-        auditLogService.logAction(actorId, "COUNCIL_CHAIR", "OPEN_VOTE_SESSION",
-                "ees_vote_sessions", saved.getId(), null, null, "{\"status\":\"OPENED\"}");
 
         return toResponseDto(saved, actorId);
     }
@@ -224,9 +203,6 @@ public class VotingServiceImpl implements VotingService {
 
         VoteSession saved = sessionRepository.save(session);
 
-        auditLogService.logAction(actorId, "COUNCIL_CHAIR", "CLOSE_VOTE_SESSION",
-                "ees_vote_sessions", saved.getId(), null, null,
-                String.format("{\"status\":\"CLOSED\",\"participated\":%d}", saved.getTotalParticipatedVoters()));
 
         return toResponseDto(saved, actorId);
     }
@@ -245,8 +221,6 @@ public class VotingServiceImpl implements VotingService {
         session.setPublishedAt(new Date());
         VoteSession saved = sessionRepository.save(session);
 
-        auditLogService.logAction(actorId, "COUNCIL_CHAIR", "PUBLISH_VOTE_RESULTS",
-                "ees_vote_sessions", saved.getId(), null, null, "{\"status\":\"PUBLISHED\"}");
 
         return toResponseDto(saved, actorId);
     }
@@ -257,8 +231,13 @@ public class VotingServiceImpl implements VotingService {
         VoteSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
 
-        if (session.getStatus() != VoteSessionStatus.OPENED) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Phiên bỏ phiếu hiện không mở để nhận phiếu. Trạng thái: " + session.getStatus());
+        if (closeIfExpired(session) || session.getStatus() != VoteSessionStatus.OPENED) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Phiên bỏ phiếu đã đóng hoặc chưa mở.");
+        }
+        User unitVoter = session.getDepartmentId() == null ? null : userRepository.findByPersonalId(voterId).orElse(null);
+        if (session.getDepartmentId() != null && (unitVoter == null || unitVoter.getDepartment() == null
+                || !session.getDepartmentId().equals(unitVoter.getDepartment().getId()))) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ viên chức của đơn vị mới được bỏ phiếu.");
         }
 
         // Kiểm tra chống bầu 2 lần (Idempotency check theo ADR-010)
@@ -292,7 +271,7 @@ public class VotingServiceImpl implements VotingService {
             if (candidate == null) continue;
 
             // Kiểm tra Recusal Rule: Nếu đương sự tự bầu hoặc là Trưởng khoa của ứng viên -> Bỏ qua phiếu bầu cho ứng viên này
-            if (isRecused(candidate, voter)) {
+            if (isRecused(candidate, voter, session.getDepartmentId() != null)) {
                 log.info("[VOTING] Cử tri {} bị miễn trừ quyền bỏ phiếu cho ứng viên {} ({})", voterId, candidate.getNomineeName(), candidate.getNomineeId());
                 continue;
             }
@@ -316,9 +295,6 @@ public class VotingServiceImpl implements VotingService {
         session.setTotalParticipatedVoters(session.getTotalParticipatedVoters() + 1);
         sessionRepository.save(session);
 
-        // Ghi AuditLog bảo vệ an toàn thông tin (chỉ ghi hành động nộp phiếu, tuyệt đối không ghi nội dung phiếu bầu)
-        auditLogService.logAction(voterId, "COUNCIL_MEMBER", "SUBMIT_ANONYMOUS_BALLOT",
-                "ees_vote_sessions", sessionId, null, null, "{\"action\":\"BALLOT_CAST_SUCCESS\"}");
     }
 
     @Override
@@ -436,9 +412,6 @@ public class VotingServiceImpl implements VotingService {
         tallyVotesForSession(session);
         VoteSession saved = sessionRepository.save(session);
 
-        auditLogService.logAction(actorId, "COUNCIL_CHAIR", "SIMULATE_COUNCIL_VOTES",
-                "ees_vote_sessions", saved.getId(), null, null,
-                String.format("{\"totalVoters\":%d,\"candidates\":%d,\"status\":\"PUBLISHED\"}", totalVoters, candidates.size()));
 
         return toResponseDto(saved, actorId);
     }
@@ -459,7 +432,9 @@ public class VotingServiceImpl implements VotingService {
             tallyMap.computeIfAbsent(candId, k -> new HashMap<>()).put(choice, count);
         }
 
-        int totalVotersBasis = session.getTotalEligibleVoters() != null && session.getTotalEligibleVoters() > 0
+        // unit meeting rounds count against the ballots actually cast
+        int totalVotersBasis = session.getKind() != null ? Math.max(1, session.getTotalParticipatedVoters())
+                : session.getTotalEligibleVoters() != null && session.getTotalEligibleVoters() > 0
                 ? session.getTotalEligibleVoters()
                 : (session.getTotalParticipatedVoters() > 0 ? session.getTotalParticipatedVoters() : 1);
 
@@ -479,17 +454,21 @@ public class VotingServiceImpl implements VotingService {
             cand.setVoteRatio(ratio);
 
             // Điều 13 NĐ 98/2023/NĐ-CP: Đạt khi tỷ lệ tán thành >= 84% tổng số thành viên Hội đồng
-            cand.setIsPassed(ratio.compareTo(threshold) >= 0);
+            // unit rounds need strictly more than the threshold (> 50%)
+            cand.setIsPassed(session.getKind() != null ? ratio.compareTo(threshold) > 0 : ratio.compareTo(threshold) >= 0);
         }
 
+        if (session.getKind() != null) settleUnitRound(session, candidates);
         candidateRepository.saveAll(candidates);
     }
 
     /**
      * Quy tắc miễn trừ bỏ phiếu (Recusal Rules theo ADR-010)
      */
-    private boolean isRecused(VoteCandidate candidate, User voter) {
+    private boolean isRecused(VoteCandidate candidate, User voter, boolean unitVote) {
         if (voter == null || candidate == null) return false;
+        // in a unit vote the head of the unit votes for their own staff; only self-votes are excluded
+        if (unitVote) return voter.getPersonalId() != null && voter.getPersonalId().equalsIgnoreCase(candidate.getNomineeId());
 
         // 1. Thành viên hội đồng chính là đối tượng đang được xét khen thưởng
         if (voter.getPersonalId() != null && voter.getPersonalId().equalsIgnoreCase(candidate.getNomineeId())) {
@@ -536,6 +515,9 @@ public class VotingServiceImpl implements VotingService {
                 .totalParticipatedVoters(session.getTotalParticipatedVoters())
                 .passingRatio(session.getPassingRatio())
                 .createdBy(session.getCreatedBy())
+                .departmentId(session.getDepartmentId())
+                .expiresAt(session.getExpiresAt())
+                .kind(session.getKind())
                 .createdAt(session.getCreatedAt())
                 .openedAt(session.getOpenedAt())
                 .closedAt(session.getClosedAt())
@@ -548,7 +530,7 @@ public class VotingServiceImpl implements VotingService {
     }
 
     private VoteCandidateDto toCandidateDto(VoteCandidate c, User caller, VoteSessionStatus status) {
-        boolean recused = isRecused(c, caller);
+        boolean recused = isRecused(c, caller, c.getSession() != null && c.getSession().getDepartmentId() != null);
         String recusalReason = recused
                 ? "Miễn trừ bỏ phiếu: Thành viên là ứng viên hoặc là Trưởng đơn vị quản lý ứng viên."
                 : null;
@@ -571,6 +553,182 @@ public class VotingServiceImpl implements VotingService {
                 .voteRatio(showTallies ? c.getVoteRatio() : null)
                 .isPassed(showTallies ? c.getIsPassed() : null)
                 .orderIndex(c.getOrderIndex())
+                .evaluationId(c.getEvaluationId())
+                .rating(c.getRating())
                 .build();
+    }
+
+    // ── Unit meeting: round 1 (agree with self rating) and round 2 (elect CSTĐCS) ─────────────
+
+    private static final Set<AnnualEvaluationRating> GOOD = EnumSet.of(
+            AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU);
+    private static final Set<String> SCHOOL_VOTERS = Set.of("ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG",
+            "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG");
+
+    /** Closes and tallies an open unit vote whose time is up; true when it did. */
+    private boolean closeIfExpired(VoteSession session) {
+        if (session.getStatus() != VoteSessionStatus.OPENED || session.getExpiresAt() == null || session.getExpiresAt().after(new Date())) return false;
+        session.setStatus(VoteSessionStatus.CLOSED);
+        session.setClosedAt(session.getExpiresAt());
+        tallyVotesForSession(session);
+        sessionRepository.save(session);
+        return true;
+    }
+
+    private Optional<VoteSession> latest(String periodId, String departmentId, VoteSessionKind kind) {
+        var s = sessionRepository.findFirstByPeriodIdAndDepartmentIdAndKindOrderByCreatedAtDesc(periodId, departmentId, kind);
+        s.ifPresent(this::closeIfExpired);
+        return s;
+    }
+
+    private List<PersonalEvaluation> declared(String periodId, List<User> staff) {
+        return evaluationRepository.findByPeriodIdAndUserIdIn(periodId, staff.stream().map(User::getId).toList()).stream()
+                .filter(e -> e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
+                .toList();
+    }
+
+    private static boolean registered(PersonalEvaluation e, String title) {
+        return e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains(title);
+    }
+
+    @Override
+    @Transactional
+    public VoteSessionResponseDto startUnitSession(String periodId, String departmentId, VoteSessionKind kind, int durationMinutes, String actorId) {
+        if (kind == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu vòng bỏ phiếu.");
+        if (durationMinutes < 1 || durationMinutes > 240) throw new AppException(ErrorCode.INVALID_REQUEST, "Thời lượng bỏ phiếu từ 1 đến 240 phút.");
+        EvaluationPeriod period = periodRepository.findById(periodId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đợt đánh giá."));
+        var department = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đơn vị."));
+        var running = latest(periodId, departmentId, kind);
+        if (running.isPresent()) {
+            if (running.get().getStatus() == VoteSessionStatus.OPENED) return toResponseDto(running.get(), actorId);
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Vòng bỏ phiếu này đã kết thúc.");
+        }
+
+        List<User> staff = userRepository.findByDepartment_Id(departmentId).stream().filter(u -> !u.isDisabled()).toList();
+        var byId = staff.stream().collect(Collectors.toMap(User::getId, u -> u));
+        List<PersonalEvaluation> evaluations = declared(periodId, staff);
+        if (kind == VoteSessionKind.UNIT_CSTDCS) {
+            var round1 = latest(periodId, departmentId, VoteSessionKind.UNIT_RATING)
+                    .filter(s -> s.getStatus() != VoteSessionStatus.OPENED && s.getStatus() != VoteSessionStatus.CREATED)
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Phải đóng vòng bỏ phiếu xếp loại trước."));
+            Set<String> inRound1 = candidateRepository.findBySessionIdOrderByOrderIndexAsc(round1.getId()).stream()
+                    .map(VoteCandidate::getEvaluationId).filter(Objects::nonNull).collect(Collectors.toSet());
+            long pending = evaluations.stream().filter(e -> inRound1.contains(e.getId()) && e.getUnitRating() == null).count();
+            if (pending > 0) throw new AppException(ErrorCode.INVALID_REQUEST, "Còn " + pending + " người chưa được xếp loại lại.");
+            evaluations = evaluations.stream()
+                    .filter(e -> registered(e, "TITLE_CSTDCS") && registered(e, "TITLE_LDTT_CN") && GOOD.contains(e.getUnitRating())).toList();
+        }
+        if (evaluations.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa có hồ sơ nào để bỏ phiếu.");
+
+        Date now = new Date();
+        boolean ratingRound = kind == VoteSessionKind.UNIT_RATING;
+        VoteSession session = sessionRepository.save(VoteSession.builder()
+                .periodId(periodId).departmentId(departmentId).kind(kind).academicYear(period.getAcademicYear())
+                .title((ratingRound ? "Biểu quyết xếp loại " : "Bầu Chiến sĩ thi đua cơ sở ") + department.getDepartmentName())
+                .status(VoteSessionStatus.OPENED).openedAt(now)
+                .expiresAt(new Date(now.getTime() + durationMinutes * 60_000L))
+                .passingRatio(ratingRound ? new BigDecimal("50.00") : BigDecimal.ZERO)
+                .totalEligibleVoters(Math.max(1, staff.size())).totalParticipatedVoters(0)
+                .createdBy(actorId).createdAt(now).build());
+
+        List<VoteCandidate> candidates = new ArrayList<>();
+        int order = 1;
+        for (var e : evaluations) {
+            User u = byId.get(e.getUserId());
+            if (u == null) continue;
+            candidates.add(VoteCandidate.builder().session(session).evaluationId(e.getId())
+                    .rating(e.getSelfRating() == null ? null : e.getSelfRating().name())
+                    .nomineeId(u.getPersonalId()).nomineeName(u.getFullName())
+                    .departmentId(departmentId).departmentName(department.getDepartmentName())
+                    .awardTitle(ratingRound ? "XEP_LOAI" : "CHIEN_SI_THI_DUA_CO_SO").orderIndex(order++).build());
+        }
+        candidateRepository.saveAll(candidates);
+        session.setCandidates(candidates);
+        return toResponseDto(session, actorId);
+    }
+
+    /** Applies the meeting outcome after a unit round is tallied. */
+    void settleUnitRound(VoteSession session, List<VoteCandidate> candidates) {
+        if (session.getKind() == VoteSessionKind.UNIT_RATING) {
+            for (var c : candidates) {
+                if (c.getEvaluationId() == null) continue;
+                evaluationRepository.findById(c.getEvaluationId()).ifPresent(e -> {
+                    // passed: the meeting keeps the self rating; failed: wait for the unit to re-rate
+                    e.setUnitRating(Boolean.TRUE.equals(c.getIsPassed()) ? e.getSelfRating() : null);
+                    e.setUnitRatingNote(null);
+                    evaluationRepository.save(e);
+                });
+            }
+            return;
+        }
+        // UNIT_CSTDCS: rank by agree votes (ties keep list order); at most 15% of the unit's members
+        int members = (int) userRepository.findByDepartment_Id(session.getDepartmentId()).stream().filter(u -> !u.isDisabled()).count();
+        int quota = EligibilityEngine.calculateUnitCstdcsCeiling(members, null);
+        List<VoteCandidate> ranked = new ArrayList<>(candidates);
+        ranked.sort(Comparator.comparing((VoteCandidate c) -> c.getAgreeVotes() == null ? 0 : c.getAgreeVotes()).reversed());
+        for (int i = 0; i < ranked.size(); i++) {
+            VoteCandidate c = ranked.get(i);
+            c.setIsPassed(i < quota && c.getAgreeVotes() != null && c.getAgreeVotes() > 0);
+        }
+        session.setNote("Chỉ tiêu CSTĐCS: " + quota + " (15% của " + members + " thành viên khoa)");
+    }
+
+    @Override
+    @Transactional
+    public PersonalEvaluation rerate(String evaluationId, AnnualEvaluationRating rating, String note, String actorId) {
+        if (rating == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn mức xếp loại.");
+        String reason = note == null ? "" : note.trim();
+        if (!GOOD.contains(rating) && reason.isEmpty())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Xếp loại Hoàn thành / Không hoàn thành nhiệm vụ phải có ghi chú lý do.");
+        PersonalEvaluation e = evaluationRepository.findById(evaluationId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy hồ sơ."));
+        User owner = userRepository.findById(e.getUserId())
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy viên chức."));
+        String deptId = owner.getDepartment() == null ? null : owner.getDepartment().getId();
+        String periodId = e.getPeriod().getId();
+        VoteSession round1 = latest(periodId, deptId, VoteSessionKind.UNIT_RATING)
+                .filter(s -> s.getStatus() == VoteSessionStatus.CLOSED || s.getStatus() == VoteSessionStatus.PUBLISHED)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Vòng biểu quyết xếp loại chưa kết thúc."));
+        if (latest(periodId, deptId, VoteSessionKind.UNIT_CSTDCS).isPresent())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đã mở bầu CSTĐCS, không xếp loại lại được.");
+        boolean failed = candidateRepository.findBySessionIdOrderByOrderIndexAsc(round1.getId()).stream()
+                .anyMatch(c -> evaluationId.equals(c.getEvaluationId()) && !Boolean.TRUE.equals(c.getIsPassed()));
+        if (!failed) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ xếp loại lại người không đạt quá 50% đồng ý.");
+        e.setUnitRating(rating);
+        e.setUnitRatingNote(reason.isEmpty() ? null : reason);
+        return evaluationRepository.save(e);
+    }
+
+    @Override
+    @Transactional
+    public VoteSessionResponseDto currentUnitSession(String periodId, String departmentId, VoteSessionKind kind, String actorId) {
+        return latest(periodId, departmentId, kind).map(s -> toResponseDto(s, actorId)).orElse(null);
+    }
+
+    @Override
+    @Transactional
+    public List<VoteSessionResponseDto> openForMe(String actorId) {
+        User me = userRepository.findByPersonalId(actorId).orElse(null);
+        if (me == null) return List.of();
+        String deptId = me.getDepartment() == null ? null : me.getDepartment().getId();
+        boolean schoolVoter = me.getRoles() != null && me.getRoles().stream().anyMatch(r -> SCHOOL_VOTERS.contains(r.getName()));
+        return sessionRepository.findByStatus(VoteSessionStatus.OPENED).stream()
+                .filter(s -> !closeIfExpired(s))
+                .filter(s -> s.getDepartmentId() == null ? schoolVoter : s.getDepartmentId().equals(deptId))
+                .map(s -> toResponseDto(s, actorId)).toList();
+    }
+
+    @Override
+    @Transactional
+    public VoteSessionResponseDto extendUnitSession(String sessionId, int minutes, String actorId) {
+        if (minutes < 1 || minutes > 120) throw new AppException(ErrorCode.INVALID_REQUEST, "Gia hạn từ 1 đến 120 phút.");
+        VoteSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy phiên bỏ phiếu."));
+        if (session.getDepartmentId() == null || closeIfExpired(session) || session.getStatus() != VoteSessionStatus.OPENED)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ gia hạn được phiên bỏ phiếu đơn vị đang mở.");
+        session.setExpiresAt(new Date(session.getExpiresAt().getTime() + minutes * 60_000L));
+        return toResponseDto(sessionRepository.save(session), actorId);
     }
 }

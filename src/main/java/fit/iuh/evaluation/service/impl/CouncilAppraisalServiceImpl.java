@@ -1,11 +1,11 @@
 package fit.iuh.evaluation.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLogService;
 import fit.iuh.evaluation.dto.*;
 import fit.iuh.evaluation.entity.*;
 import fit.iuh.evaluation.entity.enums.CouncilReviewStatus;
 import fit.iuh.evaluation.entity.enums.EmulationDecisionStatus;
 import fit.iuh.evaluation.entity.enums.EmulationDossierStatus;
+import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import fit.iuh.evaluation.entity.enums.NominationType;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.evaluation.repository.*;
@@ -41,7 +41,7 @@ public class CouncilAppraisalServiceImpl implements CouncilAppraisalService {
     EmulationDecisionRepository decisionRepository;
     UserRepository userRepository;
     DepartmentRepository departmentRepository;
-    AuditLogService auditLogService;
+    fit.iuh.evaluation.repository.PersonalEvaluationRepository personalEvaluationRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -199,16 +199,6 @@ public class CouncilAppraisalServiceImpl implements CouncilAppraisalService {
         dossierRepository.save(dossier);
         CouncilReview savedReview = councilReviewRepository.save(review);
 
-        auditLogService.logAction(
-                actorPersonalId,
-                "ADMIN_TCHC",
-                "COUNCIL_REVIEW_DOSSIER",
-                "EmulationDossier",
-                dossier.getId(),
-                "127.0.0.1",
-                "Backend-Service",
-                "{\"status\":\"" + request.getReviewStatus() + "\",\"comments\":\"" + request.getComments() + "\"}"
-        );
 
         return toCouncilReviewResponseDto(savedReview);
     }
@@ -259,16 +249,6 @@ public class CouncilAppraisalServiceImpl implements CouncilAppraisalService {
             savedList.add(toPaperBallotResultDto(saved));
         }
 
-        auditLogService.logAction(
-                actorPersonalId,
-                "ADMIN_TCHC",
-                "RECORD_PAPER_BALLOT_RESULTS",
-                "EvaluationPeriod",
-                periodId,
-                "127.0.0.1",
-                "Backend-Service",
-                "{\"count\":" + savedList.size() + "}"
-        );
 
         return savedList;
     }
@@ -291,7 +271,10 @@ public class CouncilAppraisalServiceImpl implements CouncilAppraisalService {
                 .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
 
         // Thu thập toàn bộ các đề xuất đã được đơn vị nộp
-        List<EmulationDossier> dossiers = dossierRepository.findByPeriodId(period.getId());
+        // returned dossiers and exceptions the council has not accepted are not part of the decision
+        List<EmulationDossier> dossiers = dossierRepository.findByPeriodId(period.getId()).stream()
+                .filter(d -> d.getStatus() == EmulationDossierStatus.SUBMITTED || d.getStatus() == EmulationDossierStatus.COUNCIL_APPROVED)
+                .toList();
         List<EmulationNomination> allNominations = new ArrayList<>();
         for (EmulationDossier d : dossiers) {
             allNominations.addAll(nominationRepository.findByDossierId(d.getId()));
@@ -368,27 +351,25 @@ public class CouncilAppraisalServiceImpl implements CouncilAppraisalService {
         EmulationDecision savedDecision = decisionRepository.save(decision);
 
         // Khép kín chu trình: Cập nhật toàn bộ hồ sơ thi đua sang COUNCIL_APPROVED và đóng/lưu trữ đợt
-        for (EmulationDossier d : dossiers) {
-            if (d.getStatus() != EmulationDossierStatus.DRAFT) {
-                d.setStatus(EmulationDossierStatus.COUNCIL_APPROVED);
-            }
-        }
+        dossiers.forEach(d -> d.setStatus(EmulationDossierStatus.COUNCIL_APPROVED));
         dossierRepository.saveAll(dossiers);
+
+        // the staff of every unit in the decision get their official result
+        List<String> staffIds = dossiers.stream()
+                .flatMap(d -> userRepository.findByDepartment_Id(d.getDepartmentId()).stream().map(User::getId)).toList();
+        if (!staffIds.isEmpty()) {
+            var finals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), staffIds).stream()
+                    .filter(e -> e.getStatus() == PersonalEvaluationStatus.SUBMITTED || e.getStatus() == PersonalEvaluationStatus.PARTY_REVIEWED
+                            || e.getStatus() == PersonalEvaluationStatus.UNIT_REVIEWED)
+                    .toList();
+            finals.forEach(e -> e.setStatus(PersonalEvaluationStatus.FINAL_APPROVED));
+            personalEvaluationRepository.saveAll(finals);
+        }
 
         // Chuyển trạng thái đợt sang ARCHIVED (Lưu trữ lịch sử) theo kịch bản Case 4.2.1
         period.setStatus(PeriodStatus.ARCHIVED);
         periodRepository.save(period);
 
-        auditLogService.logAction(
-                actorPersonalId,
-                "ADMIN",
-                "ISSUE_EMULATION_DECISION",
-                "EmulationDecision",
-                savedDecision.getId(),
-                "127.0.0.1",
-                "Backend-Service",
-                "{\"decisionNumber\":\"" + request.getDecisionNumber() + "\",\"ldtt\":" + countLdtt + ",\"cstdcs\":" + countCstdcs + "}"
-        );
 
         return toEmulationDecisionResponseDto(savedDecision, period, awardedIndividuals, awardedCollectives);
     }

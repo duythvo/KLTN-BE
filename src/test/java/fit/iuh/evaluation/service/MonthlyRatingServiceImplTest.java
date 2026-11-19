@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.service;
 
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.evaluation.dto.MonthlyRatingImportResultDto;
 import fit.iuh.evaluation.engine.enums.MonthlyRatingGrade;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
@@ -45,8 +44,6 @@ class MonthlyRatingServiceImplTest {
     @Mock
     private UserRepository userRepository;
 
-    @Mock
-    private AuditLogRepository auditLogRepository;
 
     @InjectMocks
     private MonthlyRatingServiceImpl monthlyRatingService;
@@ -78,9 +75,7 @@ class MonthlyRatingServiceImplTest {
     @DisplayName("Import thành công file Excel dạng 1 dòng 1 tháng")
     void testImportRowPerMonthSuccess() throws Exception {
         when(periodRepository.findById("period-2024-2025")).thenReturn(Optional.of(samplePeriod));
-        when(userRepository.findByPersonalId("CB001")).thenReturn(Optional.of(sampleUser));
-        when(monthlyRatingRepository.findByUserIdAndPeriodIdAndMonthAndYear(any(), any(), anyInt(), anyInt()))
-                .thenReturn(Optional.empty());
+        when(userRepository.findAll()).thenReturn(java.util.List.of(sampleUser));
 
         // Tạo Excel mock
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -109,14 +104,13 @@ class MonthlyRatingServiceImplTest {
         assertThat(result.getTotalRows()).isEqualTo(1);
         assertThat(result.getSuccessCount()).isEqualTo(1);
         assertThat(result.getErrorCount()).isZero();
-        verify(monthlyRatingRepository, times(1)).save(any(MonthlyRating.class));
+        verify(monthlyRatingRepository).saveAll(org.mockito.ArgumentMatchers.argThat(list -> ((java.util.Collection<?>) list).size() == 1));
     }
 
     @Test
     @DisplayName("Báo lỗi dòng khi Mã cán bộ không tồn tại trong hệ thống")
     void testImportUserNotFound() throws Exception {
         when(periodRepository.findById("period-2024-2025")).thenReturn(Optional.of(samplePeriod));
-        when(userRepository.findByPersonalId("UNKNOWN_CB")).thenReturn(Optional.empty());
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (Workbook wb = new XSSFWorkbook()) {
@@ -148,9 +142,7 @@ class MonthlyRatingServiceImplTest {
     @DisplayName("Import thành công file dạng Matrix 12 tháng")
     void testImportMatrixModeSuccess() throws Exception {
         when(periodRepository.findById("period-2024-2025")).thenReturn(Optional.of(samplePeriod));
-        when(userRepository.findByPersonalId("CB001")).thenReturn(Optional.of(sampleUser));
-        when(monthlyRatingRepository.findByUserIdAndPeriodIdAndMonthAndYear(any(), any(), anyInt(), anyInt()))
-                .thenReturn(Optional.empty());
+        when(userRepository.findAll()).thenReturn(java.util.List.of(sampleUser));
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (Workbook wb = new XSSFWorkbook()) {
@@ -178,7 +170,7 @@ class MonthlyRatingServiceImplTest {
         assertThat(result.getTotalRows()).isEqualTo(1);
         assertThat(result.getSuccessCount()).isEqualTo(1);
         assertThat(result.getErrorCount()).isZero();
-        verify(monthlyRatingRepository, times(3)).save(any(MonthlyRating.class));
+        verify(monthlyRatingRepository).saveAll(org.mockito.ArgumentMatchers.argThat(list -> ((java.util.Collection<?>) list).size() == 3));
     }
 }
 

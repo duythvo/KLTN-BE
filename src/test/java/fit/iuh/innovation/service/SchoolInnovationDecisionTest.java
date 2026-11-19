@@ -1,6 +1,5 @@
 package fit.iuh.innovation.service;
 
-import fit.iuh.evaluation.audit.*;
 import fit.iuh.innovation.dto.request.innovation.SchoolDecisionRequest;
 import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.entity.enums.*;
@@ -29,7 +28,6 @@ class SchoolInnovationDecisionTest {
     @Mock CouncilInnovationRepository assignments;
     @Mock UserRepository users;
     @Mock InnovationMapper mapper;
-    @Mock AuditLogRepository audit;
     @Spy ObjectMapper json = new ObjectMapper();
     @InjectMocks SchoolInnovationDecisionService service;
     Innovation idea;
@@ -46,20 +44,20 @@ class SchoolInnovationDecisionTest {
     @Test void approvalFinishesWithoutSchoolCouncil() {
         assertThrows(AppException.class,()->service.decide("idea",new SchoolDecisionRequest(true,null)));
         assertThrows(AppException.class,()->service.decide("idea",new SchoolDecisionRequest(false,"Thiếu minh chứng")));
-        verify(innovations,never()).save(any()); verify(audit,never()).save(any());
+        verify(innovations,never()).save(any());
     }
     @Test void rejectionPreservesReasonAsValidJson() {
         assertThrows(AppException.class,()->service.decide("idea",new SchoolDecisionRequest(true,null)));
         assertThrows(AppException.class,()->service.decide("idea",new SchoolDecisionRequest(false,"Thiếu minh chứng")));
-        verify(innovations,never()).save(any()); verify(audit,never()).save(any());
+        verify(innovations,never()).save(any());
     }
     @Test void rejectsBlankReasonBeforeWriting() {
         assertThrows(AppException.class,()->service.decide("idea",new SchoolDecisionRequest(false,"  ")));
-        verifyNoInteractions(innovations,audit);
+        verifyNoInteractions(innovations);
     }
     @Test void rejectsUnscoredOrAlreadyDecidedOrNotClosed() {
         assertThrows(AppException.class,()->service.decide("idea",new SchoolDecisionRequest(true,null)));
         assertThrows(AppException.class,()->service.decide("idea",new SchoolDecisionRequest(false,"Thiếu minh chứng")));
-        verify(innovations,never()).save(any()); verify(audit,never()).save(any());
+        verify(innovations,never()).save(any());
     }
 }

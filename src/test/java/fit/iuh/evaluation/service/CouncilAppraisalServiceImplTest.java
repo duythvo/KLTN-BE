@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.service;
 
-import fit.iuh.evaluation.audit.AuditLogService;
 import fit.iuh.evaluation.dto.CouncilAppraisalSummaryDto;
 import fit.iuh.evaluation.dto.CouncilReviewRequestDto;
 import fit.iuh.evaluation.dto.CouncilReviewResponseDto;
@@ -49,7 +48,7 @@ class CouncilAppraisalServiceImplTest {
     @Mock EmulationDecisionRepository decisionRepository;
     @Mock UserRepository userRepository;
     @Mock DepartmentRepository departmentRepository;
-    @Mock AuditLogService auditLogService;
+    @Mock fit.iuh.evaluation.repository.PersonalEvaluationRepository personalEvaluationRepository;
 
     @InjectMocks
     CouncilAppraisalServiceImpl appraisalService;
@@ -154,6 +153,30 @@ class CouncilAppraisalServiceImplTest {
         assertThat(res.getReviewStatus()).isEqualTo(CouncilReviewStatus.RETURNED);
         assertThat(dossierCntt.getStatus()).isEqualTo(EmulationDossierStatus.RETURNED);
         assertThat(dossierCntt.getCouncilNote()).contains("Yêu cầu đơn vị điều chỉnh");
+    }
+
+    @Test
+    @DisplayName("Quyết định bỏ qua hồ sơ bị trả về và ghi nhận kết quả chính thức cho cán bộ đơn vị được duyệt")
+    void testDecisionSkipsReturnedDossiersAndFinalizesStaff() {
+        EmulationDossier returned = EmulationDossier.builder().id("dossier-ret").period(period).departmentId("dept-other")
+                .status(EmulationDossierStatus.RETURNED).build();
+        when(decisionRepository.existsByPeriodId("period-2026-2027")).thenReturn(false);
+        when(periodRepository.findById("period-2026-2027")).thenReturn(Optional.of(period));
+        when(dossierRepository.findByPeriodId("period-2026-2027")).thenReturn(List.of(dossierCntt, returned));
+        when(nominationRepository.findByDossierId(dossierCntt.getId())).thenReturn(List.of());
+        when(decisionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        User staff = User.builder().id("usr-gv").build();
+        when(userRepository.findByDepartment_Id("dept-cntt-uuid")).thenReturn(List.of(staff));
+        var eval = fit.iuh.evaluation.entity.PersonalEvaluation.builder().userId("usr-gv")
+                .status(fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus.UNIT_REVIEWED).build();
+        when(personalEvaluationRepository.findByPeriodIdAndUserIdIn("period-2026-2027", List.of("usr-gv"))).thenReturn(List.of(eval));
+
+        appraisalService.issueEmulationDecision(EmulationDecisionRequestDto.builder().periodId("period-2026-2027").decisionNumber("1/QĐ").build(), "admin");
+
+        assertThat(returned.getStatus()).isEqualTo(EmulationDossierStatus.RETURNED);
+        assertThat(dossierCntt.getStatus()).isEqualTo(EmulationDossierStatus.COUNCIL_APPROVED);
+        assertThat(eval.getStatus()).isEqualTo(fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus.FINAL_APPROVED);
+        verify(nominationRepository, org.mockito.Mockito.never()).findByDossierId("dossier-ret");
     }
 
     @Test

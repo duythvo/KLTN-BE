@@ -49,14 +49,14 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
     @Query("SELECT c FROM Council c WHERE c.id = :id")
     Optional<Council> findDetailById(@Param("id") String id);
 
-    @Query("SELECT DISTINCT c FROM Council c JOIN c.councilMembers m WHERE m.user.id=:userId AND (:roundId IS NULL OR c.innovationRound.id=:roundId) AND (:level IS NULL OR c.reviewCouncilLevelEnum=:level) ORDER BY c.createdAt DESC")
+    @Query("SELECT DISTINCT c FROM Council c JOIN c.councilMembers m WHERE m.user.id=:userId AND (:roundId IS NULL OR c.innovationRound.id=:roundId) AND (:level IS NULL OR c.reviewCouncilLevelEnum=:level) ORDER BY c.createdAt DESC NULLS LAST")
     Page<Council> findOwnFiltered(@Param("userId") String userId,@Param("roundId") String roundId,@Param("level") ReviewCouncilLevelEnum level,Pageable pageable);
 
     @Query("""
            SELECT DISTINCT c FROM Council c
            JOIN c.councilMembers cm
            WHERE cm.user.id = :userId
-           ORDER BY c.createdAt DESC
+           ORDER BY c.createdAt DESC NULLS LAST
            """)
     Page<Council> findCouncilsByUserId(@Param("userId") String userId, Pageable pageable);
 
@@ -79,7 +79,7 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
                   OR (:viewerDepartmentId IS NOT NULL AND :viewerDepartmentId <> '' AND c.department_id = :viewerDepartmentId)
                   OR EXISTS (SELECT 1 FROM council_member cm
                              WHERE cm.council_id = c.council_id AND cm.user_id = :viewerId))
-           ORDER BY c.created_at DESC
+           ORDER BY c.created_at DESC NULLS LAST
            """,
            countQuery = """
            SELECT COUNT(*) FROM councils c

@@ -173,10 +173,11 @@ public class CouncilController {
     public ApiResponse<PageResponse<CouncilInnovationResponse>> getCouncilInnovations(@PathVariable String councilId,
                                                                                        @RequestParam(defaultValue = "0") int page,
                                                                                        @RequestParam(defaultValue = "10") int size,
-                                                                                       @RequestParam(required = false) String keyword) {
+                                                                                       @RequestParam(required = false) String keyword,
+                                                                                       @RequestParam(required = false) fit.iuh.innovation.entity.enums.InnovationStatus status) {
         Pageable pageable = buildPageable(page, size);
         return ApiResponse.<PageResponse<CouncilInnovationResponse>>builder()
-                .result(councilService.getCouncilInnovations(councilId, pageable, keyword))
+                .result(councilService.getCouncilInnovations(councilId, pageable, keyword, status))
                 .build();
     }
 

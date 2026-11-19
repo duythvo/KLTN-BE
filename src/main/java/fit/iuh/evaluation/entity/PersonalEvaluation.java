@@ -111,6 +111,14 @@ public class PersonalEvaluation {
     @Column(name = "return_reason", columnDefinition = "text")
     String returnReason;
 
+    /** Rating confirmed by the unit meeting (round 1 vote or re-rating); null until settled. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "unit_rating", length = 50)
+    AnnualEvaluationRating unitRating;
+
+    @Column(name = "unit_rating_note", columnDefinition = "text")
+    String unitRatingNote;
+
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "submitted_at")
     Date submittedAt;

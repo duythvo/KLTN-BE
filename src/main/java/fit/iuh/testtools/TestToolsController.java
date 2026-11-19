@@ -1,0 +1,88 @@
+package fit.iuh.testtools;
+
+import fit.iuh.innovation.entity.Council;
+import fit.iuh.innovation.entity.InnovationPhase;
+import fit.iuh.innovation.entity.InnovationRound;
+import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
+import fit.iuh.innovation.repository.council.CouncilRepository;
+import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
+import fit.iuh.innovation.service.innovation.InnovationRoundLifecycleService;
+import fit.iuh.innovation.service.innovation.InnovationRoundService;
+import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.shared.dto.response.ApiResponse;
+import fit.iuh.shared.exception.AppException;
+import fit.iuh.shared.exception.ErrorCode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.Map;
+
+/**
+ * TEMPORARY TEST TOOL — "jump to phase" for innovation rounds, so each phase can be tested without waiting for its date.
+ *
+ * It moves the whole schedule of a round (round, phases, councils) by the same number of days so the chosen phase
+ * starts today, then runs the daily lifecycle job (auto-publication, completion) exactly as production would.
+ * Nothing else in the app depends on this package.
+ *
+ * Enabled only with {@code app.test-tools.enabled=true} (set in application-dev.yaml) and only for system admins.
+ * To remove: delete this package, the folder KLTN-FE/src/features/testTools, the {@code <RoundPhaseJumpPanel/>} line
+ * in RoundOverviewTab.tsx and the {@code app.test-tools} line in application-dev.yaml.
+ */
+@RestController
+@RequestMapping("/api/test-tools")
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "app.test-tools.enabled", havingValue = "true")
+@PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+public class TestToolsController {
+    private static final long DAY = 24L * 3600 * 1000;
+    private final InnovationRoundRepository rounds;
+    private final CouncilRepository councils;
+    private final InnovationRoundService roundService;
+    private final InnovationRoundLifecycleService lifecycle;
+
+    /** Lets the UI show the panel only when the tools are switched on. */
+    @GetMapping("/status")
+    public ApiResponse<Map<String, Boolean>> status() {
+        return ApiResponse.<Map<String, Boolean>>builder().result(Map.of("enabled", true)).build();
+    }
+
+    @PostMapping("/innovation-rounds/{roundId}/jump")
+    @Transactional
+    @CacheEvict(value = {"innovation-rounds", "innovation-round", "councils", "innovations", "innovation"}, allEntries = true)
+    public ApiResponse<Object> jumpToPhase(@PathVariable String roundId, @RequestParam int phaseOrder) {
+        InnovationRound round = rounds.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        if (round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ nhảy giai đoạn được với đợt đang hoạt động.");
+        InnovationPhase target = round.getInnovationPhases().stream()
+                .filter(p -> p.getPhaseOrder() != null && p.getPhaseOrder() == phaseOrder).findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không có giai đoạn " + phaseOrder + "."));
+
+        // days to move back so the target phase starts today (negative = move forward, i.e. reopen an earlier phase)
+        long days = ChronoUnit.DAYS.between(InnovationSchedule.today(), InnovationSchedule.day(target.getStartDate()));
+        round.setStartDate(shift(round.getStartDate(), days));
+        round.setEndDate(shift(round.getEndDate(), days));
+        for (InnovationPhase p : round.getInnovationPhases()) {
+            p.setStartDate(shift(p.getStartDate(), days));
+            p.setEndDate(shift(p.getEndDate(), days));
+        }
+        for (Council c : councils.findByInnovationRound_Id(roundId)) {
+            c.setStartDate(shift(c.getStartDate(), days));
+            c.setEndDate(shift(c.getEndDate(), days));
+            c.setFinishAt(shift(c.getFinishAt(), days));
+        }
+        rounds.saveAndFlush(round);
+        lifecycle.runDaily(); // e.g. reaching the announcement phase publishes school-approved innovations
+        return ApiResponse.<Object>builder().message("Đã chuyển tới giai đoạn " + phaseOrder + " (lịch dời " + days + " ngày).")
+                .result(roundService.getOperationWindow(roundId)).build();
+    }
+
+    private static Date shift(Date date, long days) {
+        return date == null ? null : new Date(date.getTime() - days * DAY);
+    }
+}

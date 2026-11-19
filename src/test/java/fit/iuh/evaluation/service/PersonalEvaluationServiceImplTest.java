@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.service;
 
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.evaluation.dto.PartyCellReviewRequestDto;
 import fit.iuh.evaluation.dto.PartyCellReviewResponseDto;
 import fit.iuh.evaluation.dto.PersonalEvaluationRequestDto;
@@ -53,14 +52,23 @@ class PersonalEvaluationServiceImplTest {
     @Mock
     private UserRepository userRepository;
 
-    @Mock
-    private AuditLogRepository auditLogRepository;
 
     @Mock
     private EvaluationEligibilityService eligibilityService;
 
     @Mock
     private fit.iuh.evaluation.repository.DisciplineRecordRepository disciplineRecordRepository;
+
+    @Mock
+    private fit.iuh.evaluation.repository.MonthlyRatingRepository monthlyRatingRepository;
+
+    private void givenRatedMonths(int count) {
+        List<fit.iuh.evaluation.entity.MonthlyRating> ratings = new java.util.ArrayList<>();
+        for (int m = 1; m <= count; m++)
+            ratings.add(fit.iuh.evaluation.entity.MonthlyRating.builder().userId("user-uuid-1").month(m).year(2026).build());
+        org.mockito.Mockito.lenient().when(monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc("user-uuid-1", "period-2026-2027"))
+                .thenReturn(ratings);
+    }
 
     @InjectMocks
     private PersonalEvaluationServiceImpl evaluationService;
@@ -155,9 +163,11 @@ class PersonalEvaluationServiceImplTest {
                 .isProxy(false)
                 .build();
 
+        givenRatedMonths(12);
         PersonalEvaluationResponseDto res = evaluationService.submitEvaluation(req, "CB001");
 
         assertThat(res.getStatus()).isEqualTo(PersonalEvaluationStatus.SUBMITTED);
+        assertThat(res.getRatedMonths()).isEqualTo(12);
         assertThat(res.getSubmittedAt()).isNotNull();
         assertThat(res.getSelfRating()).isEqualTo(AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU);
     }
@@ -244,5 +254,22 @@ class PersonalEvaluationServiceImplTest {
         assertThat(res.getSuggestedRating()).isEqualTo(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU);
         assertThat(eval.getStatus()).isEqualTo(PersonalEvaluationStatus.PARTY_REVIEWED);
         verify(evaluationRepository, times(1)).save(eval);
+    }
+
+    @Test
+    @DisplayName("Chưa đủ 12 tháng xếp loại: không được nộp hồ sơ")
+    void testSubmitBlockedWithoutTwelveRatedMonths() {
+        when(userRepository.findByPersonalId("CB001")).thenReturn(Optional.of(employee));
+        when(periodRepository.findById("period-2026-2027")).thenReturn(Optional.of(period));
+        when(userRepository.findById("user-uuid-1")).thenReturn(Optional.of(employee));
+        givenRatedMonths(11);
+        PersonalEvaluationRequestDto req = PersonalEvaluationRequestDto.builder()
+                .periodId("period-2026-2027").formType(EvaluationFormType.MAU_02_VIEN_CHUC)
+                .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU).isProxy(false).build();
+
+        assertThatThrownBy(() -> evaluationService.submitEvaluation(req, "CB001"))
+                .isInstanceOf(fit.iuh.shared.exception.AppException.class)
+                .hasMessageContaining("11/12");
+        verify(evaluationRepository, org.mockito.Mockito.never()).save(any(PersonalEvaluation.class));
     }
 }

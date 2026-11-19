@@ -19,7 +19,7 @@ public class VoteCandidateDto {
     private String awardTitle;
 
     // Recusal rules for current voter (ADR-010)
-    private boolean isRecused;
+    private Boolean isRecused; // wrapper so JSON keeps the name "isRecused" the frontend reads
     private String recusalReason;
 
     // Tallied results (only populated once closed/published)
@@ -29,5 +29,7 @@ public class VoteCandidateDto {
     private BigDecimal voteRatio;
     private Boolean isPassed;
     private Integer orderIndex;
+    private String evaluationId;
+    private String rating;
 }
 

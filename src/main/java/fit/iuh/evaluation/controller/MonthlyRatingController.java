@@ -44,6 +44,7 @@ public class MonthlyRatingController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
     @Operation(summary = "Lấy danh sách xếp loại tháng theo đợt đánh giá và (tùy chọn) người dùng")
     public ApiResponse<List<MonthlyRatingResponseDto>> getRatings(
             @RequestParam String periodId,

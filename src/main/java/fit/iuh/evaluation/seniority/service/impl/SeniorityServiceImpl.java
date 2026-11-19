@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.seniority.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLogService;
 import fit.iuh.evaluation.seniority.dto.SeniorityCalculationResultDto;
 import fit.iuh.evaluation.seniority.dto.ServicePeriodDto;
 import fit.iuh.evaluation.seniority.entity.ServicePeriod;
@@ -32,7 +31,6 @@ public class SeniorityServiceImpl implements SeniorityService {
 
     ServicePeriodRepository servicePeriodRepository;
     UserRepository userRepository;
-    AuditLogService auditLogService;
 
     @Override
     @Transactional(readOnly = true)
@@ -92,9 +90,6 @@ public class SeniorityServiceImpl implements SeniorityService {
 
         ServicePeriod saved = servicePeriodRepository.save(period);
 
-        auditLogService.logAction(actorId, "COUNCIL_ADMIN", "ADD_SERVICE_PERIOD",
-                "ees_service_periods", saved.getId(), null, null,
-                String.format("{\"userId\":\"%s\",\"type\":\"%s\"}", user.getId(), saved.getPeriodType()));
 
         return toDto(saved);
     }
@@ -103,8 +98,6 @@ public class SeniorityServiceImpl implements SeniorityService {
     @Transactional
     public void deleteServicePeriod(String id, String actorId) {
         servicePeriodRepository.deleteById(id);
-        auditLogService.logAction(actorId, "COUNCIL_ADMIN", "DELETE_SERVICE_PERIOD",
-                "ees_service_periods", id, null, null, "{\"deleted\":true}");
     }
 
     @Override
@@ -169,8 +162,6 @@ public class SeniorityServiceImpl implements SeniorityService {
 
         servicePeriodRepository.saveAll(samplePeriods);
 
-        auditLogService.logAction(actorId, "SYSTEM", "SEED_SENIORITY_DATA",
-                "ees_service_periods", user.getId(), null, null, "{\"periodsCount\":4}");
     }
 
     private User findUser(String identifier) {

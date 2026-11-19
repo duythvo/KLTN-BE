@@ -1,6 +1,5 @@
 package fit.iuh.evaluation.seniority.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLogService;
 import fit.iuh.evaluation.seniority.dto.AdvancedAwardCheckResultDto;
 import fit.iuh.evaluation.seniority.dto.HistoricalAwardDto;
 import fit.iuh.evaluation.seniority.dto.SeniorityCalculationResultDto;
@@ -33,7 +32,6 @@ public class AdvancedAwardServiceImpl implements AdvancedAwardService {
     HistoricalAwardRepository historicalAwardRepository;
     SeniorityService seniorityService;
     UserRepository userRepository;
-    AuditLogService auditLogService;
 
     @Override
     @Transactional(readOnly = true)
@@ -213,9 +211,6 @@ public class AdvancedAwardServiceImpl implements AdvancedAwardService {
 
         HistoricalAward saved = historicalAwardRepository.save(award);
 
-        auditLogService.logAction(actorId, "COUNCIL_ADMIN", "ADD_HISTORICAL_AWARD",
-                "ees_historical_awards", saved.getId(), null, null,
-                String.format("{\"userId\":\"%s\",\"award\":\"%s\",\"year\":\"%s\"}", user.getId(), saved.getAwardType(), saved.getAcademicYear()));
 
         return toDto(saved);
     }
@@ -224,8 +219,6 @@ public class AdvancedAwardServiceImpl implements AdvancedAwardService {
     @Transactional
     public void deleteHistoricalAward(String id, String actorId) {
         historicalAwardRepository.deleteById(id);
-        auditLogService.logAction(actorId, "COUNCIL_ADMIN", "DELETE_HISTORICAL_AWARD",
-                "ees_historical_awards", id, null, null, "{\"deleted\":true}");
     }
 
     @Override
@@ -310,8 +303,6 @@ public class AdvancedAwardServiceImpl implements AdvancedAwardService {
 
         historicalAwardRepository.saveAll(awards);
 
-        auditLogService.logAction(actorId, "SYSTEM", "SEED_HISTORICAL_AWARDS",
-                "ees_historical_awards", user.getId(), null, null, "{\"awardsCount\":5}");
     }
 
     private User findUser(String identifier) {

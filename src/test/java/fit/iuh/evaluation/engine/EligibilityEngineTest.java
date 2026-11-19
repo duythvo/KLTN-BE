@@ -193,8 +193,8 @@ class EligibilityEngineTest {
         }
 
         @Test
-        @DisplayName("Hợp lệ: Xếp loại Hoàn thành tốt nhiệm vụ nhưng CÓ sáng kiến nghiệm thu đạt (Điều 23 Luật TĐKT 2022)")
-        void valid_cstdcsHttnvWithInnovation() {
+        @DisplayName("Loại bỏ: Có sáng kiến nhưng chỉ Hoàn thành tốt nhiệm vụ — Điều 23 Luật TĐKT 2022 yêu cầu Hoàn thành xuất sắc")
+        void invalid_cstdcsHttnvEvenWithInnovation() {
             PersonalEvaluationSnapshot snapshot = PersonalEvaluationSnapshot.builder()
                     .staffId("GV03")
                     .annualRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
@@ -204,8 +204,8 @@ class EligibilityEngineTest {
 
             EligibilityResult result = EligibilityEngine.evaluatePersonalCstdcs(snapshot, defaultRules);
 
-            assertTrue(result.eligible());
-            assertEquals(AwardTitle.TITLE_CSTDCS, result.awardTitle());
+            assertFalse(result.eligible());
+            assertTrue(result.failedReasons().stream().anyMatch(r -> r.contains("Hoàn thành xuất sắc")));
         }
 
         @Test

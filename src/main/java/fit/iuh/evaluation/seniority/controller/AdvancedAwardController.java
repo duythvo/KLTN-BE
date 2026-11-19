@@ -27,6 +27,7 @@ public class AdvancedAwardController {
     AdvancedAwardService advancedAwardService;
 
     @GetMapping("/check/{userId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
     @Operation(summary = "Thẩm định điều kiện các danh hiệu cấp cao dựa trên chuỗi thành tích nhiều năm")
     public ApiResponse<AdvancedAwardCheckResultDto> checkAdvancedAwards(
             @PathVariable String userId,
@@ -38,6 +39,7 @@ public class AdvancedAwardController {
     }
 
     @GetMapping("/candidates")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
     @Operation(summary = "Lấy danh sách các ứng viên đủ điều kiện đề xuất danh hiệu cấp cao trong năm học")
     public ApiResponse<List<AdvancedAwardCheckResultDto>> getAllEligibleCandidates(
             @RequestParam(required = false, defaultValue = "2026-2027") String academicYear
@@ -48,6 +50,7 @@ public class AdvancedAwardController {
     }
 
     @GetMapping("/{userId}/history")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
     @Operation(summary = "Lấy danh sách lịch sử khen thưởng các năm trước của nhân sự")
     public ApiResponse<List<HistoricalAwardDto>> getHistoricalAwards(@PathVariable String userId) {
         return ApiResponse.<List<HistoricalAwardDto>>builder()

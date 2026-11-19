@@ -1,7 +1,5 @@
 package fit.iuh.evaluation.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLog;
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.EmulationDossierRequestDto;
 import fit.iuh.evaluation.dto.EmulationDossierResponseDto;
@@ -46,7 +44,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
     PersonalEvaluationRepository personalEvaluationRepository;
-    AuditLogRepository auditLogRepository;
+    fit.iuh.evaluation.voting.repository.VoteSessionRepository voteSessionRepository;
+    fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidateRepository;
 
     @Override
     @Transactional
@@ -133,7 +132,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         // 4. Kiểm tra trần 15% CSTĐCS và cơ chế Soft-block
         int totalLdtt = calculateEligibleLdtt(period, dept);
-        int cstdcsQuota = EligibilityEngine.calculateUnitCstdcsCeiling(totalLdtt, null);
+        int cstdcsQuota = EligibilityEngine.calculateUnitCstdcsCeiling(memberCount(dept), null);
         dossier.setTotalEligibleLdtt(totalLdtt);
         dossier.setCstdcsQuota(cstdcsQuota);
 
@@ -143,7 +142,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .count();
 
         dossier.setCstdcsNominatedCount((int) cstdcsNominated);
-        boolean isExceeded = (cstdcsNominated > cstdcsQuota) || (totalLdtt < 7 && cstdcsNominated > 0);
+        boolean isExceeded = cstdcsNominated > cstdcsQuota;
         dossier.setIsCeilingExceeded(isExceeded);
 
         if (isExceeded) {
@@ -156,8 +155,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             } else {
                 throw new AppException(
                         ErrorCode.CEILING_15_PERCENT_EXCEEDED,
-                        String.format("Số lượng CSTĐCS đề xuất (%d) vượt quá chỉ tiêu trần 15%% quy định (%d chỉ tiêu từ %d LĐTT). Vui lòng điều chỉnh hoặc cung cấp văn bản giải trình đặc cách theo CV 882.",
-                                cstdcsNominated, cstdcsQuota, totalLdtt)
+                        String.format("Số lượng CSTĐCS đề xuất (%d) vượt quá chỉ tiêu trần 15%% quy định (%d chỉ tiêu từ %d thành viên đơn vị). Vui lòng điều chỉnh hoặc cung cấp văn bản giải trình đặc cách theo CV 882.",
+                                cstdcsNominated, cstdcsQuota, memberCount(dept))
                 );
             }
         } else {
@@ -170,21 +169,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         saveNominations(dossier, request.getNominations());
         EmulationDossier saved = dossierRepository.save(dossier);
+        markUnitReviewed(period, dept);
 
-        // Ghi AuditLog
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorPersonalId)
-                    .actorRole("UNIT_MANAGER")
-                    .actionType("SUBMIT_EMULATION_DOSSIER")
-                    .targetEntityType("ees_emulation_dossiers")
-                    .targetEntityId(saved.getId())
-                    .detailsJson(JsonUtils.mapToJson(
-                            "departmentName", dept != null ? dept.getDepartmentName() : null,
-                            "status", saved.getStatus() != null ? saved.getStatus().name() : null
-                    ))
-                    .build());
-        } catch (Exception ignored) {}
 
         return toResponseDto(saved, dept, period);
     }
@@ -252,8 +238,19 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setCollectiveReportJson(req.getCollectiveReportJson());
     }
 
+    /** The unit meeting has reviewed its staff once the unit submits its emulation dossier. */
+    private void markUnitReviewed(EvaluationPeriod period, Department dept) {
+        List<String> userIds = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();
+        if (userIds.isEmpty()) return;
+        List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds).stream()
+                .filter(e -> e.getStatus() == PersonalEvaluationStatus.SUBMITTED || e.getStatus() == PersonalEvaluationStatus.PARTY_REVIEWED)
+                .toList();
+        evals.forEach(e -> e.setStatus(PersonalEvaluationStatus.UNIT_REVIEWED));
+        personalEvaluationRepository.saveAll(evals);
+    }
+
+    // nominations cascade (ALL + orphanRemoval) with the dossier: saving them on their own failed for a dossier not yet persisted
     private void saveNominations(EmulationDossier dossier, List<EmulationNominationDto> dtoList) {
-        nominationRepository.deleteByDossierId(dossier.getId());
         dossier.getNominations().clear();
 
         if (dtoList == null || dtoList.isEmpty()) return;
@@ -273,13 +270,12 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                     .build();
             entities.add(nom);
         }
-        nominationRepository.saveAll(entities);
         dossier.getNominations().addAll(entities);
     }
 
     private void refreshCeilingAndNominations(EmulationDossier dossier, EvaluationPeriod period, Department dept) {
         int totalLdtt = calculateEligibleLdtt(period, dept);
-        int quota = EligibilityEngine.calculateUnitCstdcsCeiling(totalLdtt, null);
+        int quota = EligibilityEngine.calculateUnitCstdcsCeiling(memberCount(dept), null);
         dossier.setTotalEligibleLdtt(totalLdtt);
         dossier.setCstdcsQuota(quota);
 
@@ -344,10 +340,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                                 .userId(u.getId())
                                 .nominationType(NominationType.INDIVIDUAL)
                                 .awardTitle("TITLE_CSTDCS")
-                                .isRecommended(true)
-                                .voteCount(10)
-                                .voteTotal(10)
-                                .votePercentage(100.0)
+                                .isRecommended(false)
+                                .voteCount(0)
+                                .voteTotal(0)
+                                .votePercentage(0.0)
                                 .build());
                     }
                 }
@@ -358,12 +354,43 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             }
         }
 
+        applyCstdcsVote(dossier, period, dept, evals);
+
         long cstdcsCount = dossier.getNominations().stream()
                 .filter(n -> "TITLE_CSTĐCS".equalsIgnoreCase(n.getAwardTitle()) || "TITLE_CSTDCS".equalsIgnoreCase(n.getAwardTitle()))
                 .filter(n -> Boolean.TRUE.equals(n.getIsRecommended()))
                 .count();
         dossier.setCstdcsNominatedCount((int) cstdcsCount);
-        dossier.setIsCeilingExceeded(cstdcsCount > quota || (totalLdtt < 7 && cstdcsCount > 0));
+        dossier.setIsCeilingExceeded(cstdcsCount > quota);
+    }
+
+    /** Copies the unit meeting's CSTĐCS vote (round 2) onto the CSTĐCS nominations once it is closed. */
+    private void applyCstdcsVote(EmulationDossier dossier, EvaluationPeriod period, Department dept, List<PersonalEvaluation> evals) {
+        var round2 = voteSessionRepository.findFirstByPeriodIdAndDepartmentIdAndKindOrderByCreatedAtDesc(
+                period.getId(), dept.getId(), fit.iuh.evaluation.voting.entity.enums.VoteSessionKind.UNIT_CSTDCS);
+        if (round2.isEmpty() || round2.get().getStatus() == fit.iuh.evaluation.voting.entity.enums.VoteSessionStatus.OPENED) return;
+        Map<String, String> userByEval = new HashMap<>();
+        for (PersonalEvaluation ev : evals) userByEval.put(ev.getId(), ev.getUserId());
+        Map<String, fit.iuh.evaluation.voting.entity.VoteCandidate> byUser = new HashMap<>();
+        for (var c : voteCandidateRepository.findBySessionIdOrderByOrderIndexAsc(round2.get().getId())) {
+            String userId = userByEval.get(c.getEvaluationId());
+            if (userId != null) byUser.put(userId, c);
+        }
+        int cast = round2.get().getTotalParticipatedVoters() == null ? 0 : round2.get().getTotalParticipatedVoters();
+        for (EmulationNomination n : dossier.getNominations()) {
+            if (!"TITLE_CSTDCS".equalsIgnoreCase(n.getAwardTitle()) && !"TITLE_CSTĐCS".equalsIgnoreCase(n.getAwardTitle())) continue;
+            var c = byUser.get(n.getUserId());
+            int agree = c == null || c.getAgreeVotes() == null ? 0 : c.getAgreeVotes();
+            n.setVoteCount(agree);
+            n.setVoteTotal(cast);
+            n.setVotePercentage(cast == 0 ? 0.0 : Math.round(agree * 10000.0 / cast) / 100.0);
+            n.setIsRecommended(c != null && Boolean.TRUE.equals(c.getIsPassed()));
+        }
+    }
+
+    /** CSTĐCS quota base: active members of the unit (quota = 15% of them, rounded down). */
+    private int memberCount(Department dept) {
+        return (int) userRepository.findByDepartment_Id(dept.getId()).stream().filter(u -> !u.isDisabled()).count();
     }
 
     private int calculateEligibleLdtt(EvaluationPeriod period, Department dept) {
@@ -374,8 +401,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds);
         return (int) evals.stream()
                 .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
-                .filter(e -> e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU ||
-                             e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU)
+                .filter(e -> {
+                    AnnualEvaluationRating r = e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating();
+                    return r == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU || r == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU;
+                })
                 .filter(e -> e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains("TITLE_LDTT_CN"))
                 .count();
     }

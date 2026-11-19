@@ -55,6 +55,8 @@ public class InnovationServiceImpl implements InnovationService {
     UserRepository userRepository;
     InnovationMapper innovationMapper;
     CouncilInnovationRepository councilInnovationRepository;
+    fit.iuh.innovation.repository.form.FormTemplateRepository formTemplateRepository;
+    fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
 
     @Override
     @Transactional
@@ -81,6 +83,7 @@ public class InnovationServiceImpl implements InnovationService {
 
         InnovationRound round = resolveRound(null, request.innovationRoundId());
         InnovationSchedule.requireSubmission(round, today());
+        if (innovation.getStatus() == InnovationStatus.SUBMITTED) requireForms(round, null);
         innovation.setInnovationRound(round);
         innovation = innovationRepository.save(innovation);
 
@@ -112,6 +115,7 @@ public class InnovationServiceImpl implements InnovationService {
 
         InnovationRound activeRound = resolveRound(innovation.getInnovationRound(), null);
         InnovationSchedule.requireSubmission(activeRound, today());
+        requireForms(activeRound, innovation.getId());
         innovation.setInnovationRound(activeRound);
 
         innovation.setStatus(InnovationStatus.SUBMITTED);
@@ -180,8 +184,9 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.setInnovationName(request.innovationName().trim());
         innovation.setBasicText(request.basicText());
         if (request.isScore() != null) innovation.setScore(request.isScore());
-        innovation.setStatus(submitted || request.action() != null && request.action().equalsIgnoreCase("SUBMIT")
-                ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
+        boolean submitting = !submitted && request.action() != null && request.action().equalsIgnoreCase("SUBMIT");
+        if (submitting) requireForms(round, innovation.getId());
+        innovation.setStatus(submitted || submitting ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
         innovation.setUpdateBy(currentUser.getPersonalId());
         if (request.coInnovations() != null) {
             innovation.getCoInnovation().clear();
@@ -371,6 +376,21 @@ public class InnovationServiceImpl implements InnovationService {
         if (requestedId == null || requestedId.isBlank()) throw new AppException(ErrorCode.INNOVATION_ROUND_REQUIRED);
         return innovationRoundRepository.findById(requestedId)
                 .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+    }
+
+    /** Submitting needs a generated document for each activated Mẫu 1 / Mẫu 2 of the round (the UI flow makes them first). */
+    private void requireForms(InnovationRound round, String innovationId) {
+        var done = innovationId == null ? java.util.Set.<String>of()
+                : generatedDocumentRepository.findByInnovationId(innovationId).stream()
+                    .filter(d -> d.getFormTemplate() != null).map(d -> d.getFormTemplate().getId())
+                    .collect(java.util.stream.Collectors.toSet());
+        var missing = formTemplateRepository.findByInnovationRoundIdAndStatus(round.getId(), fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE)
+                .stream()
+                .filter(t -> t.getTemplateType() != null && java.util.Set.of("MAU_1", "MAU_2").contains(t.getTemplateType().toUpperCase()))
+                .filter(t -> !done.contains(t.getId()))
+                .map(FormTemplate::getName).toList();
+        if (!missing.isEmpty())
+            throw new AppException(ErrorCode.INVALID_KEY, "Vui lòng hoàn thành biểu mẫu trước khi nộp: " + String.join(", ", missing));
     }
 
     private boolean isValidAction(String action) {

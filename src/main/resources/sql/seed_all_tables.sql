@@ -11,7 +11,6 @@ BEGIN;
 UPDATE users SET party_cell_id = NULL WHERE party_cell_id IS NOT NULL;
 
 TRUNCATE TABLE
-    ees_audit_logs,
     ees_ballots,
     ees_council_reviews,
     ees_discipline_records,
@@ -330,7 +329,7 @@ ON CONFLICT (innovation_decision_id) DO UPDATE SET decision_number = EXCLUDED.de
 -- 21. BẢNG INNOVATION_ROUNDS (Insert Sequence: 21)
 -- ------------------------------------------------------------------------------
 INSERT INTO innovation_rounds (id, name, start_date, end_date, acedamic_year, innovation_round_status, innovation_decision_id, created_by) VALUES
-('round-2026-2027-001', 'Đợt xét duyệt sáng kiến cấp cơ sở năm học 2026-2027', '2026-09-01 00:00:00', '2027-06-30 23:59:59', '2026-2027', 'ACTIVE', 'dec-sk-2026-001', 'admin'),
+('round-2026-2027-001', 'Đợt xét duyệt sáng kiến cấp cơ sở năm học 2026-2027', '2026-09-01 07:00:00', '2027-06-30 07:00:00', '2026-2027', 'ACTIVE', 'dec-sk-2026-001', 'admin'),
 ('round-2025-2026-002', 'Đợt xét duyệt sáng kiến năm học 2025-2026', '2025-09-01 00:00:00', '2026-06-30 23:59:59', '2025-2026', 'COMPLETED', null, 'admin'),
 ('round-2027-2028-003', 'Đợt xét duyệt sáng kiến năm học 2027-2028 (Dự thảo)', '2027-09-01 00:00:00', '2028-06-30 23:59:59', '2027-2028', 'DRAFT', null, 'admin')
 ON CONFLICT (id) DO UPDATE SET 
@@ -549,10 +548,11 @@ ON CONFLICT (digital_signature_id) DO UPDATE SET signature_status = EXCLUDED.sig
 -- ------------------------------------------------------------------------------
 -- 39. BẢNG INNOVATION-PHASE (Insert Sequence: 39)
 -- ------------------------------------------------------------------------------
+-- Dates are calendar days stored as 07:00 VN (= UTC midnight), like rounds created in the UI; only the SUBMISSION phase may be the deadline.
 INSERT INTO "innovation-phase" (innovation_phase_id, name, phase_type, phase_order, start_date, end_date, allow_late_submission, is_deadline, review_council_level, innovation_round_id) VALUES
-('phase-01', 'Giai đoạn 1: Tiếp nhận hồ sơ sáng kiến trực tuyến', 'SUBMISSION', 1, '2026-09-01 00:00:00', '2027-04-30 23:59:59', false, true, 'KHOA', 'round-2026-2027-001'),
-('phase-02', 'Giai đoạn 2: Hội đồng cấp Khoa thẩm định và chấm điểm', 'SCORING', 2, '2027-05-01 00:00:00', '2027-05-31 23:59:59', false, true, 'KHOA', 'round-2026-2027-001'),
-('phase-03', 'Giai đoạn 3: Hội đồng cấp Trường thẩm định và công nhận', 'ANNOUNCEMENT', 3, '2027-06-01 00:00:00', '2027-06-30 23:59:59', false, true, 'TRUONG', 'round-2026-2027-001')
+('phase-01', 'Giai đoạn 1: Tiếp nhận hồ sơ sáng kiến trực tuyến', 'SUBMISSION', 1, '2026-09-01 07:00:00', '2027-04-30 07:00:00', false, true, 'KHOA', 'round-2026-2027-001'),
+('phase-02', 'Giai đoạn 2: Hội đồng cấp Khoa thẩm định và chấm điểm', 'SCORING', 2, '2027-05-01 07:00:00', '2027-05-31 07:00:00', false, false, 'KHOA', 'round-2026-2027-001'),
+('phase-03', 'Giai đoạn 3: Hội đồng cấp Trường thẩm định và công nhận', 'ANNOUNCEMENT', 3, '2027-06-01 07:00:00', '2027-06-30 07:00:00', false, false, 'TRUONG', 'round-2026-2027-001')
 ON CONFLICT (innovation_phase_id) DO UPDATE SET name = EXCLUDED.name;
 
 COMMIT;

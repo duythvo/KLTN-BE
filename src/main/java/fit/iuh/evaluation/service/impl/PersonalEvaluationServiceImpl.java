@@ -2,8 +2,6 @@ package fit.iuh.evaluation.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import fit.iuh.evaluation.audit.AuditLog;
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.PartyCellReviewRequestDto;
 import fit.iuh.evaluation.dto.PartyCellReviewResponseDto;
@@ -22,6 +20,7 @@ import fit.iuh.evaluation.entity.enums.EvaluationFormType;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import fit.iuh.evaluation.repository.DisciplineRecordRepository;
+import fit.iuh.evaluation.repository.MonthlyRatingRepository;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
 import fit.iuh.evaluation.repository.PartyCellReviewRepository;
 import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
@@ -58,10 +57,26 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     EvaluationPeriodRepository periodRepository;
     PartyCellReviewRepository partyReviewRepository;
     UserRepository userRepository;
-    AuditLogRepository auditLogRepository;
     EvaluationEligibilityService eligibilityService;
     DisciplineRecordRepository disciplineRecordRepository;
+    MonthlyRatingRepository monthlyRatingRepository;
     ObjectMapper objectMapper = new ObjectMapper();
+
+    /** A staff member may declare only once all 12 months of the period have a monthly rating. */
+    static final int REQUIRED_RATED_MONTHS = 12;
+
+    private int countRatedMonths(String userId, String periodId) {
+        if (userId == null || periodId == null) return 0;
+        return (int) monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc(userId, periodId).stream()
+                .map(r -> r.getYear() + "-" + r.getMonth()).distinct().count();
+    }
+
+    private void requireTwelveRatedMonths(String userId, String periodId) {
+        int rated = countRatedMonths(userId, periodId);
+        if (rated < REQUIRED_RATED_MONTHS)
+            throw new AppException(ErrorCode.INVALID_REQUEST,
+                    "Chưa đủ 12 tháng xếp loại nên chưa được kê khai (hiện có " + rated + "/12 tháng).");
+    }
 
     @Override
     @Transactional
@@ -118,6 +133,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         User targetUser = userRepository.findById(targetUserId)
                 .or(() -> userRepository.findByPersonalId(targetUserId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
+        requireTwelveRatedMonths(targetUser.getId(), period.getId());
 
         PersonalEvaluation evaluation = evaluationRepository
                 .findByPeriodIdAndUserId(period.getId(), targetUser.getId())
@@ -170,6 +186,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         User targetUser = userRepository.findById(targetUserId)
                 .or(() -> userRepository.findByPersonalId(targetUserId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
+        requireTwelveRatedMonths(targetUser.getId(), period.getId());
 
         PersonalEvaluation evaluation = evaluationRepository
                 .findByPeriodIdAndUserId(period.getId(), targetUser.getId())
@@ -188,24 +205,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         PersonalEvaluation saved = evaluationRepository.save(evaluation);
 
-        // Ghi AuditLog
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorPersonalId)
-                    .actorRole(isProxy ? "PROXY_SECRETARY" : "EMPLOYEE")
-                    .actionType(isProxy ? "PROXY_SUBMIT_PERSONAL_EVALUATION" : "SUBMIT_PERSONAL_EVALUATION")
-                    .targetEntityType("PersonalEvaluation")
-                    .targetEntityId(saved.getId())
-                    .status("SUCCESS")
-                    .detailsJson(JsonUtils.mapToJson(
-                            "userId", targetUser != null ? targetUser.getPersonalId() : null,
-                            "selfRating", saved.getSelfRating() != null ? saved.getSelfRating().name() : null,
-                            "isProxy", isProxy
-                    ))
-                    .build());
-        } catch (Exception logEx) {
-            log.warn("Lỗi ghi audit log: {}", logEx.getMessage());
-        }
 
         return toResponseDto(saved, targetUser);
     }
@@ -218,9 +217,19 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         User targetUser = userRepository.findById(eval.getUserId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        // the owner, or someone whose role reviews dossiers (same set as the department/party-cell lists)
+        boolean owner = targetUser.getPersonalId() != null && targetUser.getPersonalId().equals(actorPersonalId);
+        boolean reviewer = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream().anyMatch(a -> DOSSIER_REVIEWER_ROLES.contains(a.getAuthority()));
+        if (!owner && !reviewer) throw new AppException(ErrorCode.UNAUTHORIZED);
 
         return toResponseDto(eval, targetUser);
     }
+
+    private static final java.util.Set<String> DOSSIER_REVIEWER_ROLES = java.util.Set.of(
+            "ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC", "ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI",
+            "ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA", "ROLE_BI_THU_CHI_BO", "ROLE_CHI_UY_VIEN",
+            "ROLE_TV_HOI_DONG_TRUONG", "ROLE_CHU_TICH_HD_TRUONG");
 
     @Override
     @Transactional
@@ -254,20 +263,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         eval.setStatus(PersonalEvaluationStatus.PARTY_REVIEWED);
         evaluationRepository.save(eval);
 
-        // Ghi AuditLog
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(reviewerPersonalId)
-                    .actorRole("PARTY_CELL_LEADER")
-                    .actionType("SUBMIT_PARTY_CELL_REVIEW")
-                    .targetEntityType("PersonalEvaluation")
-                    .targetEntityId(eval.getId())
-                    .status("SUCCESS")
-                    .detailsJson(JsonUtils.mapToJson("suggestedRating", request.getSuggestedRating() != null ? request.getSuggestedRating().name() : null))
-                    .build());
-        } catch (Exception logEx) {
-            log.warn("Lỗi ghi audit log: {}", logEx.getMessage());
-        }
 
         return PartyCellReviewResponseDto.builder()
                 .id(savedReview.getId())
@@ -298,20 +293,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         User targetUser = userRepository.findById(eval.getUserId()).orElse(null);
 
-        // Audit Log
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorPersonalId)
-                    .actorRole("MANAGER")
-                    .actionType("RETURN_PERSONAL_EVALUATION")
-                    .targetEntityType("PersonalEvaluation")
-                    .targetEntityId(eval.getId())
-                    .status("SUCCESS")
-                    .detailsJson(JsonUtils.mapToJson("reason", reason))
-                    .build());
-        } catch (Exception logEx) {
-            log.warn("Lỗi ghi audit log: {}", logEx.getMessage());
-        }
 
         return toResponseDto(saved, targetUser);
     }
@@ -435,12 +416,15 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .isPartyMember(eval.getIsPartyMember())
                 .partyCellId(eval.getPartyCellId())
                 .returnReason(eval.getReturnReason())
+                .unitRating(eval.getUnitRating())
+                .unitRatingNote(eval.getUnitRatingNote())
                 .signatureUrl(eval.getSignatureUrl())
                 .signedAt(eval.getSignedAt())
                 .submittedAt(eval.getSubmittedAt())
                 .cstdcsReportJson(eval.getCstdcsReportJson())
                 .partyCellReview(partyReviewDto)
                 .workingMonths(12)
+                .ratedMonths(countRatedMonths(eval.getUserId(), period != null ? period.getId() : null))
                 .isUnderSixMonths(false)
                 .hasActiveDiscipline(false)
                 .isEligibleForEmulation(true)
@@ -679,6 +663,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .isPartyMember(eval.getIsPartyMember())
                 .partyCellId(eval.getPartyCellId())
                 .returnReason(eval.getReturnReason())
+                .unitRating(eval.getUnitRating())
+                .unitRatingNote(eval.getUnitRatingNote())
                 .signatureUrl(eval.getSignatureUrl())
                 .signedAt(eval.getSignedAt())
                 .cstdcsReportJson(eval.getCstdcsReportJson())
@@ -687,6 +673,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .updatedAt(eval.getUpdatedAt())
                 .partyCellReview(partyReviewDto)
                 .workingMonths(workingMonths)
+                .ratedMonths(countRatedMonths(eval.getUserId(), period != null ? period.getId() : null))
                 .isUnderSixMonths(isUnderSixMonths)
                 .hasActiveDiscipline(hasActiveDiscipline)
                 .activeDisciplineReason(activeDisciplineReason)

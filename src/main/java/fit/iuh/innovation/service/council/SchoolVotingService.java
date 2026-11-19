@@ -119,7 +119,7 @@ public class SchoolVotingService {
             if(assignments.existsByCouncil_IdAndInnovation_Id(council.getId(),idea.getId())) continue;
             if(assignments.existsElsewhere(idea.getId(),ReviewCouncilLevelEnum.TRUONG,council.getInnovationRound().getId(),council.getId())) continue;
             assignments.save(CouncilInnovation.builder().council(council).innovation(idea)
-                    .assignedBy(viewer().getPersonalId()).assignedAt(new Date()).build());
+                    .assignedBy(actorIdOrSystem()).assignedAt(new Date()).build());
             idea.setStatus(InnovationStatus.PENDING_TRUONG_REVIEW);
             council.setStatus(CouncilStatus.IN_PROGRESS);
         }
@@ -132,6 +132,12 @@ public class SchoolVotingService {
         if(!assignments.hasCompletedFacultyReview(id)) throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
         return idea;
     }
+    /** The signed-in user's id, or "SYSTEM" when called by a scheduled job. */
+    private static String actorIdOrSystem() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth == null || auth.getName() == null || "anonymousUser".equals(auth.getName()) ? "SYSTEM" : auth.getName();
+    }
+
     private User viewer() {
         return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
                 .orElseThrow(()->new AppException(ErrorCode.USER_NOT_EXISTED));

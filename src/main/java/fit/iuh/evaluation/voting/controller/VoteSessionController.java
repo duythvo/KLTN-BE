@@ -113,5 +113,59 @@ public class VoteSessionController {
                 .result(votingService.simulateCouncilVotes(id, actorId))
                 .build();
     }
-}
 
+    public record StartUnitVoteRequest(@jakarta.validation.constraints.NotBlank String periodId,
+                                       @jakarta.validation.constraints.NotBlank String departmentId,
+                                       @jakarta.validation.constraints.NotNull fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
+                                       int durationMinutes) {}
+
+    public record RerateRequest(fit.iuh.evaluation.engine.enums.AnnualEvaluationRating rating, String note) {}
+
+    @PostMapping("/unit-sessions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @Operation(summary = "Mở (hoặc lấy phiên đang chạy) bỏ phiếu bình xét của đơn vị")
+    public ApiResponse<VoteSessionResponseDto> startUnitSession(@RequestBody @Valid StartUnitVoteRequest request) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VoteSessionResponseDto>builder()
+                .result(votingService.startUnitSession(request.periodId(), request.departmentId(), request.kind(), request.durationMinutes(), actorId))
+                .build();
+    }
+
+    @GetMapping("/unit-sessions/current")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Phiên bỏ phiếu đơn vị gần nhất (null nếu chưa mở)")
+    public ApiResponse<VoteSessionResponseDto> currentUnitSession(@RequestParam String periodId, @RequestParam String departmentId,
+                                                                  @RequestParam fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VoteSessionResponseDto>builder()
+                .result(votingService.currentUnitSession(periodId, departmentId, kind, actorId))
+                .build();
+    }
+
+    @PostMapping("/sessions/{id}/extend")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @Operation(summary = "Gia hạn phiên bỏ phiếu đơn vị")
+    public ApiResponse<VoteSessionResponseDto> extendUnitSession(@PathVariable String id, @RequestParam int minutes) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VoteSessionResponseDto>builder()
+                .result(votingService.extendUnitSession(id, minutes, actorId))
+                .build();
+    }
+
+    @GetMapping("/sessions/open-for-me")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Các cuộc bỏ phiếu đang mở mà người đăng nhập được tham gia")
+    public ApiResponse<java.util.List<VoteSessionResponseDto>> openForMe() {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<java.util.List<VoteSessionResponseDto>>builder().result(votingService.openForMe(actorId)).build();
+    }
+
+    @PutMapping("/unit-ratings/{evaluationId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @Operation(summary = "Xếp loại lại người không đạt quá 50% đồng ý ở vòng 1")
+    public ApiResponse<String> rerate(@PathVariable String evaluationId, @RequestBody RerateRequest request) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        var e = votingService.rerate(evaluationId, request.rating(), request.note(), actorId);
+        return ApiResponse.<String>builder().result(e.getUnitRating().name()).build();
+    }
+}

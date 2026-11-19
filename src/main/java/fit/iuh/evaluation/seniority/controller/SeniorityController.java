@@ -29,6 +29,7 @@ public class SeniorityController {
     SeniorityService seniorityService;
 
     @GetMapping("/{userId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
     @Operation(summary = "Tính thâm niên công tác thực tế bằng thuật toán Interval Union")
     public ApiResponse<SeniorityCalculationResultDto> calculateSeniority(
             @PathVariable String userId,
@@ -41,6 +42,7 @@ public class SeniorityController {
     }
 
     @GetMapping("/{userId}/periods")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
     @Operation(summary = "Lấy danh sách các giai đoạn công tác và thời gian ngắt quãng của nhân sự")
     public ApiResponse<List<ServicePeriodDto>> getServicePeriods(@PathVariable String userId) {
         return ApiResponse.<List<ServicePeriodDto>>builder()

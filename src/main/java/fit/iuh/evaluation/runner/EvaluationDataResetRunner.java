@@ -2,14 +2,9 @@ package fit.iuh.evaluation.runner;
 
 import fit.iuh.evaluation.engine.enums.DisciplineSeverity;
 import fit.iuh.evaluation.entity.DisciplineRecord;
-import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.PartyCell;
-import fit.iuh.evaluation.entity.RuleSet;
-import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.evaluation.repository.DisciplineRecordRepository;
-import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
 import fit.iuh.evaluation.repository.PartyCellRepository;
-import fit.iuh.evaluation.repository.RuleSetRepository;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.Role;
 import fit.iuh.shared.entity.User;
@@ -42,10 +37,9 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
     private final PartyCellRepository partyCellRepository;
-    private final EvaluationPeriodRepository periodRepository;
-    private final RuleSetRepository ruleSetRepository;
     private final DisciplineRecordRepository disciplineRecordRepository;
     private final AdminUserInitializer adminUserInitializer;
+    private final fit.iuh.evaluation.history.PersonalHistoryRepository personalHistoryRepository;
 
     @Override
     @Transactional
@@ -253,48 +247,10 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
                 "hoidong_truong@iuh.edu.vn", "0901000006", cntt,
                 getRoles("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "ADMIN", "QUAN_TRI_VIEN_HE_THONG", "USER"), true, true, partyCell.getId(), encoder);
 
-        // 4. Evaluation Period
-        String academicYear = "2024-2025";
-        EvaluationPeriod period = periodRepository.findByAcademicYear(academicYear).orElseGet(() -> {
-            Calendar cal = Calendar.getInstance();
-            cal.set(2024, Calendar.SEPTEMBER, 1, 0, 0, 0);
-            Date start = cal.getTime();
-            cal.set(2027, Calendar.JULY, 10, 23, 59, 59);
-            Date personalDl = cal.getTime();
-            cal.set(2027, Calendar.JULY, 20, 16, 0, 0);
-            Date unitDl = cal.getTime();
-            cal.set(2027, Calendar.JULY, 31, 23, 59, 59);
-            Date end = cal.getTime();
+        seedEmulationHistory(cntt);
 
-            return periodRepository.save(EvaluationPeriod.builder()
-                    .academicYear(academicYear)
-                    .name("Đợt đánh giá & Bình xét thi đua năm học 2024 - 2025")
-                    .startDate(start)
-                    .personalDeadline(personalDl)
-                    .unitDeadline(unitDl)
-                    .endDate(end)
-                    .status(PeriodStatus.OPEN)
-                    .createdBy("SYSTEM")
-                    .build());
-        });
-
-        // Ensure period is OPEN
-        if (period.getStatus() != PeriodStatus.OPEN) {
-            period.setStatus(PeriodStatus.OPEN);
-            periodRepository.save(period);
-        }
-
-        // 5. RuleSet
-        if (ruleSetRepository.findByPeriodIdAndIsActiveTrue(period.getId()).isEmpty()) {
-            ruleSetRepository.save(RuleSet.builder()
-                    .period(period)
-                    .ruleVersion("1.0")
-                    .isActive(true)
-                    .description("Quy chế thi đua khen thưởng năm học 2024 - 2025")
-                    .parametersJson("{\"cstdcsRatio\": 0.15, \"minWorkingMonths\": 11, \"minMonthsA\": 10}")
-                    .createdBy("SYSTEM")
-                    .build());
-        }
+        // 4-5. Không tự tạo đợt đánh giá: đợt do Phòng TCHC tạo (bản nháp) rồi bấm "Mở đợt".
+        // Trước đây đợt 2024-2025 bị tạo + ép OPEN mỗi lần khởi động, khiến UI luôn báo "Đang diễn ra".
 
         // 6. Ensure Test Discipline Record for 00000001 (Kỷ luật Khiển trách để kiểm thử)
         userRepository.findByPersonalId("00000001").ifPresent(seedAdmin -> {
@@ -313,7 +269,30 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
             }
         });
 
-        log.info("==> Demo accounts and Evaluation Period 2024-2025 ready!");
+        log.info("==> Demo accounts ready!");
+    }
+
+    /** Sample "Lịch sử thi đua" (3 past years) for every CNTT staff member who has none yet. */
+    private void seedEmulationHistory(Department cntt) {
+        var K = fit.iuh.evaluation.history.PersonalHistoryRecord.Kind.class;
+        String[][] rows = {
+                {"RATING", "2022-2023", "Hoàn thành tốt nhiệm vụ", "QĐ 1520/QĐ-ĐHCN ngày 15/08/2023"},
+                {"RATING", "2023-2024", "Hoàn thành xuất sắc nhiệm vụ", "QĐ 1488/QĐ-ĐHCN ngày 12/08/2024"},
+                {"RATING", "2024-2025", "Hoàn thành xuất sắc nhiệm vụ", "QĐ 1502/QĐ-ĐHCN ngày 14/08/2025"},
+                {"TITLE", "2022-2023", "Lao động tiên tiến", "QĐ 1611/QĐ-ĐHCN ngày 25/08/2023"},
+                {"TITLE", "2023-2024", "Lao động tiên tiến", "QĐ 1590/QĐ-ĐHCN ngày 23/08/2024"},
+                {"TITLE", "2024-2025", "Chiến sĩ thi đua cơ sở", "QĐ 1605/QĐ-ĐHCN ngày 26/08/2025"},
+                {"AWARD", "2024-2025", "Giấy khen của Hiệu trưởng", "QĐ 1606/QĐ-ĐHCN ngày 26/08/2025"},
+        };
+        java.time.Instant now = java.time.Instant.now();
+        for (User u : userRepository.findByDepartment_Id(cntt.getId())) {
+            if (!personalHistoryRepository.findByUserIdOrderByAcademicYearDescCreatedAtAsc(u.getId()).isEmpty()) continue;
+            for (String[] r : rows) {
+                personalHistoryRepository.save(fit.iuh.evaluation.history.PersonalHistoryRecord.builder()
+                        .userId(u.getId()).kind(Enum.valueOf(K, r[0])).academicYear(r[1]).content(r[2]).decisionNumber(r[3])
+                        .createdAt(now).updatedAt(now).build());
+            }
+        }
     }
 
     private Set<Role> getRoles(String... names) {

@@ -479,12 +479,12 @@ public class CouncilServiceImpl implements CouncilService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword) {
+    public PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword, InnovationStatus status) {
         Council council = councilRepository.findById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
         assertCanView(council);
 
-        Page<CouncilInnovation> page = councilInnovationRepository.searchByCouncilId(councilId, sanitizeKeyword(keyword), pageable);
+        Page<CouncilInnovation> page = councilInnovationRepository.searchByCouncilId(councilId, sanitizeKeyword(keyword), status, pageable);
 
         // Batch load điểm của cả hội đồng (1 query) thay vì N+1 theo từng dòng
         User viewer = getCurrentUser();
@@ -584,7 +584,7 @@ public class CouncilServiceImpl implements CouncilService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = "councils", allEntries = true)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
     public CouncilScoreResponse scoreInnovation(String councilId, String innovationId, CouncilScoreRequest request) {
         Council council = councilRepository.findById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
@@ -633,6 +633,7 @@ public class CouncilServiceImpl implements CouncilService {
                 .build();
 
         ReviewScore saved = reviewScoreRepository.save(reviewScore);
+        approveIfAllScored(council, innovation);
 
         return new CouncilScoreResponse(
                 saved.getId(),
@@ -679,20 +680,90 @@ public class CouncilServiceImpl implements CouncilService {
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
                 if (!Set.of(InnovationStatus.TRUONG_APPROVED, InnovationStatus.FINAL_APPROVED, InnovationStatus.TRUONG_REJECTED).contains(ci.getInnovation().getStatus()))
                     throw new AppException(ErrorCode.COUNCIL_INNOVATION_NOT_ALL_SCORED, "Còn sáng kiến chưa chốt biểu quyết.");
-            } else if (ci.getInnovation().isScore()) concludeInnovation(council, ci.getInnovation());
+            } else if (ci.getInnovation().isScore() && ci.getInnovation().getStatus() == InnovationStatus.PENDING_KHOA_REVIEW)
+                concludeInnovation(council, ci.getInnovation());
         }
 
         council.setStatus(CouncilStatus.COMPLETED);
         Council saved = councilRepository.save(council);
-        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) {
-            for (Council school : councilRepository.findByInnovationRound_Id(council.getInnovationRound().getId())) {
-                if (school.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
-                    entityManager.refresh(school,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-                    schoolVoting.assignEligible(school);
-                }
+        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) forwardToSchool(council.getInnovationRound().getId());
+        return councilMapper.toCouncilResponse(saved);
+    }
+
+    /** Puts every faculty-approved innovation of the round into the round's school council(s). */
+    private void forwardToSchool(String roundId) {
+        for (Council school : councilRepository.findByInnovationRound_Id(roundId)) {
+            if (school.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
+                entityManager.refresh(school,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                schoolVoting.assignEligible(school);
             }
         }
-        return councilMapper.toCouncilResponse(saved);
+    }
+
+    /** Rule 1: once every eligible member has scored and the average passes, the faculty approves right away. */
+    private void approveIfAllScored(Council council, Innovation innovation) {
+        if (council.getReviewCouncilLevelEnum() != ReviewCouncilLevelEnum.KHOA || !allScoredAndPassing(council, innovation)) return;
+        innovation.setStatus(InnovationStatus.KHOA_APPROVED);
+        innovationRepository.save(innovation);
+        forwardToSchool(council.getInnovationRound().getId());
+    }
+
+    /** Below the passing score it stays pending until the council's deadline (members may still revise). */
+    private boolean allScoredAndPassing(Council council, Innovation innovation) {
+        if (!innovation.isScore() || innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW) return false;
+        var all = reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), innovation.getId());
+        try { CouncilScoringRules.requireComplete(council, innovation, all); } catch (AppException notYet) { return false; }
+        return CouncilScoringRules.passes(council.getInnovationRound(), CouncilScoringRules.eligibleScores(council, innovation, all));
+    }
+
+    /**
+     * Rule 2: when a faculty council's time is over, settle what is still pending on the scores given so far
+     * (average ≥ passing score → approved; lower or no score at all → rejected), close the council and forward.
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public int concludeExpiredKhoaCouncils(java.time.LocalDate today) {
+        int settled = 0;
+        Set<String> rounds = new HashSet<>();
+        for (Council council : councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)) {
+            InnovationRound round = council.getInnovationRound();
+            if (round == null || round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE
+                    || council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED) continue;
+            boolean over = khoaTimeOver(council, today);
+            int before = settled;
+            for (CouncilInnovation ci : councilInnovationRepository.findByCouncil_Id(council.getId())) {
+                Innovation innovation = ci.getInnovation();
+                if (!innovation.isScore() || innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW) continue;
+                if (over) {
+                    var scores = CouncilScoringRules.eligibleScores(council, innovation,
+                            reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), innovation.getId()));
+                    innovation.setStatus(CouncilScoringRules.passes(round, scores) ? InnovationStatus.KHOA_APPROVED : InnovationStatus.KHOA_REJECTED);
+                } else if (allScoredAndPassing(council, innovation)) {
+                    innovation.setStatus(InnovationStatus.KHOA_APPROVED); // rule 1 for sheets saved before it existed
+                } else continue;
+                innovationRepository.save(innovation);
+                settled++;
+            }
+            if (over) {
+                council.setStatus(CouncilStatus.COMPLETED);
+                councilRepository.save(council);
+            }
+            if (over || settled > before) rounds.add(round.getId());
+        }
+        rounds.forEach(this::forwardToSchool);
+        return settled;
+    }
+
+    /** The council's own last day has passed, or the round's faculty scoring phase is over. */
+    private static boolean khoaTimeOver(Council council, java.time.LocalDate today) {
+        if (council.getEndDate() != null && today.isAfter(InnovationSchedule.day(council.getEndDate()))) return true;
+        var phases = council.getInnovationRound().getInnovationPhases();
+        if (phases == null) return false;
+        return phases.stream().filter(ph -> ph.getPhaseType() == PhaseTypeEnum.SCORING
+                        && ph.getReviewCouncilLevel() == ReviewCouncilLevelEnum.KHOA && ph.getEndDate() != null)
+                .map(ph -> InnovationSchedule.day(ph.getEndDate())).max(Comparator.naturalOrder())
+                .map(today::isAfter).orElse(false);
     }
 
     @Override
@@ -759,7 +830,7 @@ public class CouncilServiceImpl implements CouncilService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = "councils", allEntries = true)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
     public CouncilScoreResponse updateScore(String councilId, String innovationId, String scoreId, CouncilScoreRequest request) {
         ReviewScore score = loadScoreInCouncil(councilId, innovationId, scoreId);
 
@@ -779,6 +850,7 @@ public class CouncilServiceImpl implements CouncilService {
         score.setUpdatedBy(currentUser.getPersonalId());
 
         ReviewScore saved = reviewScoreRepository.save(score);
+        approveIfAllScored(score.getCouncilMember().getCouncil(), score.getInnovation());
         return toScoreResponse(saved);
     }
 
@@ -982,6 +1054,8 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.SCORE_NOT_EXISTED);
         }
         requireScoredInnovation(score.getInnovation());
+        if (score.getInnovation().getStatus() != null && score.getInnovation().getStatus() != InnovationStatus.PENDING_KHOA_REVIEW)
+            throw new AppException(ErrorCode.INNOVATION_ALREADY_DECIDED, "Sáng kiến đã được chốt kết quả, không sửa phiếu được.");
         InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
         CouncilSchedule.requireWorkingDay(council, InnovationSchedule.today());
         return score;

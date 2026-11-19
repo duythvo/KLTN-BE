@@ -27,6 +27,9 @@ public class VoteSessionResponseDto {
     private Date closedAt;
     private Date publishedAt;
     private String note;
+    private String departmentId;
+    private Date expiresAt;
+    private fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind;
 
     // Current caller's participation state
     private boolean hasVoted;

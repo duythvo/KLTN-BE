@@ -41,6 +41,8 @@ public class PersonalEvaluationResponseDto {
     Boolean isPartyMember;
     String partyCellId;
     String returnReason;
+    AnnualEvaluationRating unitRating;
+    String unitRatingNote;
 
     String signatureUrl;
     Date signedAt;
@@ -54,6 +56,8 @@ public class PersonalEvaluationResponseDto {
 
     // Điều kiện bình xét thi đua & Kỷ luật (Phục vụ UI/UX & Data Integrity)
     Integer workingMonths;
+    /** Months of the period that already have a monthly rating (12 are required to declare). */
+    Integer ratedMonths;
     Boolean isUnderSixMonths;
     Boolean hasActiveDiscipline;
     String activeDisciplineReason;

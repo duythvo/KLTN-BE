@@ -68,6 +68,9 @@ class InnovationServiceTest {
 
     @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
     @Mock fit.iuh.innovation.repository.council.CouncilInnovationRepository councilInnovationRepository;
+    @Mock fit.iuh.innovation.repository.form.FormTemplateRepository formTemplateRepository;
+    @Mock fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
+    @Mock fit.iuh.innovation.mapper.InnovationMapper innovationMapper;
     @InjectMocks
     private InnovationServiceImpl innovationService;
 
@@ -179,6 +182,29 @@ class InnovationServiceTest {
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class,
                 () -> innovationService.submitInnovation("inn-1")).getErrorCode());
         assertEquals(InnovationStatus.DRAFT, draft.getStatus());
+    }
+
+    @Test void submitNeedsEveryActiveForm() {
+        User user = new User();
+        user.setPersonalId("teacher");
+        when(userRepository.findByPersonalId("teacher")).thenReturn(Optional.of(user));
+        boundRound = InnovationRoundTestFixtures.accepting();
+        boundRound.setId("round-1");
+        Innovation draft = draft();
+        draft.setId("inn-1");
+        var mau1 = fit.iuh.innovation.entity.FormTemplate.builder().id("t1").name("Mẫu 1").templateType("MAU_1").build();
+        when(formTemplateRepository.findByInnovationRoundIdAndStatus("round-1", fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE))
+                .thenReturn(List.of(mau1));
+        when(generatedDocumentRepository.findByInnovationId("inn-1")).thenReturn(List.of());
+        var ex = assertThrows(AppException.class, () -> innovationService.submitInnovation("inn-1"));
+        assertEquals(ErrorCode.INVALID_KEY, ex.getErrorCode());
+        assertEquals(InnovationStatus.DRAFT, draft.getStatus());
+
+        var doc = new fit.iuh.innovation.entity.GeneratedDocument();
+        doc.setFormTemplate(mau1);
+        when(generatedDocumentRepository.findByInnovationId("inn-1")).thenReturn(List.of(doc));
+        innovationService.submitInnovation("inn-1");
+        assertEquals(InnovationStatus.SUBMITTED, draft.getStatus());
     }
 
     private void login() {

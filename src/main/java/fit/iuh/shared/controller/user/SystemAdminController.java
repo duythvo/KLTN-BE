@@ -24,8 +24,11 @@ public class SystemAdminController {
 
     @GetMapping("/backups")
     public ApiResponse<PageResponse<SystemBackup>> list(@RequestParam(defaultValue = "0") int page,
-                                                        @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.<PageResponse<SystemBackup>>builder().result(PageResponse.from(backups.list(page, size))).build();
+                                                        @RequestParam(defaultValue = "20") int size,
+                                                        @RequestParam(required = false) SystemBackup.Type type,
+                                                        @RequestParam(required = false) SystemBackup.Status status,
+                                                        @RequestParam(required = false) String keyword) {
+        return ApiResponse.<PageResponse<SystemBackup>>builder().result(PageResponse.from(backups.list(page, size, type, status, keyword))).build();
     }
     @PostMapping("/backups") @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<SystemBackup> create(@RequestBody @Valid BackupRequest request) {
@@ -46,8 +49,11 @@ public class SystemAdminController {
     }
     @GetMapping("/audit")
     public ApiResponse<PageResponse<AdminAuditEvent>> audit(@RequestParam(defaultValue = "0") int page,
-                                                           @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.<PageResponse<AdminAuditEvent>>builder().result(PageResponse.from(audit.findAll(
+                                                           @RequestParam(defaultValue = "20") int size,
+                                                           @RequestParam(required = false) String action,
+                                                           @RequestParam(required = false) String keyword) {
+        return ApiResponse.<PageResponse<AdminAuditEvent>>builder().result(PageResponse.from(audit.search(
+                action == null ? "" : action.trim(), keyword == null ? "" : keyword.trim(),
                 PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100), Sort.by("createdAt").descending())))).build();
     }
 }

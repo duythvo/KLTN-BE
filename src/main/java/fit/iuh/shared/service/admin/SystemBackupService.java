@@ -40,8 +40,9 @@ public class SystemBackupService {
         }
     }
 
-    public Page<SystemBackup> list(int page, int size) {
-        return backups.findAll(PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100), Sort.by("createdAt").descending()));
+    public Page<SystemBackup> list(int page, int size, SystemBackup.Type type, SystemBackup.Status status, String keyword) {
+        return backups.search(type, status, keyword == null ? "" : keyword.trim(),
+                PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100), Sort.by("createdAt").descending()));
     }
 
     public SystemBackup create(SystemBackup.Type type, String description) {
@@ -102,7 +103,7 @@ public class SystemBackupService {
             backups.save(job);
             audit.save(new AdminAuditEvent(job.getCreatedBy(), "BACKUP_COMPLETED", job.getId()));
         } catch (Exception e) {
-            log.error("Backup {} failed: {}", job.getId(), e.getClass().getSimpleName());
+            log.error("Backup {} failed: {}: {}", job.getId(), e.getClass().getSimpleName(), e.getMessage());
             job.setStatus(SystemBackup.Status.FAILED);
             job.setError("Không thể sao lưu. Kiểm tra PostgreSQL client, quyền truy cập CSDL và kho tệp.");
             backups.save(job);

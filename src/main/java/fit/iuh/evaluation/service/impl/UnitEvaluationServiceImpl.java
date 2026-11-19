@@ -1,7 +1,5 @@
 package fit.iuh.evaluation.service.impl;
 
-import fit.iuh.evaluation.audit.AuditLog;
-import fit.iuh.evaluation.audit.AuditLogRepository;
 import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.UnitEvaluationRequestDto;
 import fit.iuh.evaluation.dto.UnitEvaluationResponseDto;
@@ -51,7 +49,6 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     UserRepository userRepository;
     PersonalEvaluationRepository personalEvaluationRepository;
     DisciplineRecordRepository disciplineRecordRepository;
-    AuditLogRepository auditLogRepository;
 
     @Override
     @Transactional
@@ -143,17 +140,6 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
         UnitEvaluation saved = unitEvaluationRepository.save(eval);
 
-        // Ghi AuditLog
-        try {
-            auditLogRepository.save(AuditLog.builder()
-                    .actorId(actorPersonalId)
-                    .actorRole("UNIT_MANAGER")
-                    .actionType("SUBMIT_UNIT_EVALUATION")
-                    .targetEntityType("ees_unit_evaluations")
-                    .targetEntityId(saved.getId())
-                    .detailsJson(JsonUtils.mapToJson("departmentName", dept != null ? dept.getDepartmentName() : null))
-                    .build());
-        } catch (Exception ignored) {}
 
         return toResponseDto(saved, dept, period);
     }
@@ -221,7 +207,8 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 .filter(e -> e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains("TITLE_LDTT_CN"))
                 .count();
 
-        int cstdcsQuota = EligibilityEngine.calculateUnitCstdcsCeiling((int) ldttCount, null);
+        // 15% of the unit's active members
+        int cstdcsQuota = EligibilityEngine.calculateUnitCstdcsCeiling((int) staff.stream().filter(u -> !u.isDisabled()).count(), null);
 
         // Kỷ luật
         DisciplineSeverity maxSeverity = findMaxDisciplineSeverity(userIds, period);
