@@ -30,7 +30,7 @@ public class UnitEvaluationController {
     UnitEvaluationService unitEvaluationService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Lấy hồ sơ đánh giá chất lượng đơn vị theo đợt và đơn vị")
     public ApiResponse<UnitEvaluationResponseDto> getUnitEvaluation(
             @RequestParam String periodId,
@@ -63,7 +63,7 @@ public class UnitEvaluationController {
     }
 
     @GetMapping("/precheck-summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Xem tổng hợp sơ bộ điều kiện thi đua và kỷ luật của đơn vị")
     public ApiResponse<UnitPrecheckSummaryDto> getUnitPrecheckSummary(
             @RequestParam String periodId,

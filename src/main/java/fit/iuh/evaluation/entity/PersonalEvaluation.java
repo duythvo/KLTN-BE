@@ -119,9 +119,44 @@ public class PersonalEvaluation {
     @Column(name = "unit_rating_note", columnDefinition = "text")
     String unitRatingNote;
 
+    /** Nhận xét của lãnh đạo trực tiếp (Mẫu 01/02 mục III.2) — Trưởng khoa nhập sau khi họp xong. */
+    @Column(name = "leader_comment", columnDefinition = "text")
+    String leaderComment;
+
+    // PHASE-15: Mẫu 01/02 mục IV — Nhà trường (cấp có thẩm quyền) đánh giá; null = theo mức đơn vị chốt
+    @Enumerated(EnumType.STRING)
+    @Column(name = "school_rating", length = 40)
+    AnnualEvaluationRating schoolRating;
+
+    @Column(name = "school_comment", columnDefinition = "text")
+    String schoolComment;
+
+    /** Lý do khi Nhà trường xếp loại khác mức đơn vị chốt. */
+    @Column(name = "school_rating_note", columnDefinition = "text")
+    String schoolRatingNote;
+
+    /** Nhà trường đã xem hồ sơ (Mẫu 01/02, Mẫu 6). */
+    @Column(name = "school_reviewed", nullable = false)
+    @Builder.Default
+    Boolean schoolReviewed = false;
+
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "submitted_at")
     Date submittedAt;
+
+    /** Thời điểm trưởng đơn vị duyệt hồ sơ (UNIT_APPROVED). */
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "approved_at")
+    Date approvedAt;
+
+    @Column(name = "approved_by")
+    String approvedBy;
+
+    /** Khóa lạc quan: hai thao tác đồng thời trên cùng hồ sơ (duyệt / trả về / nhận xét chi bộ / nộp lại) không ghi đè nhau. */
+    @Version
+    @Column(name = "version", columnDefinition = "bigint default 0 not null")
+    @Builder.Default
+    Long version = 0L;
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

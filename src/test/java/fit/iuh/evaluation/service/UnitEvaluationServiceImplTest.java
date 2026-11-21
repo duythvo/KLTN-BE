@@ -40,6 +40,7 @@ import static org.mockito.Mockito.*;
 class UnitEvaluationServiceImplTest {
 
     @Mock UnitEvaluationRepository unitEvaluationRepository;
+    @Mock fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
     @Mock EvaluationPeriodRepository periodRepository;
     @Mock DepartmentRepository departmentRepository;
     @Mock UserRepository userRepository;

@@ -1,5 +1,6 @@
 package fit.iuh.evaluation.service;
 
+import fit.iuh.evaluation.dto.MonthlyRatingBatchDto;
 import fit.iuh.evaluation.dto.MonthlyRatingImportResultDto;
 import fit.iuh.evaluation.dto.MonthlyRatingRequestDto;
 import fit.iuh.evaluation.dto.MonthlyRatingResponseDto;
@@ -9,10 +10,28 @@ import java.io.InputStream;
 import java.util.List;
 
 public interface MonthlyRatingService {
+    /**
+     * Nạp điểm tháng từ Excel. Thư ký / Quản trị viên Khoa: tạo lô chờ TC-HC duyệt, chỉ cho cán bộ trong đơn vị mình.
+     * Phòng TC-HC / quản trị: ban hành ngay cho toàn trường.
+     */
     MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy);
+    /** allowAfterFreeze: TC-HC xác nhận vẫn nạp sau khi danh sách bình xét đã chốt. */
+    MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy, boolean allowAfterFreeze);
     MonthlyRatingImportResultDto importRatingsStream(InputStream inputStream, String periodId, String createdBy);
+    MonthlyRatingImportResultDto importRatingsStream(InputStream inputStream, String periodId, String createdBy, String sourceFileName);
+
+    /** Điểm chính thức (đã ban hành). Thư ký / Quản trị viên Khoa chỉ thấy cán bộ trong đơn vị mình. */
     List<MonthlyRatingResponseDto> getRatingsByPeriodAndUser(String periodId, String userId);
     List<MonthlyRatingResponseDto> getRatingsByPeriod(String periodId);
-    MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId);
-}
 
+    /** TC-HC sửa tay một điểm chính thức. */
+    MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId);
+    MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId, boolean allowAfterFreeze);
+
+    // ---- Lô nạp điểm ----
+    List<MonthlyRatingBatchDto> listBatches(String periodId);
+    MonthlyRatingBatchDto getBatch(String batchId);
+    MonthlyRatingBatchDto publishBatch(String batchId, String actorId);
+    MonthlyRatingBatchDto publishBatch(String batchId, String actorId, boolean allowAfterFreeze);
+    MonthlyRatingBatchDto rejectBatch(String batchId, String reason, String actorId);
+}

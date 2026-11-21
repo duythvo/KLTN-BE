@@ -127,11 +127,9 @@ INSERT INTO users (user_id, personal_id, full_name, email, phone_number, passwor
 
 -- Lãnh đạo Khoa CNTT
 ('18545166-b3a5-4ec3-98e4-5858d4127772', 'qtv_khoa', 'TS. Lê Quản Trị Khoa', 'qtv_khoa@iuh.edu.vn', '0901002001', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', true, true, false, 'pc-cntt-001'),
-('10930fa1-fc3c-48b3-a7de-38638c181f5b', '01002001', 'TS. Lê Quản Trị Khoa (Mã nhân sự)', 'qtv_khoa.seed@iuh.edu.vn', '0901002002', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', true, true, false, 'pc-cntt-001'),
 
 -- Giảng viên chuẩn kiểm thử (Happy path & Eligibility)
 ('1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', 'giangvien', 'TS. Nguyễn Văn Giảng', 'giangvien@iuh.edu.vn', '0901003001', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', false, false, false, 'pc-cntt-001'),
-('b5df06ef-c457-4549-b087-4acba7529f61', '01003001', 'TS. Nguyễn Văn Giảng (Mã nhân sự)', 'giangvien.seed@iuh.edu.vn', '0901003003', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', false, false, false, 'pc-cntt-001'),
 
 -- Giảng viên 2: Đủ LĐTT, Không đủ CSTĐCS do thiếu sáng kiến
 ('3d68398f-867a-4427-a679-1f44616425bb', '01003002', 'ThS. Trần Thị Giảng 2', 'giangvien2@iuh.edu.vn', '0901003002', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', false, false, false, 'pc-cntt-001'),
@@ -144,7 +142,6 @@ INSERT INTO users (user_id, personal_id, full_name, email, phone_number, passwor
 
 -- Thành viên Hội đồng Trường
 ('436ee4d2-1972-46ce-9b69-8a39caae69be', 'tv_hoidong', 'PGS.TS. Trần Thị Hội Đồng', 'tv_hoidong@iuh.edu.vn', '0901004001', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', false, true, false, 'pc-cntt-001'),
-('ea9bf567-f2e2-45a2-b80a-9a9220de3b04', '01004001', 'PGS.TS. Trần Thị Hội Đồng (Mã nhân sự)', 'tv_hoidong.seed@iuh.edu.vn', '0901004002', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', false, true, false, 'pc-cntt-001'),
 
 -- Quản trị viên Phòng QLKH
 ('51f28577-a7a3-451d-8a60-fdd31e964980', 'qtv_qlkh', 'ThS. Phạm Khoa Học (QLKH & HTQT)', 'qtv_qlkh@iuh.edu.vn', '0903001001', '$2a$10$FgQTAx8LXs76zqMIexWqi.cfmzb10mkkOodUOKZ4ydPAZTARoamAm', '99999999-9999-9999-9999-999999999991', false, true, false, 'pc-tchc-002'),
@@ -192,12 +189,8 @@ INSERT INTO user_roles (user_id, role_name) VALUES
 ('18545166-b3a5-4ec3-98e4-5858d4127772', 'TRUONG_KHOA'),
 ('18545166-b3a5-4ec3-98e4-5858d4127772', 'TRUONG_DON_VI'),
 ('18545166-b3a5-4ec3-98e4-5858d4127772', 'QUAN_TRI_VIEN_KHOA'),
-('10930fa1-fc3c-48b3-a7de-38638c181f5b', 'TRUONG_KHOA'),
-('10930fa1-fc3c-48b3-a7de-38638c181f5b', 'TRUONG_DON_VI'),
 ('1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', 'GIANG_VIEN'),
 ('1a3592eb-8fbb-40fd-948f-f6e8e3b542f6', 'USER'),
-('b5df06ef-c457-4549-b087-4acba7529f61', 'GIANG_VIEN'),
-('b5df06ef-c457-4549-b087-4acba7529f61', 'USER'),
 ('3d68398f-867a-4427-a679-1f44616425bb', 'GIANG_VIEN'),
 ('3d68398f-867a-4427-a679-1f44616425bb', 'USER'),
 ('164112cd-4809-4f52-ad59-d6ef1bdedcde', 'GIANG_VIEN'),
@@ -205,7 +198,6 @@ INSERT INTO user_roles (user_id, role_name) VALUES
 ('f3fa0e3f-326d-49e9-9f22-540af1e7ef35', 'USER'),
 ('436ee4d2-1972-46ce-9b69-8a39caae69be', 'TV_HOI_DONG_TRUONG'),
 ('436ee4d2-1972-46ce-9b69-8a39caae69be', 'TV_HOI_DONG'),
-('ea9bf567-f2e2-45a2-b80a-9a9220de3b04', 'TV_HOI_DONG_TRUONG'),
 ('51f28577-a7a3-451d-8a60-fdd31e964980', 'QUAN_TRI_VIEN_QLKH_HTQT'),
 ('b2222222-2222-2222-2222-222222222222', 'THU_KY'),
 ('b2222222-2222-2222-2222-222222222222', 'GIANG_VIEN'),
@@ -220,16 +212,17 @@ ON CONFLICT (user_id, role_name) DO NOTHING;
 -- ------------------------------------------------------------------------------
 -- 8. BẢNG EES_EVALUATION_PERIODS (Insert Sequence: 8)
 -- ------------------------------------------------------------------------------
-INSERT INTO ees_evaluation_periods (id, academic_year, name, start_date, personal_deadline, unit_deadline, end_date, status, created_by) VALUES
-('17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '2026-2027', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2026-2027', '2027-06-01 00:00:00', '2027-07-10 17:00:00', '2027-07-20 16:00:00', '2027-07-31 23:59:59', 'OPEN', 'admin'),
-('37e7aaea-edbd-4595-916a-9821b123f549', '2027-2028', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2027-2028 (Dự thảo)', '2028-06-01 00:00:00', '2028-07-10 17:00:00', '2028-07-20 16:00:00', '2028-07-31 23:59:59', 'DRAFT', 'admin'),
-('period-2025-2026-uuid', '2025-2026', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2025-2026 (Lưu trữ)', '2026-06-01 00:00:00', '2026-07-10 17:00:00', '2026-07-20 16:00:00', '2026-07-31 23:59:59', 'ARCHIVED', 'admin'),
-('period-2024-2025-uuid', '2024-2025', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2024-2025 (Đã đóng)', '2025-06-01 00:00:00', '2025-07-10 17:00:00', '2025-07-20 16:00:00', '2025-07-31 23:59:59', 'CLOSED', 'admin')
+INSERT INTO ees_evaluation_periods (id, academic_year, name, start_date, personal_deadline, review_deadline, unit_deadline, end_date, status, created_by) VALUES
+('17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', '2026-2027', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2026-2027', '2027-06-01 00:00:00', '2027-07-10 17:00:00', '2027-07-15 17:00:00', '2027-07-20 16:00:00', '2027-07-31 23:59:59', 'OPEN', 'admin'),
+('37e7aaea-edbd-4595-916a-9821b123f549', '2027-2028', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2027-2028 (Dự thảo)', '2028-06-01 00:00:00', '2028-07-10 17:00:00', '2028-07-15 17:00:00', '2028-07-20 16:00:00', '2028-07-31 23:59:59', 'DRAFT', 'admin'),
+('period-2025-2026-uuid', '2025-2026', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2025-2026 (Lưu trữ)', '2026-06-01 00:00:00', '2026-07-10 17:00:00', '2026-07-15 17:00:00', '2026-07-20 16:00:00', '2026-07-31 23:59:59', 'ARCHIVED', 'admin'),
+('period-2024-2025-uuid', '2024-2025', 'Đánh giá, phân loại viên chức và xét thi đua năm học 2024-2025 (Đã đóng)', '2025-06-01 00:00:00', '2025-07-10 17:00:00', '2025-07-15 17:00:00', '2025-07-20 16:00:00', '2025-07-31 23:59:59', 'CLOSED', 'admin')
 ON CONFLICT (id) DO UPDATE SET 
     academic_year = EXCLUDED.academic_year,
     name = EXCLUDED.name,
     start_date = EXCLUDED.start_date,
     personal_deadline = EXCLUDED.personal_deadline,
+    review_deadline = EXCLUDED.review_deadline,
     unit_deadline = EXCLUDED.unit_deadline,
     end_date = EXCLUDED.end_date,
     status = EXCLUDED.status;
@@ -239,10 +232,10 @@ ON CONFLICT (id) DO UPDATE SET
 -- ------------------------------------------------------------------------------
 INSERT INTO ees_rule_sets (id, rule_version, period_id, parameters_json, description, is_active, created_by) VALUES
 ('d502fb90-335c-443a-aafe-2906c7294751', 'CV882-V1', '17f8dcd0-a3d2-4b3f-8105-716b85b3e7e1', 
- '{"minMonthsANormal": 10, "maxMonthsBNormal": 2, "allowAnyMonthCOrD": false, "requireTeachingQuotaMet": true, "requireNckhQuotaMet": true, "maxAllowedDisciplinePersonalLdtt": "NONE", "unitCeilingPercentage": 15, "universityCeilingPercentage": 20, "minLdttForOneCstdcs": 7, "requireApprovedInnovationForCstdcs": true, "collectiveMinCompletedStaffPercent": 100.0, "collectiveLdttMinLdttStaffPercent": 70.0, "maxAllowedDisciplineCollectiveLdtt": "REPRIMAND", "collectiveLdxsMinLdttStaffPercent": 70.0, "collectiveLdxsMinCstdcsCount": 1, "maxAllowedDisciplineCollectiveLdxs": "NONE"}'::jsonb, 
+ '{"minMonthsANormal": 11, "maxMonthsBNormal": 1, "allowAnyMonthCOrD": false, "requireTeachingQuotaMet": true, "requireNckhQuotaMet": true, "maxAllowedDisciplinePersonalLdtt": "NONE", "unitCeilingPercentage": 15, "universityCeilingPercentage": 20, "minLdttForOneCstdcs": 7, "requireApprovedInnovationForCstdcs": false, "collectiveMinCompletedStaffPercent": 100.0, "collectiveLdttMinLdttStaffPercent": 70.0, "maxAllowedDisciplineCollectiveLdtt": "REPRIMAND", "collectiveLdxsMinLdttStaffPercent": 70.0, "collectiveLdxsMinCstdcsCount": 1, "maxAllowedDisciplineCollectiveLdxs": "REPRIMAND"}'::jsonb, 
  'Bộ quy tắc đánh giá thi đua chuẩn theo Công văn 882/ĐHCN-TCHC năm học 2026-2027', true, 'admin'),
 ('ruleset-2025-v0', 'CV882-V0', 'period-2025-2026-uuid', 
- '{"minMonthsANormal": 10, "maxMonthsBNormal": 2, "allowAnyMonthCOrD": false, "requireTeachingQuotaMet": true, "requireNckhQuotaMet": true, "maxAllowedDisciplinePersonalLdtt": "NONE", "unitCeilingPercentage": 15, "universityCeilingPercentage": 20, "minLdttForOneCstdcs": 7, "requireApprovedInnovationForCstdcs": true, "collectiveMinCompletedStaffPercent": 100.0, "collectiveLdttMinLdttStaffPercent": 70.0, "maxAllowedDisciplineCollectiveLdtt": "REPRIMAND", "collectiveLdxsMinLdttStaffPercent": 70.0, "collectiveLdxsMinCstdcsCount": 1, "maxAllowedDisciplineCollectiveLdxs": "NONE"}'::jsonb, 
+ '{"minMonthsANormal": 11, "maxMonthsBNormal": 1, "allowAnyMonthCOrD": false, "requireTeachingQuotaMet": true, "requireNckhQuotaMet": true, "maxAllowedDisciplinePersonalLdtt": "NONE", "unitCeilingPercentage": 15, "universityCeilingPercentage": 20, "minLdttForOneCstdcs": 7, "requireApprovedInnovationForCstdcs": false, "collectiveMinCompletedStaffPercent": 100.0, "collectiveLdttMinLdttStaffPercent": 70.0, "maxAllowedDisciplineCollectiveLdtt": "REPRIMAND", "collectiveLdxsMinLdttStaffPercent": 70.0, "collectiveLdxsMinCstdcsCount": 1, "maxAllowedDisciplineCollectiveLdxs": "REPRIMAND"}'::jsonb, 
  'Bộ quy tắc đánh giá thi đua năm học 2025-2026', false, 'admin')
 ON CONFLICT (period_id, rule_version) DO UPDATE SET 
     parameters_json = EXCLUDED.parameters_json,

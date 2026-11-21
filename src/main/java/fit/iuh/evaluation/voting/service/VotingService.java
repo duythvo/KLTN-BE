@@ -6,6 +6,18 @@ import java.util.List;
 
 public interface VotingService {
 
+    /** Họp đơn vị xong: vòng 2 (và bầu lại) đã đóng, hoặc vòng 1 đã đóng mà không ai đủ điều kiện CSTĐCS (H11). */
+    boolean meetingFinished(String periodId, String departmentId);
+
+    // PHASE-15 ②: Hội đồng TĐKT trường
+    VoteSessionResponseDto startSchoolSession(String periodId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, int durationMinutes,
+                                             int attendeeCount, String actorId);
+    VoteSessionResponseDto recordPaperSchoolResult(String periodId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, int attendeeCount,
+                                                  java.util.Map<String, Integer> agreeByEvaluationId, String actorId);
+    VoteSessionResponseDto currentSchoolSession(String periodId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, String actorId);
+    /** Xong khi không có ứng viên / không còn suất, hoặc đã đóng vòng Hội đồng và không còn ai bằng phiếu. */
+    boolean schoolVoteFinished(String periodId);
+
     VoteSessionResponseDto createSession(CreateVoteSessionRequest request, String actorId);
 
     List<VoteSessionResponseDto> getSessions(String periodId, String actorId);
@@ -25,7 +37,31 @@ public interface VotingService {
     VotingResultsSummaryDto getResultsSummary(String sessionId, String actorId);
 
     /** Opens (or returns the running) unit vote of a faculty for a period; candidates are its staff declaring CSTĐCS. */
-    VoteSessionResponseDto startUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, int durationMinutes, String actorId);
+    /** Mở vòng họp đơn vị; attendeeCount = số người dự họp (mẫu số tỷ lệ biểu quyết, PHASE-10 S2-D2). */
+    VoteSessionResponseDto startUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
+                                            int durationMinutes, Integer attendeeCount, String actorId);
+
+    /** Giữ cho mã cũ (test): chưa nhập số người dự họp thì tính trên số người đã bỏ phiếu. */
+    default VoteSessionResponseDto startUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
+                                                    int durationMinutes, String actorId) {
+        return startUnitSession(periodId, departmentId, kind, durationMinutes, null, actorId);
+    }
+
+    /** Cập nhật số người dự họp khi phiên đơn vị đang mở. */
+    VoteSessionResponseDto updateAttendees(String sessionId, int attendeeCount, String actorId);
+
+    /** Họp trực tiếp bằng phiếu giấy: nhập số người dự họp và số phiếu đồng ý của từng người (S2-D3). */
+    VoteSessionResponseDto recordPaperUnitResult(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
+                                                 int attendeeCount, java.util.Map<String, Integer> agreeByEvaluationId, java.util.Collection<String> presentEvaluationIds, String actorId);
+
+    /** Bằng phiếu ở ngưỡng chỉ tiêu CSTĐCS: chủ trì chọn đủ số người còn lại. */
+    /** Huỷ vòng họp gần nhất để làm lại (PHASE-12 H8). */
+    VoteSessionResponseDto cancelUnitSession(String sessionId, String reason, String actorId);
+
+    /** Người đăng ký CSTĐCS: còn đủ điều kiện sau họp không (mức đơn vị chốt + điểm tháng thật), kèm lý do. */
+    record CstdcsPreviewItem(String evaluationId, String fullName, String unitRating, boolean eligible, java.util.List<String> reasons) {}
+
+    java.util.List<CstdcsPreviewItem> cstdcsPreview(String periodId, String departmentId);
 
     VoteSessionResponseDto currentUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, String actorId);
 

@@ -66,4 +66,8 @@ public interface UserRepository extends JpaRepository<User,String> {
 
     @EntityGraph(attributePaths = {"roles", "roles.permissions", "department"})
     Optional<User> findByPersonalId(String personalId);
+
+    /** Tài khoản kèm vai trò theo UUID hoặc mã nhân sự (xét điều kiện thi đua cho cả khoa một lượt). */
+    @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roles WHERE u.id IN :keys OR u.personalId IN :keys")
+    List<User> findWithRolesByIdOrPersonalIdIn(@Param("keys") java.util.Collection<String> keys);
 }

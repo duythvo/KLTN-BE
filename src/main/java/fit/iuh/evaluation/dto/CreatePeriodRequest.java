@@ -22,13 +22,23 @@ public class CreatePeriodRequest {
     @NotNull(message = "Ngày bắt đầu không được để trống")
     Date startDate;
 
+    @NotNull(message = "Hạn nạp điểm tháng không được để trống")
+    Date ratingDeadline;
+
     @NotNull(message = "Hạn chót cá nhân (Mẫu 02) không được để trống")
     Date personalDeadline;
+
+    @NotNull(message = "Hạn duyệt hồ sơ (chi bộ nhận xét & đơn vị duyệt) không được để trống")
+    Date reviewDeadline;
 
     @NotNull(message = "Hạn chót cấp đơn vị (Mẫu 07) không được để trống")
     Date unitDeadline;
 
     @NotNull(message = "Ngày kết thúc không được để trống")
     Date endDate;
+
+    /** Công văn hướng dẫn tổng kết thi đua của Trường (số, ngày). */
+    String guidanceDocNumber;
+    Date guidanceDocDate;
 }
 

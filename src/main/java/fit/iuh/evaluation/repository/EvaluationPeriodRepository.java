@@ -19,6 +19,8 @@ public interface EvaluationPeriodRepository extends JpaRepository<EvaluationPeri
     List<EvaluationPeriod> findByStatus(PeriodStatus status);
     Optional<EvaluationPeriod> findFirstByStatusOrderByStartDateDesc(PeriodStatus status);
 
+    boolean existsByStatusAndIdNot(PeriodStatus status, String id);
+
     /** keyword is never null ("" matches everything); an empty status list means every status. */
     @Query("""
             select p from EvaluationPeriod p

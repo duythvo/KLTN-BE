@@ -84,6 +84,34 @@ class EligibilityEnginePropertyTest {
         assertFalse(result.eligible(), "Khi có tháng C hoặc D, cá nhân tuyệt đối không được đạt LĐTT theo quy chế CV 882");
     }
 
+    @Property(tries = 500)
+    @Label("Bất biến Thai sản (CV 882 tr.5): thay tháng A bằng tháng nghỉ thai sản không làm thay đổi kết quả LĐTT")
+    void maternityMonthsAreEquivalentToA(
+            @ForAll @IntRange(min = 0, max = 12) int countA,
+            @ForAll @IntRange(min = 0, max = 12) int maternityOutOfA
+    ) {
+        int maternity = Math.min(maternityOutOfA, countA);
+        List<MonthlyRatingGrade> allA = new ArrayList<>();
+        List<MonthlyRatingGrade> withMaternity = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            MonthlyRatingGrade g = i < countA ? MonthlyRatingGrade.A : MonthlyRatingGrade.B;
+            allA.add(g);
+            withMaternity.add(i < maternity ? MonthlyRatingGrade.NGHI_THAI_SAN : g);
+        }
+
+        PersonalEvaluationSnapshot base = PersonalEvaluationSnapshot.builder()
+                .annualRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
+                .monthlyRatings(allA)
+                .build();
+        PersonalEvaluationSnapshot leave = PersonalEvaluationSnapshot.builder()
+                .annualRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
+                .monthlyRatings(withMaternity)
+                .build();
+
+        assertEquals(EligibilityEngine.evaluatePersonalLdtt(base, defaultRules).status(),
+                EligibilityEngine.evaluatePersonalLdtt(leave, defaultRules).status());
+    }
+
     @Provide
     Arbitrary<DisciplineSeverity> disciplinesAboveNone() {
         return Arbitraries.of(

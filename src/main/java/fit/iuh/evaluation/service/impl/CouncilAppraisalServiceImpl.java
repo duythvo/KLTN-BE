@@ -359,7 +359,7 @@ public class CouncilAppraisalServiceImpl implements CouncilAppraisalService {
                 .flatMap(d -> userRepository.findByDepartment_Id(d.getDepartmentId()).stream().map(User::getId)).toList();
         if (!staffIds.isEmpty()) {
             var finals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), staffIds).stream()
-                    .filter(e -> e.getStatus() == PersonalEvaluationStatus.SUBMITTED || e.getStatus() == PersonalEvaluationStatus.PARTY_REVIEWED
+                    .filter(e -> e.getStatus() == PersonalEvaluationStatus.UNIT_APPROVED
                             || e.getStatus() == PersonalEvaluationStatus.UNIT_REVIEWED)
                     .toList();
             finals.forEach(e -> e.setStatus(PersonalEvaluationStatus.FINAL_APPROVED));

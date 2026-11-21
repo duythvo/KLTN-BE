@@ -5,6 +5,9 @@ public record DepartmentResponse(
         String departmentName,
         String departmentCode,
         long userCount,
-        long councilCount
+        long councilCount,
+        /** Trưởng đơn vị (user id) và họ tên, null nếu chưa gán. */
+        String headUserId,
+        String headFullName
 ) {
 }

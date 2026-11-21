@@ -14,10 +14,16 @@ import java.util.Date;
 public class UpdatePeriodRequestDto {
     String name;
     Date startDate;
+    Date ratingDeadline;
     Date personalDeadline;
+    Date reviewDeadline;
     Date unitDeadline;
     Date endDate;
     PeriodStatus status;
     String activeStage;
+
+    /** Công văn hướng dẫn tổng kết thi đua của Trường (số, ngày). */
+    String guidanceDocNumber;
+    Date guidanceDocDate;
 }
 

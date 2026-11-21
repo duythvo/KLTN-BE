@@ -72,6 +72,31 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
     @Transactional
     public String seedDepartmentEvaluations(String departmentCode, String periodId) {
         EvaluationPeriod period = resolvePeriod(periodId);
+        StaffPlan plan = staffPlan(departmentCode);
+        Department dept = plan.dept();
+        List<StaffSeedConfig> manual = plan.manual(), configs = plan.configs();
+        manual.forEach(c -> ensureUser(c, dept));
+        int count = 0;
+        List<PersonalEvaluation> seeded = new ArrayList<>();
+        for (StaffSeedConfig c : configs) {
+            User user = ensureUser(c, dept);
+            seeded.add(createOrUpdateEvaluation(user, period, c));
+            count++;
+        }
+        // Hồ sơ seed vào thẳng danh sách bình xét (đã nhận xét chi bộ + đã duyệt) để không phụ thuộc hạn duyệt
+        seedPartyReviews("CB_CNTT", period.getId());
+        Date now = new Date();
+        seeded.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(now); e.setApprovedBy("dev-seed"); });
+        personalEvaluationRepository.saveAll(seeded);
+
+        return "Đã tạo " + count + " hồ sơ đã nộp cho Khoa " + dept.getDepartmentName() + " (đã duyệt sẵn: 5 ứng viên CSTĐCS, 17 LĐTT, 1 HTNV) vào đợt "
+                + period.getAcademicYear() + ". gv_normal và gv_dangvien (quản lý, đảng viên) để trống cho bạn tự kê khai.";
+    }
+
+    private record StaffPlan(Department dept, List<StaffSeedConfig> manual, List<StaffSeedConfig> configs) {}
+
+    /** Danh sách cán bộ CNTT dùng cho test (31 người thuộc diện đánh giá). */
+    private StaffPlan staffPlan(String departmentCode) {
         Department dept = resolveDepartment(departmentCode);
 
         PartyCell partyCell = partyCellRepository.findByCode("CB_CNTT").orElseGet(() ->
@@ -82,43 +107,52 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                         .build())
         );
 
-        // 10 Viên chức trong Khoa với phân bổ thi đua thực tế:
-        // - 3 Ứng viên Xuất sắc + CSTĐCS (có Mẫu 06 sáng kiến)
-        // - 6 Viên chức Hoàn thành Tốt + LĐTT
-        // - 1 Viên chức Hoàn thành Nhiệm vụ (không danh hiệu)
-        List<StaffSeedConfig> configs = List.of(
-                new StaffSeedConfig("gv_normal", "ThS. Nguyễn Văn Thường (GV)", "gv_normal@iuh.edu.vn",
-                        false, false, null, AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]", false),
-                new StaffSeedConfig("gv_dangvien", "TS. Trần Thị Đảng Viên (ĐV)", "gv_dangvien@iuh.edu.vn",
-                        false, true, partyCell.getId(), AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU, "[\"TITLE_LDTT_CN\",\"TITLE_CSTDCS\"]", true),
-                new StaffSeedConfig("truongkhoa_cntt", "PGS.TS. Phạm Văn Trưởng Khoa", "truongkhoa_cntt@iuh.edu.vn",
-                        true, true, partyCell.getId(), AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU, "[\"TITLE_LDTT_CN\",\"TITLE_CSTDCS\"]", true),
-                new StaffSeedConfig("bithu_chibo", "Đ/c Lê Văn Bí Thư (Chi bộ)", "bithu_chibo@iuh.edu.vn",
-                        false, true, partyCell.getId(), AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]", false),
-                new StaffSeedConfig("thuky_cntt", "ThS. Hoàng Thị Thư Ký", "thuky_cntt@iuh.edu.vn",
-                        false, false, null, AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]", false),
-                new StaffSeedConfig("gv_cntt_01", "ThS. Đỗ Tuấn Anh (GV)", "gv_tuananh@iuh.edu.vn",
-                        false, false, null, AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]", false),
-                new StaffSeedConfig("gv_cntt_02", "TS. Vũ Thị Mỹ Hoa (ĐV)", "gv_myhoa@iuh.edu.vn",
-                        false, true, partyCell.getId(), AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]", false),
-                new StaffSeedConfig("gv_cntt_03", "ThS. Lê Hoàng Long (GV)", "gv_hoanglong@iuh.edu.vn",
-                        false, false, null, AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]", false),
-                new StaffSeedConfig("gv_cntt_04", "TS. Phạm Đức Trọng (ĐV)", "gv_ductrong@iuh.edu.vn",
-                        false, true, partyCell.getId(), AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU, "[\"TITLE_LDTT_CN\",\"TITLE_CSTDCS\"]", true),
-                new StaffSeedConfig("gv_cntt_05", "ThS. Đặng Thị Kim Ngân (GV)", "gv_kimngan@iuh.edu.vn",
-                        false, false, null, AnnualEvaluationRating.HOAN_THANH_NHIEM_VU, "[]", false)
-        );
-
-        int count = 0;
-        for (StaffSeedConfig c : configs) {
-            User user = ensureUser(c, dept);
-            createOrUpdateEvaluation(user, period, c);
-            count++;
+        // Bộ dữ liệu chuẩn bước 2 (docs/TEST-SCRIPT-PHASE-10-UI.md): khoa 31 người thuộc diện đánh giá.
+        // gv_normal, gv_dangvien (quản lý + đảng viên) chỉ tạo tài khoản — người test tự kê khai.
+        // 23 hồ sơ nộp sẵn: 5 ứng viên CSTĐCS (HTXS), 17 đăng ký LĐTT (gv_cntt_20 có tháng C), 1 Hoàn thành nhiệm vụ.
+        String cell = partyCell.getId();
+        String ldtt = "[\"TITLE_LDTT_CN\"]", both = "[\"TITLE_LDTT_CN\",\"TITLE_CSTDCS\"]";
+        var htxs = AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU;
+        var htt = AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
+        List<StaffSeedConfig> manual = List.of(
+                new StaffSeedConfig("gv_normal", "ThS. Nguyễn Văn Thường (GV)", "gv_normal@iuh.edu.vn", false, false, null, null, null, false),
+                new StaffSeedConfig("gv_dangvien", "TS. Trần Thị Đảng Viên (Trưởng BM, ĐV)", "gv_dangvien@iuh.edu.vn", true, true, cell, null, null, false));
+        List<StaffSeedConfig> configs = new ArrayList<>(List.of(
+                new StaffSeedConfig("truongkhoa_cntt", "PGS.TS. Phạm Văn Trưởng Khoa", "truongkhoa_cntt@iuh.edu.vn", true, true, cell, htxs, both, true),
+                new StaffSeedConfig("gv_cntt_04", "TS. Phạm Đức Trọng (ĐV)", "gv_ductrong@iuh.edu.vn", false, true, cell, htxs, both, true),
+                new StaffSeedConfig("bithu_chibo", "Đ/c Lê Văn Bí Thư (Chi bộ)", "bithu_chibo@iuh.edu.vn", false, true, cell, htt, ldtt, false),
+                new StaffSeedConfig("thuky_cntt", "ThS. Hoàng Thị Thư Ký", "thuky_cntt@iuh.edu.vn", false, false, null, htt, ldtt, false),
+                new StaffSeedConfig("gv_cntt_01", "ThS. Đỗ Tuấn Anh (GV)", "gv_tuananh@iuh.edu.vn", false, false, null, htt, ldtt, false),
+                new StaffSeedConfig("gv_cntt_02", "TS. Vũ Thị Mỹ Hoa (ĐV)", "gv_myhoa@iuh.edu.vn", false, true, cell, htt, ldtt, false),
+                new StaffSeedConfig("gv_cntt_03", "ThS. Lê Hoàng Long (GV)", "gv_hoanglong@iuh.edu.vn", false, false, null, htt, ldtt, false),
+                new StaffSeedConfig("gv_cntt_05", "ThS. Đặng Thị Kim Ngân (GV)", "gv_kimngan@iuh.edu.vn", false, false, null,
+                        AnnualEvaluationRating.HOAN_THANH_NHIEM_VU, "[]", false)));
+        String[] names = {"ThS. Bùi Minh Khoa", "TS. Ngô Thị Lan", "ThS. Trịnh Quốc Bảo", "ThS. Lý Thanh Hà", "TS. Phan Văn Đức",
+                "ThS. Mai Thị Thu", "ThS. Cao Văn Hùng", "TS. Đinh Thị Yến", "ThS. Tạ Quang Vinh", "ThS. Hồ Thị Ngọc",
+                "ThS. Lâm Văn Phúc", "TS. Châu Thị Hằng", "ThS. Kiều Văn Tâm", "ThS. Võ Thị Hồng", "ThS. Dương Văn Lực"};
+        for (int i = 0; i < names.length; i++) {
+            int n = i + 6;
+            String id = String.format("gv_cntt_%02d", n);
+            boolean candidate = n <= 8; // gv_cntt_06..08: ứng viên CSTĐCS
+            configs.add(new StaffSeedConfig(id, names[i], id + "@iuh.edu.vn", false, n % 4 == 0, n % 4 == 0 ? cell : null,
+                    candidate ? htxs : htt, candidate ? both : ldtt, candidate));
         }
 
-        return "Đã khởi tạo và nộp hồ sơ kê khai thành công cho toàn bộ " + count + " viên chức thuộc Khoa " +
-                dept.getDepartmentName() + " (gồm 9 LĐTT, 3 ứng viên CSTĐCS có Mẫu 06, 1 Hoàn thành nhiệm vụ) vào đợt " +
-                period.getAcademicYear() + "!";
+        return new StaffPlan(dept, manual, configs);
+    }
+
+    /** Tạo / cập nhật tài khoản cán bộ test (không tạo hồ sơ) — để nạp điểm tháng trước khi mở đợt (PHASE-11). */
+    @Override
+    @Transactional
+    public String ensureDepartmentStaff(String departmentCode) {
+        StaffPlan plan = staffPlan(departmentCode);
+        // tài khoản hệ thống không thuộc khoa — không dự họp / bỏ phiếu, không tính vào 2/3 (PHASE-12 H1)
+        for (String sys : List.of("admin", "superadmin", "00000001")) {
+            userRepository.findByPersonalId(sys).ifPresent(u -> { u.setDepartment(null); userRepository.save(u); });
+        }
+        plan.manual().forEach(c -> ensureUser(c, plan.dept()));
+        plan.configs().forEach(c -> ensureUser(c, plan.dept()));
+        return (plan.manual().size() + plan.configs().size()) + " tài khoản";
     }
 
     @Override
@@ -135,7 +169,9 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         int reviewedCount = 0;
 
         for (PersonalEvaluation eval : evals) {
-            if (Boolean.TRUE.equals(eval.getIsPartyMember())) {
+            // Mẫu 03: chỉ viên chức quản lý là Đảng viên
+            if (eval.getStatus() == PersonalEvaluationStatus.SUBMITTED
+                    && fit.iuh.evaluation.policy.EvaluationAccessPolicy.needsPartyReview(eval)) {
                 PartyCellReview review = partyCellReviewRepository.findByEvaluation_Id(eval.getId())
                         .orElseGet(() -> PartyCellReview.builder()
                                 .evaluation(eval)
@@ -154,6 +190,10 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                 review.setReviewedAt(new Date());
 
                 partyCellReviewRepository.save(review);
+                if (eval.getStatus() == PersonalEvaluationStatus.SUBMITTED) {
+                    eval.setStatus(PersonalEvaluationStatus.PARTY_REVIEWED);
+                    personalEvaluationRepository.save(eval);
+                }
                 reviewedCount++;
             }
         }
@@ -217,6 +257,14 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         emulationNominationRepository.deleteByDossierId(savedDossier.getId());
 
         List<User> staff = userRepository.findByDepartment_Id(dept.getId());
+        // Mô phỏng GĐ2 đã xong: trưởng đơn vị duyệt các hồ sơ đang chờ để vào danh sách bình xét
+        List<String> staffIds = staff.stream().map(User::getId).toList();
+        if (!staffIds.isEmpty()) {
+            List<PersonalEvaluation> awaiting = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), staffIds).stream()
+                    .filter(e -> e.getStatus() != null && e.getStatus().isAwaitingApproval()).toList();
+            awaiting.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(new Date()); e.setApprovedBy("dev-seed"); });
+            personalEvaluationRepository.saveAll(awaiting);
+        }
         List<EmulationNomination> newNominations = new ArrayList<>();
 
         for (User u : staff) {
@@ -363,7 +411,10 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         Set<Role> roles = new HashSet<>();
         roleRepository.findById("GIANG_VIEN").ifPresent(roles::add);
         roleRepository.findById("USER").ifPresent(roles::add);
-        if (c.isManager) roleRepository.findById("TRUONG_KHOA").ifPresent(roles::add);
+        if (c.personalId.equals("truongkhoa_cntt")) {
+            roleRepository.findById("TRUONG_KHOA").ifPresent(roles::add);
+            roleRepository.findById("TRUONG_DON_VI").ifPresent(roles::add);
+        }
         if (c.personalId.equals("bithu_chibo")) roleRepository.findById("BI_THU_CHI_BO").ifPresent(roles::add);
         if (c.personalId.equals("thuky_cntt")) roleRepository.findById("THU_KY").ifPresent(roles::add);
         user.setRoles(roles);
@@ -371,7 +422,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         return userRepository.save(user);
     }
 
-    private void createOrUpdateEvaluation(User user, EvaluationPeriod period, StaffSeedConfig c) {
+    private PersonalEvaluation createOrUpdateEvaluation(User user, EvaluationPeriod period, StaffSeedConfig c) {
         PersonalEvaluation eval = personalEvaluationRepository.findByPeriodIdAndUserId(period.getId(), user.getId())
                 .orElseGet(() -> PersonalEvaluation.builder()
                         .period(period)
@@ -408,7 +459,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
             eval.setCstdcsReportJson(null);
         }
 
-        personalEvaluationRepository.save(eval);
+        return personalEvaluationRepository.save(eval);
     }
 
     private record StaffSeedConfig(

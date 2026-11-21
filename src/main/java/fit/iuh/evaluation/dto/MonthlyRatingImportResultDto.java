@@ -18,6 +18,13 @@ public class MonthlyRatingImportResultDto {
     @Builder.Default
     List<RowErrorDto> errors = new ArrayList<>();
 
+    /** Lô được tạo (null nếu cả tệp bị từ chối). */
+    String batchId;
+    /** SUBMITTED (Thư ký nạp, chờ TC-HC duyệt) hoặc PUBLISHED (TC-HC nạp, ban hành ngay). */
+    fit.iuh.evaluation.entity.MonthlyRatingBatch.Status batchStatus;
+    /** Thông điệp tóm tắt cho người nạp. */
+    String message;
+
     @Data
     @Builder
     @NoArgsConstructor

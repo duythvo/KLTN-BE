@@ -30,6 +30,10 @@ public class VoteSessionResponseDto {
     private String departmentId;
     private Date expiresAt;
     private fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind;
+    /** Họp đơn vị: số người dự họp (mẫu số tỷ lệ biểu quyết). */
+    private Integer attendeeCount;
+    /** ELECTRONIC / PAPER. */
+    private String mode;
 
     // Current caller's participation state
     private boolean hasVoted;

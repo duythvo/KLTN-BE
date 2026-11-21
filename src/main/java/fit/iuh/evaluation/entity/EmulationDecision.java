@@ -58,6 +58,13 @@ public class EmulationDecision {
     @Column(name = "summary", columnDefinition = "text")
     String summary;
 
+    /** PHASE-15: người ký (CHU_TICH_HD_TRUONG) và chữ ký Profile lúc ký. */
+    @Column(name = "signer_id", length = 36)
+    String signerId;
+
+    @Column(name = "signature", columnDefinition = "text")
+    String signature;
+
     @Column(name = "total_ldtt_count")
     @Builder.Default
     Integer totalLdttCount = 0;

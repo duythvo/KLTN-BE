@@ -27,6 +27,7 @@ public class EvaluationEligibilityController {
 
     EvaluationEligibilityService eligibilityService;
     UserRepository userRepository;
+    fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
 
     @GetMapping("/me")
     @Operation(summary = "Viên chức tự kiểm tra sơ bộ điều kiện danh hiệu thi đua của bản thân trong đợt")
@@ -48,7 +49,11 @@ public class EvaluationEligibilityController {
     public ApiResponse<PersonalEligibilitySummaryDto> getUserEligibility(
             @PathVariable String userId,
             @RequestParam String periodId) {
-        PersonalEligibilitySummaryDto result = eligibilityService.evaluatePersonalEligibility(userId, periodId);
+        // Lãnh đạo đơn vị chỉ tra cứu cán bộ đơn vị mình; toàn trường tra cứu mọi người
+        User target = userRepository.findById(userId).or(() -> userRepository.findByPersonalId(userId))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        access.requireDepartment(fit.iuh.evaluation.policy.EvaluationAccessPolicy.departmentOf(target));
+        PersonalEligibilitySummaryDto result = eligibilityService.evaluatePersonalEligibility(target.getId(), periodId);
         return ApiResponse.<PersonalEligibilitySummaryDto>builder()
                 .result(result)
                 .build();

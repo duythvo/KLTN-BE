@@ -24,11 +24,14 @@ public class EmulationDossierResponseDto {
 
     // Tờ trình 01
     String proposalNumber;
+    /** Ngày (không giờ): trả "yyyy-MM-dd" theo giờ VN — dạng UTC làm giao diện lùi 1 ngày mỗi lần lưu. */
+    @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd", timezone = "Asia/Ho_Chi_Minh")
     Date proposalDate;
     String unitTitleProposed;
 
     // Biên bản 02
     String meetingMinutesNumber;
+    @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd", timezone = "Asia/Ho_Chi_Minh")
     Date meetingDate;
     Integer attendeeCount;
     Integer absentCount;
@@ -56,6 +59,17 @@ public class EmulationDossierResponseDto {
     String collectiveReportJson;
 
     String councilNote;
+    // PHASE-14: chữ ký
+    String leaderName;
+    String meetingSecretaryId;
+    String meetingSecretaryName;
+    Boolean minutesSignRequested;
+    /** Chữ ký thư ký còn hiệu lực (nội dung biên bản chưa đổi từ lúc ký). */
+    Boolean secretarySigned;
+    Date secretarySignedAt;
+    String secretarySignature;
+    String secretaryRejectReason;
+    String leaderSignature;
 
     List<EmulationNominationDto> nominations;
 

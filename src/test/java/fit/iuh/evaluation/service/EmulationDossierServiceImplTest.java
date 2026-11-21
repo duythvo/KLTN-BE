@@ -41,6 +41,7 @@ import static org.mockito.Mockito.*;
 class EmulationDossierServiceImplTest {
 
     @Mock EmulationDossierRepository dossierRepository;
+    @Mock fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
     @Mock EmulationNominationRepository nominationRepository;
     @Mock EvaluationPeriodRepository periodRepository;
     @Mock DepartmentRepository departmentRepository;
@@ -92,7 +93,7 @@ class EmulationDossierServiceImplTest {
         for (int i = 0; i < count; i++) {
             evals.add(PersonalEvaluation.builder()
                     .userId(staffList.get(i).getId())
-                    .status(fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus.SUBMITTED) // only submitted dossiers count
+                    .status(fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus.UNIT_APPROVED) // only dossiers approved by the unit head count
                     .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
                     .registeredTitlesJson("[\"TITLE_LDTT_CN\"]")
                     .build());
@@ -140,6 +141,43 @@ class EmulationDossierServiceImplTest {
         assertEquals(3, res.getCstdcsQuota());
         assertEquals(3, res.getCstdcsNominatedCount());
         assertFalse(res.getIsCeilingExceeded());
+    }
+
+    @Test
+    @DisplayName("Đề cử bị gửi lặp (cùng người, CSTĐCS/CSTDCS) chỉ tính một lần và chỉ lưu một bản")
+    void testSubmitDossier_DuplicateNominationsCountedOnce() {
+        mockEligibleLdtt(20); // trần: 3 CSTĐCS
+
+        when(periodRepository.findById("period-01")).thenReturn(Optional.of(openPeriod));
+        when(departmentRepository.findById("dept-01")).thenReturn(Optional.of(testDept));
+        when(dossierRepository.findByPeriodIdAndDepartmentIdWithLock("period-01", "dept-01"))
+                .thenReturn(Optional.empty());
+        when(dossierRepository.save(any(EmulationDossier.class))).thenAnswer(i -> {
+            EmulationDossier d = i.getArgument(0);
+            d.setId("dossier-01");
+            return d;
+        });
+
+        List<EmulationNominationDto> nominations = List.of(
+                EmulationNominationDto.builder().userId("user-1").awardTitle("TITLE_CSTĐCS").isRecommended(true).build(),
+                EmulationNominationDto.builder().userId("user-1").awardTitle("TITLE_CSTDCS").isRecommended(true).build(),
+                EmulationNominationDto.builder().userId("user-2").awardTitle("TITLE_CSTĐCS").isRecommended(true).build(),
+                EmulationNominationDto.builder().userId("user-3").awardTitle("TITLE_CSTĐCS").isRecommended(true).build(),
+                EmulationNominationDto.builder().userId("user-1").awardTitle("TITLE_LDTT_CN").isRecommended(true).build()
+        );
+        EmulationDossierRequestDto req = EmulationDossierRequestDto.builder()
+                .periodId("period-01").departmentId("dept-01")
+                .proposalNumber("15/TTr-FIT").meetingMinutesNumber("15/BB-FIT")
+                .scannedMinutesUrl("https://storage.iuh.edu.vn/minutes.pdf")
+                .nominations(nominations)
+                .build();
+
+        EmulationDossierResponseDto res = emulationDossierService.submitDossier(req, "TRUONG_KHOA_01");
+
+        assertEquals(3, res.getCstdcsNominatedCount());
+        assertFalse(res.getIsCeilingExceeded());
+        // user-1: một bản CSTĐCS + một bản LĐTT (hai danh hiệu khác nhau vẫn giữ)
+        assertEquals(4, res.getNominations().size());
     }
 
     @Test

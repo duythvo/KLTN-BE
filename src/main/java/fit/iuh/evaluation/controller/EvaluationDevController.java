@@ -27,6 +27,12 @@ public class EvaluationDevController {
     jakarta.persistence.EntityManager entityManager;
     javax.sql.DataSource dataSource;
 
+    /** Giao diện hỏi để hiện nút dữ liệu thử nghiệm; khi tắt cờ, cả controller không tồn tại → 404 → ẩn nút. */
+    @GetMapping("/status")
+    public ApiResponse<java.util.Map<String, Boolean>> status() {
+        return ApiResponse.<java.util.Map<String, Boolean>>builder().result(java.util.Map.of("enabled", true)).build();
+    }
+
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
     @PostMapping("/run-flyway-migration")
     @Operation(summary = "Thực thi Flyway migration (áp dụng các migration mới)")
@@ -88,8 +94,9 @@ public class EvaluationDevController {
     @Operation(summary = "Reset toàn bộ dữ liệu đánh giá viên chức (bảo toàn 100% dữ liệu sáng kiến) và khởi tạo tài khoản demo")
     public ApiResponse<String> resetAndSeed() {
         resetRunner.resetAllEvaluationData();
+        String staff = devService.ensureDepartmentStaff("CNTT");
         return ApiResponse.<String>builder()
-                .result("Reset thành công toàn bộ dữ liệu đánh giá viên chức! Đã khởi tạo các tài khoản demo: gv_normal, gv_dangvien, bithu_chibo, truongkhoa_cntt, thuky_cntt, hoidong_truong (mật khẩu: Password123!)")
+                .result("Reset thành công toàn bộ dữ liệu đánh giá viên chức! Đã tạo " + staff + " Khoa CNTT (gồm gv_cntt_01…20, gv_normal, gv_dangvien; mật khẩu: Password123!)")
                 .build();
     }
 

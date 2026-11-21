@@ -218,29 +218,9 @@ public class AdminUserInitializer implements CommandLineRunner {
                 passwordEncoder
         );
 
-        // 01002001 - TS. Lê Quản Trị Khoa
-        createOrUpdateUser(
-                "01002001",
-                "password123",
-                "TS. Lê Quản Trị Khoa",
-                "qtv_khoa.seed@iuh.edu.vn",
-                "0900000011",
-                cnttDept,
-                qtvKhoaRoles,
-                passwordEncoder
-        );
-
-        // 01003001 - TS. Nguyễn Văn Giảng
-        createOrUpdateUser(
-                "01003001",
-                "password123",
-                "TS. Nguyễn Văn Giảng",
-                "giangvien.seed@iuh.edu.vn",
-                "0900000012",
-                cnttDept,
-                gvRoles,
-                passwordEncoder
-        );
+        // Không tạo tài khoản 01002001 / 01003001 / 01004001: đó là CÙNG NGƯỜI với qtv_khoa / giangvien / tv_hoidong
+        // ở trên (mỗi người chỉ một tài khoản). Tạo thêm sẽ thành 2 tài khoản cùng tên trong Khoa CNTT và danh sách
+        // duyệt hồ sơ hiện 2 dòng. Dữ liệu cũ đã gộp bằng sql/merge_duplicate_demo_accounts.sql (2026-11-20).
 
         // 01003002 - ThS. Trần Thị Giảng 2
         createOrUpdateUser(
@@ -271,19 +251,10 @@ public class AdminUserInitializer implements CommandLineRunner {
                 userRoles,
                 passwordEncoder
         );
-
-        // 01004001 - PGS.TS. Trần Thị Hội Đồng
-        createOrUpdateUser(
-                "01004001",
-                "password123",
-                "PGS.TS. Trần Thị Hội Đồng",
-                "tv_hoidong.seed@iuh.edu.vn",
-                "0900000015",
-                cnttDept,
-                tvhdRoles,
-                passwordEncoder
-        );
     }
+
+    /** Tài khoản hệ thống: không thuộc diện đánh giá viên chức (không kê khai, không tính vào số liệu đơn vị). */
+    private static final Set<String> SYSTEM_ACCOUNTS = Set.of("admin", "superadmin", "00000001");
 
     private Set<Role> getRolesByName(String... names) {
         Set<Role> roles = new HashSet<>();
@@ -307,12 +278,13 @@ public class AdminUserInitializer implements CommandLineRunner {
         if (userOpt.isEmpty()) {
             User newUser = User.builder()
                     .personalId(personalId)
+                    .isEvaluationSubject(!SYSTEM_ACCOUNTS.contains(personalId))
                     .fullName(fullName)
                     .email(email)
                     .phoneNumber(phone)
                     .password(passwordEncoder.encode(rawPassword))
                     .roles(roles)
-                    .department(department)
+                    .department(SYSTEM_ACCOUNTS.contains(personalId) ? null : department)
                     .createdAt(new Date())
                     .updatedAt(new Date())
                     .build();

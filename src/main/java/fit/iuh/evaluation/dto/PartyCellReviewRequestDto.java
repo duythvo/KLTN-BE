@@ -16,8 +16,21 @@ public class PartyCellReviewRequestDto {
     @NotBlank(message = "evaluationId không được để trống")
     String evaluationId;
 
-    @NotBlank(message = "Nhận xét về tư tưởng chính trị, đạo đức, lối sống không được để trống")
+    /** Không còn nhập trực tiếp — backend ghép từ 4 mục con bên dưới. */
     String politicalMoralAssessment;
+
+    @NotBlank(message = "Nhận xét \"Về tư tưởng chính trị\" không được để trống")
+    String politicalIdeology;
+
+    @NotBlank(message = "Nhận xét \"Về phẩm chất đạo đức, lối sống\" không được để trống")
+    String ethicsLifestyle;
+
+    @NotBlank(message = "Nhận xét \"Về ý thức tổ chức kỷ luật\" không được để trống")
+    String disciplineAwareness;
+
+    @NotBlank(message = "Nhận xét \"Tác phong, lề lối làm việc\" không được để trống")
+    String workStyle;
+
 
     String dutyAssessment;
 
@@ -26,8 +39,7 @@ public class PartyCellReviewRequestDto {
 
     String weaknesses;
 
-    @NotNull(message = "Mức xếp loại chất lượng đề xuất không được để trống")
-    AnnualEvaluationRating suggestedRating;
+
 
     String signatureUrl;
 }

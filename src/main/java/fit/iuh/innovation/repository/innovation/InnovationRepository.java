@@ -233,4 +233,42 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
         """)
     Page<Innovation> searchByStage(@Param("statuses") java.util.Collection<InnovationStatus> statuses, @Param("scored") boolean scored,
             @Param("departmentId") String departmentId, @Param("roundId") String roundId, @Param("keyword") String keyword, Pageable pageable);
+
+    /** Có sáng kiến của tác giả chính (theo id hoặc mã nhân sự) đạt trạng thái cho trước, thuộc đợt sáng kiến của năm học cho trước. */
+    @Query("""
+        SELECT COUNT(i) > 0 FROM Innovation i JOIN i.user u JOIN i.innovationRound r
+        WHERE (u.id = :userId OR LOWER(u.personalId) = LOWER(:userId))
+          AND TRIM(r.acedamicYear) = :academicYear
+          AND i.status IN :statuses
+        """)
+    boolean existsByAuthorAndAcademicYear(@Param("userId") String userId, @Param("academicYear") String academicYear,
+            @Param("statuses") java.util.Collection<InnovationStatus> statuses);
+
+    /** Sáng kiến đạt trạng thái cho trước trong đợt của năm học, mà cá nhân là tác giả chính hoặc đồng tác giả. */
+    @Query("""
+        SELECT DISTINCT i FROM Innovation i JOIN i.innovationRound r LEFT JOIN i.user u
+        WHERE TRIM(r.acedamicYear) = :academicYear AND i.status IN :statuses
+          AND ((u.id = :userId OR LOWER(u.personalId) = LOWER(:userId))
+               OR EXISTS (SELECT 1 FROM CoInnovation c JOIN c.user cu
+                          WHERE c.innovation = i AND (cu.id = :userId OR LOWER(cu.personalId) = LOWER(:userId))))
+        ORDER BY i.innovationName
+        """)
+    List<Innovation> findApprovedByAuthorOrCoauthor(@Param("userId") String userId, @Param("academicYear") String academicYear,
+            @Param("statuses") java.util.Collection<InnovationStatus> statuses);
+
+    /**
+     * Sáng kiến đạt trạng thái cho trước mà một trong các định danh (UUID hoặc mã nhân sự) là tác giả chính hoặc đồng tác giả —
+     * mọi năm học (lọc năm học ở service sau khi chuẩn hoá). Lấy kèm đợt, tác giả, đồng tác giả trong cùng truy vấn.
+     */
+    @Query("""
+        SELECT DISTINCT i FROM Innovation i JOIN FETCH i.innovationRound r LEFT JOIN FETCH i.user u
+        LEFT JOIN FETCH i.coInnovation co LEFT JOIN FETCH co.user
+        WHERE i.status IN :statuses
+          AND (u.id IN :keys OR LOWER(u.personalId) IN :lowerKeys
+               OR EXISTS (SELECT 1 FROM CoInnovation c JOIN c.user cu
+                          WHERE c.innovation = i AND (cu.id IN :keys OR LOWER(cu.personalId) IN :lowerKeys)))
+        """)
+    List<Innovation> findByStatusAndAnyAuthor(@Param("keys") java.util.Collection<String> keys,
+            @Param("lowerKeys") java.util.Collection<String> lowerKeys,
+            @Param("statuses") java.util.Collection<InnovationStatus> statuses);
 }

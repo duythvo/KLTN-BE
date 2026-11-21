@@ -3,11 +3,16 @@ package fit.iuh.evaluation.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fit.iuh.shared.util.JsonUtils;
+import fit.iuh.evaluation.dto.ApproveBatchResultDto;
+import fit.iuh.evaluation.dto.MonthlyRatingItemDto;
+import fit.iuh.evaluation.policy.DossierWindowPolicy;
+import fit.iuh.evaluation.dto.PersonalEligibilitySummaryDto;
 import fit.iuh.evaluation.dto.PartyCellReviewRequestDto;
 import fit.iuh.evaluation.dto.PartyCellReviewResponseDto;
 import fit.iuh.evaluation.dto.PersonalEvaluationRequestDto;
 import fit.iuh.evaluation.dto.PersonalEvaluationResponseDto;
 import fit.iuh.evaluation.engine.enums.AnnualEvaluationRating;
+import fit.iuh.evaluation.entity.EvaluationActionLog;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.PartyCellReview;
 import fit.iuh.evaluation.engine.dto.EligibilityResult;
@@ -26,6 +31,7 @@ import fit.iuh.evaluation.repository.PartyCellReviewRepository;
 import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
 import fit.iuh.evaluation.service.EvaluationEligibilityService;
 import fit.iuh.evaluation.service.PersonalEvaluationService;
+import fit.iuh.evaluation.storage.EvaluationFileStorage;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.exception.AppException;
@@ -60,22 +66,19 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     EvaluationEligibilityService eligibilityService;
     DisciplineRecordRepository disciplineRecordRepository;
     MonthlyRatingRepository monthlyRatingRepository;
+    org.springframework.context.ApplicationEventPublisher eventPublisher;
+    fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
+    fit.iuh.evaluation.repository.EvaluationActionLogRepository actionLogRepository;
     ObjectMapper objectMapper = new ObjectMapper();
 
-    /** A staff member may declare only once all 12 months of the period have a monthly rating. */
-    static final int REQUIRED_RATED_MONTHS = 12;
-
+    /**
+     * Số tháng đã có kết quả bình xét (chỉ để hiển thị). Theo NĐ 90 / CV 882 mọi viên chức đều được kê khai
+     * bản tự kiểm điểm dù chưa đủ 12 tháng; điều kiện danh hiệu do Eligibility Engine quyết định.
+     */
     private int countRatedMonths(String userId, String periodId) {
         if (userId == null || periodId == null) return 0;
         return (int) monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc(userId, periodId).stream()
                 .map(r -> r.getYear() + "-" + r.getMonth()).distinct().count();
-    }
-
-    private void requireTwelveRatedMonths(String userId, String periodId) {
-        int rated = countRatedMonths(userId, periodId);
-        if (rated < REQUIRED_RATED_MONTHS)
-            throw new AppException(ErrorCode.INVALID_REQUEST,
-                    "Chưa đủ 12 tháng xếp loại nên chưa được kê khai (hiện có " + rated + "/12 tháng).");
     }
 
     @Override
@@ -97,6 +100,13 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
             }
             return toResponseDto(existingEval, user);
         }
+
+        // Chỉ tạo hồ sơ nháp khi đợt đang mở và người dùng thuộc diện đánh giá (không sinh hồ sơ rác ở đợt nháp / đã đóng,
+        // không tạo hồ sơ cho tài khoản hệ thống)
+        if (period.getStatus() != PeriodStatus.OPEN) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá chưa mở hoặc đã đóng — bạn không có hồ sơ trong đợt này.");
+        }
+        requireEvaluatedStaff(user);
 
         // Xác định biểu mẫu mặc định theo đối tượng: Người lao động dùng Mẫu 02, Viên chức dùng Mẫu 01
         boolean isNld = user.getRoles() != null && user.getRoles().stream()
@@ -133,7 +143,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         User targetUser = userRepository.findById(targetUserId)
                 .or(() -> userRepository.findByPersonalId(targetUserId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
-        requireTwelveRatedMonths(targetUser.getId(), period.getId());
+        requireProxyPermission(actor, targetUser);
+        requireEvaluatedStaff(targetUser);
 
         PersonalEvaluation evaluation = evaluationRepository
                 .findByPeriodIdAndUserId(period.getId(), targetUser.getId())
@@ -144,11 +155,10 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                         .createdBy(actorPersonalId)
                         .build());
 
-        if (evaluation.getStatus() != PersonalEvaluationStatus.DRAFT && evaluation.getStatus() != PersonalEvaluationStatus.RETURNED) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp, không thể chỉnh sửa bản nháp");
-        }
+        // Nháp: sửa đến hạn cá nhân; bị trả về: sửa đến hạn duyệt hồ sơ (chốt danh sách bình xét)
+        requireEditable(period, evaluation.getStatus());
 
-        updateEvaluationFields(evaluation, request, actor, targetUser);
+        updateEvaluationFields(evaluation, request, actor, targetUser, false);
         evaluation.setUpdatedBy(actorPersonalId);
         PersonalEvaluation saved = evaluationRepository.save(evaluation);
 
@@ -160,14 +170,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     public PersonalEvaluationResponseDto submitEvaluation(PersonalEvaluationRequestDto request, String actorPersonalId) {
         User actor = getUserByPersonalId(actorPersonalId);
         EvaluationPeriod period = getPeriodById(request.getPeriodId());
-
-        // Kiểm tra hạn chót nộp hồ sơ cá nhân (10/7)
-        if (period.getStatus() != PeriodStatus.OPEN) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá hiện không ở trạng thái mở");
-        }
-        if (period.getPersonalDeadline() != null && new Date().after(period.getPersonalDeadline())) {
-            throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, "Đã quá hạn chót nộp hồ sơ tự đánh giá cá nhân (10/7)");
-        }
 
         String targetUserId;
         boolean isProxy = Boolean.TRUE.equals(request.getIsProxy());
@@ -186,7 +188,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         User targetUser = userRepository.findById(targetUserId)
                 .or(() -> userRepository.findByPersonalId(targetUserId))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
-        requireTwelveRatedMonths(targetUser.getId(), period.getId());
+        requireProxyPermission(actor, targetUser);
+        requireEvaluatedStaff(targetUser);
 
         PersonalEvaluation evaluation = evaluationRepository
                 .findByPeriodIdAndUserId(period.getId(), targetUser.getId())
@@ -196,15 +199,47 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                         .createdBy(actorPersonalId)
                         .build());
 
-        updateEvaluationFields(evaluation, request, actor, targetUser);
+        // Nháp: nộp đến hạn cá nhân; bị trả về: nộp lại đến hạn duyệt hồ sơ
+        requireEditable(period, evaluation.getStatus());
+
+        updateEvaluationFields(evaluation, request, actor, targetUser, true);
+
+        // Chữ ký bắt buộc khi nộp (nộp hộ: bản scan chữ ký của cán bộ đã kiểm tra ở trên)
+        if (!isProxy && (evaluation.getSignatureUrl() == null || evaluation.getSignatureUrl().isBlank())) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ phải có chữ ký trước khi nộp — dùng chữ ký Profile hoặc ký mới.");
+        }
+        boolean resubmit = evaluation.getStatus() == PersonalEvaluationStatus.RETURNED;
 
         evaluation.setStatus(PersonalEvaluationStatus.SUBMITTED);
         evaluation.setSubmittedAt(new Date());
         evaluation.setReturnReason(null); // Xóa lý do trả về nếu nộp lại
+        // Nộp lại sau khi bị trả về: phải được duyệt lại (Đảng viên: chi bộ xác nhận lại nhận xét trước)
+        evaluation.setApprovedAt(null);
+        evaluation.setApprovedBy(null);
         evaluation.setUpdatedBy(actorPersonalId);
 
         PersonalEvaluation saved = evaluationRepository.save(evaluation);
+        logAction(saved, resubmit ? EvaluationActionLog.Action.RESUBMITTED : EvaluationActionLog.Action.SUBMITTED, actor,
+                isProxy ? "Nộp hộ cho " + targetUser.getFullName() : null);
 
+        String periodName = saved.getPeriod() != null ? " — " + saved.getPeriod().getName() : "";
+        if (isProxy) {
+            notify(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(targetUser.getId()), "DOSSIER_PROXY_SUBMITTED", "Hồ sơ tự đánh giá đã được nộp hộ" + periodName,
+                    actor.getFullName() + " đã nộp hộ hồ sơ tự đánh giá của bạn. Bạn có thể xem lại nội dung đã nộp.",
+                    "/evaluation/my-dossier", null));
+        }
+        // Nộp lần đầu: người duyệt nhận bản tổng hợp hằng ngày (NotificationScheduler); nộp lại sau khi bị trả về thì báo ngay.
+        if (resubmit) {
+            String title = "Hồ sơ nộp lại chờ xử lý: " + targetUser.getFullName();
+            String content = targetUser.getFullName() + " đã sửa và nộp lại hồ sơ bị trả về" + periodName + ".";
+            if (fit.iuh.evaluation.policy.EvaluationAccessPolicy.needsPartyReview(saved) && saved.getPartyCellId() != null) {
+                notify(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.PARTY_REVIEWERS, saved.getPartyCellId(), "DOSSIER_PENDING_REVIEW", title,
+                        content + " Chi bộ cần xác nhận lại nhận xét (Mẫu 03).", "/party/evaluation-reviews", null));
+            } else if (targetUser.getDepartment() != null) {
+                notify(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.UNIT_APPROVERS, targetUser.getDepartment().getId(), "DOSSIER_PENDING_REVIEW", title,
+                        content + " Hồ sơ cần được duyệt lại.", "/unit/staff-evaluations", null));
+            }
+        }
 
         return toResponseDto(saved, targetUser);
     }
@@ -217,19 +252,56 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         User targetUser = userRepository.findById(eval.getUserId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        // the owner, or someone whose role reviews dossiers (same set as the department/party-cell lists)
-        boolean owner = targetUser.getPersonalId() != null && targetUser.getPersonalId().equals(actorPersonalId);
-        boolean reviewer = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()
-                .getAuthorities().stream().anyMatch(a -> DOSSIER_REVIEWER_ROLES.contains(a.getAuthority()));
-        if (!owner && !reviewer) throw new AppException(ErrorCode.UNAUTHORIZED);
-
-        return toResponseDto(eval, targetUser);
+        // Chủ hồ sơ, toàn trường / hội đồng trường, lãnh đạo cùng đơn vị, chi bộ của cán bộ (chỉ quản lý là Đảng viên)
+        User actor = getUserByPersonalId(actorPersonalId);
+        if (!access.canViewEvaluation(actor, eval, targetUser)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Không có quyền xem hồ sơ này.");
+        }
+        return withActorFlags(toResponseDto(eval, targetUser), eval, actor, targetUser);
     }
 
-    private static final java.util.Set<String> DOSSIER_REVIEWER_ROLES = java.util.Set.of(
-            "ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC", "ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI",
-            "ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA", "ROLE_BI_THU_CHI_BO", "ROLE_CHI_UY_VIEN",
-            "ROLE_TV_HOI_DONG_TRUONG", "ROLE_CHU_TICH_HD_TRUONG");
+    /** Nộp hộ cho cán bộ bất kỳ (khớp UNIT_MANAGERS của trang /unit/proxy-evaluation). */
+    private static final java.util.Set<String> PROXY_SCHOOL_ROLES = java.util.Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG");
+    /** Nộp hộ cho cán bộ cùng đơn vị. */
+    private static final java.util.Set<String> PROXY_UNIT_ROLES = java.util.Set.of(
+            "ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI", "ROLE_QUAN_TRI_VIEN_KHOA", "ROLE_THU_KY");
+
+    private static boolean actorHasAny(java.util.Set<String> roles) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> roles.contains(a.getAuthority()));
+    }
+
+    /**
+     * Chặn lưu / nộp hồ sơ thay người khác khi không có quyền: quản trị nộp hộ bất kỳ ai;
+     * lãnh đạo / thư ký / QTV Khoa chỉ nộp hộ cán bộ cùng đơn vị.
+     */
+    private static void requireProxyPermission(User actor, User target) {
+        if (actor.getId().equals(target.getId())) return;
+        if (actorHasAny(PROXY_SCHOOL_ROLES)) return;
+        String actorDept = actor.getDepartment() != null ? actor.getDepartment().getId() : null;
+        String targetDept = target.getDepartment() != null ? target.getDepartment().getId() : null;
+        if (actorHasAny(PROXY_UNIT_ROLES) && actorDept != null && actorDept.equals(targetDept)) return;
+        throw new AppException(ErrorCode.UNAUTHORIZED, "Không có quyền nộp hộ hồ sơ của cán bộ này (chỉ lãnh đạo / thư ký đơn vị của cán bộ).");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String getProxySignatureKey(String evaluationId, String actorPersonalId) {
+        PersonalEvaluation eval = evaluationRepository.findById(evaluationId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ tự đánh giá không tồn tại"));
+        User actor = getUserByPersonalId(actorPersonalId);
+        boolean owner = actor.getId().equals(eval.getUserId());
+        boolean proxy = actor.getId().equals(eval.getProxyUserId());
+        if (!owner && !proxy) {
+            User target = userRepository.findById(eval.getUserId()).orElse(null);
+            if (target == null || !access.canViewEvaluation(actor, eval, target)) throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        String key = eval.getProxySignatureScanUrl();
+        if (!EvaluationFileStorage.isProxySignatureKey(key)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ không có bản scan chữ ký lưu trên hệ thống.");
+        }
+        return key;
+    }
 
     @Override
     @Transactional
@@ -238,8 +310,15 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         PersonalEvaluation eval = evaluationRepository.findById(request.getEvaluationId())
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đánh giá không tồn tại"));
 
-        if (!Boolean.TRUE.equals(eval.getIsPartyMember())) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ này không thuộc đối tượng Đảng viên");
+        // Mẫu 03: chỉ viên chức quản lý là Đảng viên, đúng chi bộ của người nhận xét, không tự nhận xét
+        String scope = access.partyReviewBlock(reviewer, eval);
+        if (scope != null) throw new AppException(ErrorCode.INVALID_REQUEST, scope);
+        String lock = DossierWindowPolicy.reviewLockReason(eval.getPeriod(), new Date());
+        if (lock != null) throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, lock);
+        if (eval.getStatus() == null || !eval.getStatus().isAwaitingApproval()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, eval.getStatus() == PersonalEvaluationStatus.UNIT_APPROVED
+                    ? "Hồ sơ đã được đơn vị duyệt, không thể sửa nhận xét chi bộ."
+                    : "Chỉ nhận xét được hồ sơ cán bộ đã nộp.");
         }
 
         PartyCellReview review = partyReviewRepository.findByEvaluation_Id(eval.getId())
@@ -249,12 +328,32 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                         .build());
 
         review.setReviewerId(reviewer.getId());
-        review.setPoliticalMoralAssessment(request.getPoliticalMoralAssessment());
+        // Mẫu 03 mục 1.1: 4 mục con bắt buộc (kiểm tra cả ở service, không chỉ @Valid ở controller)
+        if (java.util.stream.Stream.of(request.getPoliticalIdeology(), request.getEthicsLifestyle(),
+                request.getDisciplineAwareness(), request.getWorkStyle()).anyMatch(v -> v == null || v.isBlank())) {
+            throw new AppException(ErrorCode.INVALID_REQUEST,
+                    "Nhận xét mục 1.1 phải đủ 4 mục: tư tưởng chính trị; phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật; tác phong, lề lối làm việc.");
+        }
+        review.setPoliticalIdeology(request.getPoliticalIdeology().trim());
+        review.setEthicsLifestyle(request.getEthicsLifestyle().trim());
+        review.setDisciplineAwareness(request.getDisciplineAwareness().trim());
+        review.setWorkStyle(request.getWorkStyle().trim());
+        review.setPoliticalMoralAssessment(String.join("\n",
+                "- Về tư tưởng chính trị: " + review.getPoliticalIdeology(),
+                "- Về phẩm chất đạo đức, lối sống: " + review.getEthicsLifestyle(),
+                "- Về ý thức tổ chức kỷ luật: " + review.getDisciplineAwareness(),
+                "- Tác phong, lề lối làm việc: " + review.getWorkStyle()));
         review.setDutyAssessment(request.getDutyAssessment());
         review.setLeadershipAssessment(request.getLeadershipAssessment());
         review.setWeaknesses(request.getWeaknesses());
-        review.setSuggestedRating(request.getSuggestedRating());
-        review.setSignatureUrl(request.getSignatureUrl() != null ? request.getSignatureUrl() : reviewer.getSignatureUrl());
+        if (request.getSignatureUrl() != null && !request.getSignatureUrl().isBlank()) {
+            fit.iuh.shared.util.SignatureImages.requireValidOrKnown(request.getSignatureUrl(),
+                    review.getSignatureUrl(), reviewer.getSignatureUrl());
+            review.setSignatureUrl(request.getSignatureUrl());
+        }
+        if (review.getSignatureUrl() == null || review.getSignatureUrl().isBlank()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Nhận xét chi bộ phải có chữ ký của người nhận xét.");
+        }
         review.setReviewedAt(new Date());
 
         PartyCellReview savedReview = partyReviewRepository.save(review);
@@ -262,6 +361,18 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         // Chuyển trạng thái hồ sơ cá nhân sang PARTY_REVIEWED
         eval.setStatus(PersonalEvaluationStatus.PARTY_REVIEWED);
         evaluationRepository.save(eval);
+        logAction(eval, EvaluationActionLog.Action.PARTY_REVIEWED, reviewer, null);
+        userRepository.findById(eval.getUserId()).ifPresent(owner -> {
+            String periodName = eval.getPeriod() != null ? " — " + eval.getPeriod().getName() : "";
+            notify(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(owner.getId()), "PARTY_REVIEWED", "Chi bộ đã nhận xét hồ sơ của bạn" + periodName,
+                    "Chi bộ đã gửi nhận xét (Mẫu 03). Hồ sơ chuyển sang chờ trưởng đơn vị duyệt.", "/evaluation/my-dossier", null));
+            if (owner.getDepartment() != null) {
+                notify(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.UNIT_APPROVERS, owner.getDepartment().getId(), "PARTY_REVIEWED",
+                        "Hồ sơ đã có nhận xét chi bộ: " + owner.getFullName(),
+                        "Hồ sơ của " + owner.getFullName() + " đã có nhận xét chi bộ, có thể duyệt" + periodName + ".",
+                        "/unit/staff-evaluations", null));
+            }
+        });
 
 
         return PartyCellReviewResponseDto.builder()
@@ -271,10 +382,13 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .reviewerId(reviewer.getId())
                 .reviewerName(reviewer.getFullName())
                 .politicalMoralAssessment(savedReview.getPoliticalMoralAssessment())
+                    .politicalIdeology(savedReview.getPoliticalIdeology())
+                    .ethicsLifestyle(savedReview.getEthicsLifestyle())
+                    .disciplineAwareness(savedReview.getDisciplineAwareness())
+                    .workStyle(savedReview.getWorkStyle())
                 .dutyAssessment(savedReview.getDutyAssessment())
                 .leadershipAssessment(savedReview.getLeadershipAssessment())
                 .weaknesses(savedReview.getWeaknesses())
-                .suggestedRating(savedReview.getSuggestedRating())
                 .signatureUrl(savedReview.getSignatureUrl())
                 .reviewedAt(savedReview.getReviewedAt())
                 .build();
@@ -285,21 +399,211 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     public PersonalEvaluationResponseDto returnEvaluation(String evaluationId, String reason, String actorPersonalId) {
         PersonalEvaluation eval = evaluationRepository.findById(evaluationId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đánh giá không tồn tại"));
+        User actor = getUserByPersonalId(actorPersonalId);
+        User owner = userRepository.findById(eval.getUserId()).orElse(null);
+        String scope = access.returnBlock(actor, eval, owner);
+        if (scope != null) throw new AppException(ErrorCode.UNAUTHORIZED, scope);
+
+        // Sau hạn duyệt, danh sách bình xét đã chốt: không trả về nữa (cán bộ không còn thời gian nộp lại)
+        String lock = DossierWindowPolicy.reviewLockReason(eval.getPeriod(), new Date());
+        if (lock != null) throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, lock);
+        if (!isReturnableStatus(eval.getStatus())) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, eval.getStatus() == PersonalEvaluationStatus.RETURNED
+                    ? "Hồ sơ đã bị trả về, đang chờ cán bộ nộp lại."
+                    : "Chỉ trả về được hồ sơ đã nộp hoặc đã duyệt.");
+        }
 
         eval.setStatus(PersonalEvaluationStatus.RETURNED);
         eval.setReturnReason(reason);
+        eval.setApprovedAt(null);
+        eval.setApprovedBy(null);
         eval.setUpdatedBy(actorPersonalId);
         PersonalEvaluation saved = evaluationRepository.save(eval);
+        logAction(saved, EvaluationActionLog.Action.RETURNED, actor, reason);
 
-        User targetUser = userRepository.findById(eval.getUserId()).orElse(null);
-
-
+        User targetUser = owner;
+        // Thông báo cho cán bộ kèm lý do (gửi sau khi commit, xem NotificationEventListener)
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new fit.iuh.evaluation.event.DossierReturnedEvent(
+                    saved.getId(), saved.getPeriod() != null ? saved.getPeriod().getId() : null, saved.getUserId(), reason));
+        }
         return toResponseDto(saved, targetUser);
+    }
+
+    // ── Duyệt hồ sơ (trưởng đơn vị) ─────────────────────────────────────────
+
+    @Override
+    @Transactional
+    public PersonalEvaluationResponseDto approveEvaluation(String evaluationId, String actorPersonalId) {
+        User actor = getUserByPersonalId(actorPersonalId);
+        PersonalEvaluation eval = evaluationRepository.findById(evaluationId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đánh giá không tồn tại"));
+        User target = userRepository.findById(eval.getUserId()).orElse(null);
+
+        String block = approveBlockReason(eval, new Date());
+        if (block == null) block = access.approveBlock(actor, target);
+        if (block != null) throw new AppException(ErrorCode.INVALID_REQUEST, block);
+
+        markApproved(eval, actorPersonalId);
+        PersonalEvaluation saved = evaluationRepository.save(eval);
+        logAction(saved, EvaluationActionLog.Action.APPROVED, actor, selfApprovalNote(actor, target));
+        publishApproved(saved.getPeriod(), List.of(saved.getUserId()));
+        return withActorFlags(toResponseDto(saved, target), saved, actor, target);
+    }
+
+    @Override
+    @Transactional
+    public ApproveBatchResultDto approveEvaluations(List<String> evaluationIds, String actorPersonalId) {
+        User actor = getUserByPersonalId(actorPersonalId);
+        List<String> ids = evaluationIds == null ? List.of() : evaluationIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa chọn hồ sơ nào để duyệt.");
+
+        List<PersonalEvaluation> evals = evaluationRepository.findAllById(ids);
+        Map<String, User> users = userRepository.findAllById(evals.stream().map(PersonalEvaluation::getUserId).distinct().toList())
+                .stream().collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+        Date now = new Date();
+
+        List<PersonalEvaluation> approved = new ArrayList<>();
+        List<ApproveBatchResultDto.Skipped> skipped = new ArrayList<>();
+        java.util.Set<String> found = new java.util.HashSet<>();
+        for (PersonalEvaluation e : evals) {
+            found.add(e.getId());
+            User target = users.get(e.getUserId());
+            String block = approveBlockReason(e, now);
+            if (block == null) block = access.approveBlock(actor, target);
+            if (block != null) {
+                skipped.add(new ApproveBatchResultDto.Skipped(e.getId(), target != null ? target.getFullName() : null, block));
+                continue;
+            }
+            markApproved(e, actorPersonalId);
+            approved.add(e);
+            logAction(e, EvaluationActionLog.Action.APPROVED, actor, selfApprovalNote(actor, target));
+        }
+        ids.stream().filter(id -> !found.contains(id))
+                .forEach(id -> skipped.add(new ApproveBatchResultDto.Skipped(id, null, "Hồ sơ không tồn tại.")));
+
+        evaluationRepository.saveAll(approved);
+        approved.stream().collect(Collectors.groupingBy(e -> e.getPeriod() != null ? e.getPeriod().getId() : ""))
+                .forEach((periodId, list) -> publishApproved(list.get(0).getPeriod(),
+                        list.stream().map(PersonalEvaluation::getUserId).toList()));
+
+        return ApproveBatchResultDto.builder()
+                .approvedCount(approved.size())
+                .approvedIds(approved.stream().map(PersonalEvaluation::getId).toList())
+                .skipped(skipped)
+                .build();
+    }
+
+    private static void markApproved(PersonalEvaluation e, String actorPersonalId) {
+        e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED);
+        e.setApprovedAt(new Date());
+        e.setApprovedBy(actorPersonalId);
+        e.setUpdatedBy(actorPersonalId);
+    }
+
+    private void notify(fit.iuh.evaluation.event.NotifyEvent event) {
+        if (eventPublisher != null) eventPublisher.publishEvent(event);
+    }
+
+    private void publishApproved(EvaluationPeriod period, List<String> userIds) {
+        if (eventPublisher != null && !userIds.isEmpty()) {
+            eventPublisher.publishEvent(new fit.iuh.evaluation.event.DossierApprovedEvent(
+                    period != null ? period.getId() : null, userIds));
+        }
+    }
+
+    /** Lý do chưa duyệt được hồ sơ; null nếu duyệt được. Viên chức quản lý là Đảng viên phải có nhận xét chi bộ trước (Mẫu 03). */
+    static String approveBlockReason(PersonalEvaluation e, Date now) {
+        String lock = DossierWindowPolicy.reviewLockReason(e.getPeriod(), now);
+        if (lock != null) return lock;
+        PersonalEvaluationStatus st = e.getStatus() != null ? e.getStatus() : PersonalEvaluationStatus.DRAFT;
+        if (st == PersonalEvaluationStatus.DRAFT) return "Cán bộ chưa nộp hồ sơ.";
+        if (st == PersonalEvaluationStatus.RETURNED) return "Hồ sơ đang bị trả về, chờ cán bộ nộp lại.";
+        if (st.isApprovedForEmulation()) return "Hồ sơ đã được duyệt.";
+        if (fit.iuh.evaluation.policy.EvaluationAccessPolicy.needsPartyReview(e) && st != PersonalEvaluationStatus.PARTY_REVIEWED) {
+            return e.getPartyCellId() == null
+                    ? "Cán bộ quản lý là Đảng viên nhưng chưa được gán chi bộ — liên hệ quản trị để cập nhật."
+                    : "Chờ chi bộ nhận xét (viên chức quản lý là Đảng viên).";
+        }
+        return null;
+    }
+
+    private static boolean isReturnableStatus(PersonalEvaluationStatus st) {
+        return st == PersonalEvaluationStatus.SUBMITTED || st == PersonalEvaluationStatus.PARTY_REVIEWED
+                || st == PersonalEvaluationStatus.UNIT_APPROVED;
+    }
+
+    private void logAction(PersonalEvaluation e, EvaluationActionLog.Action action, User actor, String note) {
+        if (actionLogRepository == null || e.getId() == null) return;
+        actionLogRepository.save(EvaluationActionLog.builder()
+                .evaluationId(e.getId()).action(action)
+                .actorPersonalId(actor.getPersonalId()).actorName(actor.getFullName())
+                .note(note == null || note.isBlank() ? null : note.trim())
+                .createdAt(new Date()).build());
+    }
+
+    private static String selfApprovalNote(User actor, User owner) {
+        return owner != null && actor.getId().equals(owner.getId()) ? "Trưởng đơn vị tự rà soát và duyệt hồ sơ của mình" : null;
+    }
+
+    /** Chỉ cán bộ thuộc diện đánh giá (đang hoạt động, không phải tài khoản hệ thống) mới có hồ sơ tự đánh giá. */
+    private static void requireEvaluatedStaff(User u) {
+        if (!u.isEvaluatedStaff()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Tài khoản [" + u.getPersonalId()
+                    + "] không thuộc diện đánh giá viên chức (tài khoản hệ thống hoặc đã khóa).");
+        }
+    }
+
+    /**
+     * Cờ duyệt / trả về theo NGƯỜI XEM: không tự duyệt / tự trả về hồ sơ của mình (trừ trưởng đơn vị) và chỉ thao tác
+     * trong phạm vi của mình — giao diện chỉ hiện nút khi bấm được.
+     */
+    private PersonalEvaluationResponseDto withActorFlags(PersonalEvaluationResponseDto dto, PersonalEvaluation e, User actor, User owner) {
+        if (Boolean.TRUE.equals(dto.getApprovable())) {
+            String block = access.approveBlock(actor, owner);
+            if (block != null) {
+                dto.setApprovable(false);
+                dto.setApproveBlockReason(block);
+            }
+        }
+        if (Boolean.TRUE.equals(dto.getReturnable()) && access.returnBlock(actor, e, owner) != null) {
+            dto.setReturnable(false);
+        }
+        return dto;
+    }
+
+    /** Chặn sửa / nộp khi đã quá mốc; quy tắc nằm ở DossierWindowPolicy. */
+    private static void requireEditable(EvaluationPeriod period, PersonalEvaluationStatus status) {
+        String reason = DossierWindowPolicy.editLockReason(period, status, new Date());
+        if (reason == null) return;
+        boolean deadline = period != null && period.getStatus() == PeriodStatus.OPEN
+                && (status == null || status == PersonalEvaluationStatus.DRAFT || status == PersonalEvaluationStatus.RETURNED);
+        throw new AppException(deadline ? ErrorCode.PERIOD_DEADLINE_EXCEEDED : ErrorCode.INVALID_REQUEST, reason);
+    }
+
+    /** Gắn cờ khóa / duyệt cho DTO (frontend chỉ đọc cờ, không tự tính hạn). */
+    private static PersonalEvaluationResponseDto withWorkflowFlags(PersonalEvaluationResponseDto dto, PersonalEvaluation e) {
+        Date now = new Date();
+        EvaluationPeriod period = e.getPeriod();
+        String editLock = DossierWindowPolicy.editLockReason(period, e.getStatus(), now);
+        String approveBlock = approveBlockReason(e, now);
+        dto.setEditable(editLock == null);
+        dto.setEditLockReason(editLock);
+        dto.setReviewDeadline(DossierWindowPolicy.reviewDeadline(period));
+        dto.setApprovedAt(e.getApprovedAt());
+        dto.setApprovable(approveBlock == null);
+        dto.setApproveBlockReason(approveBlock);
+        dto.setReturnable(isReturnableStatus(e.getStatus()) && DossierWindowPolicy.reviewLockReason(period, now) == null);
+        return dto;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<PersonalEvaluationResponseDto> getEvaluationsByDepartment(String periodId, String departmentId) {
+    public List<PersonalEvaluationResponseDto> getEvaluationsByDepartment(String periodId, String departmentId, String actorPersonalId) {
+        User actor = getUserByPersonalId(actorPersonalId);
+        if (!access.canViewDepartment(actor, departmentId)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ xem được hồ sơ cán bộ thuộc đơn vị của mình.");
+        }
         List<User> usersInDept = userRepository.findByDepartment_Id(departmentId);
         if (usersInDept.isEmpty()) return List.of();
 
@@ -318,33 +622,31 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .collect(Collectors.toMap(r -> r.getEvaluation().getId(), r -> r, (r1, r2) -> r1));
 
         return nonDrafts.stream()
-                .map(e -> toResponseDtoFast(e, userMap.get(e.getUserId()), reviewMap.get(e.getId())))
+                .map(e -> withActorFlags(toResponseDtoFast(e, userMap.get(e.getUserId()), reviewMap.get(e.getId())),
+                        e, actor, userMap.get(e.getUserId())))
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<PersonalEvaluationResponseDto> getEvaluationsForPartyCell(String periodId, String partyCellId) {
+    public List<PersonalEvaluationResponseDto> getEvaluationsForPartyCell(String periodId, String partyCellId, String actorPersonalId) {
+        User actor = getUserByPersonalId(actorPersonalId);
+        boolean all = partyCellId == null || partyCellId.isBlank() || partyCellId.equalsIgnoreCase("ALL");
         List<PersonalEvaluation> evals;
-
-        if (partyCellId != null && !partyCellId.isBlank() && !partyCellId.equalsIgnoreCase("ALL")) {
-            // Kiểm tra xem partyCellId có phải là departmentId không
-            List<User> deptUsers = userRepository.findByDepartment_Id(partyCellId);
-            if (!deptUsers.isEmpty()) {
-                List<String> allowedUserIds = deptUsers.stream().map(User::getId).toList();
-                evals = evaluationRepository.findByPeriodIdAndUserIdIn(periodId, allowedUserIds);
-            } else {
-                evals = evaluationRepository.findByPeriodIdAndPartyCellId(periodId, partyCellId);
-                if (evals.isEmpty()) {
-                    evals = evaluationRepository.findByPeriodId(periodId);
-                }
-            }
+        if (access.isSchool()) {
+            // Quản trị / TC-HC: toàn trường hoặc một chi bộ cụ thể
+            evals = all ? evaluationRepository.findByPeriodId(periodId)
+                    : evaluationRepository.findByPeriodIdAndPartyCellId(periodId, partyCellId);
         } else {
-            evals = evaluationRepository.findByPeriodId(periodId);
+            // Bí thư / chi ủy viên: chỉ chi bộ của mình (bỏ qua tham số trỏ tới chi bộ khác)
+            java.util.Set<String> mine = access.partyCellsOf(actor);
+            if (!all && mine.contains(partyCellId)) mine = java.util.Set.of(partyCellId);
+            evals = mine.isEmpty() ? List.of() : evaluationRepository.findByPeriodIdAndPartyCellIdIn(periodId, mine);
         }
 
+        // Mẫu 03: chỉ viên chức quản lý là Đảng viên, đã nộp
         List<PersonalEvaluation> partyEvals = evals.stream()
-                .filter(e -> Boolean.TRUE.equals(e.getIsPartyMember()))
+                .filter(fit.iuh.evaluation.policy.EvaluationAccessPolicy::needsPartyReview)
                 .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT)
                 .toList();
         if (partyEvals.isEmpty()) return List.of();
@@ -358,11 +660,16 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .collect(Collectors.toMap(r -> r.getEvaluation().getId(), r -> r, (r1, r2) -> r1));
 
         return partyEvals.stream()
-                .map(e -> toResponseDtoFast(e, userMap.get(e.getUserId()), reviewMap.get(e.getId())))
+                .map(e -> withActorFlags(toResponseDtoFast(e, userMap.get(e.getUserId()), reviewMap.get(e.getId())),
+                        e, actor, userMap.get(e.getUserId())))
                 .toList();
     }
 
     private PersonalEvaluationResponseDto toResponseDtoFast(PersonalEvaluation eval, User targetUser, PartyCellReview review) {
+        return withWorkflowFlags(buildFast(eval, targetUser, review), eval);
+    }
+
+    private PersonalEvaluationResponseDto buildFast(PersonalEvaluation eval, User targetUser, PartyCellReview review) {
         EvaluationPeriod period = eval.getPeriod();
         Department dept = (targetUser != null) ? targetUser.getDepartment() : null;
 
@@ -383,10 +690,13 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .reviewerId(review.getReviewerId())
                     .reviewerName(review.getReviewerId() != null ? "Bí thư / Cấp ủy" : null)
                     .politicalMoralAssessment(review.getPoliticalMoralAssessment())
+                    .politicalIdeology(review.getPoliticalIdeology())
+                    .ethicsLifestyle(review.getEthicsLifestyle())
+                    .disciplineAwareness(review.getDisciplineAwareness())
+                    .workStyle(review.getWorkStyle())
                     .dutyAssessment(review.getDutyAssessment())
                     .leadershipAssessment(review.getLeadershipAssessment())
                     .weaknesses(review.getWeaknesses())
-                    .suggestedRating(review.getSuggestedRating())
                     .signatureUrl(review.getSignatureUrl())
                     .reviewedAt(review.getReviewedAt())
                     .build();
@@ -418,6 +728,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .returnReason(eval.getReturnReason())
                 .unitRating(eval.getUnitRating())
                 .unitRatingNote(eval.getUnitRatingNote())
+                .leaderComment(eval.getLeaderComment())
+                .schoolRating(eval.getSchoolRating()).schoolComment(eval.getSchoolComment()).schoolRatingNote(eval.getSchoolRatingNote())
                 .signatureUrl(eval.getSignatureUrl())
                 .signedAt(eval.getSignedAt())
                 .submittedAt(eval.getSubmittedAt())
@@ -437,25 +749,32 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .build();
     }
 
-    private void updateEvaluationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request, User actor, User targetUser) {
+    /**
+     * @param submitting true khi nộp chính thức: đăng ký danh hiệu không đạt chuẩn CV 882 sẽ bị từ chối kèm lý do;
+     *                   false khi lưu nháp: danh hiệu không đạt được loại bỏ khỏi danh sách đăng ký.
+     */
+    private void updateEvaluationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request, User actor, User targetUser,
+                                        boolean submitting) {
         EvaluationFormType requestedForm = request.getFormType();
         if (requestedForm == EvaluationFormType.MAU_02_VIEN_CHUC) {
             requestedForm = EvaluationFormType.MAU_01_VIEN_CHUC;
         } else if (requestedForm == EvaluationFormType.MAU_06_NGUOI_LAO_DONG) {
             requestedForm = EvaluationFormType.MAU_02_NGUOI_LAO_DONG;
         }
+        AnnualEvaluationRating requestedRating = request.getSelfRating() != null
+                ? request.getSelfRating() : AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
 
-        // 1. Kiểm tra kỷ luật & tính đủ điều kiện thi đua (Data Integrity Layer)
-        PersonalEvaluationSnapshot snapshot = null;
-        EligibilityResult ldttResult = null;
+        // 1. Thẩm định điều kiện thi đua theo mức tự xếp loại đang khai trên form (Data Integrity Layer)
+        PersonalEligibilitySummaryDto eligibility = null;
         try {
             if (eval.getPeriod() != null && targetUser != null && eligibilityService != null) {
-                snapshot = eligibilityService.buildPersonalSnapshot(targetUser.getId(), eval.getPeriod().getId());
-                ldttResult = eligibilityService.evaluatePersonalLdtt(targetUser.getId(), eval.getPeriod().getId());
+                eligibility = eligibilityService.evaluatePersonalEligibility(
+                        targetUser.getId(), eval.getPeriod().getId(), requestedRating);
             }
         } catch (Exception ex) {
             log.warn("Không thể tra cứu điều kiện thẩm định cho user {}: {}", targetUser != null ? targetUser.getId() : null, ex.getMessage());
         }
+        PersonalEvaluationSnapshot snapshot = eligibility != null ? eligibility.getSnapshot() : null;
 
         boolean hasActiveDiscipline = snapshot != null && snapshot.maxDisciplineSeverity() != null &&
                 snapshot.maxDisciplineSeverity().isWorseThanOrEqualTo(DisciplineSeverity.REPRIMAND);
@@ -468,7 +787,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         }
 
         eval.setFormType(requestedForm != null ? requestedForm : EvaluationFormType.MAU_01_VIEN_CHUC);
-        eval.setSelfRating(request.getSelfRating() != null ? request.getSelfRating() : AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU);
+        eval.setSelfRating(requestedRating);
         eval.setStrengths(request.getStrengths());
         eval.setWeaknesses(request.getWeaknesses());
         eval.setRemedies(request.getRemedies());
@@ -479,28 +798,42 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         eval.setIsPartyMember(Boolean.TRUE.equals(targetUser.getIsPartyMember()));
         eval.setPartyCellId(targetUser.getPartyCellId());
 
-        // Đăng ký danh hiệu thi đua:
-        // Nếu bị kỷ luật, hoặc công tác < 6 tháng, hoặc < 11 tháng, hoặc không đạt điều kiện LĐTT -> không thể đăng ký
-        // Nếu tự xếp loại Hoàn thành nhiệm vụ hoặc Không hoàn thành -> không thuộc diện đăng ký danh hiệu
-        // Nếu tự xếp loại Hoàn thành tốt nhiệm vụ -> chỉ được đăng ký Lao động tiên tiến
-        // Nếu tự xếp loại Hoàn thành xuất sắc nhiệm vụ -> có thể đăng ký Chiến sĩ thi đua cơ sở
-        boolean canRegisterEmulation = !hasActiveDiscipline &&
-                snapshot != null && snapshot.workingMonths() >= 11 &&
-                ldttResult != null && ldttResult.eligible();
+        // Đăng ký danh hiệu thi đua theo Eligibility Engine (CV 882). Tháng 7 chưa có điểm đã được tạm tính A, nên khi NỘP
+        // danh hiệu phải ĐẠT hẳn: còn tháng T8 → T6 chưa có điểm (PENDING_DATA) thì không được đăng ký (quyết định 2026-11-21).
+        // Lưu nháp vẫn giữ danh hiệu chờ dữ liệu để cán bộ không phải chọn lại khi điểm được ban hành.
+        List<String> requestedTitles = request.getRegisteredTitles() != null ? request.getRegisteredTitles() : List.of();
+        List<String> finalTitles = new ArrayList<>();
+        List<String> rejected = new ArrayList<>();
+        for (String title : requestedTitles) {
+            EligibilityResult result = resultForTitle(eligibility, title);
+            boolean accepted = result != null && (submitting ? result.eligible() : !result.isIneligible());
+            if (accepted) {
+                finalTitles.add(title);
+            } else {
+                String name = isCstdcsTitle(title) ? "Chiến sĩ thi đua cơ sở" : "Lao động tiên tiến";
+                List<String> reasons = result == null ? List.of("không tra cứu được dữ liệu thẩm định")
+                        : !result.failedReasons().isEmpty() ? result.failedReasons() : result.pendingReasons();
+                rejected.add(name + ": " + String.join("; ", reasons));
+            }
+        }
+        if (submitting && !rejected.isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST,
+                    "Không đủ điều kiện đăng ký danh hiệu — " + String.join(" | ", rejected));
+        }
 
-        boolean isRatingBelowGood = eval.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_NHIEM_VU
-                || eval.getSelfRating() == AnnualEvaluationRating.KHONG_HOAN_THANH_NHIEM_VU;
-        boolean isRatingGoodOnly = eval.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
-
-        List<String> rawTitles = (canRegisterEmulation && !isRatingBelowGood && request.getRegisteredTitles() != null)
-                ? request.getRegisteredTitles()
-                : List.of();
-
-        List<String> finalTitles = rawTitles;
-        if (isRatingGoodOnly) {
-            finalTitles = rawTitles.stream()
-                    .filter(t -> !t.contains("CSTDCS") && !t.contains("CSTĐCS"))
-                    .collect(Collectors.toList());
+        // CV 882 tr.6 & tr.11: hồ sơ CSTĐCS bắt buộc có Báo cáo thành tích (mẫu số 6)
+        boolean registersCstdcs = finalTitles.stream().anyMatch(PersonalEvaluationServiceImpl::isCstdcsTitle);
+        String cstdcsReport = request.getCstdcsReportJson() != null ? request.getCstdcsReportJson() : eval.getCstdcsReportJson();
+        if (submitting && registersCstdcs) {
+            // Nhánh sáng kiến (không "Hoàn thành xuất sắc nhiệm vụ"): phải có sáng kiến kèm quyết định công nhận (CV 882 tr.6)
+            EligibilityResult cstdcs = resultForTitle(eligibility, "TITLE_CSTDCS");
+            boolean innovationBasis = cstdcs != null && cstdcs.basis() == fit.iuh.evaluation.engine.enums.CstdcsBasis.INNOVATION;
+            List<String> missing = missingCstdcsReportFields(cstdcsReport, innovationBasis);
+            if (!missing.isEmpty()) {
+                throw new AppException(ErrorCode.INVALID_REQUEST,
+                        "Đăng ký Chiến sĩ thi đua cơ sở bắt buộc điền Báo cáo thành tích (mẫu số 6) (CV 882 tr.6). Còn thiếu: "
+                                + String.join(", ", missing));
+            }
         }
 
         try {
@@ -508,31 +841,93 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         } catch (Exception ignored) {
         }
 
-        // Nhập hộ
+        // Nhập hộ: bản scan chữ ký phải là object key do API tải lên cấp (không nhận URL tự do)
         if (Boolean.TRUE.equals(request.getIsProxy())) {
+            String scanKey = request.getProxySignatureScanUrl() != null ? request.getProxySignatureScanUrl().trim() : null;
+            if (scanKey != null && !scanKey.isEmpty() && !EvaluationFileStorage.isProxySignatureKey(scanKey)) {
+                throw new AppException(ErrorCode.INVALID_REQUEST,
+                        "Bản scan chữ ký phải được tải lên qua hệ thống (PDF, JPG hoặc PNG), không nhập đường dẫn.");
+            }
             eval.setIsProxy(true);
             eval.setProxyUserId(actor.getId());
-            eval.setProxySignatureScanUrl(request.getProxySignatureScanUrl());
+            eval.setProxySignatureScanUrl(scanKey == null || scanKey.isEmpty() ? null : scanKey);
         } else {
             eval.setIsProxy(false);
             eval.setProxyUserId(null);
             eval.setProxySignatureScanUrl(null);
         }
 
-        // Chữ ký & báo cáo CSTĐCS
+        // Chữ ký: người ký tự chọn "Dùng chữ ký Profile" hoặc "Ký mới" trên giao diện — không tự chép chữ ký Profile.
+        // Biểu mẫu giữ bản sao chữ ký riêng: đổi chữ ký Profile sau này không làm đổi hồ sơ đã ký.
         if (request.getSignatureUrl() != null && !request.getSignatureUrl().isBlank()) {
-            eval.setSignatureUrl(request.getSignatureUrl());
-            eval.setSignedAt(new Date());
-        } else if (eval.getSignatureUrl() == null && targetUser.getSignatureUrl() != null) {
-            eval.setSignatureUrl(targetUser.getSignatureUrl());
-            eval.setSignedAt(new Date());
+            fit.iuh.shared.util.SignatureImages.requireValidOrKnown(request.getSignatureUrl(),
+                    eval.getSignatureUrl(), actor.getSignatureUrl(), targetUser.getSignatureUrl());
+            if (!request.getSignatureUrl().equals(eval.getSignatureUrl())) {
+                eval.setSignatureUrl(request.getSignatureUrl());
+                eval.setSignedAt(new Date());
+            }
         }
         if (request.getCstdcsReportJson() != null) {
             eval.setCstdcsReportJson(request.getCstdcsReportJson());
         }
     }
 
+    private static boolean isCstdcsTitle(String title) {
+        return title != null && (title.contains("CSTDCS") || title.contains("CSTĐCS"));
+    }
+
+    /** Các mục bắt buộc của Mẫu 6 (frontend luôn gửi JSON đủ khóa nên phải kiểm tra từng giá trị, không chỉ chuỗi rỗng). */
+    private static final List<String[]> CSTDCS_REQUIRED_FIELDS = List.of(
+            new String[]{"birthDate", "Ngày sinh"}, new String[]{"gender", "Giới tính"},
+            new String[]{"ethnicity", "Dân tộc, tôn giáo"}, new String[]{"homeTown", "Quê quán"},
+            new String[]{"residence", "Nơi thường trú"}, new String[]{"duties", "Quyền hạn, nhiệm vụ được giao"},
+            new String[]{"results", "Thành tích đã đạt được"});
+
+    private List<String> missingCstdcsReportFields(String json, boolean innovationBasis) {
+        com.fasterxml.jackson.databind.JsonNode node = null;
+        try {
+            if (json != null && !json.isBlank()) node = objectMapper.readTree(json);
+        } catch (Exception ignored) {
+            // JSON hỏng: coi như chưa điền
+        }
+        List<String> missing = new ArrayList<>();
+        for (String[] f : CSTDCS_REQUIRED_FIELDS) {
+            String v = node == null ? "" : node.path(f[0]).asText("");
+            if (v.isBlank()) missing.add(f[1]);
+        }
+        if (innovationBasis) {
+            boolean hasRecognized = false;
+            if (node != null) {
+                for (com.fasterxml.jackson.databind.JsonNode i : node.path("initiatives")) {
+                    if (!i.path("name").asText("").isBlank() && !i.path("decision").asText("").isBlank()) hasRecognized = true;
+                }
+                // Hồ sơ lưu theo dạng cũ (một sáng kiến)
+                if (!node.path("initiativeName").asText("").isBlank() && !node.path("decisionNumber").asText("").isBlank()) hasRecognized = true;
+            }
+            if (!hasRecognized) missing.add("ít nhất 1 sáng kiến kèm quyết định công nhận (đăng ký theo tiêu chí có sáng kiến)");
+        }
+        return missing;
+    }
+
+    private static EligibilityResult resultForTitle(PersonalEligibilitySummaryDto eligibility, String title) {
+        if (eligibility == null || title == null) return null;
+        if (isCstdcsTitle(title)) return eligibility.getCstdcsResult();
+        if (title.contains("LDTT")) return eligibility.getLdttResult();
+        return null;
+    }
+
     private PersonalEvaluationResponseDto toResponseDto(PersonalEvaluation eval, User targetUser) {
+        PersonalEvaluationResponseDto dto = withWorkflowFlags(buildFull(eval, targetUser), eval);
+        if (actionLogRepository != null && eval.getId() != null) {
+            dto.setHistory(actionLogRepository.findByEvaluationIdOrderByCreatedAtAsc(eval.getId()).stream()
+                    .map(l -> new fit.iuh.evaluation.dto.EvaluationActionLogDto(l.getAction().name(), l.getActorPersonalId(),
+                            l.getActorName(), l.getNote(), l.getCreatedAt()))
+                    .toList());
+        }
+        return dto;
+    }
+
+    private PersonalEvaluationResponseDto buildFull(PersonalEvaluation eval, User targetUser) {
         EvaluationPeriod period = eval.getPeriod();
         Department dept = (targetUser != null) ? targetUser.getDepartment() : null;
 
@@ -564,10 +959,13 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .reviewerId(r.getReviewerId())
                     .reviewerName(revName)
                     .politicalMoralAssessment(r.getPoliticalMoralAssessment())
+                    .politicalIdeology(r.getPoliticalIdeology())
+                    .ethicsLifestyle(r.getEthicsLifestyle())
+                    .disciplineAwareness(r.getDisciplineAwareness())
+                    .workStyle(r.getWorkStyle())
                     .dutyAssessment(r.getDutyAssessment())
                     .leadershipAssessment(r.getLeadershipAssessment())
                     .weaknesses(r.getWeaknesses())
-                    .suggestedRating(r.getSuggestedRating())
                     .signatureUrl(r.getSignatureUrl())
                     .reviewedAt(r.getReviewedAt())
                     .build();
@@ -584,15 +982,23 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         Long countB = 0L;
         Long countC = 0L;
         Long countD = 0L;
+        EligibilityResult ldttResult = null;
+        EligibilityResult cstdcsResult = null;
+        List<MonthlyRatingItemDto> monthlyRatings = null;
+        List<fit.iuh.innovation.service.innovation.InnovationQueryService.ApprovedInnovation> approvedInnovations = null;
 
         if (period != null && targetUser != null && eligibilityService != null) {
             try {
-                PersonalEvaluationSnapshot snapshot = eligibilityService.buildPersonalSnapshot(targetUser.getId(), period.getId());
-                EligibilityResult ldttResult = eligibilityService.evaluatePersonalLdtt(targetUser.getId(), period.getId());
+                PersonalEligibilitySummaryDto eligibility = eligibilityService.evaluatePersonalEligibility(targetUser.getId(), period.getId(), null);
+                PersonalEvaluationSnapshot snapshot = eligibility != null ? eligibility.getSnapshot() : null;
 
                 if (snapshot != null) {
+                    ldttResult = eligibility.getLdttResult();
+                    cstdcsResult = eligibility.getCstdcsResult();
+                    monthlyRatings = eligibility.getMonthlyRatings();
+                    approvedInnovations = eligibility.getApprovedInnovations();
                     workingMonths = snapshot.workingMonths();
-                    isUnderSixMonths = workingMonths < 6;
+                    isUnderSixMonths = snapshot.newHire() && workingMonths < 6;
 
                     if (snapshot.maxDisciplineSeverity() != null && snapshot.maxDisciplineSeverity().isWorseThanOrEqualTo(DisciplineSeverity.REPRIMAND)) {
                         hasActiveDiscipline = true;
@@ -618,21 +1024,22 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                         countD = snapshot.monthlyRatings().stream().filter(g -> g == MonthlyRatingGrade.D).count();
                     }
 
-                    isEligibleForEmulation = !hasActiveDiscipline && workingMonths >= 11 && ldttResult != null && ldttResult.eligible();
+                    // Rào chắn chung không phụ thuộc mức tự xếp loại (kỷ luật, tháng C/D, mới tuyển, thiếu tháng A):
+                    // thẩm định với mức tốt nhất (Xuất sắc) — nếu vẫn INELIGIBLE thì không thể đăng ký danh hiệu nào.
+                    EligibilityResult bestCase = eligibility.getEmulationGateResult();
+                    // Chờ dữ liệu (còn tháng T8 → T6 chưa có điểm; T7 đã tạm tính A) cũng chưa được đăng ký danh hiệu.
+                    isEligibleForEmulation = bestCase == null || bestCase.eligible();
                     if (!isEligibleForEmulation) {
-                        if (isUnderSixMonths) {
-                            emulationIneligibleReason = "Thời gian công tác trong năm học dưới 6 tháng (" + workingMonths + " tháng)";
-                        } else if (hasActiveDiscipline) {
-                            emulationIneligibleReason = activeDisciplineReason != null ? activeDisciplineReason : "Cá nhân có quyết định kỷ luật trong năm học";
-                        } else if (workingMonths < 11) {
-                            emulationIneligibleReason = "Thời gian công tác chưa đủ 11 tháng (" + workingMonths + "/11 tháng)";
-                        } else if (ldttResult != null && !ldttResult.eligible()) {
-                            emulationIneligibleReason = String.join("; ", ldttResult.failedReasons());
-                        } else {
-                            emulationIneligibleReason = "Chưa đủ điều kiện xét tặng danh hiệu thi đua";
-                        }
+                        String reasons = String.join("; ", !bestCase.failedReasons().isEmpty()
+                                ? bestCase.failedReasons()
+                                : bestCase.pendingReasons().stream().map(r -> r + " — liên hệ Thư ký khoa").toList());
+                        emulationIneligibleReason = hasActiveDiscipline && activeDisciplineReason != null
+                                ? activeDisciplineReason + "; " + reasons : reasons;
                     }
                 }
+            } catch (org.springframework.dao.DataAccessException ex) {
+                // Lỗi CSDL (thường do lần ghi trước đó bị từ chối) — không nuốt, để báo đúng nguyên nhân thay vì "transaction aborted".
+                throw ex;
             } catch (Exception ex) {
                 log.warn("Không thể tính toán điều kiện thi đua cho user {}: {}", targetUser.getId(), ex.getMessage());
             }
@@ -665,6 +1072,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .returnReason(eval.getReturnReason())
                 .unitRating(eval.getUnitRating())
                 .unitRatingNote(eval.getUnitRatingNote())
+                .leaderComment(eval.getLeaderComment())
+                .schoolRating(eval.getSchoolRating()).schoolComment(eval.getSchoolComment()).schoolRatingNote(eval.getSchoolRatingNote())
                 .signatureUrl(eval.getSignatureUrl())
                 .signedAt(eval.getSignedAt())
                 .cstdcsReportJson(eval.getCstdcsReportJson())
@@ -683,6 +1092,10 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .countMonthsB(countB)
                 .countMonthsC(countC)
                 .countMonthsD(countD)
+                .monthlyRatings(monthlyRatings)
+                .approvedInnovations(approvedInnovations)
+                .ldttResult(ldttResult)
+                .cstdcsResult(cstdcsResult)
                 .build();
     }
 

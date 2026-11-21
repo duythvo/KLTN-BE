@@ -1,6 +1,11 @@
 package fit.iuh.evaluation.service;
 
+import fit.iuh.evaluation.dto.MonthlyRatingItemDto;
+import fit.iuh.evaluation.dto.PersonalEligibilitySummaryDto;
 import fit.iuh.evaluation.engine.dto.EligibilityResult;
+import fit.iuh.evaluation.engine.enums.AnnualEvaluationRating;
+import fit.iuh.evaluation.engine.enums.EligibilityStatus;
+import fit.iuh.evaluation.entity.PersonalEvaluation;
 import fit.iuh.evaluation.engine.enums.AwardTitle;
 import fit.iuh.evaluation.engine.enums.DisciplineSeverity;
 import fit.iuh.evaluation.engine.enums.MonthlyRatingGrade;
@@ -90,6 +95,16 @@ class EvaluationEligibilityServiceIntegrationTest {
                 .build();
     }
 
+    private PersonalEvaluation submittedWith(AnnualEvaluationRating rating) {
+        return PersonalEvaluation.builder().userId("USR_001").period(testPeriod).selfRating(rating).build();
+    }
+
+    private void givenRatings(Map<Integer, MonthlyRatingGrade> byMonth) {
+        List<MonthlyRating> ratings = new ArrayList<>();
+        byMonth.forEach((m, g) -> ratings.add(MonthlyRating.builder().userId("USR_001").month(m).year(2026).rating(g).build()));
+        when(monthlyRatingRepository.findByUserIdInAndPeriodIdOrderByMonthAsc(anyCollection(), anyString())).thenReturn(ratings);
+    }
+
     @Test
     @DisplayName("Thành công: Cán bộ đạt LĐTT khi có 11 tháng A, 1 tháng B, không kỷ luật")
     void evaluatePersonalLdtt_eligible() {
@@ -105,7 +120,7 @@ class EvaluationEligibilityServiceIntegrationTest {
         when(monthlyRatingRepository.findByUserIdInAndPeriodIdOrderByMonthAsc(anyCollection(), anyString()))
                 .thenReturn(ratings);
         when(personalEvaluationRepository.findByPeriodIdAndUserIdIn(anyString(), anyList()))
-                .thenReturn(List.of());
+                .thenReturn(List.of(submittedWith(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)));
         when(disciplineRecordRepository.findActiveDisciplinesInPeriod(anyString(), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(List.of());
         when(innovationQueryService.hasApprovedInnovation("USR_001", "2026-2027")).thenReturn(false);
@@ -115,6 +130,109 @@ class EvaluationEligibilityServiceIntegrationTest {
         assertTrue(result.eligible());
         assertEquals(AwardTitle.TITLE_LDTT_CN, result.awardTitle());
         assertTrue(result.failedReasons().isEmpty());
+    }
+
+    @Test
+    @DisplayName("TC-02: 7 tháng A + 5 tháng thai sản → không bị trừ thời gian công tác, LĐTT ELIGIBLE")
+    void maternityIsNotSubtracted() {
+        when(userRepository.findById("USR_001")).thenReturn(Optional.of(testUser));
+        when(periodService.getPeriodById("PERIOD_2026_2027")).thenReturn(testPeriod);
+        Map<Integer, MonthlyRatingGrade> byMonth = new LinkedHashMap<>();
+        for (int m : List.of(8, 9, 10, 11, 12, 1, 2)) byMonth.put(m, MonthlyRatingGrade.A);
+        for (int m : List.of(3, 4, 5, 6, 7)) byMonth.put(m, MonthlyRatingGrade.NGHI_THAI_SAN);
+        givenRatings(byMonth);
+        when(personalEvaluationRepository.findByPeriodIdAndUserIdIn(anyString(), anyList()))
+                .thenReturn(List.of(submittedWith(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)));
+        when(disciplineRecordRepository.findActiveDisciplinesInPeriod(anyString(), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(List.of());
+        when(innovationQueryService.hasApprovedInnovation(anyString(), anyString())).thenReturn(false);
+
+        PersonalEligibilitySummaryDto summary = eligibilityService.evaluatePersonalEligibility("USR_001", "PERIOD_2026_2027");
+
+        assertEquals(12, summary.getSnapshot().workingMonths());
+        assertEquals(0, summary.getSnapshot().missingMonths());
+        assertEquals(EligibilityStatus.ELIGIBLE, summary.getLdttResult().status());
+    }
+
+    @Test
+    @DisplayName("TC-07: tháng 7 chưa ban hành, 11 tháng A, mức Xuất sắc (override từ form) → LĐTT ELIGIBLE, CSTĐCS PENDING_DATA; lưới 12 ô T8→T7")
+    void julyMissingWithRatingOverride() {
+        when(userRepository.findById("USR_001")).thenReturn(Optional.of(testUser));
+        when(periodService.getPeriodById("PERIOD_2026_2027")).thenReturn(testPeriod);
+        Map<Integer, MonthlyRatingGrade> byMonth = new LinkedHashMap<>();
+        for (int m : List.of(8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6)) byMonth.put(m, MonthlyRatingGrade.A);
+        givenRatings(byMonth);
+        when(personalEvaluationRepository.findByPeriodIdAndUserIdIn(anyString(), anyList()))
+                .thenReturn(List.of(submittedWith(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)));
+        when(disciplineRecordRepository.findActiveDisciplinesInPeriod(anyString(), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(List.of());
+        when(innovationQueryService.hasApprovedInnovation(anyString(), anyString())).thenReturn(false);
+
+        PersonalEligibilitySummaryDto summary = eligibilityService.evaluatePersonalEligibility(
+                "USR_001", "PERIOD_2026_2027", AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU);
+
+        assertEquals(1, summary.getSnapshot().missingMonths());
+        assertEquals(EligibilityStatus.ELIGIBLE, summary.getLdttResult().status());
+        assertEquals(EligibilityStatus.PENDING_DATA, summary.getCstdcsResult().status());
+
+        List<MonthlyRatingItemDto> grid = summary.getMonthlyRatings();
+        assertEquals(12, grid.size());
+        assertEquals(8, grid.get(0).getMonth());
+        assertEquals(2026, grid.get(0).getYear());
+        assertEquals(7, grid.get(11).getMonth());
+        assertEquals(2027, grid.get(11).getYear());
+        assertNull(grid.get(11).getGrade());
+    }
+
+    @Test
+    @DisplayName("TC-01: tuyển dụng 15/02/2027 → newHire, 6 tháng làm việc (T2→T7), các tháng trước tuyển dụng không bị tính thiếu")
+    void newHireWorkingMonths() {
+        testUser.setHireDate(LocalDate.of(2027, 2, 15));
+        when(userRepository.findById("USR_001")).thenReturn(Optional.of(testUser));
+        when(periodService.getPeriodById("PERIOD_2026_2027")).thenReturn(testPeriod);
+        Map<Integer, MonthlyRatingGrade> byMonth = new LinkedHashMap<>();
+        for (int m : List.of(2, 3, 4, 5, 6, 7)) byMonth.put(m, MonthlyRatingGrade.A);
+        givenRatings(byMonth);
+        when(personalEvaluationRepository.findByPeriodIdAndUserIdIn(anyString(), anyList()))
+                .thenReturn(List.of(submittedWith(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)));
+        when(disciplineRecordRepository.findActiveDisciplinesInPeriod(anyString(), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(List.of());
+        when(innovationQueryService.hasApprovedInnovation(anyString(), anyString())).thenReturn(false);
+
+        PersonalEligibilitySummaryDto summary = eligibilityService.evaluatePersonalEligibility("USR_001", "PERIOD_2026_2027");
+
+        assertTrue(summary.getSnapshot().newHire());
+        assertEquals(6, summary.getSnapshot().workingMonths());
+        assertEquals(0, summary.getSnapshot().missingMonths());
+        assertFalse(summary.getMonthlyRatings().get(0).getEmployed());
+        // D-1: đủ 6 tháng nên không bị loại vì "dưới 06 tháng", nhưng không đủ 11 tháng A
+        assertEquals(EligibilityStatus.INELIGIBLE, summary.getLdttResult().status());
+        assertTrue(summary.getLdttResult().failedReasons().stream().anyMatch(r -> r.contains("đạt 6/11")));
+        assertTrue(summary.getLdttResult().failedReasons().stream().noneMatch(r -> r.contains("dưới 06 tháng")));
+    }
+
+    @Test
+    @DisplayName("Điểm của tháng trước ngày tuyển dụng (tệp nạp có) vẫn hiện trên lưới nhưng KHÔNG được engine tính")
+    void ratingsBeforeHireAreIgnored() {
+        testUser.setHireDate(LocalDate.of(2027, 2, 15));
+        when(userRepository.findById("USR_001")).thenReturn(Optional.of(testUser));
+        when(periodService.getPeriodById("PERIOD_2026_2027")).thenReturn(testPeriod);
+        // Tệp nạp lỡ có điểm A cho cả 12 tháng, kể cả T8–T1 trước khi tuyển dụng
+        Map<Integer, MonthlyRatingGrade> byMonth = new LinkedHashMap<>();
+        for (int m : List.of(8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7)) byMonth.put(m, MonthlyRatingGrade.A);
+        givenRatings(byMonth);
+        when(personalEvaluationRepository.findByPeriodIdAndUserIdIn(anyString(), anyList()))
+                .thenReturn(List.of(submittedWith(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)));
+        when(disciplineRecordRepository.findActiveDisciplinesInPeriod(anyString(), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(List.of());
+        when(innovationQueryService.hasApprovedInnovation(anyString(), anyString())).thenReturn(false);
+
+        PersonalEligibilitySummaryDto summary = eligibilityService.evaluatePersonalEligibility("USR_001", "PERIOD_2026_2027");
+
+        assertEquals(6, summary.getSnapshot().monthlyRatings().size()); // chỉ T2 → T7
+        assertEquals(MonthlyRatingGrade.A, summary.getMonthlyRatings().get(0).getGrade()); // T8 vẫn hiện trên lưới
+        assertFalse(summary.getMonthlyRatings().get(0).getEmployed());
+        assertEquals(EligibilityStatus.INELIGIBLE, summary.getLdttResult().status()); // không đủ 11 tháng A
     }
 
     @Test
@@ -145,7 +263,7 @@ class EvaluationEligibilityServiceIntegrationTest {
 
         EligibilityResult result = eligibilityService.evaluatePersonalLdtt("USR_001", "PERIOD_2026_2027");
 
-        assertFalse(result.eligible());
-        assertTrue(result.failedReasons().stream().anyMatch(r -> r.contains("bị kỷ luật")));
+        assertEquals(EligibilityStatus.INELIGIBLE, result.status());
+        assertTrue(result.failedReasons().stream().anyMatch(r -> r.contains("kỷ luật từ hình thức khiển trách")));
     }
 }

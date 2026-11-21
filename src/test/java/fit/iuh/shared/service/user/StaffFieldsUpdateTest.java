@@ -43,7 +43,7 @@ class StaffFieldsUpdateTest {
     @Test
     void userCannotMarkThemselvesPartyMember() {
         login("gv01");
-        var request = new UserUpdateRequest(null, null, null, null, null, true, null, null);
+        var request = new UserUpdateRequest(null, null, null, null, null, true, null, null, null);
         var error = assertThrows(AppException.class, () -> service.updateUser("u1", request));
         assertEquals(ErrorCode.UNAUTHORIZED, error.getErrorCode());
         assertFalse(gv.getIsPartyMember());
@@ -52,14 +52,14 @@ class StaffFieldsUpdateTest {
     @Test
     void userCanStillEditOwnProfile() {
         login("gv01");
-        assertDoesNotThrow(() -> service.updateUser("u1", new UserUpdateRequest("Tên mới", null, null, null, null, null, null, null)));
+        assertDoesNotThrow(() -> service.updateUser("u1", new UserUpdateRequest("Tên mới", null, null, null, null, null, null, null, null)));
     }
 
     @Test
     void adminSetsStaffFieldsAndBlankPartyCellClearsIt() {
         login("admin", "ROLE_QUAN_TRI_VIEN_HE_THONG");
         gv.setPartyCellId("cell-1");
-        service.updateUser("u1", new UserUpdateRequest(null, null, null, null, true, true, "", LocalDate.of(2015, 9, 1)));
+        service.updateUser("u1", new UserUpdateRequest(null, null, null, null, true, true, "", null, LocalDate.of(2015, 9, 1)));
         assertTrue(gv.getIsManager());
         assertTrue(gv.getIsPartyMember());
         assertNull(gv.getPartyCellId());
@@ -70,7 +70,7 @@ class StaffFieldsUpdateTest {
     void unchangedFieldsStayWhenNull() {
         login("admin", "ROLE_ADMIN");
         gv.setPartyCellId("cell-1");
-        service.updateUser("u1", new UserUpdateRequest("x", null, null, null, null, null, null, null));
+        service.updateUser("u1", new UserUpdateRequest("x", null, null, null, null, null, null, null, null));
         assertEquals("cell-1", gv.getPartyCellId());
         verify(users).save(gv);
     }

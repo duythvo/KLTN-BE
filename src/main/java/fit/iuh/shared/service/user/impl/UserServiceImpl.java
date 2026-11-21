@@ -123,7 +123,8 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         String personalId = context.getAuthentication().getName();
         User user = userRepository.findByPersonalId(personalId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-        user.setSignatureUrl(signatureUrl);
+        fit.iuh.shared.util.SignatureImages.requireValid(signatureUrl);
+        user.setSignatureUrl(signatureUrl == null || signatureUrl.isBlank() ? null : signatureUrl);
         User saved = userRepository.save(user);
         return userMapper.toUserResponse(saved);
     }
@@ -144,7 +145,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         var auth = SecurityContextHolder.getContext().getAuthentication();
         boolean admin = auth.getAuthorities().stream().anyMatch(a ->
                 a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_QUAN_TRI_VIEN_HE_THONG"));
-        boolean staffFields = request.isManager() != null || request.isPartyMember() != null
+        boolean staffFields = request.isManager() != null || request.isPartyMember() != null || request.isEvaluationSubject() != null
                 || request.partyCellId() != null || request.hireDate() != null;
         if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null || staffFields)) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
@@ -167,6 +168,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         if (request.isPartyMember() != null) user.setIsPartyMember(request.isPartyMember());
         if (request.partyCellId() != null) user.setPartyCellId(request.partyCellId().isBlank() ? null : request.partyCellId());
         if (request.hireDate() != null) user.setHireDate(request.hireDate());
+        if (request.isEvaluationSubject() != null) user.setIsEvaluationSubject(request.isEvaluationSubject());
 
         var saved = userRepository.save(user);
         audit.save(new AdminAuditEvent(auth.getName(), request.roles() == null ? "ACCOUNT_UPDATED" : "ACCOUNT_ROLES_UPDATED", userId));

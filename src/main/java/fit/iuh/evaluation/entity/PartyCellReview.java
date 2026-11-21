@@ -39,8 +39,23 @@ public class PartyCellReview {
     @Column(name = "reviewer_id", nullable = false)
     String reviewerId; // Bí thư hoặc Chi ủy viên
 
+    /** Bản ghép 4 mục con của mục 1.1 (giữ cho các trang cũ hiển thị). */
     @Column(name = "political_moral_assessment", nullable = false, columnDefinition = "text")
     String politicalMoralAssessment;
+
+    // Mẫu 03 mục 1.1 — 4 mục con theo mẫu gốc
+    @Column(name = "political_ideology", columnDefinition = "text")
+    String politicalIdeology;
+
+    @Column(name = "ethics_lifestyle", columnDefinition = "text")
+    String ethicsLifestyle;
+
+    @Column(name = "discipline_awareness", columnDefinition = "text")
+    String disciplineAwareness;
+
+    @Column(name = "work_style", columnDefinition = "text")
+    String workStyle;
+
 
     @Column(name = "duty_assessment", columnDefinition = "text")
     String dutyAssessment;
@@ -52,7 +67,8 @@ public class PartyCellReview {
     String weaknesses;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "suggested_rating", nullable = false, length = 50)
+    /** Không còn dùng (Mẫu 03 gốc không có mục đề xuất xếp loại) — giữ cột cho dữ liệu cũ. */
+    @Column(name = "suggested_rating", length = 50)
     AnnualEvaluationRating suggestedRating;
 
     @Column(name = "signature_url", columnDefinition = "text")

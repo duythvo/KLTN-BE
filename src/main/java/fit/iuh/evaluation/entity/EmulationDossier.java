@@ -128,9 +128,41 @@ public class EmulationDossier {
     @Column(name = "collective_report_json", columnDefinition = "TEXT")
     String collectiveReportJson;
 
+    // PHASE-14: thư ký cuộc họp (viên chức của đơn vị) ký biên bản bằng chữ ký Profile; trưởng đơn vị ký khi nộp
+    @Column(name = "meeting_secretary_id", length = 36)
+    String meetingSecretaryId;
+
+    @Column(name = "minutes_sign_requested", nullable = false)
+    @Builder.Default
+    Boolean minutesSignRequested = false;
+
+    /** Bản sao chữ ký lúc ký — đổi chữ ký Profile sau đó không ảnh hưởng hồ sơ. */
+    @Column(name = "secretary_signature", columnDefinition = "TEXT")
+    String secretarySignature;
+
+    @Column(name = "secretary_signed_at")
+    Date secretarySignedAt;
+
+    /** Nội dung biên bản lúc ký; khác nội dung hiện tại thì chữ ký không còn hiệu lực. */
+    @Column(name = "secretary_signed_fingerprint", length = 512)
+    String secretarySignedFingerprint;
+
+    @Column(name = "secretary_reject_reason", columnDefinition = "TEXT")
+    String secretaryRejectReason;
+
+    @Column(name = "leader_signature", columnDefinition = "TEXT")
+    String leaderSignature;
+
     // Ý kiến phản hồi từ Hội đồng Trường
     @Column(name = "council_note", columnDefinition = "TEXT")
     String councilNote;
+
+    /** PHASE-15: danh hiệu tập thể Nhà trường chốt (NONE / TITLE_LDTT_TT / TITLE_LDXS_TT) và lý do khi khác đề nghị. */
+    @Column(name = "school_collective_title", length = 40)
+    String schoolCollectiveTitle;
+
+    @Column(name = "school_collective_note", columnDefinition = "TEXT")
+    String schoolCollectiveNote;
 
     @OneToMany(mappedBy = "dossier", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default

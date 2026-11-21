@@ -23,7 +23,8 @@ spring:
       pool-name: IuhEesHikariPool
   jpa:
     hibernate:
-      ddl-auto: update
+      # Flyway quản lý schema; validate để Hibernate không tự tạo bảng / CHECK enum lệch với migration (lỗi V2_23)
+      ddl-auto: ${JPA_DDL_AUTO:validate}
     # true prints every SQL statement on the console (slow); turn on locally when debugging a query
     show-sql: false
     properties:
@@ -35,7 +36,8 @@ spring:
           order_inserts: true
           order_updates: true
   flyway:
-    enabled: true
+    # Mặc định chạy migration khi khởi động. Tạm tắt ở máy dev bằng FLYWAY_ENABLED=false nếu DB dev chưa đồng bộ lịch sử Flyway.
+    enabled: ${FLYWAY_ENABLED:true}
     baseline-on-migrate: true
     baseline-version: 0
     locations: classpath:db/migration
@@ -108,3 +110,11 @@ app:
 admin:
   backup:
     command-prefix: ${BACKUP_COMMAND_PREFIX:}
+
+# ── Thông báo & nhắc hạn (PHASE-09 Giai đoạn 4) ──────────────────────────────
+ees:
+  notification:
+    # Nhắc hạn nộp hồ sơ cá nhân trước N ngày (mỗi mốc gửi một lần)
+    reminder-days: 3,1
+    # 8:00 sáng mỗi ngày, giờ Việt Nam
+    reminder-cron: "0 0 8 * * *"

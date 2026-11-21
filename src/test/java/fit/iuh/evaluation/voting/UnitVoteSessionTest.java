@@ -26,6 +26,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class UnitVoteSessionTest {
     @Mock VoteSessionRepository sessions;
+    @Mock fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
     @Mock VoteCandidateRepository candidates;
     @Mock VoteParticipationRepository participations;
     @Mock BallotRepository ballots;

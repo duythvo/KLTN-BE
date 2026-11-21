@@ -1,0 +1,21 @@
+package fit.iuh.evaluation.history;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Collection;
+import java.util.List;
+
+public interface AchievementRecordRepository extends JpaRepository<AchievementRecord, String> {
+
+    List<AchievementRecord> findByUserIdOrderByAcademicYearDescCreatedAtAsc(String userId);
+
+    List<AchievementRecord> findBySubjectTypeAndDepartmentIdOrderByAcademicYearDescCreatedAtAsc(
+            AchievementRecord.SubjectType subjectType, String departmentId);
+
+    /** Dòng của cá nhân thuộc các user cho trước theo trạng thái (lãnh đạo đơn vị duyệt lịch sử cán bộ trong đơn vị). */
+    List<AchievementRecord> findBySubjectTypeAndUserIdInAndStatusOrderByAcademicYearDesc(
+            AchievementRecord.SubjectType subjectType, Collection<String> userIds, AchievementRecord.Status status);
+
+    List<AchievementRecord> findBySubjectTypeAndStatusOrderByAcademicYearDesc(
+            AchievementRecord.SubjectType subjectType, AchievementRecord.Status status);
+}

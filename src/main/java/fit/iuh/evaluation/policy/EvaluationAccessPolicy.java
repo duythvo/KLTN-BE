@@ -1,0 +1,163 @@
+package fit.iuh.evaluation.policy;
+
+import fit.iuh.evaluation.entity.PartyCell;
+import fit.iuh.evaluation.entity.PersonalEvaluation;
+import fit.iuh.evaluation.repository.PartyCellRepository;
+import fit.iuh.shared.entity.User;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Phạm vi quyền trên hồ sơ tự đánh giá cá nhân — nguồn duy nhất cho câu hỏi "ai được xem / duyệt / trả về / nhận xét
+ * hồ sơ nào". Thời điểm được phép (mốc hạn) nằm ở {@link DossierWindowPolicy}.
+ *
+ * <ul>
+ *   <li>Toàn trường (ADMIN, QTV hệ thống, TC-HC): mọi đơn vị.</li>
+ *   <li>Hội đồng trường: xem mọi hồ sơ (thẩm định cấp trường), không duyệt / trả về ở cấp đơn vị.</li>
+ *   <li>Lãnh đạo / thư ký / QTV khoa: chỉ đơn vị của mình. Duyệt / trả về: trưởng khoa, trưởng đơn vị.</li>
+ *   <li>Chi bộ (bí thư, chi ủy viên): chỉ chi bộ của mình (users.party_cell_id hoặc chi bộ mình làm bí thư),
+ *       chỉ hồ sơ viên chức quản lý là Đảng viên (Mẫu 03).</li>
+ *   <li>Không ai tự duyệt / tự trả về / tự nhận xét hồ sơ của chính mình — trừ trưởng đơn vị (departments.head_user_id)
+ *       được tự rà soát, duyệt hoặc trả về hồ sơ của mình (bước duyệt chỉ kiểm tra hình thức; họp và bỏ phiếu mới quyết định).</li>
+ * </ul>
+ */
+@Component
+@RequiredArgsConstructor
+public class EvaluationAccessPolicy {
+
+    public static final Set<String> SCHOOL = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC");
+    public static final Set<String> COUNCIL = Set.of("ROLE_TV_HOI_DONG_TRUONG", "ROLE_CHU_TICH_HD_TRUONG", "ROLE_HOI_DONG_THI_DUA_TRUONG");
+    public static final Set<String> UNIT = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI", "ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA");
+    public static final Set<String> UNIT_APPROVERS = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI");
+    public static final Set<String> PARTY = Set.of("ROLE_BI_THU_CHI_BO", "ROLE_CHI_UY_VIEN");
+
+    private final PartyCellRepository partyCells;
+    private final fit.iuh.shared.repository.user.UserRepository users;
+
+    // ── vai trò của người đang đăng nhập ─────────────────────────────────────
+
+    public boolean has(Set<String> roles) {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> roles.contains(a.getAuthority()));
+    }
+
+    public boolean isSchool() {
+        return has(SCHOOL);
+    }
+
+    // ── dữ kiện ─────────────────────────────────────────────────────────────
+
+    public static String departmentOf(User u) {
+        return u != null && u.getDepartment() != null ? u.getDepartment().getId() : null;
+    }
+
+    /** Trưởng đơn vị của chính đơn vị mình (departments.head_user_id). */
+    public static boolean isUnitHead(User u) {
+        return u != null && u.getDepartment() != null && u.getId() != null && u.getId().equals(u.getDepartment().getHeadUserId());
+    }
+
+    /**
+     * Được tự rà soát và duyệt / trả về hồ sơ của chính mình (bước duyệt chỉ là rà soát thiếu sót trước khi vào danh sách
+     * bình xét — quyết định 2026-11-21): trưởng đơn vị đã gán; đơn vị chưa gán trưởng đơn vị thì người có vai trò
+     * Trưởng khoa / Trưởng đơn vị trong đơn vị đó.
+     */
+    public boolean canSelfReview(User actor) {
+        if (isUnitHead(actor)) return true;
+        return actor != null && actor.getDepartment() != null && actor.getDepartment().getHeadUserId() == null && has(UNIT_APPROVERS);
+    }
+
+    /** Mẫu 03: chi bộ chỉ nhận xét viên chức QUẢN LÝ là Đảng viên. */
+    public static boolean needsPartyReview(PersonalEvaluation e) {
+        return Boolean.TRUE.equals(e.getIsManager()) && Boolean.TRUE.equals(e.getIsPartyMember());
+    }
+
+    /** Các chi bộ người này phụ trách: chi bộ sinh hoạt (users.party_cell_id) + chi bộ mình là bí thư. */
+    public Set<String> partyCellsOf(User actor) {
+        Set<String> cells = new HashSet<>();
+        if (actor == null) return cells;
+        if (actor.getPartyCellId() != null && !actor.getPartyCellId().isBlank()) cells.add(actor.getPartyCellId());
+        partyCells.findBySecretaryId(actor.getId()).stream().map(PartyCell::getId).forEach(cells::add);
+        return cells;
+    }
+
+    private static boolean same(User a, User b) {
+        return a != null && b != null && Objects.equals(a.getId(), b.getId());
+    }
+
+    private static boolean sameDepartment(User actor, User target) {
+        String d = departmentOf(actor);
+        return d != null && d.equals(departmentOf(target));
+    }
+
+    /** Người đang đăng nhập (theo mã nhân sự trong token). */
+    public User currentUser() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHENTICATED);
+        return users.findByPersonalId(auth.getName()).or(() -> users.findById(auth.getName()))
+                .orElseThrow(() -> new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED));
+    }
+
+    /**
+     * Dữ liệu cấp đơn vị (đánh giá đơn vị, hồ sơ thi đua, phiên bỏ phiếu đơn vị): toàn trường / hội đồng trường thao tác mọi
+     * đơn vị (quyền theo vai trò đã giới hạn ở controller); còn lại chỉ đơn vị của chính mình.
+     */
+    public void requireDepartment(String departmentId) {
+        if (isSchool() || has(COUNCIL)) return;
+        if (departmentId != null && departmentId.equals(departmentOf(currentUser()))) return;
+        throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED,
+                "Chỉ xem hoặc thao tác được dữ liệu của đơn vị mình.");
+    }
+
+    // ── xem ─────────────────────────────────────────────────────────────────
+
+    public boolean canViewDepartment(User actor, String departmentId) {
+        if (isSchool() || has(COUNCIL)) return true;
+        return has(UNIT) && departmentId != null && departmentId.equals(departmentOf(actor));
+    }
+
+    public boolean canViewEvaluation(User actor, PersonalEvaluation e, User target) {
+        if (same(actor, target) || isSchool() || has(COUNCIL)) return true;
+        if (has(UNIT) && sameDepartment(actor, target)) return true;
+        return has(PARTY) && needsPartyReview(e) && e.getPartyCellId() != null && partyCellsOf(actor).contains(e.getPartyCellId());
+    }
+
+    // ── thao tác (null = được phép, ngược lại là lý do) ──────────────────────
+
+    public String approveBlock(User actor, User target) {
+        if (same(actor, target)) {
+            return canSelfReview(actor) ? null
+                    : "Không thể tự duyệt hồ sơ của chính mình (chỉ trưởng đơn vị được tự rà soát và duyệt hồ sơ của mình).";
+        }
+        if (isSchool()) return null;
+        if (has(UNIT_APPROVERS) && sameDepartment(actor, target)) return null;
+        return "Chỉ duyệt được hồ sơ cán bộ thuộc đơn vị của mình.";
+    }
+
+    public String returnBlock(User actor, PersonalEvaluation e, User target) {
+        if (same(actor, target)) {
+            return canSelfReview(actor) ? null : "Không thể tự trả về hồ sơ của chính mình.";
+        }
+        if (isSchool()) return null;
+        if (has(UNIT_APPROVERS) && sameDepartment(actor, target)) return null;
+        // Chi bộ trả về hồ sơ quản lý là Đảng viên của chi bộ mình khi còn chờ duyệt
+        if (has(PARTY) && needsPartyReview(e) && e.getStatus() != null && e.getStatus().isAwaitingApproval()
+                && e.getPartyCellId() != null && partyCellsOf(actor).contains(e.getPartyCellId())) return null;
+        return "Không có quyền trả về hồ sơ này.";
+    }
+
+    public String partyReviewBlock(User actor, PersonalEvaluation e) {
+        if (actor != null && actor.getId().equals(e.getUserId())) {
+            return "Không thể tự nhận xét hồ sơ của chính mình — chi ủy viên khác trong chi bộ nhận xét.";
+        }
+        if (!needsPartyReview(e)) return "Chi bộ chỉ nhận xét viên chức quản lý là Đảng viên (Mẫu 03).";
+        if (e.getPartyCellId() == null) return "Cán bộ chưa được gán chi bộ — liên hệ quản trị để cập nhật.";
+        if (isSchool()) return null;
+        if (has(PARTY) && partyCellsOf(actor).contains(e.getPartyCellId())) return null;
+        return "Chỉ nhận xét được cán bộ thuộc chi bộ của mình.";
+    }
+}

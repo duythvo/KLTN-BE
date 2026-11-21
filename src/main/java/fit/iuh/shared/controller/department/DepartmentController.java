@@ -60,6 +60,16 @@ public class DepartmentController {
                 .build();
     }
 
+    /** Gán trưởng đơn vị — chỉ quản trị / Phòng TC-HC (trưởng khoa không tự gán mình). Body: {"userId": "..."}; rỗng = bỏ. */
+    @PutMapping("/{departmentId}/head")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','ADMIN_TCHC')")
+    public ApiResponse<DepartmentResponse> setDepartmentHead(@PathVariable String departmentId,
+                                                             @RequestBody java.util.Map<String, String> body) {
+        return ApiResponse.<DepartmentResponse>builder()
+                .result(departmentService.setDepartmentHead(departmentId, body == null ? null : body.get("userId")))
+                .build();
+    }
+
     @DeleteMapping("/{departmentId}")
     @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA')")
     public ApiResponse<String> deleteDepartment(@PathVariable String departmentId) {

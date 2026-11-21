@@ -24,6 +24,7 @@ public interface UserMapper {
     @Mapping(target = "isPartyMember", ignore = true)
     @Mapping(target = "partyCellId", ignore = true)
     @Mapping(target = "hireDate", ignore = true)
+    @Mapping(target = "isEvaluationSubject", ignore = true)
     @org.mapstruct.BeanMapping(nullValuePropertyMappingStrategy = org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(source = "fullName", target = "fullName")
     @Mapping(source = "email", target = "email")

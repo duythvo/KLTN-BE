@@ -34,6 +34,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class UnitMeetingVoteTest {
     @Mock VoteSessionRepository sessions;
+    @Mock fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
     @Mock VoteCandidateRepository candidates;
     @Mock VoteParticipationRepository participations;
     @Mock BallotRepository ballots;
@@ -51,7 +52,7 @@ class UnitMeetingVoteTest {
     private static Object[] agree(String candidateId, long n) { return new Object[]{candidateId, VoteChoice.AGREE, n}; }
 
     private static PersonalEvaluation eval(String id, AnnualEvaluationRating unitRating, String titles) {
-        return PersonalEvaluation.builder().id(id).userId("u-" + id).status(PersonalEvaluationStatus.SUBMITTED)
+        return PersonalEvaluation.builder().id(id).userId("u-" + id).status(PersonalEvaluationStatus.UNIT_APPROVED)
                 .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU).unitRating(unitRating).registeredTitlesJson(titles).build();
     }
 
@@ -100,7 +101,7 @@ class UnitMeetingVoteTest {
     }
 
     @Test
-    void round2KeepsTopFifteenPercentOfMembersByAgreeVotes() {
+    void round2KeepsTopFifteenPercentOfLdttByAgreeVotes() {
         VoteSession s = open(VoteSessionKind.UNIT_CSTDCS, 6);
         VoteCandidate fewer = VoteCandidate.builder().id("c1").session(s).evaluationId("e0").build();
         VoteCandidate more = VoteCandidate.builder().id("c2").session(s).evaluationId("e1").build();
@@ -108,15 +109,41 @@ class UnitMeetingVoteTest {
         when(sessions.save(any())).thenAnswer(i -> i.getArgument(0));
         when(candidates.findBySessionIdOrderByOrderIndexAsc("s1")).thenReturn(List.of(fewer, more));
         when(ballots.countVotesGroupedByCandidateAndChoice("s1")).thenReturn(List.of(agree("c1", 3), agree("c2", 5)));
-        // 7 active members + 1 disabled -> floor(7 x 15%) = 1 CSTĐCS
-        List<User> staff = new ArrayList<>(IntStream.range(0, 7).mapToObj(i -> User.builder().id("u-e" + i).build()).toList());
+        // CV 882 tr.5: trần = 15% số cá nhân đạt LĐTT. 7 LĐTT (+ 3 người không đạt LĐTT + 1 tài khoản khóa) → floor(7 x 15%) = 1
+        List<User> staff = new ArrayList<>(IntStream.range(0, 10).mapToObj(i -> User.builder().id("u-e" + i).build()).toList());
         staff.add(User.builder().id("u-off").disabled(true).build());
         when(users.findByDepartment_Id("d1")).thenReturn(staff);
+        List<PersonalEvaluation> evals = new ArrayList<>();
+        for (int i = 0; i < 7; i++) evals.add(eval("e" + i, AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]"));
+        for (int i = 7; i < 10; i++) evals.add(eval("e" + i, AnnualEvaluationRating.HOAN_THANH_NHIEM_VU, "[\"TITLE_LDTT_CN\"]"));
+        when(evaluations.findByPeriodIdAndUserIdIn(eq("p1"), any())).thenReturn(evals);
 
         service.closeSession("s1", "admin");
 
         assertTrue(more.getIsPassed());
         assertFalse(fewer.getIsPassed());
         assertTrue(s.getNote().contains("Chỉ tiêu CSTĐCS: 1"), s.getNote());
+        assertTrue(s.getNote().contains("7 cá nhân đạt LĐTT"), s.getNote());
+    }
+
+    @Test
+    void round2QuotaIsZeroBelowSevenLdtt() {
+        VoteSession s = open(VoteSessionKind.UNIT_CSTDCS, 6);
+        VoteCandidate only = VoteCandidate.builder().id("c1").session(s).evaluationId("e0").build();
+        when(sessions.findById("s1")).thenReturn(Optional.of(s));
+        when(sessions.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(candidates.findBySessionIdOrderByOrderIndexAsc("s1")).thenReturn(List.of(only));
+        when(ballots.countVotesGroupedByCandidateAndChoice("s1")).thenReturn(List.<Object[]>of(agree("c1", 6)));
+        // 20 thành viên nhưng chỉ 6 người đạt LĐTT → floor(6 x 15%) = 0 (trước đây tính theo 20 thành viên → 3)
+        List<User> staff = IntStream.range(0, 20).mapToObj(i -> User.builder().id("u-e" + i).build()).toList();
+        when(users.findByDepartment_Id("d1")).thenReturn(staff);
+        List<PersonalEvaluation> evals = IntStream.range(0, 6)
+                .mapToObj(i -> eval("e" + i, AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, "[\"TITLE_LDTT_CN\"]")).toList();
+        when(evaluations.findByPeriodIdAndUserIdIn(eq("p1"), any())).thenReturn(evals);
+
+        service.closeSession("s1", "admin");
+
+        assertFalse(only.getIsPassed());
+        assertTrue(s.getNote().contains("Chỉ tiêu CSTĐCS: 0"), s.getNote());
     }
 }

@@ -1,51 +1,99 @@
 package fit.iuh.evaluation.service.impl;
 
-import fit.iuh.shared.util.JsonUtils;
+import fit.iuh.evaluation.dto.MonthlyRatingBatchDto;
 import fit.iuh.evaluation.dto.MonthlyRatingImportResultDto;
 import fit.iuh.evaluation.dto.MonthlyRatingRequestDto;
 import fit.iuh.evaluation.dto.MonthlyRatingResponseDto;
 import fit.iuh.evaluation.engine.enums.MonthlyRatingGrade;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.MonthlyRating;
+import fit.iuh.evaluation.entity.MonthlyRatingBatch;
+import fit.iuh.evaluation.entity.MonthlyRatingBatchItem;
+import fit.iuh.evaluation.event.MonthlyRatingBatchRejectedEvent;
+import fit.iuh.evaluation.event.MonthlyRatingsPublishedEvent;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
+import fit.iuh.evaluation.repository.MonthlyRatingBatchRepository;
 import fit.iuh.evaluation.repository.MonthlyRatingRepository;
 import fit.iuh.evaluation.service.MonthlyRatingService;
+import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
+import fit.iuh.shared.repository.department.DepartmentRepository;
 import fit.iuh.shared.repository.user.UserRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+/**
+ * Điểm xếp loại thi đua hàng tháng (PHASE-09 Giai đoạn 2).
+ * <p>
+ * Luồng: Thư ký / Quản trị viên Khoa nạp Excel cho đơn vị mình → lô SUBMITTED → Phòng TC-HC xem trước,
+ * ban hành (PUBLISHED: chép vào bảng chính thức ees_monthly_ratings) hoặc trả lại (REJECTED).
+ * TC-HC / quản trị nạp thì ban hành ngay cho toàn trường. Engine thẩm định chỉ đọc bảng chính thức.
+ */
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @Slf4j
 public class MonthlyRatingServiceImpl implements MonthlyRatingService {
 
+    /** Phòng TC-HC và quản trị: nạp toàn trường, duyệt / ban hành lô. */
+    static final Set<String> SCHOOL_ROLES = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC");
+    /** Thư ký / Quản trị viên Khoa: nạp cho cán bộ trong đơn vị mình, chờ TC-HC duyệt. */
+    static final Set<String> UNIT_ROLES = Set.of("ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA");
+
     EvaluationPeriodRepository periodRepository;
     MonthlyRatingRepository monthlyRatingRepository;
+    MonthlyRatingBatchRepository batchRepository;
     UserRepository userRepository;
+    DepartmentRepository departmentRepository;
+    ApplicationEventPublisher eventPublisher;
+
+    // =====================================================================
+    // NẠP EXCEL
+    // =====================================================================
 
     @Override
     @Transactional
     public MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy) {
+        return importRatingsFromExcel(file, periodId, createdBy, false);
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy, boolean allowAfterFreeze) {
+        afterFreezeConfirmed.set(allowAfterFreeze);
+        try {
+            return importExcel(file, periodId, createdBy);
+        } finally {
+            afterFreezeConfirmed.remove();
+        }
+    }
+
+    private MonthlyRatingImportResultDto importExcel(MultipartFile file, String periodId, String createdBy) {
         if (file == null || file.isEmpty()) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "File import không được để trống");
         }
         try (InputStream inputStream = file.getInputStream()) {
-            return importRatingsStream(inputStream, periodId, createdBy);
+            return importRatingsStream(inputStream, periodId, createdBy, file.getOriginalFilename());
         } catch (AppException ae) {
             throw ae;
         } catch (Exception e) {
@@ -57,9 +105,413 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     @Override
     @Transactional
     public MonthlyRatingImportResultDto importRatingsStream(InputStream inputStream, String periodId, String createdBy) {
+        return importRatingsStream(inputStream, periodId, createdBy, null);
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingImportResultDto importRatingsStream(InputStream inputStream, String periodId, String createdBy, String sourceFileName) {
         EvaluationPeriod period = periodRepository.findById(periodId)
                 .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
+        Scope scope = currentScope();
+        requireRatingsWritable(period, scope.school(), Boolean.TRUE.equals(afterFreezeConfirmed.get()));
 
+        if (!scope.school() && !batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
+                period.getId(), scope.departmentId(), MonthlyRatingBatch.Status.PUBLISHED).isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST,
+                    "Điểm tháng của đơn vị đã được Phòng TC-HC ban hành — liên hệ Phòng TC-HC nếu cần điều chỉnh.");
+        }
+
+        ParseOutcome parsed = parse(inputStream, period);
+        MonthlyRatingImportResultDto result = parsed.result();
+        // Có dòng lỗi → không nạp gì; người nạp sửa file theo danh sách lỗi rồi nạp lại (PHASE-11)
+        if (!result.getErrors().isEmpty()) {
+            result.setSuccessCount(0);
+            result.setErrorCount(result.getErrors().size());
+            result.setMessage("Có " + result.getErrors().size() + " lỗi — chưa nạp điểm nào. Sửa file theo danh sách lỗi rồi nạp lại.");
+            return result;
+        }
+
+        // Thư ký Khoa: mọi dòng phải thuộc đơn vị mình — có dòng ngoài đơn vị thì từ chối cả tệp
+        if (!scope.school()) {
+            List<ParsedRating> outside = parsed.ratings().stream()
+                    .filter(p -> !scope.departmentId().equals(departmentOf(p.user())))
+                    .toList();
+            if (!outside.isEmpty()) {
+                outside.stream().map(p -> p.rowNumber() + "|" + p.user().getPersonalId()).distinct().forEach(key -> {
+                    String[] k = key.split("\\|", 2);
+                    result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
+                            .rowNumber(Integer.parseInt(k[0])).personalId(k[1])
+                            .reason("Cán bộ [" + k[1] + "] không thuộc đơn vị của bạn").build());
+                });
+                result.setErrorCount(result.getErrors().size());
+                result.setSuccessCount(0);
+                result.setMessage("Tệp bị từ chối: có " + outside.stream().map(p -> p.user().getId()).distinct().count()
+                        + " cán bộ không thuộc đơn vị của bạn. Không có điểm nào được nạp.");
+                return result;
+            }
+        }
+
+        // Gộp trùng (cùng cán bộ, tháng, năm: dòng sau ghi đè dòng trước)
+        Map<String, ParsedRating> unique = new LinkedHashMap<>();
+        for (ParsedRating p : parsed.ratings()) unique.put(p.user().getId() + "_" + p.month() + "_" + p.year(), p);
+        if (unique.isEmpty()) {
+            result.setMessage("Không có điểm hợp lệ nào để nạp.");
+            return result;
+        }
+
+        MonthlyRatingBatch batch = MonthlyRatingBatch.builder()
+                .period(period)
+                .departmentId(scope.school() ? null : scope.departmentId())
+                .status(scope.school() ? MonthlyRatingBatch.Status.PUBLISHED : MonthlyRatingBatch.Status.SUBMITTED)
+                .sourceFileName(sourceFileName)
+                .itemCount(unique.size())
+                .submittedBy(createdBy)
+                .submittedAt(Instant.now())
+                .build();
+        for (ParsedRating p : unique.values()) {
+            batch.getItems().add(MonthlyRatingBatchItem.builder().batch(batch).userId(p.user().getId())
+                    .month(p.month()).year(p.year()).rating(p.grade()).note(p.note()).build());
+        }
+
+        if (scope.school()) {
+            // Lô thư ký đang chờ của các đơn vị trong tệp bị rút — tránh duyệt lô cũ sau đè lên điểm TC-HC vừa nạp
+            Set<String> depts = unique.values().stream().map(p -> departmentOf(p.user())).filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toSet());
+            for (String dept : depts) {
+                for (MonthlyRatingBatch pending : batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
+                        period.getId(), dept, MonthlyRatingBatch.Status.SUBMITTED)) {
+                    pending.setStatus(MonthlyRatingBatch.Status.WITHDRAWN);
+                    batchRepository.save(pending);
+                }
+            }
+            batch.setReviewedBy(createdBy);
+            batch.setReviewedAt(batch.getSubmittedAt());
+            MonthlyRatingBatch saved = batchRepository.save(batch);
+            applyToOfficial(saved, createdBy);
+            result.setMessage("Đã ban hành " + unique.size() + " điểm tháng.");
+            fillBatch(result, saved);
+        } else {
+            // Nạp lại trước khi được duyệt: lô đang chờ của đơn vị bị thay thế
+            for (MonthlyRatingBatch pending : batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
+                    period.getId(), scope.departmentId(), MonthlyRatingBatch.Status.SUBMITTED)) {
+                pending.setStatus(MonthlyRatingBatch.Status.WITHDRAWN);
+                batchRepository.save(pending);
+            }
+            MonthlyRatingBatch saved = batchRepository.save(batch);
+            String unit = departmentRepository == null ? "" : departmentRepository.findById(scope.departmentId())
+                    .map(d -> " — " + d.getDepartmentName()).orElse("");
+            eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
+                    "ADMIN_TCHC", "MONTHLY_RATING_BATCH_SUBMITTED", "Lô điểm tháng chờ duyệt" + unit,
+                    "Thư ký đã gửi " + unique.size() + " điểm tháng (" + period.getName() + "). Vui lòng kiểm tra và ban hành hoặc trả lại.",
+                    "/admin/monthly-ratings", "BATCH_SUBMITTED:" + saved.getId()));
+            Set<String> inFile = unique.values().stream().map(p -> p.user().getId()).collect(Collectors.toSet());
+            List<String> missing = userRepository.findByDepartment_Id(scope.departmentId()).stream()
+                    .filter(User::isEvaluatedStaff).filter(u -> !inFile.contains(u.getId()))
+                    .map(u -> u.getPersonalId() + " (" + u.getFullName() + ")").toList();
+            result.setMessage("Đã gửi " + unique.size() + " điểm tháng, chờ Phòng TC-HC duyệt và ban hành."
+                    + (missing.isEmpty() ? "" : " Lưu ý: " + missing.size() + " cán bộ của đơn vị chưa có trong tệp: " + String.join(", ", missing) + "."));
+            fillBatch(result, saved);
+        }
+        return result;
+    }
+
+    private static void fillBatch(MonthlyRatingImportResultDto result, MonthlyRatingBatch batch) {
+        result.setBatchId(batch.getId());
+        result.setBatchStatus(batch.getStatus());
+    }
+
+    // =====================================================================
+    // LÔ NẠP ĐIỂM: XEM, BAN HÀNH, TRẢ LẠI
+    // =====================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MonthlyRatingBatchDto> listBatches(String periodId) {
+        Scope scope = currentScope();
+        List<MonthlyRatingBatch> batches = scope.school()
+                ? batchRepository.findByPeriodIdOrderBySubmittedAtDesc(periodId)
+                : batchRepository.findByPeriodIdAndDepartmentIdOrderBySubmittedAtDesc(periodId, scope.departmentId());
+        Map<String, String> deptNames = new HashMap<>();
+        return batches.stream().map(b -> toDto(b, deptNames, false)).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MonthlyRatingBatchDto getBatch(String batchId) {
+        MonthlyRatingBatch batch = batchForCurrentUser(batchId);
+        return toDto(batch, new HashMap<>(), true);
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingBatchDto publishBatch(String batchId, String actorId) {
+        return publishBatch(batchId, actorId, false);
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingBatchDto publishBatch(String batchId, String actorId, boolean allowAfterFreeze) {
+        requireSchool();
+        MonthlyRatingBatch batch = submittedBatch(batchId);
+        requireRatingsWritable(batch.getPeriod(), true, allowAfterFreeze);
+        applyToOfficial(batch, actorId);
+        batch.setStatus(MonthlyRatingBatch.Status.PUBLISHED);
+        batch.setReviewedBy(actorId);
+        batch.setReviewedAt(Instant.now());
+        userRepository.findByPersonalId(batch.getSubmittedBy()).ifPresent(submitter -> eventPublisher.publishEvent(
+                fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(submitter.getId()), "MONTHLY_RATING_PUBLISHED",
+                        "Lô điểm tháng đã được ban hành", "Phòng TC-HC đã ban hành " + batch.getItems().size()
+                                + " điểm tháng của lô bạn gửi (" + batch.getPeriod().getName() + ").",
+                        "/admin/monthly-ratings", "BATCH_PUBLISHED:" + batch.getId())));
+        return toDto(batchRepository.save(batch), new HashMap<>(), false);
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingBatchDto rejectBatch(String batchId, String reason, String actorId) {
+        requireSchool();
+        if (reason == null || reason.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Bắt buộc nhập lý do trả lại.");
+        }
+        MonthlyRatingBatch batch = submittedBatch(batchId);
+        batch.setStatus(MonthlyRatingBatch.Status.REJECTED);
+        batch.setRejectReason(reason.trim());
+        batch.setReviewedBy(actorId);
+        batch.setReviewedAt(Instant.now());
+        MonthlyRatingBatch saved = batchRepository.save(batch);
+        eventPublisher.publishEvent(new MonthlyRatingBatchRejectedEvent(saved.getId(), saved.getPeriod().getId(),
+                saved.getDepartmentId(), saved.getSubmittedBy(), saved.getRejectReason()));
+        return toDto(saved, new HashMap<>(), false);
+    }
+
+    /** Chép điểm của lô vào bảng chính thức (ghi đè điểm cũ cùng cán bộ / tháng) và phát sự kiện ban hành. */
+    private void applyToOfficial(MonthlyRatingBatch batch, String actorId) {
+        EvaluationPeriod period = batch.getPeriod();
+        Map<String, MonthlyRating> official = new HashMap<>();
+        for (MonthlyRating r : monthlyRatingRepository.findByPeriodId(period.getId())) {
+            official.put(r.getUserId() + "_" + r.getMonth() + "_" + r.getYear(), r);
+        }
+        List<MonthlyRating> toSave = new ArrayList<>();
+        Set<String> userIds = new LinkedHashSet<>();
+        for (MonthlyRatingBatchItem item : batch.getItems()) {
+            MonthlyRating rating = official.computeIfAbsent(item.getUserId() + "_" + item.getMonth() + "_" + item.getYear(),
+                    k -> MonthlyRating.builder().userId(item.getUserId()).period(period)
+                            .month(item.getMonth()).year(item.getYear()).createdBy(actorId).build());
+            rating.setRating(item.getRating());
+            if (item.getNote() != null && !item.getNote().isBlank()) rating.setNote(item.getNote());
+            toSave.add(rating);
+            userIds.add(item.getUserId());
+        }
+        monthlyRatingRepository.saveAll(toSave);
+        eventPublisher.publishEvent(new MonthlyRatingsPublishedEvent(batch.getId(), period.getId(), batch.getDepartmentId(), userIds));
+    }
+
+    private MonthlyRatingBatch submittedBatch(String batchId) {
+        MonthlyRatingBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
+        if (batch.getStatus() != MonthlyRatingBatch.Status.SUBMITTED) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Lô đang ở trạng thái " + batch.getStatus() + ", chỉ lô chờ duyệt mới được xử lý.");
+        }
+        return batch;
+    }
+
+    private MonthlyRatingBatch batchForCurrentUser(String batchId) {
+        Scope scope = currentScope();
+        MonthlyRatingBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
+        if (!scope.school() && !scope.departmentId().equals(batch.getDepartmentId())) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ xem được lô của đơn vị mình.");
+        }
+        return batch;
+    }
+
+    private MonthlyRatingBatchDto toDto(MonthlyRatingBatch b, Map<String, String> deptNames, boolean withItems) {
+        String deptName = b.getDepartmentId() == null ? "Toàn trường"
+                : deptNames.computeIfAbsent(b.getDepartmentId(), id -> departmentRepository.findById(id)
+                        .map(Department::getDepartmentName).orElse(id));
+        List<MonthlyRatingResponseDto> items = null;
+        if (withItems) {
+            Map<String, User> users = userRepository.findAllById(b.getItems().stream().map(MonthlyRatingBatchItem::getUserId).collect(Collectors.toSet()))
+                    .stream().collect(Collectors.toMap(User::getId, Function.identity(), (x, y) -> x));
+            items = b.getItems().stream()
+                    .sorted(Comparator.comparing(MonthlyRatingBatchItem::getUserId).thenComparing(MonthlyRatingBatchItem::getYear).thenComparing(MonthlyRatingBatchItem::getMonth))
+                    .map(i -> {
+                        User u = users.get(i.getUserId());
+                        return MonthlyRatingResponseDto.builder().id(i.getId()).userId(i.getUserId())
+                                .personalId(u != null ? u.getPersonalId() : "").fullName(u != null ? u.getFullName() : "")
+                                .periodId(b.getPeriod().getId()).month(i.getMonth()).year(i.getYear())
+                                .rating(i.getRating()).note(i.getNote()).build();
+                    }).toList();
+        }
+        return MonthlyRatingBatchDto.builder()
+                .id(b.getId()).periodId(b.getPeriod().getId())
+                .departmentId(b.getDepartmentId()).departmentName(deptName)
+                .status(b.getStatus()).sourceFileName(b.getSourceFileName())
+                .itemCount(b.getItemCount())
+                .staffCount((int) b.getItems().stream().map(MonthlyRatingBatchItem::getUserId).distinct().count())
+                .submittedBy(b.getSubmittedBy()).submittedAt(b.getSubmittedAt())
+                .reviewedBy(b.getReviewedBy()).reviewedAt(b.getReviewedAt()).rejectReason(b.getRejectReason())
+                .items(items)
+                .build();
+    }
+
+    // =====================================================================
+    // ĐIỂM CHÍNH THỨC
+    // =====================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MonthlyRatingResponseDto> getRatingsByPeriodAndUser(String periodId, String userId) {
+        User user = userRepository.findById(userId)
+                .or(() -> userRepository.findByPersonalId(userId))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + userId + "] không tồn tại trong hệ thống IUH"));
+        Scope scope = currentScope();
+        if (!scope.school() && !scope.departmentId().equals(departmentOf(user))) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ xem được điểm của cán bộ trong đơn vị mình.");
+        }
+        return monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc(user.getId(), periodId).stream()
+                .map(r -> toDto(r, user, periodId)).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MonthlyRatingResponseDto> getRatingsByPeriod(String periodId) {
+        Scope scope = currentScope();
+        Map<String, User> userMap = new HashMap<>();
+        List<MonthlyRating> ratings;
+        if (scope.school()) {
+            ratings = monthlyRatingRepository.findByPeriodId(periodId);
+        } else {
+            userRepository.findByDepartment_Id(scope.departmentId()).forEach(u -> userMap.put(u.getId(), u));
+            ratings = userMap.isEmpty() ? List.of()
+                    : monthlyRatingRepository.findByUserIdInAndPeriodIdOrderByMonthAsc(userMap.keySet(), periodId);
+        }
+        return ratings.stream().map(r -> {
+            User u = userMap.computeIfAbsent(r.getUserId(), id -> userRepository.findById(id).orElse(null));
+            return toDto(r, u, periodId);
+        }).toList();
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId) {
+        return saveRating(request, actorId, false);
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId, boolean allowAfterFreeze) {
+        EvaluationPeriod period = periodRepository.findById(request.getPeriodId())
+                .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
+        requireRatingsWritable(period, true, allowAfterFreeze);
+
+        User user = userRepository.findById(request.getUserId())
+                .or(() -> userRepository.findByPersonalId(request.getUserId()))
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + request.getUserId() + "] không tồn tại trong hệ thống IUH"));
+
+        MonthlyRating rating = monthlyRatingRepository
+                .findByUserIdAndPeriodIdAndMonthAndYear(user.getId(), period.getId(), request.getMonth(), request.getYear())
+                .orElseGet(() -> MonthlyRating.builder()
+                        .userId(user.getId())
+                        .period(period)
+                        .month(request.getMonth())
+                        .year(request.getYear())
+                        .createdBy(actorId)
+                        .build());
+
+        rating.setRating(request.getRating());
+        rating.setNote(request.getNote());
+        return toDto(monthlyRatingRepository.save(rating), user, period.getId());
+    }
+
+    private static MonthlyRatingResponseDto toDto(MonthlyRating r, User u, String periodId) {
+        return MonthlyRatingResponseDto.builder()
+                .id(r.getId())
+                .userId(r.getUserId())
+                .personalId(u != null ? u.getPersonalId() : "")
+                .fullName(u != null ? u.getFullName() : "")
+                .periodId(periodId)
+                .month(r.getMonth())
+                .year(r.getYear())
+                .rating(r.getRating())
+                .note(r.getNote())
+                .build();
+    }
+
+    // =====================================================================
+    // PHÂN QUYỀN THEO ĐƠN VỊ
+    // =====================================================================
+
+    /** Phạm vi của người đang thao tác: toàn trường (TC-HC / quản trị) hoặc một đơn vị (Thư ký / QTV Khoa). */
+    /** Xác nhận "vẫn nạp sau khi chốt danh sách" của lần nạp Excel hiện tại (truyền qua importRatingsStream). */
+    private static final ThreadLocal<Boolean> afterFreezeConfirmed = new ThreadLocal<>();
+
+    /**
+     * Điểm tháng chỉ được nạp / sửa khi đợt đang mở. Sau hạn duyệt hồ sơ (danh sách bình xét đã chốt, đơn vị có thể đã
+     * họp và bỏ phiếu) điểm tháng thay đổi sẽ làm thay đổi điều kiện LĐTT / CSTĐCS → chỉ TC-HC, và phải xác nhận rõ ràng.
+     */
+    static void requireRatingsWritable(EvaluationPeriod period, boolean school, boolean allowAfterFreeze) {
+        if (period.getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN
+                && period.getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.PREPARING) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá chưa phát hành hoặc đã đóng — không nạp hoặc sửa điểm tháng.");
+        }
+        if (!fit.iuh.evaluation.policy.DossierWindowPolicy.isListFrozen(period, new java.util.Date())) return;
+        String at = fit.iuh.evaluation.policy.DossierWindowPolicy.format(fit.iuh.evaluation.policy.DossierWindowPolicy.reviewDeadline(period));
+        if (!school) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Danh sách bình xét đã chốt lúc " + at
+                    + " — thư ký đơn vị không nạp điểm tháng nữa; liên hệ Phòng TC-HC nếu cần điều chỉnh.");
+        }
+        if (!allowAfterFreeze) {
+            throw new AppException(ErrorCode.RATINGS_AFTER_LIST_FROZEN, "Danh sách bình xét đã chốt lúc " + at
+                    + ". Thay đổi điểm tháng sẽ làm thay đổi điều kiện LĐTT / CSTĐCS mà đơn vị có thể đã dùng khi họp bỏ phiếu.");
+        }
+        log.warn("Điểm tháng của đợt {} được thay đổi SAU khi chốt danh sách bình xét ({}), có xác nhận của TC-HC.", period.getId(), at);
+    }
+
+    private record Scope(boolean school, String departmentId) {
+    }
+
+    private Scope currentScope() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (hasAny(auth, SCHOOL_ROLES)) return new Scope(true, null);
+        if (hasAny(auth, UNIT_ROLES)) {
+            User me = userRepository.findByPersonalId(auth.getName())
+                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+            String dept = departmentOf(me);
+            if (dept == null) throw new AppException(ErrorCode.UNAUTHORIZED, "Tài khoản chưa được gán đơn vị, không thể nạp điểm.");
+            return new Scope(false, dept);
+        }
+        throw new AppException(ErrorCode.UNAUTHORIZED, "Không có quyền thao tác điểm xếp loại tháng.");
+    }
+
+    private void requireSchool() {
+        if (!currentScope().school()) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Phòng TC-HC được duyệt và ban hành điểm tháng.");
+        }
+    }
+
+    private static boolean hasAny(Authentication auth, Set<String> roles) {
+        if (auth == null) return false;
+        for (GrantedAuthority a : auth.getAuthorities()) if (roles.contains(a.getAuthority())) return true;
+        return false;
+    }
+
+    private static String departmentOf(User u) {
+        return u.getDepartment() != null ? u.getDepartment().getId() : null;
+    }
+
+    // =====================================================================
+    // ĐỌC EXCEL (2 định dạng: mỗi dòng 1 tháng, hoặc ma trận 12 cột tháng)
+    // =====================================================================
+
+    private record ParsedRating(int rowNumber, User user, int month, int year, MonthlyRatingGrade grade, String note) {
+    }
+
+    private record ParseOutcome(List<ParsedRating> ratings, MonthlyRatingImportResultDto result) {
+    }
+
+    private ParseOutcome parse(InputStream inputStream, EvaluationPeriod period) {
         int startYear = 2024;
         int endYear = 2025;
         if (period.getAcademicYear() != null && period.getAcademicYear().contains("-")) {
@@ -71,9 +523,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             }
         }
 
-        MonthlyRatingImportResultDto result = MonthlyRatingImportResultDto.builder()
-                .errors(new ArrayList<>())
-                .build();
+        MonthlyRatingImportResultDto result = MonthlyRatingImportResultDto.builder().errors(new ArrayList<>()).build();
+        List<ParsedRating> ratings = new ArrayList<>();
 
         try (Workbook workbook = WorkbookFactory.create(inputStream)) {
             Sheet sheet = workbook.getSheetAt(0);
@@ -84,7 +535,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             int colPersonalId = -1;
             int colMonth = -1;
             int colRating = -1;
-            int colNote = -1;
+            int colName = -1;
+            Map<String, MonthlyRatingGrade> seen = new HashMap<>(); // userId_tháng → điểm (phát hiện trùng khác điểm)
             Map<Integer, Integer> monthColMap = new HashMap<>(); // colIndex -> month (1..12)
 
             for (int r = 0; r <= Math.min(15, lastRowNum); r++) {
@@ -102,10 +554,9 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     if (cellVal.contains("xếp loại") || cellVal.contains("loại") || cellVal.equals("rating") || cellVal.equals("grade")) {
                         colRating = c;
                     }
-                    if (cellVal.contains("ghi chú") || cellVal.equals("note")) {
-                        colNote = c;
+                    if (cellVal.contains("họ và tên") || cellVal.contains("họ tên") || cellVal.equals("full_name")) {
+                        colName = c;
                     }
-                    // Kiểm tra xem có cột tháng theo ma trận không (ví dụ: "tháng 1", "t1", "tháng 8")
                     Integer detectedMonth = parseMonthHeader(cellVal);
                     if (detectedMonth != null) {
                         monthColMap.put(c, detectedMonth);
@@ -122,24 +573,12 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
 
             boolean isMatrixMode = !monthColMap.isEmpty();
 
-            // TỐI ƯU HIỆU NĂNG & TRÁNH TIMEOUT:
-            // 1. Preload toàn bộ Users theo personalId
             Map<String, User> userCache = new HashMap<>();
             userRepository.findAll().forEach(u -> {
                 if (u.getPersonalId() != null && !u.getPersonalId().isBlank()) {
                     userCache.put(u.getPersonalId().trim().toUpperCase(), u);
                 }
             });
-
-            // 2. Preload toàn bộ điểm tháng hiện có của đợt này
-            List<MonthlyRating> existingRatings = monthlyRatingRepository.findByPeriodId(period.getId());
-            Map<String, MonthlyRating> ratingLookup = new HashMap<>();
-            for (MonthlyRating r : existingRatings) {
-                ratingLookup.put(r.getUserId() + "_" + r.getMonth() + "_" + r.getYear(), r);
-            }
-
-            // Map chứa danh sách các bản ghi cần lưu (saveAll vào cuối đợt)
-            Map<String, MonthlyRating> toSaveRatings = new HashMap<>();
 
             int totalRows = 0;
             int successCount = 0;
@@ -158,140 +597,87 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
 
                 User user = userCache.get(rawPersonalId.toUpperCase());
                 if (user == null) {
-                    result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                            .rowNumber(currentRowNum)
-                            .personalId(rawPersonalId)
-                            .reason("Mã cán bộ/nhân sự [" + rawPersonalId + "] không tồn tại trong hệ thống IUH")
-                            .build());
+                    addError(result, currentRowNum, rawPersonalId, "Mã cán bộ/nhân sự [" + rawPersonalId + "] không tồn tại trong hệ thống IUH");
                     continue;
+                }
+                if (!user.isEvaluatedStaff() || user.getDepartment() == null) {
+                    addError(result, currentRowNum, rawPersonalId, "Cán bộ [" + rawPersonalId + "] không thuộc diện đánh giá (tài khoản hệ thống, đã khoá hoặc chưa có đơn vị)");
+                    continue;
+                }
+                if (colName != -1) {
+                    String fileName = getCellStringValue(row.getCell(colName));
+                    if (!sameName(fileName, user.getFullName())) {
+                        addError(result, currentRowNum, rawPersonalId, "Họ tên \"" + fileName.trim() + "\" không khớp mã [" + rawPersonalId
+                                + "] (hệ thống: " + user.getFullName() + ")");
+                        continue;
+                    }
                 }
 
                 if (isMatrixMode) {
-                    // Chế độ nhiều cột tháng trên cùng 1 dòng
                     boolean hasAtLeastOne = false;
                     for (Map.Entry<Integer, Integer> entry : monthColMap.entrySet()) {
-                        int c = entry.getKey();
                         int m = entry.getValue();
-                        String gradeStr = getCellStringValue(row.getCell(c)).trim();
-                        if (gradeStr.isEmpty() || gradeStr.equals("-")) continue;
-
-                        MonthlyRatingGrade grade = parseRatingGrade(gradeStr);
-                        if (grade == null) {
-                            result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                                    .rowNumber(currentRowNum)
-                                    .personalId(rawPersonalId)
-                                    .reason("Giá trị xếp loại tháng " + m + " không hợp lệ: " + gradeStr)
-                                    .build());
+                        String gradeStr = getCellStringValue(row.getCell(entry.getKey())).trim();
+                        int y = (m >= 8) ? startYear : endYear;
+                        if (gradeStr.isEmpty() || gradeStr.equals("-")) {
+                            // chỉ tháng trước ngày tuyển dụng được để trống
+                            if (user.getHireDate() == null || !java.time.YearMonth.of(y, m).isBefore(java.time.YearMonth.from(user.getHireDate())))
+                                addError(result, currentRowNum, rawPersonalId, "Thiếu điểm tháng " + m + "/" + y);
                             continue;
                         }
-
-                        int year = (m >= 8) ? startYear : endYear;
-                        String key = user.getId() + "_" + m + "_" + year;
-                        MonthlyRating rating = ratingLookup.get(key);
-                        if (rating != null) {
-                            rating.setRating(grade);
-                            toSaveRatings.put(key, rating);
-                        } else {
-                            MonthlyRating newRating = toSaveRatings.computeIfAbsent(key, k -> MonthlyRating.builder()
-                                    .userId(user.getId())
-                                    .period(period)
-                                    .month(m)
-                                    .year(year)
-                                    .rating(grade)
-                                    .createdBy(createdBy)
-                                    .build());
-                            newRating.setRating(grade);
+                        MonthlyRatingGrade grade = parseRatingGrade(gradeStr);
+                        if (grade == null) {
+                            addError(result, currentRowNum, rawPersonalId, "Giá trị xếp loại tháng " + m + " không hợp lệ: " + gradeStr + " (chỉ A, B, C, D)");
+                            continue;
                         }
+                        if (conflicting(seen, user, m, grade)) {
+                            addError(result, currentRowNum, rawPersonalId, "Tháng " + m + " xuất hiện nhiều lần với điểm khác nhau");
+                            continue;
+                        }
+                        ratings.add(new ParsedRating(currentRowNum, user, m, y, grade, null));
                         hasAtLeastOne = true;
                     }
                     if (hasAtLeastOne) {
                         successCount++;
                     }
                 } else {
-                    // Chế độ 1 dòng = 1 tháng
                     if (colMonth == -1 || colRating == -1) {
-                        result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                                .rowNumber(currentRowNum)
-                                .personalId(rawPersonalId)
-                                .reason("Thiếu cột 'Tháng' hoặc 'Xếp loại' trong biểu mẫu")
-                                .build());
+                        addError(result, currentRowNum, rawPersonalId, "Thiếu cột 'Tháng' hoặc 'Xếp loại' trong biểu mẫu");
                         continue;
                     }
 
                     String monthStr = getCellStringValue(row.getCell(colMonth)).trim();
                     String gradeStr = getCellStringValue(row.getCell(colRating)).trim();
-                    String note = (colNote != -1) ? getCellStringValue(row.getCell(colNote)).trim() : null;
 
                     int month;
                     try {
                         month = (int) Double.parseDouble(monthStr);
                     } catch (NumberFormatException e) {
-                        result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                                .rowNumber(currentRowNum)
-                                .personalId(rawPersonalId)
-                                .reason("Tháng không hợp lệ: " + monthStr)
-                                .build());
+                        addError(result, currentRowNum, rawPersonalId, "Tháng không hợp lệ: " + monthStr);
                         continue;
                     }
-
                     if (month < 1 || month > 12) {
-                        result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                                .rowNumber(currentRowNum)
-                                .personalId(rawPersonalId)
-                                .reason("Tháng phải từ 1 đến 12")
-                                .build());
+                        addError(result, currentRowNum, rawPersonalId, "Tháng phải từ 1 đến 12");
                         continue;
                     }
-
                     MonthlyRatingGrade grade = parseRatingGrade(gradeStr);
                     if (grade == null) {
-                        result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                                .rowNumber(currentRowNum)
-                                .personalId(rawPersonalId)
-                                .reason("Xếp loại không hợp lệ: " + gradeStr)
-                                .build());
+                        addError(result, currentRowNum, rawPersonalId, "Xếp loại không hợp lệ: " + gradeStr + " (chỉ A, B, C, D)");
                         continue;
                     }
-
-                    int year = (month >= 8) ? startYear : endYear;
-                    String key = user.getId() + "_" + month + "_" + year;
-                    MonthlyRating rating = ratingLookup.get(key);
-                    if (rating != null) {
-                        rating.setRating(grade);
-                        if (note != null && !note.isBlank()) {
-                            rating.setNote(note);
-                        }
-                        toSaveRatings.put(key, rating);
-                    } else {
-                        MonthlyRating newRating = toSaveRatings.computeIfAbsent(key, k -> MonthlyRating.builder()
-                                .userId(user.getId())
-                                .period(period)
-                                .month(month)
-                                .year(year)
-                                .rating(grade)
-                                .note(note)
-                                .createdBy(createdBy)
-                                .build());
-                        newRating.setRating(grade);
-                        if (note != null && !note.isBlank()) {
-                            newRating.setNote(note);
-                        }
+                    if (conflicting(seen, user, month, grade)) {
+                        addError(result, currentRowNum, rawPersonalId, "Tháng " + month + " xuất hiện nhiều lần với điểm khác nhau");
+                        continue;
                     }
+                    ratings.add(new ParsedRating(currentRowNum, user, month, (month >= 8) ? startYear : endYear, grade, null));
                     successCount++;
                 }
-            }
-
-            // Lưu toàn bộ dữ liệu chỉ bằng 1 câu lệnh batch saveAll
-            if (!toSaveRatings.isEmpty()) {
-                monthlyRatingRepository.saveAll(toSaveRatings.values());
             }
 
             result.setTotalRows(totalRows);
             result.setSuccessCount(successCount);
             result.setErrorCount(result.getErrors().size());
-
-
-            return result;
+            return new ParseOutcome(ratings, result);
         } catch (AppException ae) {
             throw ae;
         } catch (Exception e) {
@@ -300,30 +686,26 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         }
     }
 
-    private void upsertRating(String userId, EvaluationPeriod period, int month, int year,
-                              MonthlyRatingGrade grade, String note, String createdBy) {
-        Optional<MonthlyRating> existing = monthlyRatingRepository
-                .findByUserIdAndPeriodIdAndMonthAndYear(userId, period.getId(), month, year);
+    private static boolean conflicting(Map<String, MonthlyRatingGrade> seen, User user, int month, MonthlyRatingGrade grade) {
+        MonthlyRatingGrade prev = seen.putIfAbsent(user.getId() + "_" + month, grade);
+        return prev != null && prev != grade;
+    }
 
-        if (existing.isPresent()) {
-            MonthlyRating rating = existing.get();
-            rating.setRating(grade);
-            if (note != null && !note.isBlank()) {
-                rating.setNote(note);
-            }
-            monthlyRatingRepository.save(rating);
-        } else {
-            MonthlyRating rating = MonthlyRating.builder()
-                    .userId(userId)
-                    .period(period)
-                    .month(month)
-                    .year(year)
-                    .rating(grade)
-                    .note(note)
-                    .createdBy(createdBy)
-                    .build();
-            monthlyRatingRepository.save(rating);
-        }
+    /** So họ tên bỏ học hàm / học vị, phần trong ngoặc, khoảng trắng thừa, không phân biệt hoa thường. */
+    static boolean sameName(String a, String b) {
+        return normalizeName(a).equals(normalizeName(b));
+    }
+
+    static String normalizeName(String raw) {
+        if (raw == null) return "";
+        String s = raw.replaceAll("\\(.*?\\)", " ").toLowerCase(java.util.Locale.ROOT).trim();
+        s = s.replaceAll("^((gs|pgs|ts|ths|cn|ks|bs|ds|đ/c)(\\.\\s*|\\s+))+", "");
+        return s.replaceAll("[.\\s]+", " ").trim();
+    }
+
+    private static void addError(MonthlyRatingImportResultDto result, int row, String personalId, String reason) {
+        result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
+                .rowNumber(row).personalId(personalId).reason(reason).build());
     }
 
     private MonthlyRatingGrade parseRatingGrade(String raw) {
@@ -334,10 +716,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             case "B", "LOẠI B", "TỐT" -> MonthlyRatingGrade.B;
             case "C", "LOẠI C", "HOÀN THÀNH" -> MonthlyRatingGrade.C;
             case "D", "LOẠI D", "KHÔNG HOÀN THÀNH" -> MonthlyRatingGrade.D;
-            case "THAI SẢN", "THAI_SAN", "NGHI_THAI_SAN" -> MonthlyRatingGrade.NGHI_THAI_SAN;
-            case "ỐM", "OM", "NGHI_OM" -> MonthlyRatingGrade.NGHI_OM;
-            case "KHÔNG XẾP LOẠI", "KHONG_XEP_LOAI", "KXL" -> MonthlyRatingGrade.KHONG_XEP_LOAI;
-            default -> null;
+            default -> null; // thai sản, ốm…: thư ký tự chấm A–D (PHASE-11 Q3)
         };
     }
 
@@ -385,86 +764,5 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             }
             default -> "";
         };
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<MonthlyRatingResponseDto> getRatingsByPeriodAndUser(String periodId, String userId) {
-        User user = userRepository.findById(userId)
-                .or(() -> userRepository.findByPersonalId(userId))
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + userId + "] không tồn tại trong hệ thống IUH"));
-
-        List<MonthlyRating> ratings = monthlyRatingRepository.findByUserIdAndPeriodIdOrderByMonthAsc(userId, periodId);
-        return ratings.stream().map(r -> MonthlyRatingResponseDto.builder()
-                .id(r.getId())
-                .userId(r.getUserId())
-                .personalId(user.getPersonalId())
-                .fullName(user.getFullName())
-                .periodId(periodId)
-                .month(r.getMonth())
-                .year(r.getYear())
-                .rating(r.getRating())
-                .note(r.getNote())
-                .build()
-        ).toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<MonthlyRatingResponseDto> getRatingsByPeriod(String periodId) {
-        List<MonthlyRating> ratings = monthlyRatingRepository.findByPeriodId(periodId);
-        Map<String, User> userMap = new HashMap<>();
-
-        return ratings.stream().map(r -> {
-            User u = userMap.computeIfAbsent(r.getUserId(), id -> userRepository.findById(id).orElse(null));
-            return MonthlyRatingResponseDto.builder()
-                    .id(r.getId())
-                    .userId(r.getUserId())
-                    .personalId(u != null ? u.getPersonalId() : "")
-                    .fullName(u != null ? u.getFullName() : "")
-                    .periodId(periodId)
-                    .month(r.getMonth())
-                    .year(r.getYear())
-                    .rating(r.getRating())
-                    .note(r.getNote())
-                    .build();
-        }).toList();
-    }
-
-    @Override
-    @Transactional
-    public MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId) {
-        EvaluationPeriod period = periodRepository.findById(request.getPeriodId())
-                .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
-
-        User user = userRepository.findById(request.getUserId())
-                .or(() -> userRepository.findByPersonalId(request.getUserId()))
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + request.getUserId() + "] không tồn tại trong hệ thống IUH"));
-
-        MonthlyRating rating = monthlyRatingRepository
-                .findByUserIdAndPeriodIdAndMonthAndYear(user.getId(), period.getId(), request.getMonth(), request.getYear())
-                .orElseGet(() -> MonthlyRating.builder()
-                        .userId(user.getId())
-                        .period(period)
-                        .month(request.getMonth())
-                        .year(request.getYear())
-                        .createdBy(actorId)
-                        .build());
-
-        rating.setRating(request.getRating());
-        rating.setNote(request.getNote());
-        MonthlyRating saved = monthlyRatingRepository.save(rating);
-
-        return MonthlyRatingResponseDto.builder()
-                .id(saved.getId())
-                .userId(saved.getUserId())
-                .personalId(user.getPersonalId())
-                .fullName(user.getFullName())
-                .periodId(period.getId())
-                .month(saved.getMonth())
-                .year(saved.getYear())
-                .rating(saved.getRating())
-                .note(saved.getNote())
-                .build();
     }
 }

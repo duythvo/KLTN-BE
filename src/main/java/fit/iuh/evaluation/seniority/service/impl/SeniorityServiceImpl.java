@@ -31,6 +31,7 @@ public class SeniorityServiceImpl implements SeniorityService {
 
     ServicePeriodRepository servicePeriodRepository;
     UserRepository userRepository;
+    fit.iuh.evaluation.policy.EvaluationAccessPolicy accessPolicy;
 
     @Override
     @Transactional(readOnly = true)
@@ -72,6 +73,8 @@ public class SeniorityServiceImpl implements SeniorityService {
     @Transactional
     public ServicePeriodDto addServicePeriod(ServicePeriodDto dto, String actorId) {
         User user = findUser(dto.getUserId() != null ? dto.getUserId() : dto.getPersonalId());
+        // Trưởng khoa chỉ thêm giai đoạn công tác cho cán bộ thuộc đơn vị mình; toàn trường thì mọi đơn vị.
+        accessPolicy.requireDepartment(fit.iuh.evaluation.policy.EvaluationAccessPolicy.departmentOf(user));
 
         ServicePeriod period = ServicePeriod.builder()
                 .userId(user.getId())

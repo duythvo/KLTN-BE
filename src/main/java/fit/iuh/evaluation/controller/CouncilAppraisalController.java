@@ -25,6 +25,70 @@ import java.util.List;
 public class CouncilAppraisalController {
 
     CouncilAppraisalService appraisalService;
+    fit.iuh.evaluation.service.SchoolReviewService schoolReview;
+
+    // ── PHASE-15 ①: thẩm định từng khoa — cá nhân, mục IV Mẫu 01/02 ──
+    private static final String SCHOOL_ROLES = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')";
+
+    @GetMapping("/dossiers/{dossierId}/people")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Cá nhân trong hồ sơ khoa: kiểm tra tiêu chuẩn, nhóm CSTĐCS A/B, mục IV Mẫu 01/02")
+    public ApiResponse<java.util.Map<String, Object>> people(@PathVariable String dossierId) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.get(dossierId)).build();
+    }
+
+    @PutMapping("/school-review")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Mục IV Mẫu 01/02 hàng loạt: nhận xét và/hoặc xếp loại của Nhà trường cho N người")
+    public ApiResponse<java.util.Map<String, Object>> applySchoolReview(@RequestBody fit.iuh.evaluation.service.SchoolReviewService.ApplyRequest request) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.apply(request)).build();
+    }
+
+    public record ReviewedRequest(String dossierId, String evaluationId, boolean reviewed) {}
+
+    @GetMapping("/dossiers/{dossierId}/collective")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Tập thể: Mẫu 07 (điểm khoa + điểm Nhà trường), xếp loại, danh hiệu tập thể, Mẫu 4/5")
+    public ApiResponse<java.util.Map<String, Object>> collective(@PathVariable String dossierId) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.getCollective(dossierId)).build();
+    }
+
+    @PutMapping("/dossiers/collective")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Lưu nháp Mẫu 07 của Nhà trường, xếp loại đơn vị và danh hiệu tập thể")
+    public ApiResponse<java.util.Map<String, Object>> saveCollective(@RequestBody fit.iuh.evaluation.service.SchoolReviewService.CollectiveRequest r) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.saveCollective(r)).build();
+    }
+
+    @GetMapping("/dossiers/{dossierId}/missing")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Việc còn thiếu trước khi Thông qua hồ sơ khoa")
+    public ApiResponse<List<String>> missing(@PathVariable String dossierId) {
+        return ApiResponse.<List<String>>builder().result(schoolReview.missing(dossierId)).build();
+    }
+
+    public record ConcludeRequest(String dossierId, boolean approve, String reason) {}
+
+    @GetMapping("/school-vote/pool")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Hội đồng trường: LĐTT toàn trường, trần 20%, số suất thêm và ứng viên nhóm B")
+    public ApiResponse<fit.iuh.evaluation.service.SchoolReviewService.Pool> schoolVotePool(@RequestParam String periodId) {
+        return ApiResponse.<fit.iuh.evaluation.service.SchoolReviewService.Pool>builder().result(schoolReview.pool(periodId)).build();
+    }
+
+    @PostMapping("/dossiers/conclude")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Thông qua hoặc Trả về cả hồ sơ khoa")
+    public ApiResponse<java.util.Map<String, Object>> conclude(@RequestBody ConcludeRequest r) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.conclude(r.dossierId(), r.approve(), r.reason())).build();
+    }
+
+    @PutMapping("/school-review/reviewed")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Đánh dấu Nhà trường đã xem hồ sơ của một cá nhân")
+    public ApiResponse<java.util.Map<String, Object>> markReviewed(@RequestBody ReviewedRequest r) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.markReviewed(r.dossierId(), r.evaluationId(), r.reviewed())).build();
+    }
 
     @GetMapping("/appraisal-summary")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
@@ -70,24 +134,25 @@ public class CouncilAppraisalController {
                 .build();
     }
 
+    @GetMapping("/final-list")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "PHASE-15 ③: danh sách chốt (LĐTT, CSTĐCS, tập thể) và kết quả Hội đồng trường")
+    public ApiResponse<java.util.Map<String, Object>> finalList(@RequestParam String periodId) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.finalList(periodId)).build();
+    }
+
     @PostMapping("/decision")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')")
-    @Operation(summary = "Ban hành Quyết định khen thưởng năm học & công bố kết quả toàn trường (Chức năng 4.2)")
-    public ApiResponse<EmulationDecisionResponseDto> issueDecision(@Valid @RequestBody EmulationDecisionRequestDto request) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        EmulationDecisionResponseDto result = appraisalService.issueEmulationDecision(request, actorPersonalId);
-        return ApiResponse.<EmulationDecisionResponseDto>builder()
-                .result(result)
-                .build();
+    @PreAuthorize("hasRole('CHU_TICH_HD_TRUONG')")
+    @Operation(summary = "PHASE-15 ④: Chủ tịch Hội đồng trường ký & ban hành quyết định (chữ ký Profile)")
+    public ApiResponse<java.util.Map<String, Object>> issueDecision(@RequestBody fit.iuh.evaluation.service.SchoolReviewService.IssueRequest request) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.issue(request)).build();
     }
 
     @GetMapping("/decision")
-    @Operation(summary = "Xem Quyết định khen thưởng và danh sách trúng danh hiệu của đợt đánh giá")
-    public ApiResponse<EmulationDecisionResponseDto> getDecision(@RequestParam String periodId) {
-        EmulationDecisionResponseDto result = appraisalService.getEmulationDecision(periodId);
-        return ApiResponse.<EmulationDecisionResponseDto>builder()
-                .result(result)
-                .build();
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Quyết định đã ban hành của đợt (null nếu chưa) — kèm chữ ký để điền mục IV / Mẫu 07")
+    public ApiResponse<java.util.Map<String, Object>> getDecision(@RequestParam String periodId) {
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.decision(periodId)).build();
     }
 }
 

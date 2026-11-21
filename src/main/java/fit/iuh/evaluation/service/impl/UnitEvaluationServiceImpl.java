@@ -3,6 +3,7 @@ package fit.iuh.evaluation.service.impl;
 import fit.iuh.shared.util.JsonUtils;
 import fit.iuh.evaluation.dto.UnitEvaluationRequestDto;
 import fit.iuh.evaluation.dto.UnitEvaluationResponseDto;
+import fit.iuh.evaluation.dto.PersonalEligibilitySummaryDto;
 import fit.iuh.evaluation.dto.UnitPrecheckSummaryDto;
 import fit.iuh.evaluation.engine.EligibilityEngine;
 import fit.iuh.evaluation.engine.dto.EligibilityResult;
@@ -15,11 +16,13 @@ import fit.iuh.evaluation.entity.PersonalEvaluation;
 import fit.iuh.evaluation.entity.UnitEvaluation;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
+import fit.iuh.evaluation.policy.DossierWindowPolicy;
 import fit.iuh.evaluation.entity.enums.UnitEvaluationStatus;
 import fit.iuh.evaluation.repository.DisciplineRecordRepository;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
 import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
 import fit.iuh.evaluation.repository.UnitEvaluationRepository;
+import fit.iuh.evaluation.service.EvaluationEligibilityService;
 import fit.iuh.evaluation.service.UnitEvaluationService;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.User;
@@ -30,6 +33,7 @@ import fit.iuh.shared.repository.user.UserRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,21 +42,35 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
+    fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
+
     UnitEvaluationRepository unitEvaluationRepository;
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.service.MeetingOutcome outcome;
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.voting.repository.VoteSessionRepository voteSessionRepository;
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidateRepository;
     EvaluationPeriodRepository periodRepository;
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
     PersonalEvaluationRepository personalEvaluationRepository;
     DisciplineRecordRepository disciplineRecordRepository;
+    EvaluationEligibilityService eligibilityService;
 
     @Override
     @Transactional
     public UnitEvaluationResponseDto getUnitEvaluation(String periodId, String departmentId, String actorPersonalId) {
+        access.requireDepartment(departmentId);
         EvaluationPeriod period = getPeriodById(periodId);
         Department dept = getDepartmentById(departmentId);
 
@@ -78,6 +96,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     @Override
     @Transactional
     public UnitEvaluationResponseDto saveDraft(UnitEvaluationRequestDto request, String actorPersonalId) {
+        access.requireDepartment(request.getDepartmentId());
         EvaluationPeriod period = getPeriodById(request.getPeriodId());
         Department dept = getDepartmentById(request.getDepartmentId());
 
@@ -103,6 +122,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     @Override
     @Transactional
     public UnitEvaluationResponseDto submitUnitEvaluation(UnitEvaluationRequestDto request, String actorPersonalId) {
+        access.requireDepartment(request.getDepartmentId());
         EvaluationPeriod period = getPeriodById(request.getPeriodId());
         Department dept = getDepartmentById(request.getDepartmentId());
 
@@ -124,6 +144,12 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                         .build());
 
         updateFields(eval, request);
+        if (eval.getProposedRating() == null) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn mức xếp loại đơn vị đề xuất.");
+        }
+        var precheck = getUnitPrecheckSummary(period.getId(), dept.getId());
+        eval.setCriteriaScoresJson(validatedCriteria(eval.getCriteriaScoresJson(),
+                new CriteriaII1(precheck.getCriteriaII1Level(), precheck.getCriteriaII1Score(), precheck.getCriteriaII1Reason())));
         applyDisciplineRatingCap(eval, period, dept);
 
         // Kiểm tra vi phạm trần xếp loại do kỷ luật
@@ -185,10 +211,12 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     @Override
     @Transactional(readOnly = true)
     public UnitPrecheckSummaryDto getUnitPrecheckSummary(String periodId, String departmentId) {
+        access.requireDepartment(departmentId);
         EvaluationPeriod period = getPeriodById(periodId);
         Department dept = getDepartmentById(departmentId);
 
-        List<User> staff = userRepository.findByDepartment_Id(dept.getId());
+        // Chỉ cán bộ thuộc diện đánh giá (đang hoạt động, không phải tài khoản hệ thống)
+        List<User> staff = userRepository.findByDepartment_Id(dept.getId()).stream().filter(User::isEvaluatedStaff).toList();
         int totalStaff = staff.size();
         List<String> userIds = staff.stream().map(User::getId).toList();
 
@@ -198,20 +226,31 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         int submittedCount = (int) evaluations.stream()
                 .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
                 .count();
-
-        // Đếm số người đạt LĐTT (có tự xếp loại HTTNV hoặc HTXSNV, registeredTitles chứa TITLE_LDTT_CN và hồ sơ đã nộp/duyệt, không phải nháp hoặc bị trả về)
-        long ldttCount = evaluations.stream()
-                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
-                .filter(e -> e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU ||
-                             e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU)
-                .filter(e -> e.getRegisteredTitlesJson() != null && e.getRegisteredTitlesJson().contains("TITLE_LDTT_CN"))
+        // Danh sách bình xét chỉ gồm hồ sơ đã duyệt; hồ sơ chờ duyệt / bị trả về bị loại khi chốt danh sách
+        int approvedCount = (int) evaluations.stream()
+                .filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation())
+                .count();
+        int pendingApprovalCount = (int) evaluations.stream()
+                .filter(e -> e.getStatus() != null && e.getStatus().isAwaitingApproval())
+                .count();
+        int returnedCount = (int) evaluations.stream()
+                .filter(e -> e.getStatus() == PersonalEvaluationStatus.RETURNED)
                 .count();
 
-        // 15% of the unit's active members
-        int cstdcsQuota = EligibilityEngine.calculateUnitCstdcsCeiling((int) staff.stream().filter(u -> !u.isDisabled()).count(), null);
+        // Số cá nhân đạt LĐTT / CSTĐCS theo kết quả họp (PHASE-10 WP2–WP4): LĐTT xét lại theo mức đơn vị chốt + điểm tháng
+        // thật (MeetingOutcome); CSTĐCS = số người được bầu ở vòng 2 (chưa bầu thì số người còn đủ điều kiện).
+        List<PersonalEvaluation> approved = evaluations.stream().filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation()).toList();
+        if (outcome != null) outcome.warm(approved);
+        long ldttCount = outcome == null ? 0 : approved.stream().filter(e -> outcome.ldtt(e).eligible()).count();
+        long cstdcsCount = electedCstdcs(period, dept)
+                .orElseGet(() -> outcome == null ? 0L : approved.stream().filter(e -> outcome.cstdcs(e).eligible()).count());
+
+        // CV 882 tr.5: trần CSTĐCS = 15% số cá nhân đạt LĐTT của đơn vị
+        int cstdcsQuota = EligibilityEngine.calculateUnitCstdcsCeiling((int) ldttCount, null);
 
         // Kỷ luật
         DisciplineSeverity maxSeverity = findMaxDisciplineSeverity(userIds, period);
+        CriteriaII1 ii1 = criteriaII1(approved, maxSeverity);
         boolean isCapped = false;
         AnnualEvaluationRating ratingCap = null;
         String capReason = null;
@@ -228,32 +267,31 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
         // Đánh giá danh hiệu Tập thể
         long completedStaffCount = evaluations.stream()
-                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
-                .filter(e -> e.getSelfRating() != AnnualEvaluationRating.KHONG_HOAN_THANH_NHIEM_VU)
+                .filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation())
+                .filter(e -> fit.iuh.evaluation.service.MeetingOutcome.rating(e) != AnnualEvaluationRating.KHONG_HOAN_THANH_NHIEM_VU)
                 .count();
-        long cstdcsCount = evaluations.stream()
-                .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT && e.getStatus() != PersonalEvaluationStatus.RETURNED)
-                .filter(e -> e.getSelfRating() == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU)
-                .filter(e -> e.getRegisteredTitlesJson() != null &&
-                        (e.getRegisteredTitlesJson().contains("TITLE_CSTĐCS") || e.getRegisteredTitlesJson().contains("TITLE_CSTDCS")))
-                .count();
+        // Mức độ hoàn thành nhiệm vụ của đơn vị: kết quả thẩm định nếu đã có, nếu chưa thì mức đơn vị tự đề xuất
+        AnnualEvaluationRating unitRating = unitEvaluationRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
+                .map(u -> u.getAppraisalRating() != null ? u.getAppraisalRating() : u.getProposedRating())
+                .orElse(null);
 
-        UnitEvaluationSnapshot snapshot = new UnitEvaluationSnapshot(
-                dept.getId(),
-                dept.getDepartmentName(),
-                totalStaff,
-                (int) completedStaffCount,
-                (int) ldttCount,
-                (int) cstdcsCount,
-                maxSeverity
-        );
+        UnitEvaluationSnapshot snapshot = UnitEvaluationSnapshot.builder()
+                .unitId(dept.getId())
+                .unitName(dept.getDepartmentName())
+                .unitRating(unitRating)
+                .totalStaffCount(totalStaff)
+                .completedTaskStaffCount((int) completedStaffCount)
+                .ldttStaffCount((int) ldttCount)
+                .cstdcsStaffCount((int) cstdcsCount)
+                .maxStaffDisciplineSeverity(maxSeverity)
+                .build();
 
         EligibilityResult ldttResult = EligibilityEngine.evaluateUnitLdtt(snapshot, null);
         EligibilityResult ldxsResult = EligibilityEngine.evaluateUnitLdxs(snapshot, null);
 
         List<String> collectiveFailedReasons = new ArrayList<>();
-        if (!ldttResult.eligible()) collectiveFailedReasons.addAll(ldttResult.failedReasons());
-        if (!ldxsResult.eligible()) collectiveFailedReasons.addAll(ldxsResult.failedReasons());
+        collectiveFailedReasons.addAll(ldttResult.failedReasons());
+        collectiveFailedReasons.addAll(ldxsResult.failedReasons());
 
         return UnitPrecheckSummaryDto.builder()
                 .departmentId(dept.getId())
@@ -261,6 +299,11 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 .periodId(period.getId())
                 .totalStaff(totalStaff)
                 .submittedStaffCount(submittedCount)
+                .approvedStaffCount(approvedCount)
+                .pendingApprovalCount(pendingApprovalCount)
+                .returnedCount(returnedCount)
+                .reviewDeadline(DossierWindowPolicy.reviewDeadline(period))
+                .listFrozen(DossierWindowPolicy.isListFrozen(period, new java.util.Date()))
                 .eligibleLdttCount((int) ldttCount)
                 .cstdcsQuota(cstdcsQuota)
                 .maxDisciplineSeverity(maxSeverity.name())
@@ -270,7 +313,62 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 .unitEligibleLdtt(ldttResult.eligible())
                 .unitEligibleLdxs(ldxsResult.eligible())
                 .collectiveFailedReasons(collectiveFailedReasons)
+                .unitRating(unitRating)
+                .eligibleCstdcsCount((int) cstdcsCount)
+                .unitLdttResult(ldttResult)
+                .unitLdxsResult(ldxsResult)
+                .criteriaII1Level(ii1.level())
+                .criteriaII1Score(ii1.score())
+                .criteriaII1Reason(ii1.reason())
                 .build();
+    }
+
+    /** Mẫu 07 — Tiêu chí II.1, tính từ mức đơn vị chốt của các hồ sơ đã bình xét và kỷ luật trong đơn vị (PHASE-13 E2). */
+    record CriteriaII1(String level, Integer score, String reason) {}
+
+    static CriteriaII1 criteriaII1(List<PersonalEvaluation> reviewed, DisciplineSeverity maxSeverity) {
+        if (maxSeverity.isWorseThanOrEqualTo(DisciplineSeverity.WARNING))
+            return new CriteriaII1("1.4", 0, "Có viên chức, người lao động bị kỷ luật từ Cảnh cáo trở lên.");
+        List<AnnualEvaluationRating> ratings = reviewed.stream().map(fit.iuh.evaluation.service.MeetingOutcome::rating)
+                .filter(java.util.Objects::nonNull).toList();
+        if (maxSeverity == DisciplineSeverity.REPRIMAND || ratings.contains(AnnualEvaluationRating.KHONG_HOAN_THANH_NHIEM_VU))
+            return new CriteriaII1("1.3", 30, "Có kỷ luật Khiển trách hoặc có người không hoàn thành nhiệm vụ.");
+        if (ratings.isEmpty()) return new CriteriaII1(null, null, "Chưa có hồ sơ được bình xét.");
+        long good = ratings.stream().filter(r -> r == AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU
+                || r == AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU).count();
+        boolean excellent = ratings.contains(AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU);
+        double pct = good * 100.0 / ratings.size();
+        String basis = String.format("%d/%d người (%.1f%%) hoàn thành tốt trở lên%s.", good, ratings.size(), pct,
+                excellent ? ", có người hoàn thành xuất sắc" : ", không có người hoàn thành xuất sắc");
+        if (pct >= 70 && excellent) return new CriteriaII1("1.1", 60, basis);
+        if (pct >= 60) return new CriteriaII1("1.2", 50, basis);
+        // shortcut: Mẫu 07 không có mức cho "100% hoàn thành nhưng < 60% hoàn thành tốt" — để trống, chờ quy định của Trường
+        return new CriteriaII1(null, null, basis + " Không thuộc mức nào của Mẫu 07 (cần dưới 60%).");
+    }
+
+    /** Bảng điểm Mẫu 07 khi nộp: Tiêu chí I đủ 5 mục 0–20, II.2 chọn 1 mức, II.3 số nhiệm vụ 0–5; II.1 do hệ thống ghi đè. */
+    static String validatedCriteria(String json, CriteriaII1 ii1) {
+        java.util.Map<String, Object> c;
+        try {
+            c = json == null || json.isBlank() ? new java.util.LinkedHashMap<>()
+                    : new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, java.util.LinkedHashMap.class);
+        } catch (Exception e) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Bảng điểm Mẫu 07 không hợp lệ.");
+        }
+        List<String> missing = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            Object v = c.get("i" + i);
+            if (!(v instanceof Number n) || n.intValue() < 0 || n.intValue() > 20 || n.doubleValue() != n.intValue())
+                missing.add("Tiêu chí I mục " + i + " (0–20)");
+        }
+        Object ii2 = c.get("ii2Level");
+        if (!java.util.Set.of("2.1", "2.2", "2.3", "2.4", "2.5").contains(String.valueOf(ii2))) missing.add("Tiêu chí II.2 (chọn 1 mức)");
+        Object ii3 = c.get("ii3Count");
+        if (!(ii3 instanceof Number n3) || n3.intValue() < 0 || n3.intValue() > 5) missing.add("Tiêu chí II.3 (0–5 nhiệm vụ)");
+        if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Phiếu Mẫu 07 còn thiếu: " + String.join(", ", missing) + ".");
+        c.put("ii1Level", ii1.level());
+        c.put("ii1Score", ii1.score());
+        return JsonUtils.toJson(c);
     }
 
     @Override
@@ -286,11 +384,21 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
     // ── Helper logic ─────────────────────────────────────────────────────────
 
+    /** Số người được bầu CSTĐCS ở vòng 2 của cuộc họp đơn vị (đã kết thúc); trống nếu chưa bầu. */
+    private java.util.Optional<Long> electedCstdcs(EvaluationPeriod period, Department dept) {
+        if (voteSessionRepository == null) return java.util.Optional.empty();
+        return voteSessionRepository.findFirstByPeriodIdAndDepartmentIdAndKindOrderByCreatedAtDesc(period.getId(), dept.getId(),
+                        fit.iuh.evaluation.voting.entity.enums.VoteSessionKind.UNIT_CSTDCS)
+                .filter(v -> v.getStatus() != fit.iuh.evaluation.voting.entity.enums.VoteSessionStatus.OPENED)
+                .map(v -> voteCandidateRepository.findBySessionIdOrderByOrderIndexAsc(v.getId()).stream()
+                        .filter(c -> Boolean.TRUE.equals(c.getIsPassed())).count());
+    }
+
     private void updateFields(UnitEvaluation eval, UnitEvaluationRequestDto req) {
         eval.setWorkReportSummary(req.getWorkReportSummary());
         eval.setCriteriaScoresJson(req.getCriteriaScoresJson());
         eval.setTotalSelfScore(req.getTotalSelfScore() != null ? req.getTotalSelfScore() : 0.0);
-        eval.setProposedRating(req.getProposedRating() != null ? req.getProposedRating() : AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU);
+        eval.setProposedRating(req.getProposedRating()); // không điền sẵn — đơn vị tự chọn (PHASE-10 WP4)
         eval.setMeetingMinutesSummary(req.getMeetingMinutesSummary());
         eval.setMeetingDate(req.getMeetingDate());
         eval.setAttendeeCount(req.getAttendeeCount() != null ? req.getAttendeeCount() : 0);
@@ -375,6 +483,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 .voteRatio(eval.getVoteRatio())
                 .appraisalScore(eval.getAppraisalScore())
                 .appraisalRating(eval.getAppraisalRating())
+                .schoolCriteriaJson(eval.getSchoolCriteriaJson())
                 .appraisalComment(eval.getAppraisalComment())
                 .version(eval.getVersion())
                 .submittedAt(eval.getSubmittedAt())

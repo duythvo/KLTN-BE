@@ -93,4 +93,14 @@ public class User {
 
     @Column(name = "signature_url", columnDefinition = "text")
     String signatureUrl;
+
+    /** Thuộc diện đánh giá viên chức hằng năm (viên chức, người lao động); tài khoản hệ thống = false. */
+    @Column(name = "is_evaluation_subject", columnDefinition = "boolean default true not null")
+    @Builder.Default
+    Boolean isEvaluationSubject = true;
+
+    /** Cán bộ phải kê khai và được tính vào số liệu đơn vị: tài khoản đang hoạt động và thuộc diện đánh giá. */
+    public boolean isEvaluatedStaff() {
+        return !disabled && !Boolean.FALSE.equals(isEvaluationSubject);
+    }
 }

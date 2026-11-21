@@ -47,6 +47,7 @@ public class UnitEvaluationResponseDto {
     Double appraisalScore;
     AnnualEvaluationRating appraisalRating;
     String appraisalComment;
+    String schoolCriteriaJson;
 
     Long version;
     Date submittedAt;

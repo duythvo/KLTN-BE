@@ -13,6 +13,7 @@ public record UserUpdateRequest(
         Boolean isManager,
         Boolean isPartyMember,
         String partyCellId,
+        Boolean isEvaluationSubject,
         java.time.LocalDate hireDate
 ) {
 }

@@ -39,7 +39,7 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
     private final PartyCellRepository partyCellRepository;
     private final DisciplineRecordRepository disciplineRecordRepository;
     private final AdminUserInitializer adminUserInitializer;
-    private final fit.iuh.evaluation.history.PersonalHistoryRepository personalHistoryRepository;
+    private final fit.iuh.evaluation.history.AchievementRecordRepository achievementRecordRepository;
 
     @org.springframework.beans.factory.annotation.Value("${app.test-tools.enabled:false}")
     private boolean seedDemoData;
@@ -276,24 +276,31 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
         log.info("==> Demo accounts ready!");
     }
 
-    /** Sample "Lịch sử thi đua" (3 past years) for every CNTT staff member who has none yet. */
+    /** Sample "Lịch sử thi đua" (3 past years) for every CNTT staff member who has none yet — imported by TC-HC, verified. */
     private void seedEmulationHistory(Department cntt) {
-        var K = fit.iuh.evaluation.history.PersonalHistoryRecord.Kind.class;
+        // kind, year, code, decision number, decision date
         String[][] rows = {
-                {"RATING", "2022-2023", "Hoàn thành tốt nhiệm vụ", "QĐ 1520/QĐ-ĐHCN ngày 15/08/2023"},
-                {"RATING", "2023-2024", "Hoàn thành xuất sắc nhiệm vụ", "QĐ 1488/QĐ-ĐHCN ngày 12/08/2024"},
-                {"RATING", "2024-2025", "Hoàn thành xuất sắc nhiệm vụ", "QĐ 1502/QĐ-ĐHCN ngày 14/08/2025"},
-                {"TITLE", "2022-2023", "Lao động tiên tiến", "QĐ 1611/QĐ-ĐHCN ngày 25/08/2023"},
-                {"TITLE", "2023-2024", "Lao động tiên tiến", "QĐ 1590/QĐ-ĐHCN ngày 23/08/2024"},
-                {"TITLE", "2024-2025", "Chiến sĩ thi đua cơ sở", "QĐ 1605/QĐ-ĐHCN ngày 26/08/2025"},
-                {"AWARD", "2024-2025", "Giấy khen của Hiệu trưởng", "QĐ 1606/QĐ-ĐHCN ngày 26/08/2025"},
+                {"RATING", "2022-2023", "HOAN_THANH_TOT_NHIEM_VU", "1520/QĐ-ĐHCN", "2023-08-15"},
+                {"RATING", "2023-2024", "HOAN_THANH_XUAT_SAC_NHIEM_VU", "1488/QĐ-ĐHCN", "2024-08-12"},
+                {"RATING", "2024-2025", "HOAN_THANH_XUAT_SAC_NHIEM_VU", "1502/QĐ-ĐHCN", "2025-08-14"},
+                {"TITLE", "2022-2023", "LAO_DONG_TIEN_TIEN", "1611/QĐ-ĐHCN", "2023-08-25"},
+                {"TITLE", "2023-2024", "LAO_DONG_TIEN_TIEN", "1590/QĐ-ĐHCN", "2024-08-23"},
+                {"TITLE", "2024-2025", "CHIEN_SI_THI_DUA_CO_SO", "1605/QĐ-ĐHCN", "2025-08-26"},
+                {"AWARD", "2024-2025", "GIAY_KHEN_HIEU_TRUONG", "1606/QĐ-ĐHCN", "2025-08-26"},
         };
         java.time.Instant now = java.time.Instant.now();
         for (User u : userRepository.findByDepartment_Id(cntt.getId())) {
-            if (!personalHistoryRepository.findByUserIdOrderByAcademicYearDescCreatedAtAsc(u.getId()).isEmpty()) continue;
+            if (!achievementRecordRepository.findByUserIdOrderByAcademicYearDescCreatedAtAsc(u.getId()).isEmpty()) continue;
             for (String[] r : rows) {
-                personalHistoryRepository.save(fit.iuh.evaluation.history.PersonalHistoryRecord.builder()
-                        .userId(u.getId()).kind(Enum.valueOf(K, r[0])).academicYear(r[1]).content(r[2]).decisionNumber(r[3])
+                var code = fit.iuh.evaluation.history.AchievementCode.valueOf(r[2]);
+                achievementRecordRepository.save(fit.iuh.evaluation.history.AchievementRecord.builder()
+                        .subjectType(fit.iuh.evaluation.history.AchievementRecord.SubjectType.PERSON)
+                        .userId(u.getId()).kind(fit.iuh.evaluation.history.AchievementRecord.Kind.valueOf(r[0]))
+                        .academicYear(r[1]).code(code).content(code.getLabel())
+                        .decisionNumber(r[3]).decisionDate(java.time.LocalDate.parse(r[4]))
+                        .issuingAuthority("Trường Đại học Công nghiệp TP.HCM")
+                        .source(fit.iuh.evaluation.history.AchievementRecord.Source.TCHC_IMPORT)
+                        .status(fit.iuh.evaluation.history.AchievementRecord.Status.VERIFIED)
                         .createdAt(now).updatedAt(now).build());
             }
         }

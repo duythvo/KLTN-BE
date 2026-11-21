@@ -152,6 +152,11 @@
             <artifactId>spring-boot-starter-cache</artifactId>
         </dependency>
             <!-- Flyway Database Migration -->
+        <!-- Spring Boot 4: tự chạy Flyway khi khởi động cần starter riêng (thiếu starter → migration không bao giờ chạy) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>

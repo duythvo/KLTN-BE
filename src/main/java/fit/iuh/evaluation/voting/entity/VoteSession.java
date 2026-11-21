@@ -88,6 +88,14 @@ public class VoteSession {
     @Column(name = "kind", length = 30)
     private fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind;
 
+    /** Họp đơn vị: số người dự họp — mẫu số của tỷ lệ biểu quyết (PHASE-10 S2-D2). */
+    @Column(name = "attendee_count")
+    private Integer attendeeCount;
+
+    /** Họp đơn vị: ELECTRONIC (bỏ phiếu trên hệ thống) hoặc PAPER (nhập tay kết quả phiếu giấy, S2-D3); null = điện tử. */
+    @Column(name = "mode", length = 20)
+    private String mode;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     @OrderBy("orderIndex ASC")

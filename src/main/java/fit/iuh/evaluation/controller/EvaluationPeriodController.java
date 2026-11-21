@@ -71,6 +71,7 @@ public class EvaluationPeriodController {
                         .name(period.getName())
                         .startDate(period.getStartDate())
                         .personalDeadline(period.getPersonalDeadline())
+                        .reviewDeadline(fit.iuh.evaluation.policy.DossierWindowPolicy.reviewDeadline(period))
                         .unitDeadline(period.getUnitDeadline())
                         .endDate(period.getEndDate())
                         .status(period.getStatus())
@@ -80,7 +81,7 @@ public class EvaluationPeriodController {
     }
 
     @RequestMapping(value = "/{periodId}/status", method = {RequestMethod.PATCH, RequestMethod.PUT})
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'HOI_DONG_THI_DUA_TRUONG', 'TV_HOI_DONG_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
     @Operation(summary = "Cập nhật trạng thái đợt đánh giá")
     public ApiResponse<PeriodResponseDto> updateStatus(
             @PathVariable String periodId,
@@ -92,7 +93,7 @@ public class EvaluationPeriodController {
     }
 
     @PostMapping("/{periodId}/end-stage-early")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'HOI_DONG_THI_DUA_TRUONG', 'TV_HOI_DONG_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
     @Operation(summary = "Kết thúc sớm một giai đoạn trong đợt đánh giá hoặc chuyển nhanh giai đoạn (cho phép phục vụ kiểm thử và nghiệp vụ thực tế)")
     public ApiResponse<PeriodResponseDto> endStageEarly(
             @PathVariable String periodId,
@@ -104,7 +105,7 @@ public class EvaluationPeriodController {
     }
 
     @PutMapping("/{periodId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'HOI_DONG_THI_DUA_TRUONG', 'TV_HOI_DONG_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
     @Operation(summary = "Cập nhật thông tin và các mốc thời hạn của đợt đánh giá")
     public ApiResponse<PeriodResponseDto> updatePeriod(
             @PathVariable String periodId,

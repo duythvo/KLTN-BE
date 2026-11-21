@@ -129,7 +129,9 @@ public enum ErrorCode {
     DECISION_ALREADY_ISSUED(3014, "Đợt đánh giá này đã có quyết định khen thưởng được ban hành", HttpStatus.BAD_REQUEST),
     COUNCIL_REVIEW_NOT_FOUND(3015, "Không tìm thấy kết quả thẩm định của Hội đồng cấp Trường", HttpStatus.NOT_FOUND),
     EMULATION_DECISION_NOT_FOUND(3016, "Không tìm thấy quyết định khen thưởng của đợt đánh giá", HttpStatus.NOT_FOUND),
-    SCHOOL_CEILING_20_PERCENT_EXCEEDED(3017, "Tổng số lượng Chiến sĩ thi đua cơ sở vượt quá trần 20% toàn trường theo quy chế CV 882", HttpStatus.BAD_REQUEST);
+    SCHOOL_CEILING_20_PERCENT_EXCEEDED(3017, "Tổng số lượng Chiến sĩ thi đua cơ sở vượt quá trần 20% toàn trường theo quy chế CV 882", HttpStatus.BAD_REQUEST),
+    /** Danh sách bình xét đã chốt: thay đổi điểm tháng cần Phòng TC-HC xác nhận rõ ràng (giao diện hỏi lại rồi gửi allowAfterFreeze=true). */
+    RATINGS_AFTER_LIST_FROZEN(3018, "Danh sách bình xét đã chốt — thay đổi điểm tháng cần xác nhận", HttpStatus.CONFLICT);
 
 
 

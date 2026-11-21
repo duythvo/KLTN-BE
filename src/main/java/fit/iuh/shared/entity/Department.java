@@ -29,6 +29,10 @@ public class Department {
     @Column(name = "department_code")
     String departmentCode;
 
+    /** Trưởng đơn vị (users.user_id) — người duy nhất được tự rà soát và duyệt hồ sơ tự đánh giá của chính mình. */
+    @Column(name = "head_user_id")
+    String headUserId;
+
     @OneToMany(mappedBy = "department", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     Set<User> users = new HashSet<>();

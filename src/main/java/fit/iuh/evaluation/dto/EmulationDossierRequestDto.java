@@ -49,5 +49,8 @@ public class EmulationDossierRequestDto {
 
     // Dữ liệu số hóa Báo cáo thành tích tập thể (Mẫu 04/05) & Lịch sử thi đua
     String collectiveReportJson;
+
+    /** Thư ký cuộc họp (viên chức của đơn vị). */
+    String meetingSecretaryId;
 }
 

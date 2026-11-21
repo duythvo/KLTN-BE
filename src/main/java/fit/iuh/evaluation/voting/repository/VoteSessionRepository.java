@@ -19,6 +19,9 @@ public interface VoteSessionRepository extends JpaRepository<VoteSession, String
 
     Optional<VoteSession> findFirstByPeriodIdAndDepartmentIdOrderByCreatedAtDesc(String periodId, String departmentId);
 
+    /** Vòng gần nhất của đơn vị, bỏ qua vòng đã huỷ (PHASE-12 H8). */
+    @org.springframework.data.jpa.repository.Query("select s from VoteSession s where s.periodId = :periodId and s.departmentId = :departmentId"
+            + " and s.kind = :kind and s.status <> fit.iuh.evaluation.voting.entity.enums.VoteSessionStatus.CANCELLED order by s.createdAt desc limit 1")
     Optional<VoteSession> findFirstByPeriodIdAndDepartmentIdAndKindOrderByCreatedAtDesc(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind);
 
     List<VoteSession> findByStatus(VoteSessionStatus status);
