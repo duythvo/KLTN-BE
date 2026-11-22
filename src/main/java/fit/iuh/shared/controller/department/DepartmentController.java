@@ -25,7 +25,7 @@ public class DepartmentController {
     DepartmentService departmentService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<DepartmentResponse> createDepartment(@RequestBody @Valid DepartmentRequest request) {
         return ApiResponse.<DepartmentResponse>builder()
                 .result(departmentService.createDepartment(request))
@@ -52,7 +52,7 @@ public class DepartmentController {
     }
 
     @PutMapping("/{departmentId}")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<DepartmentResponse> updateDepartment(@PathVariable String departmentId,
                                                             @RequestBody @Valid DepartmentRequest request) {
         return ApiResponse.<DepartmentResponse>builder()
@@ -71,7 +71,7 @@ public class DepartmentController {
     }
 
     @DeleteMapping("/{departmentId}")
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA')")
     public ApiResponse<String> deleteDepartment(@PathVariable String departmentId) {
         departmentService.deleteDepartment(departmentId);
         return ApiResponse.<String>builder().result("Department has been deleted").build();

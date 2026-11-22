@@ -47,9 +47,7 @@ public class PersonalCvServiceImpl implements PersonalCvService {
         PersonalCv cv = personalCvRepository.findByUserIdAndAcademicYear(targetUserId, academicYear)
                 .orElseGet(() -> {
                     PersonalEvaluation eval = personalEvaluationRepository.findByPeriodIdAndUserId(dto.getEvaluationId(), targetUserId)
-                            .or(() -> personalEvaluationRepository.findAll().stream()
-                                    .filter(e -> targetUserId.equals(e.getUserId()))
-                                    .findFirst())
+                            .or(() -> personalEvaluationRepository.findFirstByUserId(targetUserId))
                             .orElse(null);
 
                     return PersonalCv.builder()

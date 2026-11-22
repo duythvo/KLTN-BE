@@ -175,7 +175,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         return userMapper.toUserResponse(saved);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
     @Override
     @Caching(evict = {
             @CacheEvict(value = "users", allEntries = true),
@@ -194,7 +194,9 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         audit.save(new AdminAuditEvent(SecurityContextHolder.getContext().getAuthentication().getName(), "ACCOUNT_DISABLED", id));
     }
 
-    @PreAuthorize("isAuthenticated()")
+    // Danh sách nhân sự chỉ cho vai trò quản lý / hội đồng (dùng ở picker thành viên); tài khoản thường không xem được.
+    @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','TRUONG_DON_VI','THU_KY',"
+            + "'QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','TV_HOI_DONG','TV_HOI_DONG_TRUONG','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @Override
     @Cacheable(value = "users", key = "'list:' + (#keyword != null ? #keyword : '') + ':' + (#departmentId != null ? #departmentId : '') + ':' + (#roleName != null ? #roleName : '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<UserResponse> getUsers(String keyword, String departmentId, String roleName, Pageable pageable) {

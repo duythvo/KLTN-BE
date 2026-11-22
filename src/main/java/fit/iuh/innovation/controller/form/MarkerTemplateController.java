@@ -22,7 +22,7 @@ public class MarkerTemplateController {
     private final MarkerTemplateService service;
 
     @PostMapping(value = "/marker", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
     public ApiResponse<MarkerTemplateUploadResponse> create(
             @RequestPart("metadata") MarkerTemplateUploadRequest metadata,
             @RequestPart("original") MultipartFile original, @RequestPart("compiled") MultipartFile compiled) {
@@ -30,7 +30,7 @@ public class MarkerTemplateController {
     }
 
     @PostMapping(value = "/{id}/marker-versions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
     public ApiResponse<MarkerTemplateUploadResponse> addVersion(@PathVariable String id,
             @RequestPart("metadata") MarkerTemplateUploadRequest metadata,
             // v3: may be left out when metadata.originalSha256 names the previous version's original

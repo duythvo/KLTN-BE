@@ -71,7 +71,8 @@ class NotificationSchedulerTest {
         User submitted = User.builder().id("u-submitted").department(cntt).build();
         User locked = User.builder().id("u-locked").department(cntt).disabled(true).build();
         User noDept = User.builder().id("u-admin").build();
-        when(users.findAll()).thenReturn(List.of(noDossier, draft, returned, submitted, locked, noDept));
+        // the repository query drops locked accounts and users without a department (locked, noDept)
+        when(users.findEvaluatedStaffIds()).thenReturn(List.of(noDossier.getId(), draft.getId(), returned.getId(), submitted.getId()));
         when(evaluations.findByPeriodId("p1")).thenReturn(List.of(
                 PersonalEvaluation.builder().userId("u-draft").status(PersonalEvaluationStatus.DRAFT).build(),
                 PersonalEvaluation.builder().userId("u-returned").status(PersonalEvaluationStatus.RETURNED).build(),
@@ -119,7 +120,7 @@ class NotificationSchedulerTest {
                 PersonalEvaluation.builder().userId("u-gv").status(PersonalEvaluationStatus.SUBMITTED).build(),
                 PersonalEvaluation.builder().userId("u-ok").status(PersonalEvaluationStatus.UNIT_APPROVED).build()));
         when(users.findAllById(any())).thenReturn(List.of(manager, lecturer));
-        when(users.findAll()).thenReturn(List.of(head, manager, lecturer, secretary));
+        when(users.findByRoles_Name("BI_THU_CHI_BO")).thenReturn(List.of(secretary));
         when(users.findByDepartment_Id("cntt")).thenReturn(List.of(head, manager, lecturer, secretary));
 
         scheduler.remindReviewDeadlines(review.minusDays(1));

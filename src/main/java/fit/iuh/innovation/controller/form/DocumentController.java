@@ -50,7 +50,7 @@ public class DocumentController {
      * Submit form data and generate a document.
      */
     @PostMapping("/generate")
-    @PreAuthorize("hasAnyRole('GIANG_VIEN', 'QUAN_TRI_VIEN_KHOA', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_QLKH_HTQT', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN','GIANG_VIEN', 'QUAN_TRI_VIEN_KHOA', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_QLKH_HTQT', 'QUAN_TRI_VIEN_HE_THONG')")
     @Operation(summary = "Generate document from form data")
     public ApiResponse<String> generateDocument(@RequestBody @Valid DocumentGenerateRequest request) {
         String generatedDocId = documentGenerationService.generateDocument(request);

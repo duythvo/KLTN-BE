@@ -92,8 +92,7 @@ public class NotificationEventListener {
         java.util.Set<String> to = new java.util.LinkedHashSet<>();
         switch (e.audience()) {
             case USERS -> { if (e.userIds() != null) to.addAll(e.userIds()); }
-            case EVALUATED_STAFF -> users.findAll().stream()
-                    .filter(u -> u.isEvaluatedStaff() && u.getDepartment() != null).map(u -> u.getId()).forEach(to::add);
+            case EVALUATED_STAFF -> to.addAll(users.findEvaluatedStaffIds());
             case ROLE -> users.findByRoles_Name(e.audienceKey()).stream()
                     .filter(u -> !u.isDisabled()).map(u -> u.getId()).forEach(to::add);
             case UNIT_APPROVERS -> { if (recipients != null && e.audienceKey() != null) to.addAll(recipients.unitApprovers(e.audienceKey())); }

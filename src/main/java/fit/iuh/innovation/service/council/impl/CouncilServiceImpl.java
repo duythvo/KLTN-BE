@@ -98,7 +98,7 @@ public class CouncilServiceImpl implements CouncilService {
 
         User creator = getCurrentUser();
         if (!hasAnyRole(creator, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT,
-                PredefinedRole.CHU_TICH_HD_TRUONG, PredefinedRole.QUAN_TRI_VIEN_HE_THONG)) {
+                PredefinedRole.CHU_TICH_HD_TRUONG, PredefinedRole.QUAN_TRI_VIEN_HE_THONG, PredefinedRole.ADMIN_ROLE)) {
             throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
         }
 
@@ -609,6 +609,8 @@ public class CouncilServiceImpl implements CouncilService {
 
         CouncilScoringRules.requireNotAuthor(innovation, currentUser);
         requireScoredInnovation(innovation);
+        if (innovation.getStatus() != null && innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW)
+            throw new AppException(ErrorCode.INNOVATION_ALREADY_DECIDED, "Sáng kiến đã được chốt kết quả, không chấm được nữa.");
 
         if (reviewScoreRepository.existsByCouncilMember_IdAndInnovation_Id(councilMember.getId(), innovationId)) {
             throw new AppException(ErrorCode.INNOVATION_ALREADY_SCORING);
@@ -974,7 +976,7 @@ public class CouncilServiceImpl implements CouncilService {
 
     /** Quản trị hệ thống / QLKH-HTQT: quyền toàn hệ thống, bỏ qua scope khoa. */
     private boolean isGlobalUser(User user) {
-        return hasAnyRole(user, PredefinedRole.QUAN_TRI_VIEN_HE_THONG, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
+        return hasAnyRole(user, PredefinedRole.ADMIN_ROLE, PredefinedRole.QUAN_TRI_VIEN_HE_THONG, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
     }
 
     private boolean sameDepartment(Council council, User user) {

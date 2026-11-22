@@ -397,6 +397,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @Override
     @Transactional
     public PersonalEvaluationResponseDto returnEvaluation(String evaluationId, String reason, String actorPersonalId) {
+        reason = reason == null ? "" : reason.trim();
+        if (reason.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập lý do trả về.");
         PersonalEvaluation eval = evaluationRepository.findById(evaluationId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đánh giá không tồn tại"));
         User actor = getUserByPersonalId(actorPersonalId);

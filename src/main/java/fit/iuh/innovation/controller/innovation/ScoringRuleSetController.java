@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController @RequestMapping("/api/scoring-rule-sets") @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_QLKH_HTQT')")
+@PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_QLKH_HTQT')")
 public class ScoringRuleSetController {
     private final ScoringRuleSetService service;
     private <T> ApiResponse<T> response(T result){return ApiResponse.<T>builder().result(result).build();}

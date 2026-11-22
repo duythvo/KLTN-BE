@@ -104,4 +104,11 @@ public class AchievementRecord {
 
     @Column(name = "updated_at", nullable = false)
     Instant updatedAt;
+
+    /** Dòng do hệ thống ghi (ban hành quyết định) không tự đặt mốc thời gian: điền khi lưu lần đầu. */
+    @PrePersist
+    void fillTimestamps() {
+        if (createdAt == null) createdAt = Instant.now();
+        if (updatedAt == null) updatedAt = createdAt;
+    }
 }

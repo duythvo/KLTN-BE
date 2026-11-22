@@ -43,7 +43,7 @@ public class SdtTemplateController {
     }
 
     @PostMapping(value = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
     public ApiResponse<AnalysisResponse> analyze(@RequestPart("file") MultipartFile file) {
         byte[] bytes = read(file);
         var controls = inspector.inspect(bytes);
@@ -54,7 +54,7 @@ public class SdtTemplateController {
     }
 
     @PostMapping(value = "/tables/{index}/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
     public ResponseEntity<byte[]> applyTable(@PathVariable int index, @RequestPart("file") MultipartFile file,
                                              @RequestPart(value = "spec", required = false) TableApplyRequest spec) {
         var result = transformer.apply(read(file), index, spec == null ? null : spec.tableKey(),
@@ -68,7 +68,7 @@ public class SdtTemplateController {
 
     /** Moves a text variable into a floating text box (or back inline) and returns the updated document. */
     @PostMapping(value = "/floating", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
     public ResponseEntity<byte[]> floating(@RequestPart("file") MultipartFile file,
                                            @RequestPart("spec") FloatingFieldTransformer.FloatSpec spec) {
         return docx(floating.apply(read(file), spec));

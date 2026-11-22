@@ -97,9 +97,8 @@ public class NotificationScheduler {
             String title = "Nhắc hạn nộp hồ sơ tự đánh giá — " + when;
             String content = "Hạn nộp hồ sơ tự đánh giá " + period.getName() + " là " + DATE.format(deadline)
                     + ". Bạn chưa nộp hồ sơ, vui lòng hoàn thành trước hạn.";
-            List<NotificationService.Message> messages = users.findAll().stream()
-                    .filter(u -> u.isEvaluatedStaff() && u.getDepartment() != null && !submitted.contains(u.getId()))
-                    .map(User::getId)
+            List<NotificationService.Message> messages = users.findEvaluatedStaffIds().stream()
+                    .filter(userId -> !submitted.contains(userId))
                     .map(userId -> new NotificationService.Message(userId, title, content,
                             Notification.Type.REMINDER_DEADLINE, NotificationEventListener.DOSSIER_LINK,
                             "REMIND:" + period.getId() + ":" + userId + ":D" + milestone))
@@ -209,8 +208,8 @@ public class NotificationScheduler {
         if (partyCells != null) {
             partyCells.findById(cellId).map(fit.iuh.evaluation.entity.PartyCell::getSecretaryId).filter(Objects::nonNull).ifPresent(ids::add);
         }
-        users.findAll().stream()
-                .filter(u -> !u.isDisabled() && cellId.equals(u.getPartyCellId()) && hasRole(u, "BI_THU_CHI_BO"))
+        users.findByRoles_Name("BI_THU_CHI_BO").stream()
+                .filter(u -> !u.isDisabled() && cellId.equals(u.getPartyCellId()))
                 .map(User::getId).forEach(ids::add);
         return ids;
     }

@@ -4,10 +4,13 @@ import fit.iuh.evaluation.seniority.dto.AdvancedAwardCheckResultDto;
 import fit.iuh.evaluation.seniority.dto.HistoricalAwardDto;
 import fit.iuh.evaluation.seniority.dto.SeniorityCalculationResultDto;
 import fit.iuh.evaluation.seniority.entity.HistoricalAward;
+import fit.iuh.evaluation.seniority.entity.ServicePeriod;
 import fit.iuh.evaluation.seniority.entity.enums.AdvancedAwardType;
 import fit.iuh.evaluation.seniority.repository.HistoricalAwardRepository;
+import fit.iuh.evaluation.seniority.repository.ServicePeriodRepository;
 import fit.iuh.evaluation.seniority.service.AdvancedAwardService;
 import fit.iuh.evaluation.seniority.service.SeniorityService;
+import fit.iuh.evaluation.seniority.util.SeniorityCalculationHelper;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
@@ -16,6 +19,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +34,7 @@ import java.util.stream.Collectors;
 public class AdvancedAwardServiceImpl implements AdvancedAwardService {
 
     HistoricalAwardRepository historicalAwardRepository;
+    ServicePeriodRepository servicePeriodRepository;
     SeniorityService seniorityService;
     UserRepository userRepository;
 
@@ -48,7 +53,11 @@ public class AdvancedAwardServiceImpl implements AdvancedAwardService {
 
         // Tính thâm niên Kỷ niệm chương bằng Interval Union Helper
         SeniorityCalculationResultDto seniority = seniorityService.calculateSeniority(user.getId(), LocalDate.now());
+        return evaluate(user, history, seniority, currentAcademicYear);
+    }
 
+    private AdvancedAwardCheckResultDto evaluate(User user, List<HistoricalAward> history,
+                                                 SeniorityCalculationResultDto seniority, String currentAcademicYear) {
         String deptName = user.getDepartment() != null ? user.getDepartment().getDepartmentName() : "";
 
         // 1. Kiểm tra Chiến sĩ thi đua Bộ Công Thương (TITLE_CSTDBCT - Mẫu 07)
@@ -157,9 +166,27 @@ public class AdvancedAwardServiceImpl implements AdvancedAwardService {
         List<User> users = userRepository.findAll();
         List<AdvancedAwardCheckResultDto> results = new ArrayList<>();
 
+        // Nạp lịch sử khen thưởng + giai đoạn công tác của mọi người trong 2 query thay vì 4–8 query mỗi người
+        List<HistoricalAward> allAwards = historicalAwardRepository.findAll(Sort.by("academicYear"));
+        Map<String, List<HistoricalAward>> awardsByUser = groupBy(allAwards, HistoricalAward::getUserId);
+        Map<String, List<HistoricalAward>> awardsByPersonal = groupBy(allAwards, HistoricalAward::getPersonalId);
+        List<ServicePeriod> allPeriods = servicePeriodRepository.findAll(Sort.by("startDate"));
+        Map<String, List<ServicePeriod>> periodsByUser = groupBy(allPeriods, ServicePeriod::getUserId);
+        Map<String, List<ServicePeriod>> periodsByPersonal = groupBy(allPeriods, ServicePeriod::getPersonalId);
+        LocalDate today = LocalDate.now();
+
         for (User u : users) {
             try {
-                var evaluated = evaluateAdvancedAwards(u.getId(), currentAcademicYear);
+                List<HistoricalAward> history = awardsByUser.getOrDefault(u.getId(), List.of());
+                if (history.isEmpty() && u.getPersonalId() != null) history = awardsByPersonal.getOrDefault(u.getPersonalId(), List.of());
+                List<ServicePeriod> periods = periodsByUser.getOrDefault(u.getId(), List.of());
+                if (periods.isEmpty() && u.getPersonalId() != null) periods = periodsByPersonal.getOrDefault(u.getPersonalId(), List.of());
+                // cùng phép tính với SeniorityServiceImpl.calculateSeniority, chỉ khác nguồn dữ liệu đã nạp sẵn
+                SeniorityCalculationResultDto seniority = SeniorityCalculationHelper.calculateSeniority(
+                        u.getId(), u.getPersonalId(), u.getFullName(),
+                        u.getDepartment() != null ? u.getDepartment().getDepartmentName() : "",
+                        Boolean.TRUE.equals(u.getIsHazardousJob()), periods, today);
+                var evaluated = evaluate(u, history, seniority, currentAcademicYear);
                 // Lọc người có ít nhất 1 danh hiệu cấp cao đủ điều kiện hoặc đủ thâm niên Kỷ niệm chương
                 if (evaluated.isEligibleCsttBoCongThuong() ||
                     evaluated.isEligibleBangKhenBo() ||
@@ -303,6 +330,15 @@ public class AdvancedAwardServiceImpl implements AdvancedAwardService {
 
         historicalAwardRepository.saveAll(awards);
 
+    }
+
+    private static <T> Map<String, List<T>> groupBy(List<T> rows, java.util.function.Function<T, String> key) {
+        Map<String, List<T>> map = new HashMap<>();
+        for (T row : rows) {
+            String k = key.apply(row);
+            if (k != null) map.computeIfAbsent(k, x -> new ArrayList<>()).add(row);
+        }
+        return map;
     }
 
     private User findUser(String identifier) {

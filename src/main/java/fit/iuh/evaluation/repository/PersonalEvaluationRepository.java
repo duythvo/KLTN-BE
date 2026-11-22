@@ -17,5 +17,6 @@ public interface PersonalEvaluationRepository extends JpaRepository<PersonalEval
     List<PersonalEvaluation> findByPeriodIdAndUserIdIn(String periodId, List<String> userIds);
     List<PersonalEvaluation> findByPeriodIdAndStatus(String periodId, PersonalEvaluationStatus status);
     boolean existsByPeriodIdAndUserId(String periodId, String userId);
-}
 
+    java.util.Optional<PersonalEvaluation> findFirstByUserId(String userId);
+}

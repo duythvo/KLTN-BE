@@ -4,12 +4,15 @@ import fit.iuh.shared.dto.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
@@ -27,6 +30,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(value = Exception.class)
     ResponseEntity<ApiResponse> handlingRunTimeException(Exception exception) {
+        // Framework request errors (404 path, missing param, wrong method, file too large, bad enum/type) keep their 4xx status.
+        HttpStatusCode clientStatus = exception instanceof ErrorResponse er ? er.getStatusCode()
+                : exception instanceof TypeMismatchException ? HttpStatus.BAD_REQUEST : null;
+        if (clientStatus != null && clientStatus.is4xxClientError()) {
+            log.warn("Client request error: {}", exception.getMessage());
+            String message = clientStatus.value() == 404 ? "Không tìm thấy đường dẫn yêu cầu"
+                    : clientStatus.value() == 413 ? "Tệp vượt quá dung lượng cho phép"
+                    : "Yêu cầu không hợp lệ";
+            return ResponseEntity.status(clientStatus).body(ApiResponse.builder()
+                    .code(ErrorCode.INVALID_KEY.getCode()).message(message).result(null).build());
+        }
         log.error("Exception: ", exception);
 
         ApiResponse<?> apiResponse = ApiResponse.builder()
@@ -35,7 +49,7 @@ public class GlobalExceptionHandler {
                 .result(null)
                 .build();
 
-        return ResponseEntity.badRequest().body(apiResponse);
+        return ResponseEntity.status(ErrorCode.UNCATEGORIZED_EXCEPTION.getStatusCode()).body(apiResponse);
     }
 
     // Xu ly custom exception
@@ -164,6 +178,9 @@ public class GlobalExceptionHandler {
         String msg = "Dữ liệu đã tồn tại hoặc vi phạm ràng buộc dữ liệu trên hệ thống";
         if (exception.getMessage() != null && (exception.getMessage().contains("academic_year") || exception.getMessage().contains("idx_period_academic_year"))) {
             msg = "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại";
+        }
+        if (exception.getMessage() != null && exception.getMessage().contains("uk_review_score_member_innovation")) {
+            msg = ErrorCode.INNOVATION_ALREADY_SCORING.getMessage(); // double-submit race past the exists-check
         }
         ApiResponse<?> apiResponse = ApiResponse.builder()
                 .code(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED.getCode())

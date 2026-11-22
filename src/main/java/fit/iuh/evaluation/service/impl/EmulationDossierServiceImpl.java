@@ -444,8 +444,12 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (d != null) d.getNominations().stream().filter(n -> Boolean.TRUE.equals(n.getIsRecommended()) && "TITLE_CSTDCS".equals(normalizeTitle(n.getAwardTitle())))
                 .forEach(n -> cstdcs.add(n.getUserId()));
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (PersonalEvaluation e : commentable(period, dept)) {
-            User u = userRepository.findById(e.getUserId()).orElse(null);
+        List<PersonalEvaluation> evals = commentable(period, dept);
+        Map<String, User> usersById = new HashMap<>();
+        userRepository.findAllById(evals.stream().map(PersonalEvaluation::getUserId).filter(Objects::nonNull).distinct().toList())
+                .forEach(u -> usersById.put(u.getId(), u));
+        for (PersonalEvaluation e : evals) {
+            User u = usersById.get(e.getUserId());
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("evaluationId", e.getId());
             row.put("userId", e.getUserId());
@@ -656,11 +660,11 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         Round r1 = finishedRound(period, dept, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind.UNIT_RATING)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Chưa kết thúc vòng biểu quyết xếp loại của cuộc họp đơn vị."));
         List<String> rerate = new ArrayList<>();
-        for (var c : r1.byEvaluation().values()) {
-            if (Boolean.TRUE.equals(c.getIsPassed())) continue;
-            personalEvaluationRepository.findById(c.getEvaluationId())
-                    .filter(e -> e.getUnitRating() == null).ifPresent(e -> rerate.add(c.getNomineeName()));
-        }
+        var failed = r1.byEvaluation().values().stream().filter(c -> !Boolean.TRUE.equals(c.getIsPassed())).toList();
+        Set<String> notRerated = new HashSet<>();
+        personalEvaluationRepository.findAllById(failed.stream().map(c -> c.getEvaluationId()).filter(Objects::nonNull).toList())
+                .forEach(e -> { if (e.getUnitRating() == null) notRerated.add(e.getId()); });
+        for (var c : failed) if (notRerated.contains(c.getEvaluationId())) rerate.add(c.getNomineeName());
         if (!rerate.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Còn người chờ đơn vị xếp loại lại: " + String.join(", ", rerate));
         var r2 = voteSessionRepository.findFirstByPeriodIdAndDepartmentIdAndKindOrderByCreatedAtDesc(
                 period.getId(), dept.getId(), fit.iuh.evaluation.voting.entity.enums.VoteSessionKind.UNIT_CSTDCS);
@@ -744,10 +748,17 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     private void requireNominationsStillEligible(EvaluationPeriod period, EmulationDossier dossier) {
         if (outcome == null) return;
         List<String> problems = new ArrayList<>();
-        for (EmulationNomination n : dossier.getNominations()) {
-            if (!Boolean.TRUE.equals(n.getIsRecommended()) || n.getUserId() == null || !"TITLE_CSTDCS".equals(n.getAwardTitle())) continue;
-            var e = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), List.of(n.getUserId())).stream().findFirst().orElse(null);
-            String name = userRepository.findById(n.getUserId()).map(User::getFullName).orElse(n.getUserId());
+        List<EmulationNomination> elected = dossier.getNominations().stream()
+                .filter(n -> Boolean.TRUE.equals(n.getIsRecommended()) && n.getUserId() != null && "TITLE_CSTDCS".equals(n.getAwardTitle())).toList();
+        if (elected.isEmpty()) return;
+        List<String> ids = elected.stream().map(EmulationNomination::getUserId).distinct().toList();
+        Map<String, PersonalEvaluation> evalByUser = new HashMap<>();
+        personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), ids).forEach(e -> evalByUser.putIfAbsent(e.getUserId(), e));
+        Map<String, String> nameById = new HashMap<>();
+        userRepository.findAllById(ids).forEach(u -> { if (u.getFullName() != null) nameById.put(u.getId(), u.getFullName()); });
+        for (EmulationNomination n : elected) {
+            var e = evalByUser.get(n.getUserId());
+            String name = nameById.getOrDefault(n.getUserId(), n.getUserId());
             if (e == null) { problems.add(name + ": không có hồ sơ tự đánh giá"); continue; }
             var v = outcome.cstdcs(e);
             if (!v.eligible()) problems.add(name + ": " + String.join("; ", v.reasons()));

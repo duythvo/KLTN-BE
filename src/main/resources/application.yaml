@@ -22,6 +22,8 @@ spring:
       max-lifetime: 1200000
       pool-name: IuhEesHikariPool
   jpa:
+    # false: trả connection về pool ngay khi service xong, không giữ suốt lúc ghi JSON. Lỗi LazyInitializationException → đặt JPA_OPEN_IN_VIEW=true
+    open-in-view: ${JPA_OPEN_IN_VIEW:false}
     hibernate:
       # Flyway quản lý schema; validate để Hibernate không tự tạo bảng / CHECK enum lệch với migration (lỗi V2_23)
       ddl-auto: ${JPA_DDL_AUTO:validate}
@@ -55,6 +57,13 @@ spring:
       max-file-size: 10MB
       max-request-size: 10MB
 
+server:
+  # gzip JSON/HTML/JS > 1KB — danh sách lớn nhỏ đi nhiều lần trên đường truyền
+  compression:
+    enabled: true
+    min-response-size: 1024
+    mime-types: application/json,text/html,text/css,application/javascript,text/plain
+
 jwt:
   signerKey: "${JWT_SIGNER_KEY}"
   valid-duration: 3600 # in second
@@ -81,7 +90,7 @@ minio:
 # Set enabled=true once to migrate existing local files, then set back to false.
 migration:
   minio:
-    enabled: true
+    enabled: ${MIGRATION_MINIO_ENABLED:false}
 
 # Swagger is off unless SWAGGER_ENABLED=true (keep it off on the school server)
 springdoc:

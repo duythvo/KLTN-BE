@@ -773,15 +773,15 @@ public class VotingServiceImpl implements VotingService {
     /** Applies the meeting outcome after a unit round is tallied. */
     void settleUnitRound(VoteSession session, List<VoteCandidate> candidates) {
         if (session.getKind() == VoteSessionKind.UNIT_RATING) {
-            for (var c : candidates) {
-                if (c.getEvaluationId() == null) continue;
-                evaluationRepository.findById(c.getEvaluationId()).ifPresent(e -> {
-                    // passed: the meeting keeps the self rating; failed: wait for the unit to re-rate
-                    e.setUnitRating(Boolean.TRUE.equals(c.getIsPassed()) ? e.getSelfRating() : null);
-                    e.setUnitRatingNote(null);
-                    evaluationRepository.save(e);
-                });
+            Map<String, VoteCandidate> byEval = new HashMap<>();
+            for (var c : candidates) if (c.getEvaluationId() != null) byEval.putIfAbsent(c.getEvaluationId(), c);
+            var evals = evaluationRepository.findAllById(byEval.keySet());
+            for (var e : evals) {
+                // passed: the meeting keeps the self rating; failed: wait for the unit to re-rate
+                e.setUnitRating(Boolean.TRUE.equals(byEval.get(e.getId()).getIsPassed()) ? e.getSelfRating() : null);
+                e.setUnitRatingNote(null);
             }
+            evaluationRepository.saveAll(evals);
             return;
         }
         // UNIT_CSTDCS: chỉ người > 50%, xếp theo tỷ lệ; tối đa 15% số LĐTT sau họp (CV 882 tr.5).
@@ -904,10 +904,10 @@ public class VotingServiceImpl implements VotingService {
                 .filter(s -> s.getStatus() == VoteSessionStatus.CLOSED || s.getStatus() == VoteSessionStatus.PUBLISHED);
         if (r1.isEmpty()) return false;
         // còn người không đạt vòng 1 chưa được xếp loại lại
-        for (VoteCandidate c : candidateRepository.findBySessionIdOrderByOrderIndexAsc(r1.get().getId())) {
-            if (Boolean.TRUE.equals(c.getIsPassed()) || c.getEvaluationId() == null) continue;
-            if (evaluationRepository.findById(c.getEvaluationId()).map(e -> e.getUnitRating() == null).orElse(false)) return false;
-        }
+        List<String> failedIds = candidateRepository.findBySessionIdOrderByOrderIndexAsc(r1.get().getId()).stream()
+                .filter(c -> !Boolean.TRUE.equals(c.getIsPassed()) && c.getEvaluationId() != null)
+                .map(VoteCandidate::getEvaluationId).toList();
+        if (!failedIds.isEmpty() && evaluationRepository.findAllById(failedIds).stream().anyMatch(e -> e.getUnitRating() == null)) return false;
         if (latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS_TIE).filter(s -> s.getStatus() == VoteSessionStatus.OPENED).isPresent()) return false;
         var r2 = latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS);
         if (r2.isPresent()) {
@@ -957,14 +957,13 @@ public class VotingServiceImpl implements VotingService {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đang bầu lại — huỷ vòng bầu lại trước.");
         List<VoteCandidate> candidates = candidateRepository.findBySessionIdOrderByOrderIndexAsc(sessionId);
         if (session.getKind() == VoteSessionKind.UNIT_RATING) {
-            for (VoteCandidate c : candidates) {
-                if (c.getEvaluationId() == null) continue;
-                evaluationRepository.findById(c.getEvaluationId()).ifPresent(e -> {
-                    e.setUnitRating(null);
-                    e.setUnitRatingNote(null);
-                    evaluationRepository.save(e);
-                });
+            var evals = evaluationRepository.findAllById(candidates.stream().map(VoteCandidate::getEvaluationId)
+                    .filter(Objects::nonNull).distinct().toList());
+            for (var e : evals) {
+                e.setUnitRating(null);
+                e.setUnitRatingNote(null);
             }
+            evaluationRepository.saveAll(evals);
         } else if (session.getKind() == VoteSessionKind.UNIT_CSTDCS_TIE && session.getStatus() != VoteSessionStatus.OPENED) {
             // trả những người được bầu lại về trạng thái bằng phiếu
             Set<String> ids = candidates.stream().map(VoteCandidate::getEvaluationId).collect(Collectors.toSet());
