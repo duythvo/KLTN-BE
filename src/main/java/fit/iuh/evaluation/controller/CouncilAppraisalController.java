@@ -30,6 +30,13 @@ public class CouncilAppraisalController {
     // ── PHASE-15 ①: thẩm định từng khoa — cá nhân, mục IV Mẫu 01/02 ──
     private static final String SCHOOL_ROLES = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')";
 
+    @GetMapping("/school-review/progress")
+    @PreAuthorize(SCHOOL_ROLES)
+    @Operation(summary = "Tiến độ thẩm định từng đơn vị (kể cả đơn vị chưa nộp): mục IV, hồ sơ CSTĐCS đã xem, tập thể")
+    public ApiResponse<java.util.List<fit.iuh.evaluation.service.SchoolReviewService.UnitProgress>> schoolProgress(@RequestParam String periodId) {
+        return ApiResponse.<java.util.List<fit.iuh.evaluation.service.SchoolReviewService.UnitProgress>>builder().result(schoolReview.progress(periodId)).build();
+    }
+
     @GetMapping("/dossiers/{dossierId}/people")
     @PreAuthorize(SCHOOL_ROLES)
     @Operation(summary = "Cá nhân trong hồ sơ khoa: kiểm tra tiêu chuẩn, nhóm CSTĐCS A/B, mục IV Mẫu 01/02")

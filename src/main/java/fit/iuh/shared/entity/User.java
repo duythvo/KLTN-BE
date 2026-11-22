@@ -99,8 +99,18 @@ public class User {
     @Builder.Default
     Boolean isEvaluationSubject = true;
 
-    /** Cán bộ phải kê khai và được tính vào số liệu đơn vị: tài khoản đang hoạt động và thuộc diện đánh giá. */
+    /** Vai trò cấp trường (TC-HC, Hội đồng TĐKT trường): không kê khai đánh giá, trừ khi kiêm Giảng viên (quyết định 2026-11-23). */
+    public static final Set<String> SCHOOL_ONLY_ROLES = Set.of("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG", "HOI_DONG_THI_DUA_TRUONG");
+    public static final String LECTURER_ROLE = "GIANG_VIEN";
+
+    /**
+     * Cán bộ phải kê khai và được tính vào số liệu đơn vị: tài khoản đang hoạt động, thuộc diện đánh giá, và không phải
+     * người chỉ giữ vai trò cấp trường (đọc roles → gọi trong transaction hoặc với user đã nạp roles).
+     */
     public boolean isEvaluatedStaff() {
-        return !disabled && !Boolean.FALSE.equals(isEvaluationSubject);
+        if (disabled || Boolean.FALSE.equals(isEvaluationSubject)) return false;
+        if (roles == null) return true;
+        boolean schoolOnly = roles.stream().anyMatch(r -> SCHOOL_ONLY_ROLES.contains(r.getName()));
+        return !schoolOnly || roles.stream().anyMatch(r -> LECTURER_ROLE.equals(r.getName()));
     }
 }

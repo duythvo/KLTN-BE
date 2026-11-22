@@ -10,5 +10,8 @@ import java.util.List;
 public interface VoteCandidateRepository extends JpaRepository<VoteCandidate, String> {
 
     List<VoteCandidate> findBySessionIdOrderByOrderIndexAsc(String sessionId);
+
+    /** Các vòng bỏ phiếu một hồ sơ cá nhân đã tham gia (đơn vị + Hội đồng trường). */
+    List<VoteCandidate> findByEvaluationId(String evaluationId);
 }
 

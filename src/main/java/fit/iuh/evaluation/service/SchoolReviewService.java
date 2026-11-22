@@ -82,6 +82,45 @@ public class SchoolReviewService {
                 .filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation()).toList();
     }
 
+    /**
+     * Tiến độ thẩm định một đơn vị (trang cấp trường): status null = chưa nộp; people = cá nhân trong hồ sơ, withComment = đã có mục IV,
+     * groupA / groupAReviewed = CSTĐCS khoa đề nghị / đã xem hồ sơ; collectiveDone = đã chấm Mẫu 07, xếp loại đơn vị và chốt danh hiệu tập thể.
+     */
+    public record UnitProgress(String departmentId, String departmentName, String dossierId, String status,
+                               int people, int withComment, int groupA, int groupAReviewed, boolean collectiveDone) {}
+
+    /** Mọi đơn vị phải nộp hồ sơ (có cán bộ thuộc diện đánh giá hoặc đã có hồ sơ), kể cả đơn vị chưa nộp. */
+    @Transactional(readOnly = true)
+    public List<UnitProgress> progress(String periodId) {
+        if (!access.isSchool() && !access.has(EvaluationAccessPolicy.COUNCIL))
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Nhà trường (TC-HC, Hội đồng) xem tiến độ thẩm định.");
+        Map<String, EmulationDossier> byDept = new HashMap<>();
+        dossierRepository.findByPeriodId(periodId).forEach(d -> byDept.putIfAbsent(d.getDepartmentId(), d));
+        Set<String> depts = new HashSet<>(byDept.keySet());
+        userRepository.findAll().stream().filter(User::isEvaluatedStaff).map(EvaluationAccessPolicy::departmentOf)
+                .filter(Objects::nonNull).forEach(depts::add);
+        Map<String, String> names = new HashMap<>();
+        departmentRepository.findAllById(depts).forEach(x -> names.put(x.getId(), x.getDepartmentName()));
+        List<UnitProgress> out = new ArrayList<>();
+        for (String id : depts) {
+            EmulationDossier d = byDept.get(id);
+            String name = names.getOrDefault(id, id);
+            if (d == null || d.getStatus() == EmulationDossierStatus.DRAFT) {
+                out.add(new UnitProgress(id, name, d == null ? null : d.getId(), null, 0, 0, 0, 0, false));
+                continue;
+            }
+            List<PersonalEvaluation> list = people(d);
+            List<PersonalEvaluation> a = list.stream().filter(e -> recommended(d, e.getUserId(), "CSTDCS")).toList();
+            var u = unitEvaluationRepository.findByPeriodIdAndDepartmentId(periodId, id).orElse(null);
+            out.add(new UnitProgress(id, name, d.getId(), d.getStatus().name(), list.size(),
+                    (int) list.stream().filter(e -> e.getSchoolComment() != null && !e.getSchoolComment().isBlank()).count(),
+                    a.size(), (int) a.stream().filter(e -> Boolean.TRUE.equals(e.getSchoolReviewed())).count(),
+                    u != null && u.getSchoolCriteriaJson() != null && u.getAppraisalRating() != null && d.getSchoolCollectiveTitle() != null));
+        }
+        out.sort(Comparator.comparing(UnitProgress::departmentName, Comparator.nullsLast(Comparator.naturalOrder())));
+        return out;
+    }
+
     private static AnnualEvaluationRating unitRating(PersonalEvaluation e) {
         return e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating();
     }

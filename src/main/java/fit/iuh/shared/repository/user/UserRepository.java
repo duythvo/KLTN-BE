@@ -68,7 +68,9 @@ public interface UserRepository extends JpaRepository<User,String> {
     Optional<User> findByPersonalId(String personalId);
 
     /** Id những người thuộc diện đánh giá (= User.isEvaluatedStaff()) và đã có đơn vị — không nạp cả bảng user. */
-    @Query("select u.id from User u where u.disabled = false and (u.isEvaluationSubject is null or u.isEvaluationSubject = true) and u.department is not null")
+    @Query("select u.id from User u where u.disabled = false and (u.isEvaluationSubject is null or u.isEvaluationSubject = true) and u.department is not null"
+            + " and (not exists (select 1 from User x join x.roles r where x = u and r.name in ('ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG', 'HOI_DONG_THI_DUA_TRUONG'))"
+            + " or exists (select 1 from User y join y.roles g where y = u and g.name = 'GIANG_VIEN'))")
     List<String> findEvaluatedStaffIds();
 
     /** Tài khoản kèm vai trò theo UUID hoặc mã nhân sự (xét điều kiện thi đua cho cả khoa một lượt). */

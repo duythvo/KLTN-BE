@@ -29,6 +29,42 @@ import java.util.List;
 public class EvaluationPeriodController {
 
     EvaluationPeriodService periodService;
+    fit.iuh.evaluation.service.WorkflowProgressService workflowProgressService;
+
+    @GetMapping("/{periodId}/workflow-progress")
+    @Operation(summary = "Trang lộ trình: các bước bắt buộc của người đang đăng nhập đã hoàn thành (mã bước → true/false)")
+    public ApiResponse<java.util.Map<String, Boolean>> workflowProgress(@PathVariable String periodId) {
+        return ApiResponse.<java.util.Map<String, Boolean>>builder()
+                .result(workflowProgressService.progress(periodId))
+                .build();
+    }
+
+    fit.iuh.evaluation.service.EvaluationDashboardService dashboardService;
+
+    @GetMapping("/{periodId}/statistics")
+    @Operation(summary = "Tổng quan: số liệu hồ sơ của đợt (toàn trường lọc theo đơn vị; lãnh đạo khoa chỉ đơn vị mình)")
+    public ApiResponse<fit.iuh.evaluation.service.EvaluationDashboardService.Statistics> statistics(
+            @PathVariable String periodId, @RequestParam(required = false) String departmentId) {
+        return ApiResponse.<fit.iuh.evaluation.service.EvaluationDashboardService.Statistics>builder()
+                .result(dashboardService.statistics(periodId, departmentId))
+                .build();
+    }
+
+    @GetMapping("/{periodId}/party-statistics")
+    @Operation(summary = "Tổng quan Chi bộ: Đảng viên quản lý cần nhận xét (Mẫu 03) và đã nhận xét chưa")
+    public ApiResponse<List<fit.iuh.evaluation.service.EvaluationDashboardService.PartyRow>> partyStatistics(@PathVariable String periodId) {
+        return ApiResponse.<List<fit.iuh.evaluation.service.EvaluationDashboardService.PartyRow>>builder()
+                .result(dashboardService.party(periodId))
+                .build();
+    }
+
+    @GetMapping("/{periodId}/my-journey")
+    @Operation(summary = "Hồ sơ của tôi: kết quả các vòng bỏ phiếu, hồ sơ khoa lên trường, Hội đồng trường, quyết định")
+    public ApiResponse<fit.iuh.evaluation.service.WorkflowProgressService.Journey> myJourney(@PathVariable String periodId) {
+        return ApiResponse.<fit.iuh.evaluation.service.WorkflowProgressService.Journey>builder()
+                .result(workflowProgressService.journey(periodId))
+                .build();
+    }
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")

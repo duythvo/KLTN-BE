@@ -552,7 +552,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     private static void requireEvaluatedStaff(User u) {
         if (!u.isEvaluatedStaff()) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Tài khoản [" + u.getPersonalId()
-                    + "] không thuộc diện đánh giá viên chức (tài khoản hệ thống hoặc đã khóa).");
+                    + "] không thuộc diện đánh giá viên chức (tài khoản hệ thống, đã khóa, hoặc chỉ giữ vai trò cấp trường TC-HC / Hội đồng trường).");
         }
     }
 
