@@ -77,6 +77,42 @@ public class EvaluationAccessPolicy {
     }
 
     /** Các chi bộ người này phụ trách: chi bộ sinh hoạt (users.party_cell_id) + chi bộ mình là bí thư. */
+    /**
+     * Kiểm tra trước khi phát hành đợt (cảnh báo TC-HC, không chặn): đơn vị có viên chức kê khai nhưng không có trưởng đơn vị
+     * duyệt; viên chức quản lý là Đảng viên chưa gán chi bộ hoặc chi bộ không có ai (khác chính họ) nhận xét Mẫu 03.
+     */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public java.util.List<String> approvalGaps() {
+        java.util.List<User> all = users.findAll().stream().filter(u -> !u.isDisabled()).toList();
+        java.util.List<User> staff = all.stream().filter(u -> u.getDepartment() != null && u.isEvaluatedStaff()).toList();
+        java.util.List<String> gaps = new java.util.ArrayList<>();
+        Set<String> withApprover = new HashSet<>();
+        for (User u : all)
+            if (u.getDepartment() != null && (isUnitHead(u) || hasRole(u, "TRUONG_KHOA") || hasRole(u, "TRUONG_DON_VI")))
+                withApprover.add(u.getDepartment().getId());
+        staff.stream().map(User::getDepartment).filter(d -> !withApprover.contains(d.getId()))
+                .map(d -> d.getDepartmentName()).distinct()
+                .forEach(name -> gaps.add("Đơn vị " + name + " chưa có trưởng đơn vị — không ai duyệt được hồ sơ."));
+        for (User s : staff) {
+            if (!Boolean.TRUE.equals(s.getIsManager()) || !Boolean.TRUE.equals(s.getIsPartyMember())) continue;
+            String cell = s.getPartyCellId();
+            if (cell == null || cell.isBlank()) {
+                gaps.add(s.getFullName() + " (quản lý, Đảng viên) chưa được gán chi bộ — không ai nhận xét Mẫu 03 được.");
+                continue;
+            }
+            String secretary = partyCells.findById(cell).map(PartyCell::getSecretaryId).orElse(null);
+            boolean reviewer = all.stream().anyMatch(u -> !u.getId().equals(s.getId())
+                    && (hasRole(u, "BI_THU_CHI_BO") || hasRole(u, "CHI_UY_VIEN"))
+                    && (cell.equals(u.getPartyCellId()) || u.getId().equals(secretary)));
+            if (!reviewer) gaps.add("Chi bộ của " + s.getFullName() + " chưa có bí thư / chi ủy viên (khác người này) để nhận xét Mẫu 03.");
+        }
+        return gaps;
+    }
+
+    private static boolean hasRole(User u, String role) {
+        return u.getRoles() != null && u.getRoles().stream().anyMatch(r -> role.equals(r.getName()));
+    }
+
     public Set<String> partyCellsOf(User actor) {
         Set<String> cells = new HashSet<>();
         if (actor == null) return cells;

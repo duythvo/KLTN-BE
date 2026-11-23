@@ -29,6 +29,7 @@ import java.util.List;
 public class EvaluationPeriodController {
 
     EvaluationPeriodService periodService;
+    fit.iuh.evaluation.policy.EvaluationAccessPolicy accessPolicy;
     fit.iuh.evaluation.service.WorkflowProgressService workflowProgressService;
 
     @GetMapping("/{periodId}/workflow-progress")
@@ -138,6 +139,13 @@ public class EvaluationPeriodController {
         return ApiResponse.<PeriodResponseDto>builder()
                 .result(periodService.endStageEarly(periodId, request, actorId))
                 .build();
+    }
+
+    @GetMapping("/readiness")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @Operation(summary = "Cảnh báo trước khi phát hành: đơn vị chưa có trưởng đơn vị, Đảng viên quản lý chưa có người nhận xét chi bộ")
+    public ApiResponse<java.util.List<String>> readiness() {
+        return ApiResponse.<java.util.List<String>>builder().result(accessPolicy.approvalGaps()).build();
     }
 
     @PutMapping("/{periodId}")

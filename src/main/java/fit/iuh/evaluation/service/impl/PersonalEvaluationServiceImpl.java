@@ -327,11 +327,13 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                         .build());
 
         review.setReviewerId(reviewer.getId());
-        // Mẫu 03 mục 1.1: 4 mục con bắt buộc (kiểm tra cả ở service, không chỉ @Valid ở controller)
+        // Mẫu 03: không được trống ô nào (4 mục con mục 1.1, nhiệm vụ, năng lực lãnh đạo, khuyết điểm)
         if (java.util.stream.Stream.of(request.getPoliticalIdeology(), request.getEthicsLifestyle(),
-                request.getDisciplineAwareness(), request.getWorkStyle()).anyMatch(v -> v == null || v.isBlank())) {
+                request.getDisciplineAwareness(), request.getWorkStyle(), request.getDutyAssessment(),
+                request.getLeadershipAssessment(), request.getWeaknesses()).anyMatch(v -> v == null || v.isBlank())) {
             throw new AppException(ErrorCode.INVALID_REQUEST,
-                    "Nhận xét mục 1.1 phải đủ 4 mục: tư tưởng chính trị; phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật; tác phong, lề lối làm việc.");
+                    "Nhận xét chi bộ (Mẫu 03) phải điền đủ: 4 mục của mục 1.1 (tư tưởng chính trị; phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật; "
+                            + "tác phong, lề lối làm việc), kết quả thực hiện nhiệm vụ, năng lực lãnh đạo / quản lý và khuyết điểm.");
         }
         review.setPoliticalIdeology(request.getPoliticalIdeology().trim());
         review.setEthicsLifestyle(request.getEthicsLifestyle().trim());
