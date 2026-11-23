@@ -18,6 +18,12 @@ public interface FormTemplateService {
     void activateTemplate(String templateId);
 
     /**
+     * Kích hoạt mọi mẫu nháp đã cấu hình (v3, có biến) của đợt. {@code requireForms}: đợt phải có Mẫu 1 và Mẫu 2
+     * đang hoạt động, nếu không thì báo lỗi (lấy từ thư viện hoặc thêm mẫu mới cho đợt).
+     */
+    void activateRoundTemplates(String roundId, boolean requireForms);
+
+    /**
      * Get full detail of a template including all configured fields.
      *
      * @param templateId the template ID

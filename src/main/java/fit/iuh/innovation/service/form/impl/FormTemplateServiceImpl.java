@@ -64,6 +64,30 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         log.info("Template activated: {}", templateId);
     }
 
+    @Override
+    @Transactional(noRollbackFor = AppException.class) // lịch tự kích hoạt bỏ qua đợt thiếu mẫu, không huỷ cả lượt
+    public void activateRoundTemplates(String roundId, boolean requireForms) {
+        var active = new java.util.HashSet<String>();
+        for (FormTemplate template : formTemplateRepository.findByInnovationRoundId(roundId)) {
+            if (template.getStatus() == TemplateStatus.DRAFT) {
+                var version = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(template.getId()).orElse(null);
+                if (version == null || !TemplateEngines.isV3(version) || version.getFieldsV2Json() == null
+                        || objectMapper.readTree(version.getFieldsV2Json()).isEmpty()) continue; // chưa cấu hình xong: để nháp
+                template.setStatus(TemplateStatus.ACTIVE);
+                template.setUpdatedBy(getCurrentUserId());
+                formTemplateRepository.save(template);
+            }
+            if (template.getStatus() == TemplateStatus.ACTIVE && template.getTemplateType() != null)
+                active.add(template.getTemplateType().toUpperCase());
+        }
+        if (!requireForms) return;
+        var missing = java.util.stream.Stream.of("MAU_1", "MAU_2").filter(t -> !active.contains(t))
+                .map(t -> t.equals("MAU_1") ? "Mẫu 1" : "Mẫu 2").toList();
+        if (!missing.isEmpty())
+            throw new AppException(ErrorCode.INVALID_KEY, "Đợt chưa có " + String.join(", ", missing)
+                    + " đã cấu hình. Hãy lấy mẫu từ thư viện hoặc thêm mẫu mới cho đợt trước khi kích hoạt.");
+    }
+
     // ── Queries ────────────────────────────────────────────────────────────────
 
     @Override
@@ -116,7 +140,12 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     public FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId) {
         findTemplateOrThrow(templateId);
         TemplateEngines.requireV3(templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null));
-        return getTemplateDetail(markerTemplates.cloneTemplate(templateId, targetRoundId).id());
+        String clonedId = markerTemplates.cloneTemplate(templateId, targetRoundId).id();
+        // đợt đang hoạt động: mẫu lấy vào dùng được ngay, không phải kích hoạt riêng
+        var round = targetRoundId == null ? null : innovationRoundRepository.findById(targetRoundId).orElse(null);
+        if (round != null && round.getInnovationRoundStatus() == fit.iuh.innovation.entity.enums.InnovationRoundStatus.ACTIVE)
+            activateRoundTemplates(targetRoundId, false);
+        return getTemplateDetail(clonedId);
     }
 
     // ── Delete ─────────────────────────────────────────────────────────────────

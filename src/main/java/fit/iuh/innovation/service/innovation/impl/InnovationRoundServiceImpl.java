@@ -55,6 +55,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private final InnovationPhaseRepository innovationPhaseRepository;
     private final ScoringCriteriaMapper scoringCriteriaMapper;
     private final fit.iuh.innovation.service.innovation.ScoringRuleSetService ruleSets;
+    private final fit.iuh.innovation.service.form.FormTemplateService formTemplates;
 
     private void validateRequestedCriteria(InnovationRoundCreationRequest request) {
         if (request.innovationDecisionRequest() == null
@@ -117,6 +118,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             innovationRound.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
         }
         InnovationRound savedRound = innovationRoundRepository.save(innovationRound);
+        if (savedRound.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE) formTemplates.activateRoundTemplates(savedRound.getId(), false);
         return innovationRoundMapper.toInnovationRoundCreationResponse(savedRound);
     }
 
@@ -282,6 +284,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
         }
         round = innovationRoundRepository.save(round);
+        if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE) formTemplates.activateRoundTemplates(round.getId(), false);
         return innovationRoundMapper.toInnovationRoundCreationResponse(round);
     }
 
@@ -370,6 +373,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                         p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission()))
                 .toList();
         InnovationSchedule.validate(round.getStartDate(), round.getEndDate(), phases);
+        formTemplates.activateRoundTemplates(round.getId(), true);
         round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
         return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.save(round));
     }
@@ -385,6 +389,12 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         for (var round : innovationRoundRepository.findStartingOnDate(InnovationRoundStatus.DRAFT, today, nextDay)) {
             if (!InnovationSchedule.shouldActivateToday(round, day)) {
                 log.warn("Skipping automatic activation of round {}: invalid schedule", round.getId());
+                continue;
+            }
+            try {
+                formTemplates.activateRoundTemplates(round.getId(), true);
+            } catch (AppException e) {
+                log.warn("Skipping automatic activation of round {}: {}", round.getId(), e.getMessage());
                 continue;
             }
             // Another request may have activated, cancelled or rescheduled it after the read.
