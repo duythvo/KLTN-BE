@@ -113,6 +113,14 @@ public class EmulationDossierController {
         return ApiResponse.<java.util.Map<String, Object>>builder().result(emulationDossierService.getMinutes(id, actor)).build();
     }
 
+    @PutMapping("/{id}/minutes")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Thư ký cuộc họp (hoặc quản lý đơn vị) lưu thông tin cuộc họp in vào biên bản (Mẫu 2)")
+    public ApiResponse<java.util.Map<String, Object>> saveMinutes(@PathVariable String id, @RequestBody java.util.Map<String, String> body) {
+        String actor = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<java.util.Map<String, Object>>builder().result(emulationDossierService.saveMinutesInfo(id, body, actor)).build();
+    }
+
     @PostMapping("/{id}/minutes/sign")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Thư ký cuộc họp ký biên bản bằng chữ ký Profile (chưa có thì gửi kèm ảnh chữ ký, lưu vào Profile)")

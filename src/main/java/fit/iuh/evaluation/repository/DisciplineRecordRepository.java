@@ -13,6 +13,10 @@ import java.util.List;
 public interface DisciplineRecordRepository extends JpaRepository<DisciplineRecord, String> {
     List<DisciplineRecord> findByUserId(String userId);
 
+    /** Xoá kỷ luật đã nạp cùng điểm tháng của những người này trong đợt (trước khi ghi bản mới). */
+    @org.springframework.data.jpa.repository.Modifying
+    void deleteByPeriodIdAndSourceAndUserIdIn(String periodId, String source, java.util.Collection<String> userIds);
+
     @Query("SELECT d FROM DisciplineRecord d WHERE d.userId = :userId AND " +
            "(d.effectiveFrom <= :endDate AND (d.effectiveTo IS NULL OR d.effectiveTo >= :startDate))")
     List<DisciplineRecord> findActiveDisciplinesInPeriod(

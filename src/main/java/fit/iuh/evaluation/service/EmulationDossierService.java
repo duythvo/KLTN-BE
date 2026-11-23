@@ -25,6 +25,9 @@ public interface EmulationDossierService {
     /** Dữ liệu biên bản để thư ký cuộc họp xem trước khi ký. */
     java.util.Map<String, Object> getMinutes(String dossierId, String actorPersonalId);
 
+    /** Lưu phần thông tin cuộc họp (Mẫu 2): thư ký cuộc họp của hồ sơ hoặc vai trò quản lý đơn vị (PHASE-16 D). */
+    java.util.Map<String, Object> saveMinutesInfo(String dossierId, java.util.Map<String, String> body, String actorPersonalId);
+
     java.util.Map<String, Object> signMinutes(String dossierId, String signatureDataUrl, String actorPersonalId);
 
     java.util.Map<String, Object> rejectMinutes(String dossierId, String reason, String actorPersonalId);

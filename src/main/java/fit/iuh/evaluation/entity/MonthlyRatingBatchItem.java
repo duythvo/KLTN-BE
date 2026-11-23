@@ -40,4 +40,12 @@ public class MonthlyRatingBatchItem {
 
     @Column(columnDefinition = "TEXT")
     String note;
+
+    /** Kỷ luật có hiệu lực trong tháng này (nạp cùng file điểm, PHASE-16); null = không. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "discipline_level", length = 20)
+    fit.iuh.evaluation.engine.enums.DisciplineSeverity disciplineLevel;
+
+    @Column(name = "discipline_decision", length = 100)
+    String disciplineDecision;
 }

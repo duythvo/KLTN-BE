@@ -19,5 +19,7 @@ public class MonthlyRatingResponseDto {
     Integer year;
     MonthlyRatingGrade rating;
     String note;
+    /** Chỉ trong chi tiết lô: kỷ luật gắn với tháng này (REPRIMAND / WARNING / DEMOTION / DISMISSAL). */
+    String disciplineLevel;
+    String disciplineDecision;
 }
-

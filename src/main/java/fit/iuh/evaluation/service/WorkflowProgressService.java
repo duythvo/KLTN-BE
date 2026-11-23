@@ -51,6 +51,7 @@ public class WorkflowProgressService {
     private final EmulationDecisionRepository decisions;
     private final VotingService voting;
     private final VoteCandidateRepository candidates;
+    private final fit.iuh.shared.repository.department.DepartmentRepository departments;
 
     public Map<String, Boolean> progress(String periodId) {
         User me = access.currentUser();
@@ -87,8 +88,11 @@ public class WorkflowProgressService {
     public record VoteRound(String kind, java.util.Date closedAt, boolean passed, java.math.BigDecimal ratio) {}
 
     /** Hồ sơ của mình sau bước bình xét: các vòng bỏ phiếu, hồ sơ khoa lên trường, Hội đồng trường xem, quyết định. */
+    /** Biên bản họp đơn vị đang chờ chính mình (thư ký cuộc họp) điền và ký. */
+    public record PendingMinutes(String dossierId, String departmentName) {}
+
     public record Journey(List<VoteRound> rounds, String dossierStatus, java.util.Date dossierSubmittedAt,
-                          boolean schoolReviewed, String decisionNumber, java.util.Date decisionSignDate) {}
+                          boolean schoolReviewed, String decisionNumber, java.util.Date decisionSignDate, List<PendingMinutes> pendingMinutes) {}
 
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Journey journey(String periodId) {
@@ -105,12 +109,19 @@ public class WorkflowProgressService {
                 .toList();
         var dossier = dept == null ? null : dossiers.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
         var decision = decisions.findByPeriodId(periodId).orElse(null);
+        // thư ký cuộc họp do Trưởng khoa chọn: hồ sơ còn sửa được, chưa ký (hoặc ký rồi nhưng nội dung đã đổi)
+        List<PendingMinutes> pendingMinutes = dossiers.findByPeriodId(periodId).stream()
+                .filter(x -> me.getId().equals(x.getMeetingSecretaryId()))
+                .filter(x -> x.getStatus() == EmulationDossierStatus.DRAFT || x.getStatus() == EmulationDossierStatus.RETURNED)
+                .filter(x -> !fit.iuh.evaluation.service.impl.EmulationDossierServiceImpl.secretarySigned(x))
+                .map(x -> new PendingMinutes(x.getId(), departments.findById(x.getDepartmentId()).map(fit.iuh.shared.entity.Department::getDepartmentName).orElse("")))
+                .toList();
         return new Journey(rounds,
                 dossier == null ? null : dossier.getStatus().name(),
                 dossier == null ? null : dossier.getSubmittedAt(),
                 ev != null && Boolean.TRUE.equals(ev.getSchoolReviewed()),
                 decision == null ? null : decision.getDecisionNumber(),
-                decision == null ? null : decision.getSignDate());
+                decision == null ? null : decision.getSignDate(), pendingMinutes);
     }
 
     private boolean partyDone(String periodId, User me) {

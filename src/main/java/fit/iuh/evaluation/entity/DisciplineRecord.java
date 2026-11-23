@@ -61,5 +61,14 @@ public class DisciplineRecord {
 
     @Column(name = "created_by")
     String createdBy;
-}
 
+    /** Nạp cùng file điểm tháng — ghi đè theo người + đợt mỗi lần ban hành điểm. */
+    public static final String SOURCE_MONTHLY_IMPORT = "MONTHLY_IMPORT";
+
+    /** MONTHLY_IMPORT hoặc null (nhập khác). */
+    @Column(name = "source", length = 30)
+    String source;
+
+    @Column(name = "period_id")
+    String periodId;
+}

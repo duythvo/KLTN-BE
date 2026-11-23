@@ -66,6 +66,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     UserRepository userRepository;
     DepartmentRepository departmentRepository;
     ApplicationEventPublisher eventPublisher;
+    fit.iuh.evaluation.repository.DisciplineRecordRepository disciplineRecordRepository;
 
     // =====================================================================
     // NẠP EXCEL
@@ -171,7 +172,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 .build();
         for (ParsedRating p : unique.values()) {
             batch.getItems().add(MonthlyRatingBatchItem.builder().batch(batch).userId(p.user().getId())
-                    .month(p.month()).year(p.year()).rating(p.grade()).note(p.note()).build());
+                    .month(p.month()).year(p.year()).rating(p.grade()).note(p.note())
+                    .disciplineLevel(p.discipline()).disciplineDecision(p.disciplineDecision()).build());
         }
 
         if (scope.school()) {
@@ -207,7 +209,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     "/admin/monthly-ratings", "BATCH_SUBMITTED:" + saved.getId()));
             Set<String> inFile = unique.values().stream().map(p -> p.user().getId()).collect(Collectors.toSet());
             List<String> missing = userRepository.findByDepartment_Id(scope.departmentId()).stream()
-                    .filter(User::isEvaluatedStaff).filter(u -> !inFile.contains(u.getId()))
+                    .filter(User::isUnitMember).filter(u -> !inFile.contains(u.getId()))
                     .map(u -> u.getPersonalId() + " (" + u.getFullName() + ")").toList();
             result.setMessage("Đã gửi " + unique.size() + " điểm tháng, chờ Phòng TC-HC duyệt và ban hành."
                     + (missing.isEmpty() ? "" : " Lưu ý: " + missing.size() + " cán bộ của đơn vị chưa có trong tệp: " + String.join(", ", missing) + "."));
@@ -304,7 +306,30 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             userIds.add(item.getUserId());
         }
         monthlyRatingRepository.saveAll(toSave);
+        syncDisciplines(batch, period, actorId, userIds);
         eventPublisher.publishEvent(new MonthlyRatingsPublishedEvent(batch.getId(), period.getId(), batch.getDepartmentId(), userIds));
+    }
+
+    /**
+     * Kỷ luật nạp cùng điểm tháng (PHASE-16): khi ban hành, thay toàn bộ kỷ luật nguồn MONTHLY_IMPORT của những người trong lô
+     * (trong đợt) bằng kỷ luật của lô — dòng không ghi kỷ luật = không bị kỷ luật. Kỷ luật nhập theo cách khác giữ nguyên.
+     */
+    private void syncDisciplines(MonthlyRatingBatch batch, EvaluationPeriod period, String actorId, Set<String> userIds) {
+        if (disciplineRecordRepository == null || userIds.isEmpty()) return;
+        disciplineRecordRepository.deleteByPeriodIdAndSourceAndUserIdIn(period.getId(), fit.iuh.evaluation.entity.DisciplineRecord.SOURCE_MONTHLY_IMPORT, userIds);
+        List<MonthlyRatingBatchItem> withDiscipline = batch.getItems().stream().filter(i -> i.getDisciplineLevel() != null).toList();
+        if (withDiscipline.isEmpty()) return;
+        Map<String, User> users = userRepository.findAllById(withDiscipline.stream().map(MonthlyRatingBatchItem::getUserId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, Function.identity(), (x, y) -> x));
+        disciplineRecordRepository.saveAll(withDiscipline.stream().map(i -> fit.iuh.evaluation.entity.DisciplineRecord.builder()
+                .userId(i.getUserId()).departmentId(users.get(i.getUserId()) == null ? null : departmentOf(users.get(i.getUserId())))
+                .decisionNumber(i.getDisciplineDecision() == null ? "—" : i.getDisciplineDecision())
+                .disciplineLevel(i.getDisciplineLevel())
+                .effectiveFrom(java.time.LocalDate.of(i.getYear(), i.getMonth(), 1))
+                .reason("Nạp cùng điểm tháng" + (batch.getSourceFileName() == null ? "" : " (" + batch.getSourceFileName() + ")"))
+                .createdBy(actorId)
+                .source(fit.iuh.evaluation.entity.DisciplineRecord.SOURCE_MONTHLY_IMPORT).periodId(period.getId())
+                .build()).toList());
     }
 
     private MonthlyRatingBatch submittedBatch(String batchId) {
@@ -341,7 +366,9 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                         return MonthlyRatingResponseDto.builder().id(i.getId()).userId(i.getUserId())
                                 .personalId(u != null ? u.getPersonalId() : "").fullName(u != null ? u.getFullName() : "")
                                 .periodId(b.getPeriod().getId()).month(i.getMonth()).year(i.getYear())
-                                .rating(i.getRating()).note(i.getNote()).build();
+                                .rating(i.getRating()).note(i.getNote())
+                                .disciplineLevel(i.getDisciplineLevel() == null ? null : i.getDisciplineLevel().name())
+                                .disciplineDecision(i.getDisciplineDecision()).build();
                     }).toList();
         }
         return MonthlyRatingBatchDto.builder()
@@ -505,7 +532,11 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     // ĐỌC EXCEL (2 định dạng: mỗi dòng 1 tháng, hoặc ma trận 12 cột tháng)
     // =====================================================================
 
-    private record ParsedRating(int rowNumber, User user, int month, int year, MonthlyRatingGrade grade, String note) {
+    private record ParsedRating(int rowNumber, User user, int month, int year, MonthlyRatingGrade grade, String note,
+                                fit.iuh.evaluation.engine.enums.DisciplineSeverity discipline, String disciplineDecision) {
+        ParsedRating(int rowNumber, User user, int month, int year, MonthlyRatingGrade grade, String note) {
+            this(rowNumber, user, month, year, grade, note, null, null);
+        }
     }
 
     private record ParseOutcome(List<ParsedRating> ratings, MonthlyRatingImportResultDto result) {
@@ -536,6 +567,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             int colMonth = -1;
             int colRating = -1;
             int colName = -1;
+            int colDiscipline = -1, colDisciplineMonth = -1, colDisciplineDecision = -1; // PHASE-16: kỷ luật
             Map<String, MonthlyRatingGrade> seen = new HashMap<>(); // userId_tháng → điểm (phát hiện trùng khác điểm)
             Map<Integer, Integer> monthColMap = new HashMap<>(); // colIndex -> month (1..12)
 
@@ -556,6 +588,12 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     }
                     if (cellVal.contains("họ và tên") || cellVal.contains("họ tên") || cellVal.equals("full_name")) {
                         colName = c;
+                    }
+                    if (cellVal.contains("kỷ luật")) {
+                        if (cellVal.contains("tháng")) colDisciplineMonth = c;
+                        else if (cellVal.contains("số") || cellVal.contains("qđ")) colDisciplineDecision = c;
+                        else colDiscipline = c;
+                        continue; // không coi là cột tháng / xếp loại
                     }
                     Integer detectedMonth = parseMonthHeader(cellVal);
                     if (detectedMonth != null) {
@@ -600,7 +638,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     addError(result, currentRowNum, rawPersonalId, "Mã cán bộ/nhân sự [" + rawPersonalId + "] không tồn tại trong hệ thống IUH");
                     continue;
                 }
-                if (!user.isEvaluatedStaff() || user.getDepartment() == null) {
+                if (!user.isUnitMember() || user.getDepartment() == null) {
                     addError(result, currentRowNum, rawPersonalId, "Cán bộ [" + rawPersonalId + "] không thuộc diện đánh giá (tài khoản hệ thống, đã khoá hoặc chưa có đơn vị)");
                     continue;
                 }
@@ -636,6 +674,38 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                         }
                         ratings.add(new ParsedRating(currentRowNum, user, m, y, grade, null));
                         hasAtLeastOne = true;
+                    }
+                    if (colDiscipline != -1 || colDisciplineMonth != -1) {
+                        String discRaw = colDiscipline == -1 ? "" : getCellStringValue(row.getCell(colDiscipline)).trim();
+                        String monthRaw = colDisciplineMonth == -1 ? "" : getCellStringValue(row.getCell(colDisciplineMonth)).trim();
+                        String decision = colDisciplineDecision == -1 ? "" : getCellStringValue(row.getCell(colDisciplineDecision)).trim();
+                        if (!discRaw.isEmpty() || !monthRaw.isEmpty()) {
+                            var level = parseDiscipline(discRaw);
+                            Integer dm = parseIntOrNull(monthRaw);
+                            if (discRaw.isEmpty()) {
+                                addError(result, currentRowNum, rawPersonalId, "Có tháng kỷ luật nhưng thiếu hình thức kỷ luật");
+                            } else if (level == null) {
+                                addError(result, currentRowNum, rawPersonalId, "Hình thức kỷ luật không hợp lệ: " + discRaw
+                                        + " (Khiển trách / Cảnh cáo / Cách chức / Buộc thôi việc)");
+                            } else if (dm == null || dm < 1 || dm > 12) {
+                                addError(result, currentRowNum, rawPersonalId, "Thiếu hoặc sai tháng kỷ luật (1–12)");
+                            } else {
+                                // gắn kỷ luật vào ô điểm của đúng tháng trong dòng này
+                                int idx = -1;
+                                for (int k = ratings.size() - 1; k >= 0; k--) {
+                                    ParsedRating pr = ratings.get(k);
+                                    if (pr.rowNumber() != currentRowNum) break;
+                                    if (pr.month() == dm) { idx = k; break; }
+                                }
+                                if (idx == -1) {
+                                    addError(result, currentRowNum, rawPersonalId, "Tháng kỷ luật " + dm + " không có điểm tháng");
+                                } else {
+                                    ParsedRating pr = ratings.get(idx);
+                                    ratings.set(idx, new ParsedRating(pr.rowNumber(), pr.user(), pr.month(), pr.year(), pr.grade(), pr.note(),
+                                            level, decision.isEmpty() ? null : decision));
+                                }
+                            }
+                        }
                     }
                     if (hasAtLeastOne) {
                         successCount++;
@@ -718,6 +788,25 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             case "D", "LOẠI D", "KHÔNG HOÀN THÀNH" -> MonthlyRatingGrade.D;
             default -> null; // thai sản, ốm…: thư ký tự chấm A–D (PHASE-11 Q3)
         };
+    }
+
+    /** Khiển trách / Cảnh cáo / Cách chức (Giáng chức) / Buộc thôi việc (Khai trừ) — không phân biệt hoa thường. */
+    static fit.iuh.evaluation.engine.enums.DisciplineSeverity parseDiscipline(String raw) {
+        if (raw == null) return null;
+        String v = raw.toLowerCase(java.util.Locale.ROOT).trim();
+        if (v.contains("khiển trách")) return fit.iuh.evaluation.engine.enums.DisciplineSeverity.REPRIMAND;
+        if (v.contains("cảnh cáo")) return fit.iuh.evaluation.engine.enums.DisciplineSeverity.WARNING;
+        if (v.contains("cách chức") || v.contains("giáng chức")) return fit.iuh.evaluation.engine.enums.DisciplineSeverity.DEMOTION;
+        if (v.contains("buộc thôi việc") || v.contains("khai trừ")) return fit.iuh.evaluation.engine.enums.DisciplineSeverity.DISMISSAL;
+        return null;
+    }
+
+    private static Integer parseIntOrNull(String raw) {
+        try {
+            return raw == null || raw.isBlank() ? null : (int) Double.parseDouble(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private Integer parseMonthHeader(String text) {

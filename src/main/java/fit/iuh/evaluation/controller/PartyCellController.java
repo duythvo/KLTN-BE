@@ -23,6 +23,7 @@ import java.util.List;
 @SecurityRequirement(name = "bearer-key")
 public class PartyCellController {
     private final PartyCellRepository partyCells;
+    private final fit.iuh.evaluation.service.PartySecretaryRoleSync secretaryRoles;
 
     public record PartyCellRequest(@NotBlank @Size(max = 50) String code, @NotBlank @Size(max = 255) String name,
                                    String description, String secretaryId) {}
@@ -54,7 +55,11 @@ public class PartyCellController {
         cell.setCode(code);
         cell.setName(request.name().trim());
         cell.setDescription(request.description());
+        String oldSecretary = cell.getSecretaryId();
         cell.setSecretaryId(request.secretaryId() == null || request.secretaryId().isBlank() ? null : request.secretaryId());
-        return partyCells.save(cell);
+        PartyCell saved = partyCells.save(cell);
+        // vai trò BI_THU_CHI_BO đi theo bí thư đã chọn (Bí thư không kê khai)
+        secretaryRoles.afterSecretaryChange(oldSecretary, saved.getSecretaryId());
+        return saved;
     }
 }

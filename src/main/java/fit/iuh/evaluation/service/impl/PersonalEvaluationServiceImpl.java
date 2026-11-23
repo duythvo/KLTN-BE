@@ -86,6 +86,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     public PersonalEvaluationResponseDto getMyEvaluation(String periodId, String actorPersonalId) {
         User user = getUserByPersonalId(actorPersonalId);
         EvaluationPeriod period = getPeriodById(periodId);
+        // đợt đang mở: người không thuộc diện kê khai (vd Bí thư chi bộ) không mở được hồ sơ — kể cả hồ sơ cũ không còn được tính;
+        // đợt đã đóng vẫn xem lại được (lịch sử)
+        if (period.getStatus() == PeriodStatus.OPEN) requireEvaluatedStaff(user);
 
         Optional<PersonalEvaluation> existing = evaluationRepository.findByPeriodIdAndUserId(periodId, user.getId());
         if (existing.isPresent()) {
@@ -551,7 +554,10 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     /** Chỉ cán bộ thuộc diện đánh giá (đang hoạt động, không phải tài khoản hệ thống) mới có hồ sơ tự đánh giá. */
     private static void requireEvaluatedStaff(User u) {
         if (!u.isEvaluatedStaff()) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Tài khoản [" + u.getPersonalId()
+            boolean secretary = u.getRoles() != null && u.getRoles().stream().anyMatch(r -> User.PARTY_SECRETARY_ROLE.equals(r.getName()));
+            throw new AppException(ErrorCode.INVALID_REQUEST, secretary && u.isUnitMember()
+                    ? "Bí thư chi bộ tạm thời không kê khai trong hệ thống (chưa có người nhận xét Mẫu 03 cho Bí thư)."
+                    : "Tài khoản [" + u.getPersonalId()
                     + "] không thuộc diện đánh giá viên chức (tài khoản hệ thống, đã khóa, hoặc chỉ giữ vai trò cấp trường TC-HC / Hội đồng trường).");
         }
     }

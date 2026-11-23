@@ -30,8 +30,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class EvaluationFileStorage {
 
-    // _v2: mẫu PHASE-11 (chỉ A–D, không cột ghi chú) — đổi key để MinIO nạp lại bản mới từ classpath
-    public static final String MONTHLY_TEMPLATE_KEY = "templates/evaluation/danh_gia_thang_chuan_v2.xlsx";
+    // _v3: mẫu PHASE-16 (thêm 3 cột kỷ luật + sheet hướng dẫn; _v2: PHASE-11 chỉ A–D) — đổi key để MinIO nạp lại bản mới từ classpath
+    public static final String MONTHLY_TEMPLATE_KEY = "templates/evaluation/danh_gia_thang_chuan_v3.xlsx";
     static final String MONTHLY_TEMPLATE_CLASSPATH = "template/evaluation/danh_gia_thang_chuan.xlsx";
     static final long MAX_SIGNATURE_BYTES = 10L * 1024 * 1024;
 
