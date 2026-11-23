@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.temporal.ChronoUnit;
@@ -45,6 +45,7 @@ public class TestToolsController {
     private final CouncilRepository councils;
     private final InnovationRoundService roundService;
     private final InnovationRoundLifecycleService lifecycle;
+    private final TransactionTemplate tx;
 
     /** Lets the UI show the panel only when the tools are switched on. */
     @GetMapping("/status")
@@ -53,35 +54,40 @@ public class TestToolsController {
     }
 
     @PostMapping("/innovation-rounds/{roundId}/jump")
-    @Transactional
     @CacheEvict(value = {"innovation-rounds", "innovation-round", "councils", "innovations", "innovation"}, allEntries = true)
     public ApiResponse<Object> jumpToPhase(@PathVariable String roundId, @RequestParam int phaseOrder) {
-        InnovationRound round = rounds.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
-        boolean draft = round.getInnovationRoundStatus() == InnovationRoundStatus.DRAFT;
-        if (!draft && round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE)
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ nhảy giai đoạn được với đợt nháp hoặc đang hoạt động.");
-        InnovationPhase target = round.getInnovationPhases().stream()
-                .filter(p -> p.getPhaseOrder() != null && p.getPhaseOrder() == phaseOrder).findFirst()
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không có giai đoạn " + phaseOrder + "."));
+        // Each step commits on its own (like the real scheduler): the date shift is saved even if a later step fails,
+        // and the daily job never runs inside the shift's persistence context.
+        long[] days = new long[1];
+        boolean draft = Boolean.TRUE.equals(tx.execute(status -> {
+            InnovationRound round = rounds.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+            boolean isDraft = round.getInnovationRoundStatus() == InnovationRoundStatus.DRAFT;
+            if (!isDraft && round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE)
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ nhảy giai đoạn được với đợt nháp hoặc đang hoạt động.");
+            InnovationPhase target = round.getInnovationPhases().stream()
+                    .filter(p -> p.getPhaseOrder() != null && p.getPhaseOrder() == phaseOrder).findFirst()
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không có giai đoạn " + phaseOrder + "."));
 
-        // days to move back so the target phase starts today (negative = move forward, i.e. reopen an earlier phase)
-        long days = ChronoUnit.DAYS.between(InnovationSchedule.today(), InnovationSchedule.day(target.getStartDate()));
-        round.setStartDate(shift(round.getStartDate(), days));
-        round.setEndDate(shift(round.getEndDate(), days));
-        for (InnovationPhase p : round.getInnovationPhases()) {
-            p.setStartDate(shift(p.getStartDate(), days));
-            p.setEndDate(shift(p.getEndDate(), days));
-        }
-        for (Council c : councils.findByInnovationRound_Id(roundId)) {
-            c.setStartDate(shift(c.getStartDate(), days));
-            c.setEndDate(shift(c.getEndDate(), days));
-            c.setFinishAt(shift(c.getFinishAt(), days));
-        }
-        rounds.saveAndFlush(round);
+            // days to move back so the target phase starts today (negative = move forward, i.e. reopen an earlier phase)
+            days[0] = ChronoUnit.DAYS.between(InnovationSchedule.today(), InnovationSchedule.day(target.getStartDate()));
+            round.setStartDate(shift(round.getStartDate(), days[0]));
+            round.setEndDate(shift(round.getEndDate(), days[0]));
+            for (InnovationPhase p : round.getInnovationPhases()) {
+                p.setStartDate(shift(p.getStartDate(), days[0]));
+                p.setEndDate(shift(p.getEndDate(), days[0]));
+            }
+            for (Council c : councils.findByInnovationRound_Id(roundId)) {
+                c.setStartDate(shift(c.getStartDate(), days[0]));
+                c.setEndDate(shift(c.getEndDate(), days[0]));
+                c.setFinishAt(shift(c.getFinishAt(), days[0]));
+            }
+            rounds.save(round);
+            return isDraft;
+        }));
         // đợt nháp: kích hoạt trước ngày như bấm "Kích hoạt" (kiểm tra lịch + bắt buộc Mẫu 1/2, kích hoạt mẫu của đợt)
         if (draft) roundService.activateInnovationRound(roundId);
         lifecycle.runDaily(); // e.g. reaching the announcement phase publishes school-approved innovations
-        return ApiResponse.<Object>builder().message("Đã chuyển tới giai đoạn " + phaseOrder + " (lịch dời " + days + " ngày).")
+        return ApiResponse.<Object>builder().message("Đã chuyển tới giai đoạn " + phaseOrder + " (lịch dời " + days[0] + " ngày).")
                 .result(roundService.getOperationWindow(roundId)).build();
     }
 
