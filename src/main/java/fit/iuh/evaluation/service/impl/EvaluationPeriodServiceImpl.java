@@ -82,22 +82,23 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             throw new AppException(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại");
         }
 
-        validateMilestones(request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
-                request.getReviewDeadline(), request.getUnitDeadline());
-        requireNotPast(request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
-                request.getReviewDeadline(), request.getUnitDeadline());
+        Date rating = endOfDay(request.getRatingDeadline()), start = startOfDay(request.getStartDate()),
+                personal = endOfDay(request.getPersonalDeadline()), review = endOfDay(request.getReviewDeadline()),
+                unit = endOfDay(request.getUnitDeadline());
+        validateMilestones(rating, start, personal, review, unit);
+        requireNotPast(rating, start, personal, review, unit);
         requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
 
         EvaluationPeriod period = EvaluationPeriod.builder()
                 .academicYear(academicYear)
                 .name(request.getName())
-                .ratingDeadline(request.getRatingDeadline())
+                .ratingDeadline(rating)
                 .guidanceDocNumber(blankToNull(request.getGuidanceDocNumber()))
                 .guidanceDocDate(request.getGuidanceDocDate())
-                .startDate(request.getStartDate())
-                .personalDeadline(request.getPersonalDeadline())
-                .reviewDeadline(request.getReviewDeadline())
-                .unitDeadline(request.getUnitDeadline())
+                .startDate(start)
+                .personalDeadline(personal)
+                .reviewDeadline(review)
+                .unitDeadline(unit)
                 .status(PeriodStatus.DRAFT) // admin reviews deadlines, then opens explicitly
                 .build();
 
@@ -352,8 +353,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (request.getGuidanceDocDate() != null) period.setGuidanceDocDate(request.getGuidanceDocDate());
         requireGuidance(period.getGuidanceDocNumber(), period.getGuidanceDocDate());
 
-        Date[] requested = {request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
-                request.getReviewDeadline(), request.getUnitDeadline()};
+        Date[] requested = {endOfDay(request.getRatingDeadline()), startOfDay(request.getStartDate()), endOfDay(request.getPersonalDeadline()),
+                endOfDay(request.getReviewDeadline()), endOfDay(request.getUnitDeadline())};
         if (requested[0] != null) period.setRatingDeadline(requested[0]);
         if (requested[1] != null) period.setStartDate(requested[1]);
         if (requested[2] != null) period.setPersonalDeadline(requested[2]);
@@ -369,21 +370,21 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         return toResponseDto(periodRepository.save(period));
     }
 
-    /** Xoá đợt — chỉ khi còn Nháp (các bảng gắn với đợt xoá theo ON DELETE CASCADE). */
-    @Override
-    @Transactional
-    public void deletePeriod(String periodId) {
-        EvaluationPeriod period = getPeriodById(periodId);
-        if (period.getStatus() != PeriodStatus.DRAFT)
-            throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Chỉ xoá được đợt nháp.");
-        periodRepository.delete(period);
-    }
-
     private static boolean changed(String requested, String current) {
         return requested != null && !requested.isBlank() && !requested.trim().equals(current == null ? "" : current.trim());
     }
 
     private static java.time.ZoneId vn() { return java.time.ZoneId.of("Asia/Ho_Chi_Minh"); }
+
+    private static java.time.LocalDate day(Date d) { return d.toInstant().atZone(vn()).toLocalDate(); }
+
+    /** Mốc chỉ theo ngày: ngày bắt đầu tính từ 00:00 (giờ Việt Nam). */
+    static Date startOfDay(Date d) { return d == null ? null : Date.from(day(d).atStartOfDay(vn()).toInstant()); }
+
+    /** Mốc chỉ theo ngày: hạn tính đến hết 23:59:59 ngày đó (giờ Việt Nam). */
+    static Date endOfDay(Date d) {
+        return d == null ? null : Date.from(day(d).atTime(java.time.LocalTime.of(23, 59, 59)).atZone(vn()).toInstant());
+    }
 
     /** Mốc thời gian chỉ được từ hôm nay trở đi (theo ngày, giờ Việt Nam); mốc không gửi lên thì bỏ qua. */
     static void requireNotPast(Date... dates) {
@@ -400,7 +401,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     }
 
     /**
-     * Mốc đợt: đủ 5 mốc; bắt đầu &lt; hạn cá nhân &lt; hạn duyệt &lt; hạn đơn vị; hạn nạp điểm tháng ≤ hạn cá nhân.
+     * Mốc đợt: đủ 5 mốc, theo ngày và khác ngày nhau: hạn nạp điểm &lt; bắt đầu &lt; hạn cá nhân &lt; hạn duyệt &lt; hạn đơn vị.
      * Không có ngày kết thúc (đợt kết thúc khi ban hành quyết định khen thưởng); không giới hạn theo năm học.
      */
     static void validateMilestones(Date rating, Date start, Date personal, Date review, Date unit) {
@@ -411,8 +412,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (review == null) missing.add("hạn duyệt hồ sơ");
         if (unit == null) missing.add("hạn nộp hồ sơ đơn vị");
         if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mốc: " + String.join(", ", missing) + ".");
-        if (rating.after(personal)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nạp điểm tháng không được sau hạn nộp hồ sơ cá nhân.");
-        validateMilestoneOrder(start, personal, review, unit, null);
+        String[] labels = {"Hạn nạp điểm tháng", "Ngày bắt đầu", "Hạn nộp hồ sơ cá nhân", "Hạn duyệt hồ sơ", "Hạn nộp hồ sơ đơn vị"};
+        Date[] dates = {rating, start, personal, review, unit};
+        for (int i = 1; i < dates.length; i++)
+            if (!day(dates[i]).isAfter(day(dates[i - 1])))
+                throw new AppException(ErrorCode.INVALID_REQUEST, labels[i] + " phải sau ngày " + labels[i - 1].toLowerCase() + " (không trùng ngày).");
     }
 
     /** Bắt đầu &lt; Hạn cá nhân &lt; Hạn duyệt hồ sơ &lt; Hạn đơn vị ≤ Kết thúc. */

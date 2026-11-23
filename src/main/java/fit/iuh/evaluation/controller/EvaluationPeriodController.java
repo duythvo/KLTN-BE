@@ -152,11 +152,4 @@ public class EvaluationPeriodController {
                 .build();
     }
 
-    @DeleteMapping("/{periodId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
-    @Operation(summary = "Xoá đợt đánh giá (chỉ đợt nháp)")
-    public ApiResponse<Void> deletePeriod(@PathVariable String periodId) {
-        periodService.deletePeriod(periodId);
-        return ApiResponse.<Void>builder().build();
-    }
 }
