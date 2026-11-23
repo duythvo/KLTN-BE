@@ -463,7 +463,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (d != null) d.getNominations().stream().filter(n -> Boolean.TRUE.equals(n.getIsRecommended()) && "TITLE_CSTDCS".equals(normalizeTitle(n.getAwardTitle())))
                 .forEach(n -> cstdcs.add(n.getUserId()));
         List<Map<String, Object>> rows = new ArrayList<>();
-        List<PersonalEvaluation> evals = commentable(period, dept);
+        List<PersonalEvaluation> evals = new ArrayList<>(commentable(period, dept));
+        String leaderId = leaderOf(departmentId).map(User::getId).orElse(null);
+        if (leaderId != null) personalEvaluationRepository.findByPeriodIdAndUserId(periodId, leaderId)
+                .filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation()).ifPresent(evals::add);
         Map<String, User> usersById = new HashMap<>();
         userRepository.findAllById(evals.stream().map(PersonalEvaluation::getUserId).filter(Objects::nonNull).distinct().toList())
                 .forEach(u -> usersById.put(u.getId(), u));
@@ -479,6 +482,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             row.put("cstdcs", cstdcs.contains(e.getUserId()));
             row.put("collectiveOpinion", collectiveOpinion(e, r1));
             row.put("leaderComment", e.getLeaderComment());
+            // hồ sơ của chính trưởng đơn vị: bỏ trống nhận xét + chữ ký lãnh đạo trực tiếp (Mẫu 01 III.2)
+            row.put("leaderSelf", Objects.equals(e.getUserId(), leaderId));
             rows.add(row);
         }
         rows.sort(java.util.Comparator.comparing(r -> String.valueOf(r.get("fullName"))));
@@ -497,8 +502,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         EvaluationPeriod period = getPeriodById(periodId);
         Department dept = getDepartmentById(departmentId);
         User actor = actor(actorPersonalId);
-        boolean admin = hasRole(actor, Set.of("ADMIN", "QUAN_TRI_VIEN_HE_THONG"));
-        if (!admin && !hasRole(actor, LEADER_ROLES)) throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Trưởng khoa nhận xét.");
+        if (!hasRole(actor, LEADER_ROLES)) throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Trưởng khoa nhận xét.");
         if (!meetingDone(period, dept)) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ nhận xét sau khi họp xong (đã đóng vòng bầu CSTĐCS).");
         var d = dossierRepository.findByPeriodIdAndDepartmentId(periodId, departmentId).orElse(null);
         if (d != null && !editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đơn vị đã nộp — không sửa nhận xét.");

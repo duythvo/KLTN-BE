@@ -149,7 +149,7 @@ public class EmulationDossierController {
     public record LeaderCommentRequest(String periodId, String departmentId, java.util.List<String> evaluationIds, String comment) {}
 
     @PutMapping("/leader-comments")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')")
     @Operation(summary = "Áp dụng một nhận xét của lãnh đạo cho nhiều người (sau khi họp xong)")
     public ApiResponse<java.util.Map<String, Object>> applyLeaderComment(@RequestBody LeaderCommentRequest r) {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();
