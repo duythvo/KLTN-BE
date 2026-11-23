@@ -114,6 +114,8 @@ app:
     enabled: ${APP_TEST_TOOLS_ENABLED:false}
   # server: creates the account "admin" with this password on first start when set; unset it after logging in
   bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  # Dữ liệu test (db/seed) — chỉ bật khi cần; mật khẩu tài khoản test: SEED_TEST_PASSWORD
+  seed-test-data: ${SEED_TEST_DATA:false}
 
 # Backups run pg_dump; BACKUP_COMMAND_PREFIX (comma-separated) wraps it, e.g. in Docker when the machine has no pg_dump
 admin:
