@@ -41,7 +41,7 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
     private final AdminUserInitializer adminUserInitializer;
     private final fit.iuh.evaluation.history.AchievementRecordRepository achievementRecordRepository;
 
-    @org.springframework.beans.factory.annotation.Value("${app.test-tools.enabled:false}")
+    @org.springframework.beans.factory.annotation.Value("${app.seed-demo-users:false}")
     private boolean seedDemoData;
 
     @Override

@@ -33,7 +33,7 @@ public class AdminUserInitializer implements CommandLineRunner {
     private final DepartmentRepository departmentRepository;
 
     // demo accounts (admin/admin, password123…) only where the dev tools are on; never in production
-    @org.springframework.beans.factory.annotation.Value("${app.test-tools.enabled:false}")
+    @org.springframework.beans.factory.annotation.Value("${app.seed-demo-users:false}")
     private boolean seedDemoUsers;
 
     // production: the first "admin" account is created from this env value (BOOTSTRAP_ADMIN_PASSWORD) when set

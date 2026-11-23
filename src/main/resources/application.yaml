@@ -116,6 +116,8 @@ app:
   bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   # Dữ liệu test (db/seed) — chỉ bật khi cần; mật khẩu tài khoản test: SEED_TEST_PASSWORD
   seed-test-data: ${SEED_TEST_DATA:false}
+  # dev only: demo accounts (admin/admin, Password123!) + demo period on startup — never in production
+  seed-demo-users: ${SEED_DEMO_USERS:false}
 
 # Backups run pg_dump; BACKUP_COMMAND_PREFIX (comma-separated) wraps it, e.g. in Docker when the machine has no pg_dump
 admin:

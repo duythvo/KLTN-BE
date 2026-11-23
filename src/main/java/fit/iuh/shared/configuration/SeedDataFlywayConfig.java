@@ -19,7 +19,9 @@ public class SeedDataFlywayConfig {
     @Bean
     FlywayConfigurationCustomizer seedTestDataLocation(@Value("${app.seed-test-data:false}") boolean seed) {
         return config -> {
-            if (!seed) return;
+            // seed đã chạy trước đây rồi tắt: lịch sử còn "Seed test data" nhưng không còn trong locations → bỏ qua, đừng chặn khởi động
+            // ("*:future" là mặc định của Flyway, giữ lại)
+            if (!seed) { config.ignoreMigrationPatterns("*:future", "repeatable:missing"); return; }
             List<Location> locations = new ArrayList<>(List.of(config.getLocations()));
             locations.add(new Location("classpath:db/seed"));
             config.locations(locations.toArray(Location[]::new));
