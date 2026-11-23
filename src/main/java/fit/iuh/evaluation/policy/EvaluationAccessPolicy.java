@@ -133,7 +133,7 @@ public class EvaluationAccessPolicy {
             return canSelfReview(actor) ? null
                     : "Không thể tự duyệt hồ sơ của chính mình (chỉ trưởng đơn vị được tự rà soát và duyệt hồ sơ của mình).";
         }
-        if (isSchool()) return null;
+        // Chỉ trưởng đơn vị duyệt (cấp Trường đã có bước thẩm định riêng)
         if (has(UNIT_APPROVERS) && sameDepartment(actor, target)) return null;
         return "Chỉ duyệt được hồ sơ cán bộ thuộc đơn vị của mình.";
     }
@@ -142,12 +142,9 @@ public class EvaluationAccessPolicy {
         if (same(actor, target)) {
             return canSelfReview(actor) ? null : "Không thể tự trả về hồ sơ của chính mình.";
         }
-        if (isSchool()) return null;
+        // Chỉ trưởng đơn vị trả về (chi bộ ghi ý kiến vào nhận xét; TC-HC không trả về ở bước đơn vị)
         if (has(UNIT_APPROVERS) && sameDepartment(actor, target)) return null;
-        // Chi bộ trả về hồ sơ quản lý là Đảng viên của chi bộ mình khi còn chờ duyệt
-        if (has(PARTY) && needsPartyReview(e) && e.getStatus() != null && e.getStatus().isAwaitingApproval()
-                && e.getPartyCellId() != null && partyCellsOf(actor).contains(e.getPartyCellId())) return null;
-        return "Không có quyền trả về hồ sơ này.";
+        return "Chỉ trưởng đơn vị được trả về hồ sơ.";
     }
 
     public String partyReviewBlock(User actor, PersonalEvaluation e) {
