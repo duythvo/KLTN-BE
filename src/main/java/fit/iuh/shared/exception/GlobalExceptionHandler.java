@@ -45,7 +45,8 @@ public class GlobalExceptionHandler {
 
         ApiResponse<?> apiResponse = ApiResponse.builder()
                 .code(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode())
-                .message(ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage()) // details stay in the server log
+                // chỉ kèm tên lỗi (vd. LazyInitializationException) để biết loại lỗi; chi tiết vẫn chỉ nằm trong log server
+                .message(ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage() + " (" + exception.getClass().getSimpleName() + ")")
                 .result(null)
                 .build();
 

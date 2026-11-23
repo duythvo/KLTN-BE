@@ -35,8 +35,10 @@ public class InnovationRoundLifecycleService {
         int published = 0, completed = 0;
         int settled = councils.concludeExpiredKhoaCouncils(today);
         if (settled > 0) log.info("Settled {} innovations of faculty councils past their deadline", settled);
+        // publishSchoolApproved clears the persistence context: run it after the loop, or the next rounds are detached
+        java.util.List<String> toPublish = new java.util.ArrayList<>();
         for (InnovationRound round : rounds.findAll()) {
-            if (announcementStarted(round, today)) published += innovations.publishSchoolApproved(round.getId());
+            if (announcementStarted(round, today)) toPublish.add(round.getId());
             if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE && round.getEndDate() != null
                     && today.isAfter(InnovationSchedule.day(round.getEndDate()))) {
                 round.setInnovationRoundStatus(InnovationRoundStatus.COMPLETE);
@@ -44,6 +46,8 @@ public class InnovationRoundLifecycleService {
                 completed++;
             }
         }
+        rounds.flush(); // completed statuses are written before the publish query clears the context
+        for (String roundId : toPublish) published += innovations.publishSchoolApproved(roundId);
         if (published > 0) log.info("Published {} school-approved innovations", published);
         if (completed > 0) log.info("Completed {} innovation rounds past their end date", completed);
     }
