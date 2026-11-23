@@ -531,14 +531,9 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     @Transactional
     public MonthlyRatingBatchDto editBatchCell(String batchId, String userId, int month, MonthlyRatingGrade rating,
                                                fit.iuh.evaluation.engine.enums.DisciplineSeverity discipline, String disciplineDecision) {
-        requireSchool();
-        MonthlyRatingBatch batch = batchRepository.findById(batchId)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
-        boolean editable = batch.getStatus() == MonthlyRatingBatch.Status.SUBMITTED
-                || batch.getStatus() == MonthlyRatingBatch.Status.DRAFT && ratingDeadlinePassed(batch.getPeriod());
-        if (!editable) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ sửa được lô đang chờ duyệt (hoặc lô nháp đã quá hạn) — lô đã ban hành không sửa được.");
-        if (!ACADEMIC_MONTHS.contains(month)) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ.");
-        if (!fileUsersOf(batch).contains(userId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cán bộ không có trong lô.");
+        MonthlyRatingBatch batch = editableBatch(batchId, userId, month);
+        // TC-HC chỉ sửa A/B/C/D hoặc để trống tháng
+        if (rating != null && rating.getLevel() == 0) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ sửa xếp loại A, B, C, D hoặc để trống tháng.");
         if (rating == null && discipline != null) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng để trống không ghi kỷ luật được.");
         int year = month >= 8 ? academicStartYear(batch.getPeriod()) : academicStartYear(batch.getPeriod()) + 1;
         MonthlyRatingBatchItem item = batch.getItems().stream()
@@ -556,6 +551,40 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         }
         batch.setItemCount(batch.getItems().size());
         return toDto(batchRepository.save(batch), new HashMap<>(), true);
+    }
+
+    /** TC-HC sửa kỷ luật của một cán bộ trong lô (một mức, gắn với một tháng có xếp loại); level null / NONE = không kỷ luật. */
+    @Override
+    @Transactional
+    public MonthlyRatingBatchDto editBatchDiscipline(String batchId, String userId, int month,
+                                                     fit.iuh.evaluation.engine.enums.DisciplineSeverity level, String decision) {
+        MonthlyRatingBatch batch = editableBatch(batchId, userId, month);
+        boolean none = level == null || level == fit.iuh.evaluation.engine.enums.DisciplineSeverity.NONE;
+        MonthlyRatingBatchItem target = batch.getItems().stream()
+                .filter(i -> i.getUserId().equals(userId) && i.getMonth() == month).findFirst().orElse(null);
+        if (!none && target == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng kỷ luật phải là tháng có xếp loại.");
+        batch.getItems().stream().filter(i -> i.getUserId().equals(userId)).forEach(i -> {
+            i.setDisciplineLevel(null);
+            i.setDisciplineDecision(null);
+        });
+        if (!none) {
+            target.setDisciplineLevel(level);
+            target.setDisciplineDecision(decision == null || decision.isBlank() ? null : decision.trim());
+        }
+        return toDto(batchRepository.save(batch), new HashMap<>(), true);
+    }
+
+    /** Lô TC-HC được sửa: chờ duyệt, hoặc nháp đã quá hạn nạp điểm (đã ban hành thì khoá). */
+    private MonthlyRatingBatch editableBatch(String batchId, String userId, int month) {
+        requireSchool();
+        MonthlyRatingBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
+        boolean editable = batch.getStatus() == MonthlyRatingBatch.Status.SUBMITTED
+                || batch.getStatus() == MonthlyRatingBatch.Status.DRAFT && ratingDeadlinePassed(batch.getPeriod());
+        if (!editable) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ sửa được lô đang chờ duyệt (hoặc lô nháp đã quá hạn) — lô đã ban hành không sửa được.");
+        if (!ACADEMIC_MONTHS.contains(month)) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ.");
+        if (!fileUsersOf(batch).contains(userId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cán bộ không có trong lô.");
+        return batch;
     }
 
     private MonthlyRatingBatch submittedBatch(String batchId) {

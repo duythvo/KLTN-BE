@@ -153,6 +153,19 @@ public class MonthlyRatingController {
                 body.get("disciplineDecision"))).build();
     }
 
+    @PutMapping("/batches/{batchId}/discipline")
+    @PreAuthorize(SCHOOL)
+    @Operation(summary = "TC-HC sửa kỷ luật của một cán bộ trong lô (một mức, gắn với tháng); disciplineLevel rỗng = không kỷ luật")
+    public ApiResponse<MonthlyRatingBatchDto> editBatchDiscipline(@PathVariable String batchId, @RequestBody Map<String, String> body) {
+        String level = body.get("disciplineLevel");
+        int month;
+        try { month = Integer.parseInt(body.getOrDefault("month", "")); }
+        catch (NumberFormatException e) { throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ."); }
+        return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.editBatchDiscipline(batchId, body.get("userId"), month,
+                level == null || level.isBlank() ? null : fit.iuh.evaluation.engine.enums.DisciplineSeverity.valueOf(level),
+                body.get("disciplineDecision"))).build();
+    }
+
     @PostMapping("/batches/{batchId}/publish")
     @PreAuthorize(SCHOOL)
     @Operation(summary = "TC-HC ban hành lô: chép điểm vào bảng chính thức")

@@ -47,6 +47,10 @@ public interface MonthlyRatingService {
     MonthlyRatingBatchDto editBatchCell(String batchId, String userId, int month, fit.iuh.evaluation.engine.enums.MonthlyRatingGrade rating,
                                         fit.iuh.evaluation.engine.enums.DisciplineSeverity discipline, String disciplineDecision);
 
+    /** TC-HC sửa kỷ luật của một cán bộ trong lô (gắn với tháng có xếp loại); level null = không kỷ luật. */
+    MonthlyRatingBatchDto editBatchDiscipline(String batchId, String userId, int month,
+                                              fit.iuh.evaluation.engine.enums.DisciplineSeverity level, String decision);
+
     /**
      * File mẫu điền sẵn danh sách cán bộ của người tải (thư ký / QTV khoa: đơn vị mình; TC-HC: toàn trường) trên nền mẫu chuẩn
      * {@code base} (giữ dòng tiêu đề + sheet hướng dẫn); cột tháng chỉ chọn A–D, cột kỷ luật chọn từ danh sách.
