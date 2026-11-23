@@ -132,6 +132,13 @@ public class MonthlyRatingController {
         return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.submitBatch(batchId, actor())).build();
     }
 
+    @PostMapping("/batches/{batchId}/take-over")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @Operation(summary = "Trưởng khoa tiếp quản lô nháp của đơn vị (người nạp vắng mặt)")
+    public ApiResponse<MonthlyRatingBatchDto> takeOverBatch(@PathVariable String batchId) {
+        return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.takeOverBatch(batchId, actor())).build();
+    }
+
     @PostMapping("/batches/{batchId}/publish")
     @PreAuthorize(SCHOOL)
     @Operation(summary = "TC-HC ban hành lô: chép điểm vào bảng chính thức")

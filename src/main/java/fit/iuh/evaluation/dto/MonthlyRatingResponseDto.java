@@ -14,6 +14,8 @@ public class MonthlyRatingResponseDto {
     String userId;
     String personalId;
     String fullName;
+    /** Đơn vị hiện tại của cán bộ (thẻ tiến độ nạp điểm của TC-HC). */
+    String departmentId;
     String periodId;
     Integer month;
     Integer year;

@@ -24,6 +24,8 @@ public class MonthlyRatingBatchDto {
     int itemCount;
     int staffCount;
     String submittedBy;
+    /** Họ tên người nạp (chủ lô nháp). */
+    String submittedByName;
     Instant submittedAt;
     String reviewedBy;
     Instant reviewedAt;
