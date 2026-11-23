@@ -117,6 +117,9 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                         .build());
 
         if (!editable(dossier)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp — chỉ sửa được khi bị trả về.");
+        // chọn thư ký tạm và soạn hồ sơ đơn vị chỉ từ khi vào giai đoạn bình xét
+        String notStarted = fit.iuh.evaluation.policy.DossierWindowPolicy.meetingNotStartedReason(period, new Date());
+        if (notStarted != null) throw new AppException(ErrorCode.INVALID_REQUEST, notStarted);
         String oldSecretary = dossier.getMeetingSecretaryId();
         updateFields(dossier, request);
         boolean secretaryChanged = dossier.getMeetingSecretaryId() != null && !Objects.equals(oldSecretary, dossier.getMeetingSecretaryId());
@@ -605,6 +608,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     public Map<String, Object> saveMinutesInfo(String dossierId, Map<String, String> body, String actorPersonalId) {
         EmulationDossier d = minutesDossier(dossierId, actorPersonalId, false);
         if (!editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp — không sửa được biên bản.");
+        String notStarted = fit.iuh.evaluation.policy.DossierWindowPolicy.meetingNotStartedReason(d.getPeriod(), new Date());
+        if (notStarted != null) throw new AppException(ErrorCode.INVALID_REQUEST, notStarted);
         boolean isSecretary = actor(actorPersonalId).getId().equals(d.getMeetingSecretaryId());
         if (!isSecretary && !access.has(fit.iuh.evaluation.policy.EvaluationAccessPolicy.UNIT) && !access.isSchool())
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ thư ký cuộc họp hoặc lãnh đạo / thư ký đơn vị sửa được biên bản.");

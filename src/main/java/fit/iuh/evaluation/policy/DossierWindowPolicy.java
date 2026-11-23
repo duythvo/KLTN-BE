@@ -47,6 +47,12 @@ public final class DossierWindowPolicy {
         return d == null || !now.before(d); // đợt không có mốc: không chặn họp
     }
 
+    /** Giai đoạn bình xét (họp, thư ký, biên bản, tập thể, tổng hợp) chỉ bắt đầu khi danh sách đã chốt; null nếu đã tới. */
+    public static String meetingNotStartedReason(EvaluationPeriod period, Date now) {
+        return isListFrozen(period, now) ? null
+                : "Chưa tới giai đoạn bình xét thi đua (bắt đầu từ " + format(reviewDeadline(period)) + ").";
+    }
+
     /** Lý do hồ sơ không sửa / nộp được; null nếu được phép. */
     public static String editLockReason(EvaluationPeriod period, PersonalEvaluationStatus status, Date now) {
         if (period == null) return "Không tìm thấy đợt đánh giá.";

@@ -60,6 +60,10 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidateRepository;
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    fit.iuh.evaluation.voting.service.VotingService votingService;
     EvaluationPeriodRepository periodRepository;
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
@@ -93,12 +97,21 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         return toResponseDto(eval, dept, period);
     }
 
+    /** Bình xét tập thể chỉ sau khi vào giai đoạn bình xét và bình xét cá nhân (vòng 1, xếp loại lại, vòng 2) đã xong. */
+    private void requirePersonalVotingDone(EvaluationPeriod period, Department dept) {
+        String notStarted = fit.iuh.evaluation.policy.DossierWindowPolicy.meetingNotStartedReason(period, new Date());
+        if (notStarted != null) throw new AppException(ErrorCode.INVALID_REQUEST, notStarted);
+        if (votingService != null && !votingService.meetingFinished(period.getId(), dept.getId()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Cần xong bình xét thi đua cá nhân trước khi bình xét tập thể.");
+    }
+
     @Override
     @Transactional
     public UnitEvaluationResponseDto saveDraft(UnitEvaluationRequestDto request, String actorPersonalId) {
         access.requireDepartment(request.getDepartmentId());
         EvaluationPeriod period = getPeriodById(request.getPeriodId());
         Department dept = getDepartmentById(request.getDepartmentId());
+        requirePersonalVotingDone(period, dept);
 
         UnitEvaluation eval = unitEvaluationRepository
                 .findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
@@ -133,6 +146,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         if (period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline())) {
             throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, "Đã quá hạn chót nộp hồ sơ đánh giá cấp đơn vị (20/7 16h00)");
         }
+        requirePersonalVotingDone(period, dept);
 
         // Lấy bản ghi với khóa bi quan chống tranh chấp
         UnitEvaluation eval = unitEvaluationRepository

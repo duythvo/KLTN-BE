@@ -923,6 +923,8 @@ public class VotingServiceImpl implements VotingService {
         var period = periodRepository.findById(periodId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đợt đánh giá."));
         if (period.getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá không còn mở — không thao tác họp được.");
+        String notStarted = fit.iuh.evaluation.policy.DossierWindowPolicy.meetingNotStartedReason(period, new Date());
+        if (notStarted != null) throw new AppException(ErrorCode.INVALID_REQUEST, notStarted);
         if (period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đã quá hạn nộp hồ sơ đơn vị — không thao tác họp được.");
         if (dossierRepository != null) {
