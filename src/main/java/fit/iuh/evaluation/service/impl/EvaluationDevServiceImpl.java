@@ -45,6 +45,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
     EmulationDossierRepository emulationDossierRepository;
     EmulationNominationRepository emulationNominationRepository;
     PasswordEncoder passwordEncoder;
+    fit.iuh.evaluation.service.EvaluationEligibilityService eligibilityService;
 
     private static final String DEFAULT_SVG_SIGNATURE =
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -473,4 +474,126 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
             String registeredTitlesJson,
             boolean isCstdcs
     ) {}
+
+    /**
+     * Sinh hồ sơ kê khai ĐÃ NỘP (chờ chi bộ nhận xét / trưởng đơn vị duyệt) cho mọi viên chức thuộc diện đánh giá của các khoa.
+     * Người đã nộp thì bỏ qua (hồ sơ nháp được ghi đè). Danh hiệu đăng ký theo điều kiện thật (điểm tháng đã ban hành):
+     * cứ 3 người thử 1 người HTXS + CSTĐCS (có Mẫu 6), còn lại LĐTT nếu đủ điều kiện, không đủ thì không đăng ký.
+     * Không có GIANG_VIEN và không quản lý (vd thư ký) → Mẫu 02; quản lý Mẫu 01 điền thêm 3 mục.
+     */
+    @Override
+    @Transactional
+    public String seedDeclarations(String departmentCodes, String periodId) {
+        EvaluationPeriod period = resolvePeriod(periodId);
+        StringBuilder out = new StringBuilder("Đợt " + period.getAcademicYear() + ":");
+        for (String code : departmentCodes.split(",")) {
+            Department dept = departmentRepository.findByDepartmentCode(code.trim())
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy khoa: " + code));
+            List<User> staff = userRepository.findByDepartment_Id(dept.getId()).stream().filter(User::isEvaluatedStaff)
+                    .sorted(Comparator.comparing(User::getPersonalId)).toList();
+            List<String> made = new ArrayList<>(), skipped = new ArrayList<>();
+            int i = 0;
+            for (User u : staff) {
+                PersonalEvaluation eval = personalEvaluationRepository.findByPeriodIdAndUserId(period.getId(), u.getId()).orElse(null);
+                if (eval != null && eval.getStatus() != PersonalEvaluationStatus.DRAFT) { skipped.add(u.getPersonalId()); continue; }
+                if (eval == null) eval = PersonalEvaluation.builder().period(period).userId(u.getId()).createdBy("dev-seed").build();
+                boolean manager = Boolean.TRUE.equals(u.getIsManager());
+                boolean lecturer = u.getRoles() != null && u.getRoles().stream().anyMatch(r -> "GIANG_VIEN".equals(r.getName()));
+                EvaluationFormType form = !lecturer && !manager ? EvaluationFormType.MAU_02_NGUOI_LAO_DONG : EvaluationFormType.MAU_01_VIEN_CHUC;
+
+                AnnualEvaluationRating rating = AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
+                String titles = "[]", note;
+                boolean cstdcs = false;
+                if (i++ % 3 == 0 && eligible(u, period, AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU, true)) {
+                    rating = AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU;
+                    titles = "[\"TITLE_LDTT_CN\",\"TITLE_CSTDCS\"]";
+                    cstdcs = true;
+                    note = "HTXS + LĐTT + CSTĐCS";
+                } else if (eligible(u, period, rating, false)) {
+                    titles = "[\"TITLE_LDTT_CN\"]";
+                    note = "HTT + LĐTT";
+                } else {
+                    note = "HTT, không đủ điều kiện danh hiệu";
+                }
+                eval.setFormType(form);
+                eval.setStatus(PersonalEvaluationStatus.SUBMITTED);
+                eval.setSelfRating(rating);
+                eval.setRegisteredTitlesJson(titles);
+                eval.setIsManager(manager);
+                eval.setIsPartyMember(Boolean.TRUE.equals(u.getIsPartyMember()));
+                eval.setPartyCellId(u.getPartyCellId());
+                eval.setCriteriaScoresJson(criteriaJson(form, manager));
+                eval.setStrengths("Nhiệt tình, có trách nhiệm trong công tác; hoàn thành đầy đủ khối lượng nhiệm vụ được giao trong năm học.");
+                eval.setWeaknesses("Thời gian dành cho nghiên cứu khoa học chuyên sâu còn hạn chế.");
+                eval.setRemedies("Chủ động lập kế hoạch công tác và nghiên cứu theo từng học kỳ.");
+                eval.setCstdcsReportJson(cstdcs ? mau06Json(u, manager) : null);
+                eval.setSignatureUrl(DEFAULT_SVG_SIGNATURE);
+                eval.setSignedAt(new Date());
+                eval.setSubmittedAt(new Date());
+                eval.setReturnReason(null);
+                eval.setApprovedAt(null);
+                eval.setApprovedBy(null);
+                eval.setUpdatedBy("dev-seed");
+                personalEvaluationRepository.save(eval);
+                made.add(u.getPersonalId() + " (" + (form == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "Mẫu 02" : "Mẫu 01") + ", " + note
+                        + (manager && Boolean.TRUE.equals(u.getIsPartyMember()) ? ", quản lý + đảng viên → chờ chi bộ nhận xét" : "") + ")");
+            }
+            out.append("\n").append(code.trim()).append(": đã nộp ").append(made.size()).append(" hồ sơ — ").append(String.join("; ", made))
+                    .append(skipped.isEmpty() ? "" : ". Bỏ qua (đã kê khai): " + String.join(", ", skipped));
+        }
+        return out.toString();
+    }
+
+    /** Đủ điều kiện danh hiệu (CSTĐCS hoặc LĐTT) theo điểm tháng / kỷ luật / sáng kiến hiện có; lỗi tra cứu = không. */
+    private boolean eligible(User u, EvaluationPeriod period, AnnualEvaluationRating rating, boolean cstdcs) {
+        try {
+            var s = eligibilityService.evaluatePersonalEligibility(u.getId(), period.getId(), rating);
+            var r = cstdcs ? s.getCstdcsResult() : s.getLdttResult();
+            return r != null && r.eligible();
+        } catch (Exception e) {
+            log.warn("Không tra được điều kiện của {}: {}", u.getPersonalId(), e.getMessage());
+            return false;
+        }
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper SEED_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private static String criteriaJson(EvaluationFormType form, boolean manager) {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("position", form == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "Chuyên viên" : manager ? "Giảng viên chính; Trưởng bộ môn" : "Giảng viên");
+        m.put("politicalIdeology", "Chấp hành nghiêm đường lối của Đảng, chính sách pháp luật của Nhà nước và quy chế của Nhà trường.");
+        m.put("ethicsLifestyle", "Giữ gìn phẩm chất đạo đức nhà giáo, lối sống giản dị, gương mẫu.");
+        m.put("workStyle", "Tác phong làm việc khoa học, đúng giờ, tôn trọng sinh viên và đồng nghiệp.");
+        m.put("disciplineSense", "Chấp hành tốt kỷ luật lao động và nội quy của Trường.");
+        m.put("taskPerformance", "Hoàn thành tốt định mức giờ chuẩn giảng dạy và nhiệm vụ được giao.");
+        m.put("serviceAttitude", "Tận tâm, chu đáo, đúng chuẩn mực văn hóa ứng xử.");
+        if (manager && form == EvaluationFormType.MAU_01_VIEN_CHUC) {
+            m.put("unitOperationResult", "Đơn vị hoàn thành tốt kế hoạch năm học; không có vi phạm.");
+            m.put("leadershipCapacity", "Điều hành đơn vị hiệu quả, phân công hợp lý, kiểm tra đôn đốc thường xuyên.");
+            m.put("solidarityCapacity", "Đoàn kết nội bộ tốt, phát huy dân chủ, được tập thể tín nhiệm.");
+        }
+        try { return SEED_JSON.writeValueAsString(m); } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    /** Mẫu 6 theo bản gốc (lý lịch đủ trường bắt buộc); sáng kiến / lịch sử lấy từ hệ thống khi xem. */
+    private static String mau06Json(User u, boolean manager) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("birthDate", "1985-05-15");
+        m.put("gender", "Nam");
+        m.put("ethnicity", "Kinh");
+        m.put("religion", "Không");
+        m.put("homeTown", "Thành phố Hồ Chí Minh");
+        m.put("residence", "Phường Hạnh Thông, Thành phố Hồ Chí Minh");
+        m.put("position", manager ? "Đảng viên; Trưởng bộ môn" : "Giảng viên");
+        m.put("educationLevel", "Trung cấp lý luận chính trị; Thạc sĩ");
+        m.put("degree", "Thạc sĩ");
+        m.put("duties", "Giảng dạy các học phần chuyên ngành, hướng dẫn khóa luận tốt nghiệp và nghiên cứu khoa học theo phân công của Khoa.");
+        m.put("results", "Hoàn thành 130% định mức giờ chuẩn giảng dạy; chủ trì 01 đề tài NCKH cấp Trường nghiệm thu loại Xuất sắc; "
+                + "công bố 02 bài báo khoa học; hướng dẫn sinh viên đạt giải NCKH cấp Trường.");
+        m.put("initiatives", List.of());
+        m.put("ratingsHistory", List.of());
+        m.put("titlesHistory", List.of());
+        m.put("awardsHistory", List.of());
+        try { return SEED_JSON.writeValueAsString(m); } catch (Exception e) { throw new IllegalStateException(e); }
+    }
 }

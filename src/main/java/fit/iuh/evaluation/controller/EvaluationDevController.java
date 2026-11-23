@@ -110,6 +110,14 @@ public class EvaluationDevController {
     }
 
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
+    @PostMapping("/seed-declarations")
+    @Operation(summary = "Sinh hồ sơ kê khai ĐÃ NỘP (đủ trường, danh hiệu theo điều kiện thật) cho các khoa; người đã nộp thì bỏ qua")
+    public ApiResponse<String> seedDeclarations(@RequestParam(defaultValue = "CNTT,QTKD") String departmentCodes,
+                                                @RequestParam(required = false) String periodId) {
+        return ApiResponse.<String>builder().result(devService.seedDeclarations(departmentCodes, periodId)).build();
+    }
+
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-department-evaluations")
     @Operation(summary = "Tự động sinh và nộp hồ sơ kê khai cho toàn bộ viên chức trong Khoa (gồm 9 LĐTT, 3 ứng viên CSTĐCS có sáng kiến Mẫu 06)")
     public ApiResponse<String> seedDepartmentEvaluations(
