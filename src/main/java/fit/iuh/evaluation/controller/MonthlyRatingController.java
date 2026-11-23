@@ -114,6 +114,24 @@ public class MonthlyRatingController {
         return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.getBatch(batchId)).build();
     }
 
+    @PostMapping("/batches/{batchId}/confirm-missing")
+    @PreAuthorize(SCHOOL_OR_UNIT)
+    @Operation(summary = "Lô nháp: xác nhận người có tháng để trống là 'không được đánh giá' (userIds rỗng = tất cả)")
+    public ApiResponse<MonthlyRatingBatchDto> confirmMissing(@PathVariable String batchId, @RequestBody Map<String, Object> body) {
+        @SuppressWarnings("unchecked")
+        List<String> userIds = body != null && body.get("userIds") instanceof List<?> l ? (List<String>) l : List.of();
+        boolean confirmed = body == null || !Boolean.FALSE.equals(body.get("confirmed"));
+        return ApiResponse.<MonthlyRatingBatchDto>builder()
+                .result(monthlyRatingService.confirmMissing(batchId, userIds, confirmed, actor())).build();
+    }
+
+    @PostMapping("/batches/{batchId}/submit")
+    @PreAuthorize(SCHOOL_OR_UNIT)
+    @Operation(summary = "Gửi lô nháp cho Phòng TC-HC duyệt (sau khi gửi không sửa được, trừ khi bị trả về)")
+    public ApiResponse<MonthlyRatingBatchDto> submitBatch(@PathVariable String batchId) {
+        return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.submitBatch(batchId, actor())).build();
+    }
+
     @PostMapping("/batches/{batchId}/publish")
     @PreAuthorize(SCHOOL)
     @Operation(summary = "TC-HC ban hành lô: chép điểm vào bảng chính thức")

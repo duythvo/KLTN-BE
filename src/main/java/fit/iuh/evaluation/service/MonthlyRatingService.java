@@ -35,6 +35,11 @@ public interface MonthlyRatingService {
     MonthlyRatingBatchDto publishBatch(String batchId, String actorId, boolean allowAfterFreeze);
     MonthlyRatingBatchDto rejectBatch(String batchId, String reason, String actorId);
 
+    /** Lô nháp: xác nhận / bỏ xác nhận "không được đánh giá" cho người có tháng trống (userIds rỗng = tất cả). */
+    MonthlyRatingBatchDto confirmMissing(String batchId, List<String> userIds, boolean confirmed, String actorId);
+    /** Lô nháp → gửi TC-HC (mọi tháng trống phải được xác nhận; trước hạn nộp hồ sơ cá nhân). */
+    MonthlyRatingBatchDto submitBatch(String batchId, String actorId);
+
     /**
      * File mẫu điền sẵn danh sách cán bộ của người tải (thư ký / QTV khoa: đơn vị mình; TC-HC: toàn trường) trên nền mẫu chuẩn
      * {@code base} (giữ dòng tiêu đề + sheet hướng dẫn); cột tháng chỉ chọn A–D, cột kỷ luật chọn từ danh sách.

@@ -122,6 +122,13 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             throw new AppException(ErrorCode.INVALID_REQUEST,
                     "Điểm tháng của đơn vị đã được Phòng TC-HC ban hành — liên hệ Phòng TC-HC nếu cần điều chỉnh.");
         }
+        if (!scope.school()) {
+            requireUnitWindow(period);
+            if (!batchRepository.findByPeriodIdAndDepartmentIdAndStatus(period.getId(), scope.departmentId(),
+                    MonthlyRatingBatch.Status.SUBMITTED).isEmpty())
+                throw new AppException(ErrorCode.INVALID_REQUEST,
+                        "Đơn vị đã gửi danh sách xếp loại, đang chờ Phòng TC-HC duyệt — chỉ nạp lại được khi bị trả về.");
+        }
 
         ParseOutcome parsed = parse(inputStream, period);
         MonthlyRatingImportResultDto result = parsed.result();
@@ -164,7 +171,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         MonthlyRatingBatch batch = MonthlyRatingBatch.builder()
                 .period(period)
                 .departmentId(scope.school() ? null : scope.departmentId())
-                .status(scope.school() ? MonthlyRatingBatch.Status.PUBLISHED : MonthlyRatingBatch.Status.SUBMITTED)
+                .status(scope.school() ? MonthlyRatingBatch.Status.PUBLISHED : MonthlyRatingBatch.Status.DRAFT)
+                .fileUserIds(writeJson(parsed.fileUsers()))
                 .sourceFileName(sourceFileName)
                 .itemCount(unique.size())
                 .submittedBy(createdBy)
@@ -194,28 +202,120 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             result.setMessage("Đã ban hành " + unique.size() + " điểm tháng.");
             fillBatch(result, saved);
         } else {
-            // Nạp lại trước khi được duyệt: lô đang chờ của đơn vị bị thay thế
-            for (MonthlyRatingBatch pending : batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
-                    period.getId(), scope.departmentId(), MonthlyRatingBatch.Status.SUBMITTED)) {
-                pending.setStatus(MonthlyRatingBatch.Status.WITHDRAWN);
-                batchRepository.save(pending);
+            // Nạp lại khi còn nháp: lô nháp cũ của đơn vị bị thay thế (lô đã gửi thì bị chặn ở trên)
+            for (MonthlyRatingBatch draft : batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
+                    period.getId(), scope.departmentId(), MonthlyRatingBatch.Status.DRAFT)) {
+                draft.setStatus(MonthlyRatingBatch.Status.WITHDRAWN);
+                batchRepository.save(draft);
             }
             MonthlyRatingBatch saved = batchRepository.save(batch);
-            String unit = departmentRepository == null ? "" : departmentRepository.findById(scope.departmentId())
-                    .map(d -> " — " + d.getDepartmentName()).orElse("");
-            eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
-                    "ADMIN_TCHC", "MONTHLY_RATING_BATCH_SUBMITTED", "Lô điểm tháng chờ duyệt" + unit,
-                    "Thư ký đã gửi " + unique.size() + " điểm tháng (" + period.getName() + "). Vui lòng kiểm tra và ban hành hoặc trả lại.",
-                    "/admin/monthly-ratings", "BATCH_SUBMITTED:" + saved.getId()));
-            Set<String> inFile = unique.values().stream().map(p -> p.user().getId()).collect(Collectors.toSet());
-            List<String> missing = userRepository.findByDepartment_Id(scope.departmentId()).stream()
-                    .filter(User::isUnitMember).filter(u -> !inFile.contains(u.getId()))
-                    .map(u -> u.getPersonalId() + " (" + u.getFullName() + ")").toList();
-            result.setMessage("Đã gửi " + unique.size() + " điểm tháng, chờ Phòng TC-HC duyệt và ban hành."
-                    + (missing.isEmpty() ? "" : " Lưu ý: " + missing.size() + " cán bộ của đơn vị chưa có trong tệp: " + String.join(", ", missing) + "."));
+            result.setMessage("Danh sách xếp loại đã được lưu nháp (" + unique.size() + " điểm tháng). "
+                    + "Kiểm tra lại, xác nhận các tháng để trống rồi gửi cho Phòng TC-HC.");
             fillBatch(result, saved);
         }
         return result;
+    }
+
+    // ---- Lô nháp: xác nhận tháng trống, gửi TC-HC ----
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+    /** Năm đầu của năm học "2026-2027" → 2026 (T8–T12 thuộc năm này, T1–T7 thuộc năm sau). */
+    private static int academicStartYear(EvaluationPeriod period) {
+        try { return Integer.parseInt(period.getAcademicYear().split("-")[0].trim()); }
+        catch (Exception e) { throw new AppException(ErrorCode.INVALID_REQUEST, "Năm học của đợt không hợp lệ."); }
+    }
+
+    /** Thứ tự tháng của năm học (T8 năm trước → T7 năm sau). */
+    private static final List<Integer> ACADEMIC_MONTHS = List.of(8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7);
+
+    private static String writeJson(Object value) {
+        try { return JSON.writeValueAsString(value); }
+        catch (Exception e) { throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Không ghi được dữ liệu lô."); }
+    }
+
+    private static Set<String> fileUsersOf(MonthlyRatingBatch b) {
+        if (b.getFileUserIds() == null || b.getFileUserIds().isBlank())
+            return b.getItems().stream().map(MonthlyRatingBatchItem::getUserId).collect(Collectors.toCollection(LinkedHashSet::new));
+        try { return new LinkedHashSet<>(Arrays.asList(JSON.readValue(b.getFileUserIds(), String[].class))); }
+        catch (Exception e) { throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Dữ liệu lô bị hỏng."); }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Map<String, String>> confirmationsOf(MonthlyRatingBatch b) {
+        if (b.getMissingConfirmations() == null || b.getMissingConfirmations().isBlank()) return new LinkedHashMap<>();
+        try { return JSON.readValue(b.getMissingConfirmations(), LinkedHashMap.class); }
+        catch (Exception e) { throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Dữ liệu lô bị hỏng."); }
+    }
+
+    /** Tháng để trống của từng người trong tệp (userId → các tháng theo thứ tự năm học). */
+    private static Map<String, List<Integer>> missingMonths(MonthlyRatingBatch b) {
+        Map<String, Set<Integer>> present = new HashMap<>();
+        for (MonthlyRatingBatchItem i : b.getItems()) present.computeIfAbsent(i.getUserId(), k -> new HashSet<>()).add(i.getMonth());
+        Map<String, List<Integer>> out = new LinkedHashMap<>();
+        for (String userId : fileUsersOf(b)) {
+            Set<Integer> has = present.getOrDefault(userId, Set.of());
+            List<Integer> gaps = ACADEMIC_MONTHS.stream().filter(m -> !has.contains(m)).toList();
+            if (!gaps.isEmpty()) out.put(userId, gaps);
+        }
+        return out;
+    }
+
+    private static int unconfirmed(MonthlyRatingBatch b) {
+        Map<String, Map<String, String>> ok = confirmationsOf(b);
+        return (int) missingMonths(b).keySet().stream().filter(u -> !ok.containsKey(u)).count();
+    }
+
+    /** Thư ký / QTV khoa nạp và gửi đến hạn nộp hồ sơ cá nhân; sau đó chỉ Phòng TC-HC xử lý. */
+    private static void requireUnitWindow(EvaluationPeriod period) {
+        if (period.getPersonalDeadline() != null && !new java.util.Date().before(period.getPersonalDeadline()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đã quá hạn nạp điểm tháng của đơn vị ("
+                    + fit.iuh.evaluation.policy.DossierWindowPolicy.format(period.getPersonalDeadline())
+                    + ") — liên hệ Phòng TC-HC.");
+    }
+
+    private MonthlyRatingBatch draftBatch(String batchId) {
+        MonthlyRatingBatch batch = batchForCurrentUser(batchId);
+        if (batch.getStatus() != MonthlyRatingBatch.Status.DRAFT)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Lô không còn ở trạng thái nháp — không sửa được.");
+        return batch;
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingBatchDto confirmMissing(String batchId, List<String> userIds, boolean confirmed, String actorId) {
+        MonthlyRatingBatch batch = draftBatch(batchId);
+        Map<String, List<Integer>> missing = missingMonths(batch);
+        Map<String, Map<String, String>> ok = confirmationsOf(batch);
+        Collection<String> targets = userIds == null || userIds.isEmpty() ? missing.keySet() : userIds;
+        for (String userId : targets) {
+            if (!missing.containsKey(userId)) continue;
+            if (confirmed) ok.put(userId, Map.of("by", actorId, "at", Instant.now().toString()));
+            else ok.remove(userId);
+        }
+        batch.setMissingConfirmations(writeJson(ok));
+        return toDto(batchRepository.save(batch), new HashMap<>(), true);
+    }
+
+    @Override
+    @Transactional
+    public MonthlyRatingBatchDto submitBatch(String batchId, String actorId) {
+        MonthlyRatingBatch batch = draftBatch(batchId);
+        requireUnitWindow(batch.getPeriod());
+        int left = unconfirmed(batch);
+        if (left > 0)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Còn " + left + " người có tháng để trống chưa được xác nhận "
+                    + "— sửa file và nạp lại nếu thiếu dữ liệu, hoặc xác nhận \"không được đánh giá\".");
+        batch.setStatus(MonthlyRatingBatch.Status.SUBMITTED);
+        batch.setSubmittedBy(actorId);
+        batch.setSubmittedAt(Instant.now());
+        MonthlyRatingBatch saved = batchRepository.save(batch);
+        String unit = departmentRepository == null || saved.getDepartmentId() == null ? "" : departmentRepository.findById(saved.getDepartmentId())
+                .map(d -> " — " + d.getDepartmentName()).orElse("");
+        eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
+                "ADMIN_TCHC", "MONTHLY_RATING_BATCH_SUBMITTED", "Lô điểm tháng chờ duyệt" + unit,
+                "Đơn vị đã gửi " + saved.getItems().size() + " điểm tháng (" + saved.getPeriod().getName() + "). Vui lòng kiểm tra và ban hành hoặc trả lại.",
+                "/admin/monthly-ratings", "BATCH_SUBMITTED:" + saved.getId()));
+        return toDto(saved, new HashMap<>(), true);
     }
 
     private static void fillBatch(MonthlyRatingImportResultDto result, MonthlyRatingBatch batch) {
@@ -305,7 +405,23 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             toSave.add(rating);
             userIds.add(item.getUserId());
         }
+        // Tệp mới thay toàn bộ 12 tháng của những người có trong tệp: ô trống = tháng KHÔNG được đánh giá (đã được
+        // đơn vị xác nhận) → ghi "Không xếp loại" — phân biệt với tháng chưa nạp (không có dòng, engine coi là chờ dữ liệu)
+        Set<String> fileUsers = fileUsersOf(batch);
+        Map<String, List<Integer>> gaps = missingMonths(batch);
+        int startYear = academicStartYear(period);
+        for (String userId : fileUsers) {
+            for (Integer m : gaps.getOrDefault(userId, List.of())) {
+                int y = m >= 8 ? startYear : startYear + 1;
+                MonthlyRating rating = official.computeIfAbsent(userId + "_" + m + "_" + y,
+                        k -> MonthlyRating.builder().userId(userId).period(period).month(m).year(y).createdBy(actorId).build());
+                rating.setRating(MonthlyRatingGrade.KHONG_XEP_LOAI);
+                rating.setNote("Không được đánh giá (đơn vị xác nhận)");
+                toSave.add(rating);
+            }
+        }
         monthlyRatingRepository.saveAll(toSave);
+        userIds.addAll(fileUsers);
         syncDisciplines(batch, period, actorId, userIds);
         eventPublisher.publishEvent(new MonthlyRatingsPublishedEvent(batch.getId(), period.getId(), batch.getDepartmentId(), userIds));
     }
@@ -371,7 +487,31 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                                 .disciplineDecision(i.getDisciplineDecision()).build();
                     }).toList();
         }
+        List<MonthlyRatingBatchDto.MissingMonths> missingRows = null;
+        List<String> notInFile = null;
+        Map<String, List<Integer>> gaps = missingMonths(b);
+        Map<String, Map<String, String>> ok = confirmationsOf(b);
+        if (withItems) {
+            Map<String, User> people = userRepository.findAllById(gaps.keySet()).stream()
+                    .collect(Collectors.toMap(User::getId, Function.identity(), (x, y) -> x));
+            missingRows = gaps.entrySet().stream().map(e -> {
+                User u = people.get(e.getKey());
+                Map<String, String> c = ok.get(e.getKey());
+                return MonthlyRatingBatchDto.MissingMonths.builder().userId(e.getKey())
+                        .personalId(u != null ? u.getPersonalId() : "").fullName(u != null ? u.getFullName() : "")
+                        .months(e.getValue()).confirmed(c != null)
+                        .confirmedBy(c != null ? c.get("by") : null).confirmedAt(c != null ? c.get("at") : null).build();
+            }).toList();
+            if (b.getDepartmentId() != null) {
+                Set<String> inFile = fileUsersOf(b);
+                notInFile = userRepository.findByDepartment_Id(b.getDepartmentId()).stream()
+                        .filter(User::isUnitMember).filter(u -> !inFile.contains(u.getId()))
+                        .map(u -> u.getPersonalId() + " — " + u.getFullName()).toList();
+            }
+        }
         return MonthlyRatingBatchDto.builder()
+                .missing(missingRows).notInFile(notInFile)
+                .unconfirmedCount((int) gaps.keySet().stream().filter(u -> !ok.containsKey(u)).count())
                 .id(b.getId()).periodId(b.getPeriod().getId())
                 .departmentId(b.getDepartmentId()).departmentName(deptName)
                 .status(b.getStatus()).sourceFileName(b.getSourceFileName())
@@ -602,7 +742,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         }
     }
 
-    private record ParseOutcome(List<ParsedRating> ratings, MonthlyRatingImportResultDto result) {
+    /** fileUsers: mọi cán bộ có dòng hợp lệ trong tệp, kể cả dòng để trống hết các tháng. */
+    private record ParseOutcome(List<ParsedRating> ratings, MonthlyRatingImportResultDto result, Set<String> fileUsers) {
     }
 
     private ParseOutcome parse(InputStream inputStream, EvaluationPeriod period) {
@@ -619,6 +760,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
 
         MonthlyRatingImportResultDto result = MonthlyRatingImportResultDto.builder().errors(new ArrayList<>()).build();
         List<ParsedRating> ratings = new ArrayList<>();
+        Set<String> fileUsers = new LinkedHashSet<>();
 
         try (Workbook workbook = WorkbookFactory.create(inputStream)) {
             Sheet sheet = workbook.getSheetAt(0);
@@ -714,6 +856,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     }
                 }
 
+                fileUsers.add(user.getId());
                 if (isMatrixMode) {
                     boolean hasAtLeastOne = false;
                     for (Map.Entry<Integer, Integer> entry : monthColMap.entrySet()) {
@@ -810,7 +953,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             result.setTotalRows(totalRows);
             result.setSuccessCount(successCount);
             result.setErrorCount(result.getErrors().size());
-            return new ParseOutcome(ratings, result);
+            return new ParseOutcome(ratings, result, fileUsers);
         } catch (AppException ae) {
             throw ae;
         } catch (Exception e) {

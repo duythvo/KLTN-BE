@@ -141,10 +141,7 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
         int startYear = academicStartYear(period, startDate);
         YearMonth hireMonth = user.getHireDate() != null ? YearMonth.from(user.getHireDate()) : null;
 
-        // Tháng 7 (tháng cuối năm học) thường chưa có điểm lúc kê khai / bình xét: tạm tính A nếu trong tháng 7
-        // không có quyết định kỷ luật (quyết định của người dùng 2026-11-21). Các tháng T8 → T6 phải có điểm thật.
-        YearMonth july = YearMonth.of(startYear + 1, 7);
-        boolean julyDiscipline = userDisciplines.stream().anyMatch(d -> overlaps(d, july.atDay(1), july.atEndOfMonth()));
+        // Không tạm tính: tháng không có điểm = tháng không được đánh giá (quyết định 2026-11-23); TC-HC duyệt đủ điểm.
 
         List<MonthlyRatingItemDto> grid = new ArrayList<>();
         List<MonthlyRatingGrade> monthlyGrades = new ArrayList<>();
@@ -154,10 +151,8 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
             int year = m >= 8 ? startYear : startYear + 1;
             boolean employed = hireMonth == null || !YearMonth.of(year, m).isBefore(hireMonth);
             MonthlyRatingGrade grade = monthToGrade.get(m);
-            boolean provisional = m == 7 && grade == null && employed && !julyDiscipline;
-            if (provisional) grade = MonthlyRatingGrade.A;
             grid.add(MonthlyRatingItemDto.builder().month(m).year(year).grade(grade).employed(employed)
-                    .provisional(provisional).build());
+                    .provisional(false).build());
             // Chỉ tháng thuộc thời gian làm việc mới được xét: điểm của tháng trước ngày tuyển dụng (nếu tệp nạp có)
             // vẫn hiện trên lưới (employed = false) nhưng không đưa vào engine CV 882.
             if (grade != null && employed) {

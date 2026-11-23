@@ -24,7 +24,9 @@ import java.util.List;
 public class MonthlyRatingBatch {
 
     public enum Status {
-        /** Thư ký đã nạp, chờ TC-HC duyệt. */
+        /** Thư ký đã nạp, đang kiểm tra lại (xác nhận tháng trống) — chưa gửi TC-HC. */
+        DRAFT,
+        /** Thư ký đã gửi, chờ TC-HC duyệt. */
         SUBMITTED,
         /** TC-HC đã ban hành: điểm đã chép vào bảng chính thức. */
         PUBLISHED,
@@ -70,6 +72,14 @@ public class MonthlyRatingBatch {
 
     @Column(name = "reject_reason", length = 500)
     String rejectReason;
+
+    /** JSON mảng userId của mọi dòng trong tệp (kể cả dòng để trống hết các tháng). */
+    @Column(name = "file_user_ids", columnDefinition = "TEXT")
+    String fileUserIds;
+
+    /** JSON {userId: {"by": personalId, "at": ISO}} — người có tháng trống đã được xác nhận "không được đánh giá". */
+    @Column(name = "missing_confirmations", columnDefinition = "TEXT")
+    String missingConfirmations;
 
     @OneToMany(mappedBy = "batch", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
