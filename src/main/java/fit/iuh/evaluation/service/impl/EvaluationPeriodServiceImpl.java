@@ -82,7 +82,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             throw new AppException(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại");
         }
 
-        validateMilestones(academicYear, request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
+        validateMilestones(request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
                 request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate());
         requireNotPast(request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
                 request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate());
@@ -154,7 +154,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                     : "Không thể chuyển đợt từ " + from + " sang " + target + " (Nháp → Phát hành → Mở → Đóng → Lưu trữ; Đóng → Mở để mở lại).");
         }
         if (target == PeriodStatus.PREPARING) {
-            validateMilestones(period.getAcademicYear(), period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
+            validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
                     DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate());
             if (!period.getRatingDeadline().after(new Date()))
                 throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nạp điểm tháng đã qua — sửa mốc trước khi phát hành.");
@@ -212,12 +212,16 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
     /** "2026 - 2027" → "2026-2027"; bắt buộc dạng YYYY-YYYY với năm sau = năm trước + 1. */
     static String normalizeAcademicYear(String raw) {
-        String y = raw == null ? "" : raw.replaceAll("\\s+", "");
-        var m = java.util.regex.Pattern.compile("^(\\d{4})-(\\d{4})$").matcher(y);
-        if (!m.matches() || Integer.parseInt(m.group(2)) != Integer.parseInt(m.group(1)) + 1) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Năm học phải có dạng YYYY-YYYY liên tiếp, ví dụ 2026-2027.");
+        // "2026 - 2027", "2026/2027", "2026–2027", "26-27" → "2026-2027"
+        String y = raw == null ? "" : raw.replaceAll("\\s+", "").replaceAll("[/–—_.]", "-");
+        var m = java.util.regex.Pattern.compile("^(\\d{2}|\\d{4})-(\\d{2}|\\d{4})$").matcher(y);
+        if (m.matches()) {
+            int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2));
+            if (a < 100) a += 2000;
+            if (b < 100) b += 2000;
+            if (b == a + 1) return a + "-" + b;
         }
-        return y;
+        throw new AppException(ErrorCode.INVALID_REQUEST, "Năm học gồm hai năm liền nhau, ví dụ 2026-2027.");
     }
 
     /** Mở / mở lại: hôm nay phải nằm trong [ngày bắt đầu, ngày kết thúc] của đợt. */
@@ -364,7 +368,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         }
         Date oldRating = period.getRatingDeadline(), oldPersonal = period.getPersonalDeadline();
         long[] before = milestonesOf(period);
-        String oldYear = period.getAcademicYear();
         Date[] oldDates = {period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
                 DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate()};
         // Năm học, tên đợt, công văn: chỉ sửa khi còn Nháp; đã phát hành thì chỉ còn gia hạn / kết thúc sớm
@@ -394,8 +397,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         period.setEndDate(milestone("Ngày kết thúc", period.getEndDate(), request.getEndDate(), extendOnly));
         // chỉ sửa tên / công văn hướng dẫn thì không kiểm lại các mốc (đợt mở bằng công cụ điều phối có thể lệch mốc)
         boolean milestonesChanged = !java.util.Arrays.equals(before, milestonesOf(period));
-        if (milestonesChanged || !period.getAcademicYear().equals(oldYear))
-            validateMilestones(period.getAcademicYear(), period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
+        if (milestonesChanged)
+            validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
                     DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate());
         // đợt nháp: mốc nhập mới không được trước hôm nay (đợt đã phát hành chỉ được lùi nên luôn hợp lệ)
         if (!extendOnly && milestonesChanged) {
@@ -440,8 +443,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     static void requireGuidance(String number, Date date) {
         if (number == null || number.isBlank() || date == null)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập số và ngày công văn hướng dẫn của Trường.");
-        if (date.toInstant().atZone(vn()).toLocalDate().isAfter(java.time.LocalDate.now(vn())))
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Ngày công văn không được sau hôm nay.");
     }
 
     private static Date milestone(String label, Date current, Date requested, boolean extendOnly) {
@@ -454,10 +455,9 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
     /**
      * Mốc đợt (PHASE-11): đủ 6 mốc; hạn nạp điểm &lt; bắt đầu &lt; hạn cá nhân &lt; hạn duyệt &lt; hạn đơn vị ≤ kết thúc.
-     * Các mốc tới hạn đơn vị nằm trong 01/01 – 31/07 của năm thứ hai (bình xét không quá tháng 7); kết thúc ≤ 31/12 năm thứ hai
-     * (Hội đồng Trường, quyết định có thể sang tháng 8–9 — quyết định A).
+     * Không giới hạn theo năm học — chỉ cần từ hôm nay trở đi (requireNotPast).
      */
-    static void validateMilestones(String academicYear, Date rating, Date start, Date personal, Date review, Date unit, Date end) {
+    static void validateMilestones(Date rating, Date start, Date personal, Date review, Date unit, Date end) {
         java.util.List<String> missing = new java.util.ArrayList<>();
         if (rating == null) missing.add("hạn nạp điểm tháng");
         if (start == null) missing.add("ngày bắt đầu");
@@ -468,16 +468,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mốc: " + String.join(", ", missing) + ".");
         if (!start.after(rating)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nạp điểm tháng phải trước ngày bắt đầu");
         validateMilestoneOrder(start, personal, review, unit, end);
-        int y2 = Integer.parseInt(normalizeAcademicYear(academicYear).substring(5));
-        var zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
-        Date from = Date.from(java.time.LocalDate.of(y2, 1, 1).atStartOfDay(zone).toInstant());
-        Date julyEnd = Date.from(java.time.LocalDate.of(y2, 8, 1).atStartOfDay(zone).toInstant());
-        Date yearEnd = Date.from(java.time.LocalDate.of(y2 + 1, 1, 1).atStartOfDay(zone).toInstant());
-        for (Date d : List.of(rating, start, personal, review, unit)) {
-            if (d.before(from) || !d.before(julyEnd)) throw new AppException(ErrorCode.INVALID_REQUEST,
-                    "Các mốc từ hạn nạp điểm tới hạn nộp đơn vị phải trong 01/01/" + y2 + " – 31/07/" + y2 + " (bình xét không quá tháng 7).");
-        }
-        if (!end.before(yearEnd)) throw new AppException(ErrorCode.INVALID_REQUEST, "Ngày kết thúc phải trong năm " + y2 + ".");
     }
 
     /** Bắt đầu &lt; Hạn cá nhân &lt; Hạn duyệt hồ sơ &lt; Hạn đơn vị ≤ Kết thúc. */
