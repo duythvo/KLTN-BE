@@ -43,7 +43,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/draft")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
     @Operation(summary = "Lưu bản nháp hồ sơ thi đua đơn vị (Tờ trình 01, Biên bản 02, Danh sách đề xuất)")
     public ApiResponse<EmulationDossierResponseDto> saveDraft(@RequestBody @Valid EmulationDossierRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -98,7 +98,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/minutes/request")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
     @Operation(summary = "Gửi thư ký cuộc họp yêu cầu ký biên bản họp thi đua (Mẫu 2)")
     public ApiResponse<EmulationDossierResponseDto> requestMinutes(@RequestParam String periodId, @RequestParam String departmentId) {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -158,7 +158,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping(value = "/scans", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
     @Operation(summary = "Tải lên bản scan có chữ ký (Tờ trình, Biên bản họp, Báo cáo thành tích tập thể): PDF / JPG / PNG ≤ 10 MB")
     public ApiResponse<java.util.Map<String, String>> uploadScan(@RequestParam("file") org.springframework.web.multipart.MultipartFile file,
                                                                 @RequestParam String periodId, @RequestParam String departmentId) {

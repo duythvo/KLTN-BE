@@ -419,6 +419,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (unit == null || unit.getProposedRating() == null)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa xong đánh giá đơn vị: chọn mức xếp loại đơn vị và lưu Mẫu 07.");
         UnitEvaluationServiceImpl.validatedCriteria(unit.getCriteriaScoresJson(), new UnitEvaluationServiceImpl.CriteriaII1(null, null, null));
+        String cap = unitEvaluationService == null ? null : unitEvaluationService.ratingCapViolation(period.getId(), dept.getId(), unit.getProposedRating());
+        if (cap != null) throw new AppException(ErrorCode.RATING_CAP_VIOLATED, cap);
         if (collectiveProposed(d)) {
             List<String> empty = new ArrayList<>();
             for (var k : List.of(Map.entry("organizationOverview", "đặc điểm tổ chức"), Map.entry("functionsAndTasks", "chức năng nhiệm vụ"),

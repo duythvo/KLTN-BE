@@ -9,6 +9,9 @@ import java.util.List;
 
 public interface UnitEvaluationService {
 
+    /** Mức xếp loại đơn vị vượt trần do kỷ luật → lý do; null nếu hợp lệ. */
+    String ratingCapViolation(String periodId, String departmentId, fit.iuh.evaluation.engine.enums.AnnualEvaluationRating proposed);
+
     UnitEvaluationResponseDto getUnitEvaluation(String periodId, String departmentId, String actorPersonalId);
 
     UnitEvaluationResponseDto saveDraft(UnitEvaluationRequestDto request, String actorPersonalId);

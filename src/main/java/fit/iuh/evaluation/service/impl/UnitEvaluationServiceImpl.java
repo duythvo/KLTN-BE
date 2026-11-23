@@ -64,6 +64,9 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.voting.service.VotingService votingService;
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.repository.EmulationDossierRepository emulationDossierRepository;
     EvaluationPeriodRepository periodRepository;
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
@@ -85,7 +88,6 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                             .period(period)
                             .departmentId(dept.getId())
                             .status(UnitEvaluationStatus.DRAFT)
-                            .proposedRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
                             .createdBy(actorPersonalId)
                             .build();
                     return unitEvaluationRepository.save(newEval);
@@ -95,6 +97,23 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         applyDisciplineRatingCap(eval, period, dept);
 
         return toResponseDto(eval, dept, period);
+    }
+
+    /** Hồ sơ đơn vị đã nộp: khoá phần tập thể (Mẫu 07, mức xếp loại); mở lại khi bị trả về. */
+    private void requireDossierEditable(EvaluationPeriod period, Department dept) {
+        if (emulationDossierRepository == null) return;
+        var d = emulationDossierRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId()).orElse(null);
+        if (d != null && d.getStatus() != null && d.getStatus() != fit.iuh.evaluation.entity.enums.EmulationDossierStatus.DRAFT
+                && d.getStatus() != fit.iuh.evaluation.entity.enums.EmulationDossierStatus.RETURNED)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đơn vị đã nộp — không sửa phần tập thể (chỉ sửa khi bị trả về).");
+    }
+
+    /** Mức xếp loại đơn vị vượt trần do kỷ luật (khiển trách: tối đa HTT; cảnh cáo trở lên: tối đa HTNV) → lý do; null nếu hợp lệ. */
+    @Override
+    @Transactional(readOnly = true)
+    public String ratingCapViolation(String periodId, String departmentId, AnnualEvaluationRating proposed) {
+        var pre = getUnitPrecheckSummary(periodId, departmentId);
+        return Boolean.TRUE.equals(pre.getIsRatingCapped()) && isRatingHigherThanCap(proposed, pre.getRatingCap()) ? pre.getCapReason() : null;
     }
 
     /** Bình xét tập thể chỉ sau khi vào giai đoạn bình xét và bình xét cá nhân (vòng 1, xếp loại lại, vòng 2) đã xong. */
@@ -112,6 +131,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         EvaluationPeriod period = getPeriodById(request.getPeriodId());
         Department dept = getDepartmentById(request.getDepartmentId());
         requirePersonalVotingDone(period, dept);
+        requireDossierEditable(period, dept);
 
         UnitEvaluation eval = unitEvaluationRepository
                 .findByPeriodIdAndDepartmentId(period.getId(), dept.getId())

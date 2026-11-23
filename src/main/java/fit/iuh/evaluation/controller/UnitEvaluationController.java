@@ -43,7 +43,7 @@ public class UnitEvaluationController {
     }
 
     @PostMapping("/draft")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
     @Operation(summary = "Lưu bản nháp đánh giá đơn vị (Mẫu 06, 07, 08)")
     public ApiResponse<UnitEvaluationResponseDto> saveDraft(@RequestBody @Valid UnitEvaluationRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
