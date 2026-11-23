@@ -57,8 +57,9 @@ public class TestToolsController {
     @CacheEvict(value = {"innovation-rounds", "innovation-round", "councils", "innovations", "innovation"}, allEntries = true)
     public ApiResponse<Object> jumpToPhase(@PathVariable String roundId, @RequestParam int phaseOrder) {
         InnovationRound round = rounds.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
-        if (round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE)
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ nhảy giai đoạn được với đợt đang hoạt động.");
+        boolean draft = round.getInnovationRoundStatus() == InnovationRoundStatus.DRAFT;
+        if (!draft && round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ nhảy giai đoạn được với đợt nháp hoặc đang hoạt động.");
         InnovationPhase target = round.getInnovationPhases().stream()
                 .filter(p -> p.getPhaseOrder() != null && p.getPhaseOrder() == phaseOrder).findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không có giai đoạn " + phaseOrder + "."));
@@ -77,6 +78,8 @@ public class TestToolsController {
             c.setFinishAt(shift(c.getFinishAt(), days));
         }
         rounds.saveAndFlush(round);
+        // đợt nháp: kích hoạt trước ngày như bấm "Kích hoạt" (kiểm tra lịch + bắt buộc Mẫu 1/2, kích hoạt mẫu của đợt)
+        if (draft) roundService.activateInnovationRound(roundId);
         lifecycle.runDaily(); // e.g. reaching the announcement phase publishes school-approved innovations
         return ApiResponse.<Object>builder().message("Đã chuyển tới giai đoạn " + phaseOrder + " (lịch dời " + days + " ngày).")
                 .result(roundService.getOperationWindow(roundId)).build();
