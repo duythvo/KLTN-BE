@@ -38,7 +38,9 @@ public class CreatePeriodRequest {
     Date endDate;
 
     /** Công văn hướng dẫn tổng kết thi đua của Trường (số, ngày). */
+    @NotBlank(message = "Số công văn hướng dẫn của Trường không được để trống")
     String guidanceDocNumber;
+    @NotNull(message = "Ngày công văn hướng dẫn không được để trống")
     Date guidanceDocDate;
 }
 

@@ -84,6 +84,9 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
         validateMilestones(academicYear, request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
                 request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate());
+        requireNotPast(request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
+                request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate());
+        requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
 
         EvaluationPeriod period = EvaluationPeriod.builder()
                 .academicYear(academicYear)
@@ -361,10 +364,28 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         }
         Date oldRating = period.getRatingDeadline(), oldPersonal = period.getPersonalDeadline();
         long[] before = milestonesOf(period);
-        if (request.getName() != null && !request.getName().isBlank()) period.setName(request.getName());
-        // Công văn hướng dẫn: không phải mốc thời gian — sửa được khi đợt chưa đóng
-        if (request.getGuidanceDocNumber() != null) period.setGuidanceDocNumber(blankToNull(request.getGuidanceDocNumber()));
-        if (request.getGuidanceDocDate() != null) period.setGuidanceDocDate(request.getGuidanceDocDate());
+        String oldYear = period.getAcademicYear();
+        Date[] oldDates = {period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
+                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate()};
+        // Năm học, tên đợt, công văn: chỉ sửa khi còn Nháp; đã phát hành thì chỉ còn gia hạn / kết thúc sớm
+        boolean infoChanged = changed(request.getAcademicYear(), period.getAcademicYear())
+                || changed(request.getName(), period.getName())
+                || changed(request.getGuidanceDocNumber(), period.getGuidanceDocNumber())
+                || request.getGuidanceDocDate() != null && !sameTime(request.getGuidanceDocDate(), period.getGuidanceDocDate());
+        if (extendOnly && infoChanged)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đã phát hành — không sửa năm học, tên đợt, công văn (chỉ gia hạn các mốc).");
+        if (!extendOnly) {
+            if (changed(request.getAcademicYear(), period.getAcademicYear())) {
+                String year = normalizeAcademicYear(request.getAcademicYear());
+                if (periodRepository.existsByAcademicYearAndIdNot(year, period.getId()))
+                    throw new AppException(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED, "Năm học này đã có đợt đánh giá khác.");
+                period.setAcademicYear(year);
+            }
+            if (request.getName() != null && !request.getName().isBlank()) period.setName(request.getName().trim());
+            if (request.getGuidanceDocNumber() != null) period.setGuidanceDocNumber(blankToNull(request.getGuidanceDocNumber()));
+            if (request.getGuidanceDocDate() != null) period.setGuidanceDocDate(request.getGuidanceDocDate());
+            requireGuidance(period.getGuidanceDocNumber(), period.getGuidanceDocDate());
+        }
         period.setRatingDeadline(milestone("Hạn nạp điểm tháng", period.getRatingDeadline(), request.getRatingDeadline(), extendOnly));
         period.setStartDate(milestone("Ngày bắt đầu", period.getStartDate(), request.getStartDate(), extendOnly));
         period.setPersonalDeadline(milestone("Hạn nộp hồ sơ cá nhân", period.getPersonalDeadline(), request.getPersonalDeadline(), extendOnly));
@@ -373,9 +394,16 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         period.setEndDate(milestone("Ngày kết thúc", period.getEndDate(), request.getEndDate(), extendOnly));
         // chỉ sửa tên / công văn hướng dẫn thì không kiểm lại các mốc (đợt mở bằng công cụ điều phối có thể lệch mốc)
         boolean milestonesChanged = !java.util.Arrays.equals(before, milestonesOf(period));
-        if (milestonesChanged)
+        if (milestonesChanged || !period.getAcademicYear().equals(oldYear))
             validateMilestones(period.getAcademicYear(), period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
                     DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate());
+        // đợt nháp: mốc nhập mới không được trước hôm nay (đợt đã phát hành chỉ được lùi nên luôn hợp lệ)
+        if (!extendOnly && milestonesChanged) {
+            Date[] requested = {request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
+                    request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate()};
+            for (int i = 0; i < requested.length; i++)
+                if (!sameTime(requested[i], oldDates[i])) requireNotPast(requested[i]);
+        }
         if (request.getStatus() != null) {
             changeStatus(period, request.getStatus());
         }
@@ -392,6 +420,28 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (status == PeriodStatus.OPEN && !sameTime(oldPersonal, updated.getPersonalDeadline()))
             notifyStaff(updated, "Gia hạn kê khai hồ sơ tự đánh giá: " + updated.getName(), null);
         return toResponseDto(updated);
+    }
+
+    private static boolean changed(String requested, String current) {
+        return requested != null && !requested.isBlank() && !requested.trim().equals(current == null ? "" : current.trim());
+    }
+
+    private static java.time.ZoneId vn() { return java.time.ZoneId.of("Asia/Ho_Chi_Minh"); }
+
+    /** Mốc thời gian chỉ được từ hôm nay trở đi (theo ngày, giờ Việt Nam); mốc không gửi lên thì bỏ qua. */
+    static void requireNotPast(Date... dates) {
+        Date today = Date.from(java.time.LocalDate.now(vn()).atStartOfDay(vn()).toInstant());
+        for (Date d : dates)
+            if (d != null && d.before(today))
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Các mốc thời gian phải từ hôm nay trở đi.");
+    }
+
+    /** Số và ngày công văn hướng dẫn bắt buộc (điền Tờ trình — Mẫu 01); ngày công văn không sau hôm nay. */
+    static void requireGuidance(String number, Date date) {
+        if (number == null || number.isBlank() || date == null)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập số và ngày công văn hướng dẫn của Trường.");
+        if (date.toInstant().atZone(vn()).toLocalDate().isAfter(java.time.LocalDate.now(vn())))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Ngày công văn không được sau hôm nay.");
     }
 
     private static Date milestone(String label, Date current, Date requested, boolean extendOnly) {

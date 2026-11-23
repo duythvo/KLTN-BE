@@ -16,6 +16,7 @@ import java.util.Optional;
 public interface EvaluationPeriodRepository extends JpaRepository<EvaluationPeriod, String> {
     Optional<EvaluationPeriod> findByAcademicYear(String academicYear);
     boolean existsByAcademicYear(String academicYear);
+    boolean existsByAcademicYearAndIdNot(String academicYear, String id);
     List<EvaluationPeriod> findByStatus(PeriodStatus status);
     Optional<EvaluationPeriod> findFirstByStatusOrderByStartDateDesc(PeriodStatus status);
 

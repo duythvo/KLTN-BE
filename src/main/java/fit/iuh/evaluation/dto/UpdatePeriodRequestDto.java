@@ -23,6 +23,8 @@ public class UpdatePeriodRequestDto {
     String activeStage;
 
     /** Công văn hướng dẫn tổng kết thi đua của Trường (số, ngày). */
+    /** Chỉ sửa được khi đợt còn Nháp. */
+    String academicYear;
     String guidanceDocNumber;
     Date guidanceDocDate;
 }
