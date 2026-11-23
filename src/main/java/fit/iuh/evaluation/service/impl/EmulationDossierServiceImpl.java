@@ -558,6 +558,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         Department dept = getDepartmentById(d.getDepartmentId());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("dossierId", d.getId());
+        m.put("periodId", d.getPeriod().getId());
+        m.put("departmentId", d.getDepartmentId());
         m.put("periodName", d.getPeriod().getName());
         m.put("academicYear", d.getPeriod().getAcademicYear());
         m.put("departmentName", dept.getDepartmentName());

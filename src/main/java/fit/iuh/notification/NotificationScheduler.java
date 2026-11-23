@@ -72,6 +72,7 @@ public class NotificationScheduler {
             log.info("Nhắc hạn duyệt hồ sơ (chi bộ, trưởng đơn vị): đã gửi {} thông báo.", review);
             int digest = digestNewSubmissions(LocalDate.now(VN));
             log.info("Tổng hợp hồ sơ mới nộp: đã gửi {} thông báo.", digest);
+            log.info("Nhắc họp bình xét trước hạn nộp đơn vị: {}.", remindUnitMeetings(LocalDate.now(VN)));
             log.info("Báo bắt đầu giai đoạn: {}; nhắc lô điểm nháp: {}; nhắc TC-HC duyệt lô: {}.",
                     notifyStageStarted(new java.util.Date()), remindRatingDrafts(LocalDate.now(VN)), remindPendingBatches(LocalDate.now(VN)));
         } catch (Exception e) {
@@ -204,6 +205,42 @@ public class NotificationScheduler {
         return total;
     }
 
+    /** Họp bình xét; null trong test cũ → bỏ qua nhắc họp. */
+    private fit.iuh.evaluation.voting.service.VotingService voting;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setVoting(@org.springframework.context.annotation.Lazy fit.iuh.evaluation.voting.service.VotingService voting) { this.voting = voting; }
+
+    /** Còn 3 / 1 ngày tới hạn nộp hồ sơ đơn vị mà đơn vị chưa họp bình xét xong: nhắc trưởng đơn vị và thư ký. */
+    public int remindUnitMeetings(LocalDate today) {
+        if (voting == null) return 0;
+        int total = 0;
+        for (EvaluationPeriod period : periods.findByStatus(PeriodStatus.OPEN)) {
+            if (period.getUnitDeadline() == null) continue;
+            LocalDate deadline = period.getUnitDeadline().toInstant().atZone(VN).toLocalDate();
+            long daysLeft = ChronoUnit.DAYS.between(today, deadline);
+            Integer milestone = milestoneFor(daysLeft);
+            if (milestone == null) continue;
+            String when = daysLeft == 0 ? "hôm nay" : "còn " + daysLeft + " ngày";
+            Set<String> depts = users.findAllById(users.findEvaluatedStaffIds()).stream().filter(u -> u.getDepartment() != null)
+                    .map(u -> u.getDepartment().getId()).collect(Collectors.toSet());
+            List<NotificationService.Message> messages = new ArrayList<>();
+            for (String deptId : depts) {
+                if (voting.meetingFinished(period.getId(), deptId)) continue;
+                Set<String> to = unitApprovers(deptId);
+                users.findByRoles_Name("THU_KY").stream().filter(u -> !u.isDisabled() && u.getDepartment() != null
+                        && deptId.equals(u.getDepartment().getId())).map(User::getId).forEach(to::add);
+                to.forEach(userId -> messages.add(new NotificationService.Message(userId, "Nhắc họp bình xét thi đua — " + when,
+                        "Đơn vị chưa họp bình xét xong. Hạn nộp hồ sơ đơn vị " + period.getName() + " là " + DATE.format(deadline)
+                                + "; quá hạn thì đơn vị không nộp được hồ sơ lên cấp Trường.",
+                        Notification.Type.STAGE_STARTED, "/unit/quality-evaluation",
+                        "REMIND_MEETING:" + period.getId() + ":" + deptId + ":" + userId + ":D" + milestone)));
+            }
+            total += notifications.send(messages);
+        }
+        return total;
+    }
+
     /** Lô điểm tháng; null trong test cũ → bỏ qua các nhắc về lô. */
     private fit.iuh.evaluation.repository.MonthlyRatingBatchRepository batches;
 
@@ -302,9 +339,11 @@ public class NotificationScheduler {
 
     /** Trưởng đơn vị của mọi đơn vị (đã gán, hoặc người có vai trò trưởng khoa / trưởng đơn vị). */
     private Set<String> allUnitApprovers() {
+        // roles nạp lười, bộ nhắc chạy ngoài giao dịch → lọc vai trò bằng truy vấn, không đọc u.getRoles()
         Set<String> ids = new LinkedHashSet<>();
-        users.findAll().stream().filter(u -> !u.isDisabled() && (u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId())
-                || hasRole(u, "TRUONG_KHOA") || hasRole(u, "TRUONG_DON_VI"))).map(User::getId).forEach(ids::add);
+        users.findAll().stream().filter(u -> !u.isDisabled() && u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId()))
+                .map(User::getId).forEach(ids::add);
+        ids.addAll(roleUsers("TRUONG_KHOA", "TRUONG_DON_VI"));
         return ids;
     }
 
@@ -327,14 +366,11 @@ public class NotificationScheduler {
         staff.stream().filter(u -> u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId()) && !u.isDisabled())
                 .map(User::getId).forEach(ids::add);
         if (ids.isEmpty()) {
-            staff.stream().filter(u -> !u.isDisabled() && (hasRole(u, "TRUONG_KHOA") || hasRole(u, "TRUONG_DON_VI")))
-                    .map(User::getId).forEach(ids::add);
+            for (String role : List.of("TRUONG_KHOA", "TRUONG_DON_VI"))
+                users.findByRoles_Name(role).stream().filter(u -> !u.isDisabled() && u.getDepartment() != null && deptId.equals(u.getDepartment().getId()))
+                        .map(User::getId).forEach(ids::add);
         }
         return ids;
-    }
-
-    private static boolean hasRole(User u, String role) {
-        return u.getRoles() != null && u.getRoles().stream().anyMatch(r -> role.equals(r.getName()));
     }
 
     /** Mốc nhắc gần nhất đã tới: mốc nhỏ nhất N mà daysLeft ≤ N; null nếu đã quá hạn hoặc chưa tới mốc nào. */

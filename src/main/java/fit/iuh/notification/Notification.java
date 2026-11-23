@@ -56,7 +56,9 @@ public class Notification {
         MINUTES_SIGNED,
         MINUTES_REJECTED,
         /** Đợt tự chuyển sang giai đoạn mới (hết hạn giai đoạn trước): báo người phụ trách giai đoạn mới. */
-        STAGE_STARTED
+        STAGE_STARTED,
+        /** Đơn vị họp bình xét xong: báo viên chức kết quả của mình. */
+        MEETING_RESULT
     }
 
     @Id

@@ -65,7 +65,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/close")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Đóng phiên bỏ phiếu và thực hiện kiểm phiếu tự động")
     public ApiResponse<VoteSessionResponseDto> closeSession(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -134,10 +134,21 @@ public class VoteSessionController {
 
     public record CancelRequest(String reason) {}
 
+    public record TiePickRequest(String periodId, String departmentId, java.util.List<String> evaluationIds, String reason) {}
+
+    @PostMapping("/unit-sessions/tie-pick")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service
+    @Operation(summary = "Bầu lại vẫn bằng tỷ lệ: chủ trì chọn người lấy suất CSTĐCS (bắt buộc lý do)")
+    public ApiResponse<VoteSessionResponseDto> pickTie(@RequestBody TiePickRequest r) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VoteSessionResponseDto>builder()
+                .result(votingService.pickTiedCstdcs(r.periodId(), r.departmentId(), r.evaluationIds(), r.reason(), actorId)).build();
+    }
+
     public record RerateRequest(fit.iuh.evaluation.engine.enums.AnnualEvaluationRating rating, String note) {}
 
     @PostMapping("/unit-sessions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Mở (hoặc lấy phiên đang chạy) bỏ phiếu bình xét của đơn vị")
     public ApiResponse<VoteSessionResponseDto> startUnitSession(@RequestBody @Valid StartUnitVoteRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -196,7 +207,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/extend")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Gia hạn phiên bỏ phiếu đơn vị")
     public ApiResponse<VoteSessionResponseDto> extendUnitSession(@PathVariable String id, @RequestParam int minutes) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -214,7 +225,7 @@ public class VoteSessionController {
     }
 
     @PutMapping("/unit-ratings/{evaluationId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Xếp loại lại người không đạt quá 50% đồng ý ở vòng 1")
     public ApiResponse<String> rerate(@PathVariable String evaluationId, @RequestBody RerateRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -223,7 +234,7 @@ public class VoteSessionController {
     }
 
     @PutMapping("/sessions/{id}/attendees")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Cập nhật số người dự họp khi phiên đơn vị đang mở")
     public ApiResponse<VoteSessionResponseDto> updateAttendees(@PathVariable String id, @RequestBody AttendeesRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -231,7 +242,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/unit-sessions/paper")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Họp trực tiếp bằng phiếu giấy: nhập số người dự họp và số phiếu đồng ý của từng người")
     public ApiResponse<VoteSessionResponseDto> recordPaper(@RequestBody @Valid PaperResultRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -240,7 +251,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/cancel")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Huỷ vòng họp đơn vị gần nhất để làm lại (bắt buộc lý do)")
     public ApiResponse<VoteSessionResponseDto> cancelUnitSession(@PathVariable String id, @RequestBody CancelRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -248,7 +259,7 @@ public class VoteSessionController {
     }
 
     @GetMapping("/unit-sessions/cstdcs-preview")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
     @Operation(summary = "Người đăng ký CSTĐCS còn đủ điều kiện sau họp không (mức đơn vị chốt + điểm tháng thật)")
     public ApiResponse<java.util.List<VotingService.CstdcsPreviewItem>> cstdcsPreview(@RequestParam String periodId, @RequestParam String departmentId) {
         return ApiResponse.<java.util.List<VotingService.CstdcsPreviewItem>>builder().result(votingService.cstdcsPreview(periodId, departmentId)).build();

@@ -57,6 +57,8 @@ public interface VotingService {
     /** Bằng phiếu ở ngưỡng chỉ tiêu CSTĐCS: chủ trì chọn đủ số người còn lại. */
     /** Huỷ vòng họp gần nhất để làm lại (PHASE-12 H8). */
     VoteSessionResponseDto cancelUnitSession(String sessionId, String reason, String actorId);
+    /** Bầu lại 1 lần vẫn bằng tỷ lệ ở suất cuối: chủ trì chọn đủ số người (bắt buộc lý do, ghi biên bản). */
+    VoteSessionResponseDto pickTiedCstdcs(String periodId, String departmentId, java.util.Collection<String> evaluationIds, String reason, String actorId);
 
     /** Người đăng ký CSTĐCS: còn đủ điều kiện sau họp không (mức đơn vị chốt + điểm tháng thật), kèm lý do. */
     record CstdcsPreviewItem(String evaluationId, String fullName, String unitRating, boolean eligible, java.util.List<String> reasons) {}

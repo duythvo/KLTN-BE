@@ -119,7 +119,7 @@ public class PersonalEvaluationController {
     }
 
     @GetMapping("/department/{departmentId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'ADMIN_TCHC', 'THU_KY', 'QUAN_TRI_VIEN_KHOA', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("isAuthenticated()") // phạm vi kiểm ở service (đơn vị mình, toàn trường, hoặc thư ký cuộc họp của đơn vị)
     @Operation(summary = "Lấy danh sách hồ sơ tự đánh giá của toàn bộ cán bộ trong đơn vị")
     public ApiResponse<List<PersonalEvaluationResponseDto>> getEvaluationsByDepartment(
             @PathVariable String departmentId,

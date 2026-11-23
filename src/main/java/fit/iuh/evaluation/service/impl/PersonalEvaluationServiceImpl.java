@@ -607,7 +607,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @Transactional(readOnly = true)
     public List<PersonalEvaluationResponseDto> getEvaluationsByDepartment(String periodId, String departmentId, String actorPersonalId) {
         User actor = getUserByPersonalId(actorPersonalId);
-        if (!access.canViewDepartment(actor, departmentId)) {
+        if (!access.canViewDepartment(actor, departmentId) && !access.isMeetingSecretary(actor, periodId, departmentId)) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ xem được hồ sơ cán bộ thuộc đơn vị của mình.");
         }
         List<User> usersInDept = userRepository.findByDepartment_Id(departmentId);
