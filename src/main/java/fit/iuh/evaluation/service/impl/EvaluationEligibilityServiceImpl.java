@@ -100,14 +100,9 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
         userByKey.forEach((k, u) -> { Set<String> ids = resolveRelatedIds(u, k); related.put(k, ids); allIds.addAll(ids); });
         if (allIds.isEmpty()) return out;
 
-        LocalDate start = toLocalDate(period.getStartDate());
-        LocalDate end = toLocalDate(period.getEndDate());
-        YearMonth julyMonth = YearMonth.of(academicStartYear(period, start) + 1, 7);
-        LocalDate from = start.isBefore(julyMonth.atDay(1)) ? start : julyMonth.atDay(1);
-        LocalDate to = end.isAfter(julyMonth.atEndOfMonth()) ? end : julyMonth.atEndOfMonth();
         Bulk bulk = new Bulk(
                 monthlyRatingRepository.findByUserIdInAndPeriodIdOrderByMonthAsc(allIds, period.getId()),
-                disciplineRecordRepository.findActiveDisciplinesForUsersInPeriod(new ArrayList<>(allIds), from, to),
+                disciplineRecordRepository.findByPeriodIdAndUserIdIn(period.getId(), allIds),
                 innovationQueryService.findApprovedInnovationsFor(allIds, period.getAcademicYear()),
                 personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), new ArrayList<>(allIds)));
         for (String k : keys) {
@@ -115,11 +110,6 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
             if (user != null) out.put(k, buildContext(user, period, related.get(k), bulk));
         }
         return out;
-    }
-
-    /** Quyết định kỷ luật có hiệu lực giao với khoảng [s, e] — cùng điều kiện truy vấn findActiveDisciplinesInPeriod. */
-    private static boolean overlaps(DisciplineRecord d, LocalDate s, LocalDate e) {
-        return d.getEffectiveFrom() != null && !d.getEffectiveFrom().isAfter(e) && (d.getEffectiveTo() == null || !d.getEffectiveTo().isBefore(s));
     }
 
     private PersonalContext buildContext(User user, EvaluationPeriod period, Set<String> searchUserIds, Bulk bulk) {
@@ -137,7 +127,6 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
 
         // 2. Lưới 12 tháng T8 → T7, thời gian làm việc và số tháng chưa có kết quả
         LocalDate startDate = toLocalDate(period.getStartDate());
-        LocalDate endDate = toLocalDate(period.getEndDate());
         int startYear = academicStartYear(period, startDate);
         YearMonth hireMonth = user.getHireDate() != null ? YearMonth.from(user.getHireDate()) : null;
 
@@ -168,8 +157,8 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
         // CV 882 tr.5: "mới tuyển dụng" — ngày tuyển dụng nằm sau ngày bắt đầu năm học
         boolean newHire = user.getHireDate() != null && user.getHireDate().isAfter(startDate);
 
-        // 3. Kỷ luật cao nhất trong năm học (Worst-case Wins)
-        List<DisciplineRecord> disciplines = userDisciplines.stream().filter(d -> overlaps(d, startDate, endDate)).toList();
+        // 3. Kỷ luật cao nhất trong năm học (Worst-case Wins) — kỷ luật nạp cùng file điểm tháng của đợt
+        List<DisciplineRecord> disciplines = userDisciplines;
         DisciplineSeverity maxSeverity = disciplines.stream()
                 .map(DisciplineRecord::getDisciplineLevel)
                 .max(Comparator.comparingInt(DisciplineSeverity::getLevel))

@@ -54,7 +54,9 @@ public class Notification {
         MINUTES_SIGN_REQUESTED,
         /** Thư ký cuộc họp đã ký / báo sai biên bản. */
         MINUTES_SIGNED,
-        MINUTES_REJECTED
+        MINUTES_REJECTED,
+        /** Đợt tự chuyển sang giai đoạn mới (hết hạn giai đoạn trước): báo người phụ trách giai đoạn mới. */
+        STAGE_STARTED
     }
 
     @Id

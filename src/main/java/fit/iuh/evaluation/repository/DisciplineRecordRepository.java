@@ -13,6 +13,9 @@ import java.util.List;
 public interface DisciplineRecordRepository extends JpaRepository<DisciplineRecord, String> {
     List<DisciplineRecord> findByUserId(String userId);
 
+    /** Kỷ luật của đợt (nạp cùng file điểm tháng, cột kỷ luật). */
+    List<DisciplineRecord> findByPeriodIdAndUserIdIn(String periodId, java.util.Collection<String> userIds);
+
     /** Xoá kỷ luật đã nạp cùng điểm tháng của những người này trong đợt (trước khi ghi bản mới). */
     @org.springframework.data.jpa.repository.Modifying
     void deleteByPeriodIdAndSourceAndUserIdIn(String periodId, String source, java.util.Collection<String> userIds);

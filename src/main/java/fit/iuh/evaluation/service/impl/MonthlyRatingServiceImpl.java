@@ -265,11 +265,11 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         return (int) missingMonths(b).keySet().stream().filter(u -> !ok.containsKey(u)).count();
     }
 
-    /** Thư ký / QTV khoa nạp và gửi đến hạn nộp hồ sơ cá nhân; sau đó chỉ Phòng TC-HC xử lý. */
+    /** Thư ký / QTV khoa nạp, xác nhận và gửi đến hạn nạp điểm tháng; sau đó chỉ Phòng TC-HC xử lý (nạp thay). */
     private static void requireUnitWindow(EvaluationPeriod period) {
-        if (period.getPersonalDeadline() != null && !new java.util.Date().before(period.getPersonalDeadline()))
+        if (period.getRatingDeadline() != null && !new java.util.Date().before(period.getRatingDeadline()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đã quá hạn nạp điểm tháng của đơn vị ("
-                    + fit.iuh.evaluation.policy.DossierWindowPolicy.format(period.getPersonalDeadline())
+                    + fit.iuh.evaluation.policy.DossierWindowPolicy.format(period.getRatingDeadline())
                     + ") — liên hệ Phòng TC-HC.");
     }
 
@@ -284,6 +284,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     @Transactional
     public MonthlyRatingBatchDto confirmMissing(String batchId, List<String> userIds, boolean confirmed, String actorId) {
         MonthlyRatingBatch batch = draftBatch(batchId);
+        requireUnitWindow(batch.getPeriod());
         Map<String, List<Integer>> missing = missingMonths(batch);
         Map<String, Map<String, String>> ok = confirmationsOf(batch);
         Collection<String> targets = userIds == null || userIds.isEmpty() ? missing.keySet() : userIds;

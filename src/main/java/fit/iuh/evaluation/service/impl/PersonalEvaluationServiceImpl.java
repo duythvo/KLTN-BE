@@ -1011,9 +1011,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     if (snapshot.maxDisciplineSeverity() != null && snapshot.maxDisciplineSeverity().isWorseThanOrEqualTo(DisciplineSeverity.REPRIMAND)) {
                         hasActiveDiscipline = true;
                         if (disciplineRecordRepository != null) {
-                            LocalDate start = period.getStartDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-                            LocalDate end = period.getEndDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-                            List<DisciplineRecord> dRecords = disciplineRecordRepository.findActiveDisciplinesInPeriod(targetUser.getId(), start, end);
+                            List<DisciplineRecord> dRecords = disciplineRecordRepository.findByPeriodIdAndUserIdIn(period.getId(), List.of(targetUser.getId()));
                             if (!dRecords.isEmpty()) {
                                 DisciplineRecord dr = dRecords.get(0);
                                 activeDisciplineReason = String.format("QĐ số %s: Kỷ luật %s (%s)",

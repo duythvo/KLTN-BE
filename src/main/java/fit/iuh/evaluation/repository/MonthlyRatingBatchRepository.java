@@ -11,6 +11,8 @@ public interface MonthlyRatingBatchRepository extends JpaRepository<MonthlyRatin
 
     List<MonthlyRatingBatch> findByPeriodIdOrderBySubmittedAtDesc(String periodId);
 
+    List<MonthlyRatingBatch> findByPeriodIdAndStatus(String periodId, MonthlyRatingBatch.Status status);
+
     List<MonthlyRatingBatch> findByPeriodIdAndDepartmentIdOrderBySubmittedAtDesc(String periodId, String departmentId);
 
     List<MonthlyRatingBatch> findByPeriodIdAndDepartmentIdAndStatus(String periodId, String departmentId, MonthlyRatingBatch.Status status);

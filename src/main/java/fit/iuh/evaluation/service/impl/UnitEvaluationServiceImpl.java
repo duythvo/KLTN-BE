@@ -443,10 +443,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
     private DisciplineSeverity findMaxDisciplineSeverity(List<String> userIds, EvaluationPeriod period) {
         if (userIds.isEmpty()) return DisciplineSeverity.NONE;
-        LocalDate start = period.getStartDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        LocalDate end = period.getEndDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-
-        List<DisciplineRecord> records = disciplineRecordRepository.findActiveDisciplinesForUsersInPeriod(userIds, start, end);
+        List<DisciplineRecord> records = disciplineRecordRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds);
         DisciplineSeverity max = DisciplineSeverity.NONE;
         for (DisciplineRecord r : records) {
             DisciplineSeverity sev = r.getDisciplineLevel();

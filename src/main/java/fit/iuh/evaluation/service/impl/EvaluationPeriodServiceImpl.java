@@ -83,9 +83,9 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         }
 
         validateMilestones(request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
-                request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate());
+                request.getReviewDeadline(), request.getUnitDeadline());
         requireNotPast(request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
-                request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate());
+                request.getReviewDeadline(), request.getUnitDeadline());
         requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
 
         EvaluationPeriod period = EvaluationPeriod.builder()
@@ -98,7 +98,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .personalDeadline(request.getPersonalDeadline())
                 .reviewDeadline(request.getReviewDeadline())
                 .unitDeadline(request.getUnitDeadline())
-                .endDate(request.getEndDate())
                 .status(PeriodStatus.DRAFT) // admin reviews deadlines, then opens explicitly
                 .build();
 
@@ -134,41 +133,29 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     }
 
     /**
-     * Vòng đời đợt (PHASE-11): Nháp → Chuẩn bị (phát hành: thư ký nạp điểm tháng) → Đang mở (tự động lúc 00:00 ngày bắt đầu)
-     * → Đóng → Lưu trữ; Đóng → Mở để mở lại khi hôm nay còn trong [bắt đầu, kết thúc]. Chỉ một đợt Chuẩn bị / Đang mở.
+     * Vòng đời đợt: Nháp → Chuẩn bị (phát hành: thư ký nạp điểm tháng) → Đang mở (tự động lúc 00:00 ngày bắt đầu)
+     * → Lưu trữ (tự động khi ban hành quyết định khen thưởng). Đã phát hành thì không sửa / đóng / mở lại được.
+     * Chỉ một đợt Chuẩn bị / Đang mở tại một thời điểm.
      */
     void changeStatus(EvaluationPeriod period, PeriodStatus target) {
         if (target == null) throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Thiếu trạng thái đích.");
         PeriodStatus from = period.getStatus();
         if (from == target) return;
-        boolean allowed = switch (from) {
-            case DRAFT -> target == PeriodStatus.PREPARING;
-            case PREPARING -> false; // tự mở vào ngày bắt đầu
-            case OPEN -> target == PeriodStatus.CLOSED;
-            case CLOSED -> target == PeriodStatus.OPEN || target == PeriodStatus.ARCHIVED;
-            case ARCHIVED -> false;
-        };
-        if (!allowed) {
+        if (from != PeriodStatus.DRAFT || target != PeriodStatus.PREPARING) {
             throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, from == PeriodStatus.PREPARING
                     ? "Đợt đang chuẩn bị sẽ tự mở vào ngày bắt đầu."
-                    : "Không thể chuyển đợt từ " + from + " sang " + target + " (Nháp → Phát hành → Mở → Đóng → Lưu trữ; Đóng → Mở để mở lại).");
+                    : "Chỉ phát hành được đợt nháp. Đợt tự mở vào ngày bắt đầu và kết thúc khi ban hành quyết định khen thưởng.");
         }
-        if (target == PeriodStatus.PREPARING) {
-            validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
-                    DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate());
-            if (!period.getRatingDeadline().after(new Date()))
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nạp điểm tháng đã qua — sửa mốc trước khi phát hành.");
-            requireNoOtherActive(period);
-            period.setStatus(target);
-            notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
-            return;
-        }
-        if (target == PeriodStatus.OPEN) {
-            requireWithinPeriod(period);
-            requireNoOtherActive(period);
-        }
+        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
+                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline());
+        Date now = new Date();
+        for (Date d : new Date[]{period.getRatingDeadline(), period.getPersonalDeadline(),
+                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline()})
+            if (!d.after(now)) throw new AppException(ErrorCode.INVALID_REQUEST, "Có mốc đã qua — sửa mốc trước khi phát hành.");
+        requireNotPast(period.getStartDate());
+        requireNoOtherActive(period);
         period.setStatus(target);
-        if (target == PeriodStatus.OPEN) notifyStaff(period, "Đợt đánh giá được mở lại: " + period.getName(), null);
+        notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
     }
 
     /** 00:00 mỗi ngày (và khi khởi động): đợt Chuẩn bị tới ngày bắt đầu → Đang mở, báo mọi viên chức một lần. */
@@ -222,15 +209,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             if (b == a + 1) return a + "-" + b;
         }
         throw new AppException(ErrorCode.INVALID_REQUEST, "Năm học gồm hai năm liền nhau, ví dụ 2026-2027.");
-    }
-
-    /** Mở / mở lại: hôm nay phải nằm trong [ngày bắt đầu, ngày kết thúc] của đợt. */
-    private void requireWithinPeriod(EvaluationPeriod period) {
-        Date now = new Date();
-        if (period.getStartDate() != null && period.getStartDate().after(now) || period.getEndDate() != null && period.getEndDate().before(now)) {
-            throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Chỉ mở đợt khi hôm nay nằm trong thời gian của đợt ("
-                    + DossierWindowPolicy.format(period.getStartDate()) + " – " + DossierWindowPolicy.format(period.getEndDate()) + ").");
-        }
     }
 
     /** Chỉ một đợt Chuẩn bị hoặc Đang mở tại một thời điểm. */
@@ -356,73 +334,49 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     @Transactional
     public PeriodResponseDto updatePeriod(String periodId, UpdatePeriodRequestDto request, String actorId) {
         EvaluationPeriod period = getPeriodById(periodId);
-        PeriodStatus status = period.getStatus();
-        if (status == PeriodStatus.CLOSED || status == PeriodStatus.ARCHIVED) {
-            throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Đợt đã đóng / lưu trữ — không sửa được.");
+        // Đã phát hành thì lịch cố định: không sửa, không gia hạn (chỉ còn đổi trạng thái theo luật của changeStatus)
+        if (period.getStatus() != PeriodStatus.DRAFT) {
+            if (request.getStatus() != null) changeStatus(period, request.getStatus());
+            throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Đợt đã phát hành — không sửa được.");
         }
-        // Đã phát hành (Chuẩn bị / Đang mở): chỉ gia hạn — dời mốc về sau, không kéo về trước
-        boolean extendOnly = status != PeriodStatus.DRAFT;
-        if (extendOnly && request.getStartDate() != null && status == PeriodStatus.OPEN
-                && !request.getStartDate().equals(period.getStartDate())) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đã mở — không đổi ngày bắt đầu.");
-        }
-        Date oldRating = period.getRatingDeadline(), oldPersonal = period.getPersonalDeadline();
-        long[] before = milestonesOf(period);
         Date[] oldDates = {period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
-                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate()};
-        // Năm học, tên đợt, công văn: chỉ sửa khi còn Nháp; đã phát hành thì chỉ còn gia hạn / kết thúc sớm
-        boolean infoChanged = changed(request.getAcademicYear(), period.getAcademicYear())
-                || changed(request.getName(), period.getName())
-                || changed(request.getGuidanceDocNumber(), period.getGuidanceDocNumber())
-                || request.getGuidanceDocDate() != null && !sameTime(request.getGuidanceDocDate(), period.getGuidanceDocDate());
-        if (extendOnly && infoChanged)
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đã phát hành — không sửa năm học, tên đợt, công văn (chỉ gia hạn các mốc).");
-        if (!extendOnly) {
-            if (changed(request.getAcademicYear(), period.getAcademicYear())) {
-                String year = normalizeAcademicYear(request.getAcademicYear());
-                if (periodRepository.existsByAcademicYearAndIdNot(year, period.getId()))
-                    throw new AppException(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED, "Năm học này đã có đợt đánh giá khác.");
-                period.setAcademicYear(year);
-            }
-            if (request.getName() != null && !request.getName().isBlank()) period.setName(request.getName().trim());
-            if (request.getGuidanceDocNumber() != null) period.setGuidanceDocNumber(blankToNull(request.getGuidanceDocNumber()));
-            if (request.getGuidanceDocDate() != null) period.setGuidanceDocDate(request.getGuidanceDocDate());
-            requireGuidance(period.getGuidanceDocNumber(), period.getGuidanceDocDate());
+                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline()};
+        if (changed(request.getAcademicYear(), period.getAcademicYear())) {
+            String year = normalizeAcademicYear(request.getAcademicYear());
+            if (periodRepository.existsByAcademicYearAndIdNot(year, period.getId()))
+                throw new AppException(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED, "Năm học này đã có đợt đánh giá khác.");
+            period.setAcademicYear(year);
         }
-        period.setRatingDeadline(milestone("Hạn nạp điểm tháng", period.getRatingDeadline(), request.getRatingDeadline(), extendOnly));
-        period.setStartDate(milestone("Ngày bắt đầu", period.getStartDate(), request.getStartDate(), extendOnly));
-        period.setPersonalDeadline(milestone("Hạn nộp hồ sơ cá nhân", period.getPersonalDeadline(), request.getPersonalDeadline(), extendOnly));
-        period.setReviewDeadline(milestone("Hạn duyệt hồ sơ", DossierWindowPolicy.reviewDeadline(period), request.getReviewDeadline(), extendOnly));
-        period.setUnitDeadline(milestone("Hạn nộp hồ sơ đơn vị", period.getUnitDeadline(), request.getUnitDeadline(), extendOnly));
-        period.setEndDate(milestone("Ngày kết thúc", period.getEndDate(), request.getEndDate(), extendOnly));
-        // chỉ sửa tên / công văn hướng dẫn thì không kiểm lại các mốc (đợt mở bằng công cụ điều phối có thể lệch mốc)
-        boolean milestonesChanged = !java.util.Arrays.equals(before, milestonesOf(period));
-        if (milestonesChanged)
-            validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
-                    DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline(), period.getEndDate());
-        // đợt nháp: mốc nhập mới không được trước hôm nay (đợt đã phát hành chỉ được lùi nên luôn hợp lệ)
-        if (!extendOnly && milestonesChanged) {
-            Date[] requested = {request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
-                    request.getReviewDeadline(), request.getUnitDeadline(), request.getEndDate()};
-            for (int i = 0; i < requested.length; i++)
-                if (!sameTime(requested[i], oldDates[i])) requireNotPast(requested[i]);
-        }
-        if (request.getStatus() != null) {
-            changeStatus(period, request.getStatus());
-        }
-        if (request.getActiveStage() != null && !request.getActiveStage().isBlank()) {
-            if (!STAGES.contains(request.getActiveStage())) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Giai đoạn không hợp lệ: " + request.getActiveStage());
-            }
-            period.setActiveStage(request.getActiveStage());
-        }
+        if (request.getName() != null && !request.getName().isBlank()) period.setName(request.getName().trim());
+        if (request.getGuidanceDocNumber() != null) period.setGuidanceDocNumber(blankToNull(request.getGuidanceDocNumber()));
+        if (request.getGuidanceDocDate() != null) period.setGuidanceDocDate(request.getGuidanceDocDate());
+        requireGuidance(period.getGuidanceDocNumber(), period.getGuidanceDocDate());
 
-        EvaluationPeriod updated = periodRepository.save(period);
-        if (status == PeriodStatus.PREPARING && !sameTime(oldRating, updated.getRatingDeadline()))
-            notifySecretaries(updated, "Gia hạn nạp điểm tháng: " + updated.getName(), null);
-        if (status == PeriodStatus.OPEN && !sameTime(oldPersonal, updated.getPersonalDeadline()))
-            notifyStaff(updated, "Gia hạn kê khai hồ sơ tự đánh giá: " + updated.getName(), null);
-        return toResponseDto(updated);
+        Date[] requested = {request.getRatingDeadline(), request.getStartDate(), request.getPersonalDeadline(),
+                request.getReviewDeadline(), request.getUnitDeadline()};
+        if (requested[0] != null) period.setRatingDeadline(requested[0]);
+        if (requested[1] != null) period.setStartDate(requested[1]);
+        if (requested[2] != null) period.setPersonalDeadline(requested[2]);
+        if (requested[3] != null) period.setReviewDeadline(requested[3]);
+        if (requested[4] != null) period.setUnitDeadline(requested[4]);
+        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
+                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline());
+        // mốc nhập mới không được trước hôm nay; mốc giữ nguyên thì bỏ qua
+        for (int i = 0; i < requested.length; i++)
+            if (!sameTime(requested[i], oldDates[i])) requireNotPast(requested[i]);
+
+        if (request.getStatus() != null) changeStatus(period, request.getStatus());
+        return toResponseDto(periodRepository.save(period));
+    }
+
+    /** Xoá đợt — chỉ khi còn Nháp (các bảng gắn với đợt xoá theo ON DELETE CASCADE). */
+    @Override
+    @Transactional
+    public void deletePeriod(String periodId) {
+        EvaluationPeriod period = getPeriodById(periodId);
+        if (period.getStatus() != PeriodStatus.DRAFT)
+            throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Chỉ xoá được đợt nháp.");
+        periodRepository.delete(period);
     }
 
     private static boolean changed(String requested, String current) {
@@ -445,29 +399,20 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập số và ngày công văn hướng dẫn của Trường.");
     }
 
-    private static Date milestone(String label, Date current, Date requested, boolean extendOnly) {
-        if (requested == null) return current;
-        if (extendOnly && current != null && requested.before(current)) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, label + ": đợt đã phát hành chỉ được gia hạn (dời về sau), không kéo về trước.");
-        }
-        return requested;
-    }
-
     /**
-     * Mốc đợt (PHASE-11): đủ 6 mốc; hạn nạp điểm &lt; bắt đầu &lt; hạn cá nhân &lt; hạn duyệt &lt; hạn đơn vị ≤ kết thúc.
-     * Không giới hạn theo năm học — chỉ cần từ hôm nay trở đi (requireNotPast).
+     * Mốc đợt: đủ 5 mốc; bắt đầu &lt; hạn cá nhân &lt; hạn duyệt &lt; hạn đơn vị; hạn nạp điểm tháng ≤ hạn cá nhân.
+     * Không có ngày kết thúc (đợt kết thúc khi ban hành quyết định khen thưởng); không giới hạn theo năm học.
      */
-    static void validateMilestones(Date rating, Date start, Date personal, Date review, Date unit, Date end) {
+    static void validateMilestones(Date rating, Date start, Date personal, Date review, Date unit) {
         java.util.List<String> missing = new java.util.ArrayList<>();
         if (rating == null) missing.add("hạn nạp điểm tháng");
         if (start == null) missing.add("ngày bắt đầu");
         if (personal == null) missing.add("hạn nộp hồ sơ cá nhân");
         if (review == null) missing.add("hạn duyệt hồ sơ");
         if (unit == null) missing.add("hạn nộp hồ sơ đơn vị");
-        if (end == null) missing.add("ngày kết thúc");
         if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mốc: " + String.join(", ", missing) + ".");
-        if (!start.after(rating)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nạp điểm tháng phải trước ngày bắt đầu");
-        validateMilestoneOrder(start, personal, review, unit, end);
+        if (rating.after(personal)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nạp điểm tháng không được sau hạn nộp hồ sơ cá nhân.");
+        validateMilestoneOrder(start, personal, review, unit, null);
     }
 
     /** Bắt đầu &lt; Hạn cá nhân &lt; Hạn duyệt hồ sơ &lt; Hạn đơn vị ≤ Kết thúc. */
@@ -527,11 +472,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     }
 
     /** So theo mili-giây: Timestamp (từ DB) .equals(Date) luôn sai dù cùng thời điểm. */
-    private static long[] milestonesOf(EvaluationPeriod p) {
-        return java.util.stream.Stream.of(p.getRatingDeadline(), p.getStartDate(), p.getPersonalDeadline(), DossierWindowPolicy.reviewDeadline(p),
-                p.getUnitDeadline(), p.getEndDate()).mapToLong(d -> d == null ? Long.MIN_VALUE : d.getTime()).toArray();
-    }
-
     private static boolean sameTime(Date a, Date b) {
         return a == null ? b == null : b != null && a.getTime() == b.getTime();
     }

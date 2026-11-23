@@ -60,8 +60,8 @@ public class EvaluationPeriod {
     @Column(name = "unit_deadline", nullable = false)
     Date unitDeadline; // Mốc 20/7 16h00
 
-    @Column(name = "end_date", nullable = false)
-    Date endDate; // Mốc 31/7
+    @Column(name = "end_date")
+    Date endDate; // không còn dùng (đợt kết thúc khi ban hành quyết định); chỉ công cụ test ghi vào
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)

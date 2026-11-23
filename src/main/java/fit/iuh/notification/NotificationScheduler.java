@@ -72,6 +72,8 @@ public class NotificationScheduler {
             log.info("Nhắc hạn duyệt hồ sơ (chi bộ, trưởng đơn vị): đã gửi {} thông báo.", review);
             int digest = digestNewSubmissions(LocalDate.now(VN));
             log.info("Tổng hợp hồ sơ mới nộp: đã gửi {} thông báo.", digest);
+            log.info("Báo bắt đầu giai đoạn: {}; nhắc lô điểm nháp: {}; nhắc TC-HC duyệt lô: {}.",
+                    notifyStageStarted(new java.util.Date()), remindRatingDrafts(LocalDate.now(VN)), remindPendingBatches(LocalDate.now(VN)));
         } catch (Exception e) {
             log.error("Nhắc hạn nộp hồ sơ thất bại: {}", e.getMessage(), e);
         }
@@ -200,6 +202,110 @@ public class NotificationScheduler {
             total += notifications.send(messages);
         }
         return total;
+    }
+
+    /** Lô điểm tháng; null trong test cũ → bỏ qua các nhắc về lô. */
+    private fit.iuh.evaluation.repository.MonthlyRatingBatchRepository batches;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBatches(fit.iuh.evaluation.repository.MonthlyRatingBatchRepository batches) { this.batches = batches; }
+
+    static final String MONTHLY_RATINGS_LINK = "/evaluation/monthly-ratings";
+
+    /**
+     * Hết hạn giai đoạn trước → báo người phụ trách giai đoạn đang chạy (một lần, gom vào lượt chạy 8:00 hằng ngày):
+     * hết hạn nộp cá nhân → chi bộ + trưởng đơn vị; hết hạn duyệt → thư ký + trưởng đơn vị; hết hạn đơn vị → TC-HC + Hội đồng Trường.
+     */
+    public int notifyStageStarted(java.util.Date now) {
+        int total = 0;
+        for (EvaluationPeriod period : periods.findByStatus(PeriodStatus.OPEN)) {
+            java.util.Date personal = period.getPersonalDeadline(), review = DossierWindowPolicy.reviewDeadline(period), unit = period.getUnitDeadline();
+            String stage, title, content, link;
+            Set<String> to;
+            if (unit != null && !now.before(unit)) {
+                stage = "S4"; link = "/council/appraisal-dashboard";
+                title = "Bắt đầu thẩm định cấp Trường — " + period.getName();
+                content = "Đã hết hạn nộp hồ sơ đơn vị. Hội đồng Trường thẩm định hồ sơ thi đua các đơn vị.";
+                to = roleUsers("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG");
+            } else if (review != null && !now.before(review)) {
+                stage = "S3"; link = "/unit/quality-evaluation";
+                title = "Bắt đầu bình xét thi đua đơn vị — " + period.getName();
+                content = "Đã chốt danh sách bình xét. Đơn vị tổ chức họp bình xét và nộp hồ sơ thi đua trước hạn "
+                        + DossierWindowPolicy.format(unit) + ".";
+                to = roleUsers("THU_KY");
+                to.addAll(allUnitApprovers());
+            } else if (personal != null && !now.before(personal)) {
+                stage = "S2"; link = UNIT_REVIEW_LINK;
+                title = "Bắt đầu nhận xét, duyệt hồ sơ — " + period.getName();
+                content = "Đã hết hạn nộp hồ sơ cá nhân. Chi bộ nhận xét, trưởng đơn vị duyệt hồ sơ trước hạn "
+                        + DossierWindowPolicy.format(review) + ".";
+                to = allUnitApprovers();
+                to.addAll(roleUsers("BI_THU_CHI_BO"));
+                if (partyCells != null) partyCells.findAll().stream().map(fit.iuh.evaluation.entity.PartyCell::getSecretaryId)
+                        .filter(Objects::nonNull).forEach(to::add);
+            } else continue;
+            String key = "STAGE:" + period.getId() + ":" + stage + ":";
+            total += notifications.send(to.stream().map(userId -> new NotificationService.Message(userId, title, content,
+                    Notification.Type.STAGE_STARTED, link, key + userId)).toList());
+        }
+        return total;
+    }
+
+    /** Còn ≤ 2 ngày tới hạn nạp điểm tháng: nhắc người nạp các lô còn nháp (chưa gửi TC-HC). */
+    public int remindRatingDrafts(LocalDate today) {
+        if (batches == null) return 0;
+        int total = 0;
+        for (EvaluationPeriod period : activePeriods()) {
+            if (period.getRatingDeadline() == null) continue;
+            LocalDate deadline = period.getRatingDeadline().toInstant().atZone(VN).toLocalDate();
+            long daysLeft = ChronoUnit.DAYS.between(today, deadline);
+            if (daysLeft < 0 || daysLeft > 2) continue;
+            String when = daysLeft == 0 ? "hôm nay" : "còn " + daysLeft + " ngày";
+            total += notifications.send(batches.findByPeriodIdAndStatus(period.getId(), fit.iuh.evaluation.entity.MonthlyRatingBatch.Status.DRAFT)
+                    .stream().filter(b -> b.getSubmittedBy() != null)
+                    .map(b -> new NotificationService.Message(b.getSubmittedBy(), "Danh sách xếp loại tháng chưa gửi — " + when,
+                            "Đơn vị còn danh sách xếp loại đang lưu nháp. Hạn nạp điểm tháng là "
+                                    + DossierWindowPolicy.format(period.getRatingDeadline()) + "; quá hạn sẽ không gửi được.",
+                            Notification.Type.RATING_IMPORT_REQUESTED, MONTHLY_RATINGS_LINK,
+                            "REMIND_DRAFT:" + b.getId() + ":" + today)).toList());
+        }
+        return total;
+    }
+
+    /** Hằng ngày: còn lô điểm tháng chờ duyệt thì nhắc Phòng TC-HC (không chặn gì). */
+    public int remindPendingBatches(LocalDate today) {
+        if (batches == null) return 0;
+        int total = 0;
+        for (EvaluationPeriod period : activePeriods()) {
+            long pending = batches.findByPeriodIdAndStatus(period.getId(), fit.iuh.evaluation.entity.MonthlyRatingBatch.Status.SUBMITTED).size();
+            if (pending == 0) continue;
+            total += notifications.send(roleUsers("ADMIN_TCHC").stream().map(userId -> new NotificationService.Message(userId,
+                    "Còn " + pending + " danh sách xếp loại tháng chờ duyệt",
+                    "Các đơn vị đã gửi danh sách xếp loại tháng (" + period.getName() + "), chờ Phòng TC-HC duyệt và ban hành.",
+                    Notification.Type.MONTHLY_RATING_BATCH_SUBMITTED, MONTHLY_RATINGS_LINK,
+                    "REMIND_BATCH:" + period.getId() + ":" + userId + ":" + today)).toList());
+        }
+        return total;
+    }
+
+    private List<EvaluationPeriod> activePeriods() {
+        List<EvaluationPeriod> out = new ArrayList<>(periods.findByStatus(PeriodStatus.PREPARING));
+        out.addAll(periods.findByStatus(PeriodStatus.OPEN));
+        return out;
+    }
+
+    private Set<String> roleUsers(String... roles) {
+        Set<String> ids = new LinkedHashSet<>();
+        for (String role : roles) users.findByRoles_Name(role).stream().filter(u -> !u.isDisabled()).map(User::getId).forEach(ids::add);
+        return ids;
+    }
+
+    /** Trưởng đơn vị của mọi đơn vị (đã gán, hoặc người có vai trò trưởng khoa / trưởng đơn vị). */
+    private Set<String> allUnitApprovers() {
+        Set<String> ids = new LinkedHashSet<>();
+        users.findAll().stream().filter(u -> !u.isDisabled() && (u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId())
+                || hasRole(u, "TRUONG_KHOA") || hasRole(u, "TRUONG_DON_VI"))).map(User::getId).forEach(ids::add);
+        return ids;
     }
 
     /** Bí thư phụ trách chi bộ (ees_party_cells.secretary_id) và người có vai trò bí thư sinh hoạt ở chi bộ đó. */

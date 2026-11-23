@@ -20,4 +20,7 @@ public interface EvaluationPeriodService {
     PeriodResponseDto updatePeriodStatus(String periodId, PeriodStatus status, String actorId);
     PeriodResponseDto endStageEarly(String periodId, EndStageEarlyRequestDto request, String actorId);
     PeriodResponseDto updatePeriod(String periodId, UpdatePeriodRequestDto request, String actorId);
+
+    /** Xoá đợt nháp. */
+    void deletePeriod(String periodId);
 }

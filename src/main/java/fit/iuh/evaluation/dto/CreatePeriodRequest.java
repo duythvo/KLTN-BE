@@ -34,8 +34,6 @@ public class CreatePeriodRequest {
     @NotNull(message = "Hạn chót cấp đơn vị (Mẫu 07) không được để trống")
     Date unitDeadline;
 
-    @NotNull(message = "Ngày kết thúc không được để trống")
-    Date endDate;
 
     /** Công văn hướng dẫn tổng kết thi đua của Trường (số, ngày). */
     @NotBlank(message = "Số công văn hướng dẫn của Trường không được để trống")
