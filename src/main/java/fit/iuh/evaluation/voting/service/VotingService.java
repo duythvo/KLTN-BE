@@ -57,6 +57,10 @@ public interface VotingService {
     /** Bằng phiếu ở ngưỡng chỉ tiêu CSTĐCS: chủ trì chọn đủ số người còn lại. */
     /** Huỷ vòng họp gần nhất để làm lại (PHASE-12 H8). */
     VoteSessionResponseDto cancelUnitSession(String sessionId, String reason, String actorId);
+    /** Phòng bỏ phiếu: vòng đơn vị đang mở theo mã QR (chỉ thành viên đơn vị). */
+    VoteSessionResponseDto joinByCode(String code, String actorId);
+    /** "Hoàn thành & tiếp tục" sau họp: chép chữ ký Trưởng đơn vị vào Mẫu 6 của người được bầu CSTĐCS (chưa có chữ ký → báo + chặn). */
+    String completeMeeting(String periodId, String departmentId, String actorId);
     /** Bầu lại 1 lần vẫn bằng tỷ lệ ở suất cuối: chủ trì chọn đủ số người (bắt buộc lý do, ghi biên bản). */
     VoteSessionResponseDto pickTiedCstdcs(String periodId, String departmentId, java.util.Collection<String> evaluationIds, String reason, String actorId);
 

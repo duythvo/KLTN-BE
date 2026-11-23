@@ -145,10 +145,14 @@ public class EvaluationAccessPolicy {
     }
 
     /** Điều hành cuộc họp bình xét (mở / đóng / huỷ vòng, phiếu giấy, xếp loại lại): Trưởng đơn vị, thư ký, thư ký cuộc họp của đơn vị. */
-    public void requireMeetingOperator(String periodId, String departmentId) {
+    public boolean canOperateMeeting(String periodId, String departmentId) {
         User me = currentUser();
         boolean sameUnit = departmentId != null && departmentId.equals(departmentOf(me));
-        if (sameUnit && (has(UNIT_APPROVERS) || has(Set.of("ROLE_THU_KY")) || isMeetingSecretary(me, periodId, departmentId))) return;
+        return sameUnit && (has(UNIT_APPROVERS) || has(Set.of("ROLE_THU_KY")) || isMeetingSecretary(me, periodId, departmentId));
+    }
+
+    public void requireMeetingOperator(String periodId, String departmentId) {
+        if (canOperateMeeting(periodId, departmentId)) return;
         throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED,
                 "Chỉ Trưởng đơn vị, thư ký hoặc thư ký cuộc họp của đơn vị được điều hành cuộc họp.");
     }

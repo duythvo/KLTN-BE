@@ -34,6 +34,8 @@ public class VoteSessionResponseDto {
     private Integer attendeeCount;
     /** ELECTRONIC / PAPER. */
     private String mode;
+    /** Chỉ người điều hành họp nhận được (để chiếu QR). */
+    private String joinCode;
 
     // Current caller's participation state
     private boolean hasVoted;

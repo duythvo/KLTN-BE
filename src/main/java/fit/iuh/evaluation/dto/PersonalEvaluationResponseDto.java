@@ -50,6 +50,9 @@ public class PersonalEvaluationResponseDto {
     String schoolRatingNote;
 
     String signatureUrl;
+    /** Mẫu 6: chữ ký và họ tên Trưởng đơn vị (có khi người này được đơn vị bầu CSTĐCS và đã hoàn thành họp). */
+    String leaderSignatureUrl;
+    String leaderSignerName;
     Date signedAt;
     String cstdcsReportJson;
 

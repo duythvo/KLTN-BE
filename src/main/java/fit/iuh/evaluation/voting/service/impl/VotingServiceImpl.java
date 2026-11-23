@@ -273,6 +273,9 @@ public class VotingServiceImpl implements VotingService {
         }
         User unitVoter = session.getDepartmentId() == null ? null : userRepository.findByPersonalId(voterId).orElse(null);
         if (unitRound(session)) requireMeetingOpen(session.getPeriodId(), session.getDepartmentId());
+        if (unitRound(session) && session.getJoinCode() != null
+                && (request.getJoinCode() == null || !session.getJoinCode().equalsIgnoreCase(request.getJoinCode().trim())))
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Mã phòng bỏ phiếu không đúng — quét mã QR đang chiếu tại cuộc họp.");
         if (schoolRound(session) && !councilMember(userRepository.findByPersonalId(voterId).orElse(null)))
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ thành viên Hội đồng Thi đua – Khen thưởng trường được bỏ phiếu.");
         if (session.getDepartmentId() != null && (unitVoter == null || unitVoter.isDisabled() || unitVoter.getDepartment() == null
@@ -581,6 +584,7 @@ public class VotingServiceImpl implements VotingService {
                 .kind(session.getKind())
                 .attendeeCount(session.getAttendeeCount())
                 .mode(session.getMode())
+                .joinCode(unitRound(session) && session.getStatus() == VoteSessionStatus.OPENED && safeCanOperate(session) ? session.getJoinCode() : null)
                 .createdAt(session.getCreatedAt())
                 .openedAt(session.getOpenedAt())
                 .closedAt(session.getClosedAt())
@@ -753,6 +757,7 @@ public class VotingServiceImpl implements VotingService {
                 .passingRatio(new BigDecimal("50.00"))
                 .totalEligibleVoters(Math.max(1, members(departmentId).size())).totalParticipatedVoters(0)
                 .attendeeCount(attendeeCount).mode(mode)
+                .joinCode(PAPER_MODE.equals(mode) ? null : newJoinCode())
                 .createdBy(actorId).createdAt(now).build());
 
         List<VoteCandidate> candidates = new ArrayList<>();
@@ -768,12 +773,7 @@ public class VotingServiceImpl implements VotingService {
         }
         candidateRepository.saveAll(candidates);
         session.setCandidates(candidates);
-        if (eventPublisher != null && !PAPER_MODE.equals(mode)) {
-            eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(staff.stream().map(User::getId).toList(),
-                    "VOTE_OPENED", "Mở bỏ phiếu: " + session.getTitle(),
-                    "Vòng bỏ phiếu đang mở đến " + new java.text.SimpleDateFormat("HH:mm dd/MM").format(session.getExpiresAt()) + ". Vào phòng bỏ phiếu để biểu quyết.",
-                    "/evaluation/unit-voting", "VOTE_OPENED:" + session.getId()));
-        }
+        // không gửi link phòng cho cả đơn vị: người có mặt quét QR (kèm mã vòng) chiếu tại cuộc họp
         return toResponseDto(session, actorId);
     }
 
@@ -909,7 +909,13 @@ public class VotingServiceImpl implements VotingService {
     public boolean meetingFinished(String periodId, String departmentId) {
         var r1 = latest(periodId, departmentId, VoteSessionKind.UNIT_RATING)
                 .filter(s -> s.getStatus() == VoteSessionStatus.CLOSED || s.getStatus() == VoteSessionStatus.PUBLISHED);
-        if (r1.isEmpty()) return false;
+        if (r1.isEmpty()) {
+            // không có hồ sơ nào trong danh sách bình xét (đã chốt): không có gì để bỏ phiếu — coi như họp xong
+            var period = periodRepository.findById(periodId).orElse(null);
+            List<User> staff = userRepository.findByDepartment_Id(departmentId).stream().filter(User::isEvaluatedStaff).toList();
+            return period != null && fit.iuh.evaluation.policy.DossierWindowPolicy.isListFrozen(period, new Date())
+                    && declared(periodId, staff).isEmpty();
+        }
         // còn người không đạt vòng 1 chưa được xếp loại lại
         List<String> failedIds = candidateRepository.findBySessionIdOrderByOrderIndexAsc(r1.get().getId()).stream()
                 .filter(c -> !Boolean.TRUE.equals(c.getIsPassed()) && c.getEvaluationId() != null)
@@ -1108,7 +1114,7 @@ public class VotingServiceImpl implements VotingService {
         boolean schoolVoter = me.getRoles() != null && me.getRoles().stream().anyMatch(r -> SCHOOL_VOTERS.contains(r.getName()));
         return sessionRepository.findByStatus(VoteSessionStatus.OPENED).stream()
                 .filter(s -> !closeIfExpired(s))
-                .filter(s -> s.getDepartmentId() == null ? (schoolRound(s) ? councilMember(me) : schoolVoter) : s.getDepartmentId().equals(deptId))
+                .filter(s -> s.getDepartmentId() == null && (schoolRound(s) ? councilMember(me) : schoolVoter))
                 .map(s -> toResponseDto(s, actorId)).toList();
     }
 
@@ -1190,6 +1196,69 @@ public class VotingServiceImpl implements VotingService {
             eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(e.getUserId()), "MEETING_RESULT",
                     "Kết quả bình xét của đơn vị", text.toString(), "/evaluation/dashboard", "MEETING_RESULT:" + e.getId()));
         }
+    }
+
+
+    // ── Phòng bỏ phiếu theo mã của vòng; hoàn thành họp (chữ ký Trưởng đơn vị cho Mẫu 6) ──────────
+
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+
+    /** Mã phòng bỏ phiếu của vòng (trong QR / link chiếu tại cuộc họp). */
+    private static String newJoinCode() {
+        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 8; i++) b.append(alphabet.charAt(RANDOM.nextInt(alphabet.length())));
+        return b.toString();
+    }
+
+    @Override
+    @Transactional
+    public VoteSessionResponseDto joinByCode(String code, String actorId) {
+        if (code == null || code.isBlank()) throw new AppException(ErrorCode.INVALID_REQUEST, "Quét mã QR tại cuộc họp để vào phòng bỏ phiếu.");
+        VoteSession s = sessionRepository.findFirstByJoinCodeAndStatus(code.trim().toUpperCase(), VoteSessionStatus.OPENED)
+                .filter(x -> !closeIfExpired(x))
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Vòng bỏ phiếu đã đóng hoặc mã không đúng — quét lại mã QR đang chiếu tại cuộc họp."));
+        User me = userRepository.findByPersonalId(actorId).orElse(null);
+        if (me == null || me.isDisabled() || me.getDepartment() == null || !s.getDepartmentId().equals(me.getDepartment().getId()))
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ viên chức của đơn vị mới được bỏ phiếu.");
+        return toResponseDto(s, actorId);
+    }
+
+    @Override
+    @Transactional
+    public String completeMeeting(String periodId, String departmentId, String actorId) {
+        access.requireMeetingOperator(periodId, departmentId);
+        if (!meetingFinished(periodId, departmentId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cuộc họp chưa kết thúc.");
+        var dept = departmentRepository.findById(departmentId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đơn vị."));
+        User leader = (dept.getHeadUserId() == null ? Optional.<User>empty() : userRepository.findById(dept.getHeadUserId()))
+                .or(() -> userRepository.findByDepartment_IdAndRoles_Name(departmentId, "TRUONG_KHOA"))
+                .or(() -> userRepository.findByDepartment_IdAndRoles_Name(departmentId, "TRUONG_DON_VI"))
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Đơn vị chưa có trưởng đơn vị để ký Báo cáo thành tích (Mẫu 6)."));
+        Set<String> elected = latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS)
+                .map(r2 -> candidateRepository.findBySessionIdOrderByOrderIndexAsc(r2.getId()).stream()
+                        .filter(c -> Boolean.TRUE.equals(c.getIsPassed())).map(VoteCandidate::getEvaluationId).collect(Collectors.toSet()))
+                .orElse(Set.of());
+        if (elected.isEmpty()) return "Không có ai được bầu CSTĐCS — không cần chữ ký Trưởng đơn vị trên Mẫu 6.";
+        if (leader.getSignatureUrl() == null || leader.getSignatureUrl().isBlank()) {
+            if (eventPublisher != null) eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(leader.getId()),
+                    "MINUTES_SIGN_REQUESTED", "Cần thêm chữ ký vào Profile",
+                    "Báo cáo thành tích CSTĐCS (Mẫu 6) của đơn vị cần chữ ký Trưởng đơn vị. Thêm chữ ký vào Profile rồi bấm \"Hoàn thành & tiếp tục\".",
+                    "/profile", "LEADER_SIGNATURE_NEEDED:" + periodId + ":" + departmentId));
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Trưởng đơn vị " + leader.getFullName()
+                    + " chưa có chữ ký trong Profile — cần thêm chữ ký để ký Mẫu 6 của người được bầu CSTĐCS (đã gửi thông báo).");
+        }
+        List<PersonalEvaluation> evals = evaluationRepository.findAllById(elected);
+        for (PersonalEvaluation e : evals) {
+            // bản sao riêng: đổi chữ ký Profile sau này không đổi hồ sơ đã ký
+            e.setLeaderSignatureUrl(leader.getSignatureUrl());
+            e.setLeaderSignerName(leader.getFullName());
+        }
+        evaluationRepository.saveAll(evals);
+        return "Đã ký Mẫu 6 (chữ ký Trưởng đơn vị " + leader.getFullName() + ") cho " + evals.size() + " người được bầu CSTĐCS.";
+    }
+
+    private boolean safeCanOperate(VoteSession s) {
+        try { return access.canOperateMeeting(s.getPeriodId(), s.getDepartmentId()); } catch (Exception e) { return false; }
     }
 
     // ── PHASE-15 ②: Hội đồng TĐKT trường bầu nhóm B ──────────────────────────────────────────

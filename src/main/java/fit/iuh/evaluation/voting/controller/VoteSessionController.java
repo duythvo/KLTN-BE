@@ -134,6 +134,24 @@ public class VoteSessionController {
 
     public record CancelRequest(String reason) {}
 
+    @GetMapping("/unit-sessions/join")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Phòng bỏ phiếu: vòng họp đơn vị đang mở theo mã QR chiếu tại cuộc họp")
+    public ApiResponse<VoteSessionResponseDto> join(@RequestParam String code) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VoteSessionResponseDto>builder().result(votingService.joinByCode(code, actorId)).build();
+    }
+
+    public record CompleteMeetingRequest(String periodId, String departmentId) {}
+
+    @PostMapping("/unit-sessions/complete")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service
+    @Operation(summary = "Hoàn thành họp: ký Mẫu 6 (chữ ký Trưởng đơn vị) cho người được bầu CSTĐCS")
+    public ApiResponse<String> complete(@RequestBody CompleteMeetingRequest r) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<String>builder().result(votingService.completeMeeting(r.periodId(), r.departmentId(), actorId)).build();
+    }
+
     public record TiePickRequest(String periodId, String departmentId, java.util.List<String> evaluationIds, String reason) {}
 
     @PostMapping("/unit-sessions/tie-pick")

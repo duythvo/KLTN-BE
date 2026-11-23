@@ -105,6 +105,13 @@ public class PersonalEvaluation {
     @Column(name = "signed_at")
     Date signedAt;
 
+    /** Mẫu 6: chữ ký Trưởng đơn vị (bản sao khi hoàn thành họp) — chỉ người được đơn vị bầu CSTĐCS. */
+    @Column(name = "leader_signature_url", columnDefinition = "TEXT")
+    String leaderSignatureUrl;
+
+    @Column(name = "leader_signer_name")
+    String leaderSignerName;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "cstdcs_report_json", columnDefinition = "jsonb")
     String cstdcsReportJson;

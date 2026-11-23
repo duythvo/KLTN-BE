@@ -96,6 +96,10 @@ public class VoteSession {
     @Column(name = "mode", length = 20)
     private String mode;
 
+    /** Mã phòng bỏ phiếu của vòng điện tử (QR / link chiếu tại cuộc họp); bỏ phiếu phải kèm mã này. */
+    @Column(name = "join_code", length = 16)
+    private String joinCode;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     @OrderBy("orderIndex ASC")
