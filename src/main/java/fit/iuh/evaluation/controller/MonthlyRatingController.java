@@ -85,13 +85,17 @@ public class MonthlyRatingController {
 
     @GetMapping("/template")
     @PreAuthorize(SCHOOL_OR_UNIT)
-    @Operation(summary = "Tải file mẫu nhập điểm tháng (lưu trên MinIO: " + EvaluationFileStorage.MONTHLY_TEMPLATE_KEY + ")")
-    public ResponseEntity<Resource> downloadTemplate() {
+    @Operation(summary = "Tải file mẫu nhập điểm tháng, điền sẵn cán bộ của đơn vị (mẫu gốc trên MinIO: " + EvaluationFileStorage.MONTHLY_TEMPLATE_KEY + ")")
+    public ResponseEntity<Resource> downloadTemplate() throws java.io.IOException {
+        byte[] file;
+        try (var base = fileStorage.monthlyRatingTemplate().getInputStream()) {
+            file = monthlyRatingService.templateForCurrentUser(base);
+        }
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename("danh_gia_thang_chuan.xlsx").build().toString())
-                .body(fileStorage.monthlyRatingTemplate());
+                .body(new org.springframework.core.io.ByteArrayResource(file));
     }
 
     // ---- Lô nạp điểm ----

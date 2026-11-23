@@ -34,4 +34,10 @@ public interface MonthlyRatingService {
     MonthlyRatingBatchDto publishBatch(String batchId, String actorId);
     MonthlyRatingBatchDto publishBatch(String batchId, String actorId, boolean allowAfterFreeze);
     MonthlyRatingBatchDto rejectBatch(String batchId, String reason, String actorId);
+
+    /**
+     * File mẫu điền sẵn danh sách cán bộ của người tải (thư ký / QTV khoa: đơn vị mình; TC-HC: toàn trường) trên nền mẫu chuẩn
+     * {@code base} (giữ dòng tiêu đề + sheet hướng dẫn); cột tháng chỉ chọn A–D, cột kỷ luật chọn từ danh sách.
+     */
+    byte[] templateForCurrentUser(java.io.InputStream base);
 }

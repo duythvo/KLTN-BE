@@ -512,6 +512,61 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         throw new AppException(ErrorCode.UNAUTHORIZED, "Không có quyền thao tác điểm xếp loại tháng.");
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] templateForCurrentUser(InputStream base) {
+        Scope scope = currentScope();
+        List<User> staff = (scope.school() ? userRepository.findAll() : userRepository.findByDepartment_Id(scope.departmentId())).stream()
+                .filter(User::isUnitMember).filter(u -> u.getDepartment() != null)
+                .sorted(Comparator.comparing((User u) -> Objects.toString(u.getDepartment().getDepartmentName(), ""))
+                        .thenComparing(u -> Objects.toString(u.getFullName(), "")))
+                .toList();
+        try (Workbook wb = WorkbookFactory.create(base); var out = new java.io.ByteArrayOutputStream()) {
+            Sheet sheet = wb.getSheetAt(0);
+            Row header = sheet.getRow(0);
+            int cols = header == null ? 19 : header.getLastCellNum();
+            // kiểu ô của dòng dữ liệu mẫu cũ (viền, căn giữa) dùng lại cho dòng mới; rồi xoá dữ liệu mẫu
+            Row sample = sheet.getRow(1);
+            CellStyle[] styles = new CellStyle[cols];
+            for (int c = 0; c < cols; c++) styles[c] = sample == null || sample.getCell(c) == null ? null : sample.getCell(c).getCellStyle();
+            for (int r = sheet.getLastRowNum(); r >= 1; r--) {
+                Row row = sheet.getRow(r);
+                if (row != null) sheet.removeRow(row);
+            }
+            int r = 1;
+            for (User u : staff) {
+                Row row = sheet.createRow(r);
+                for (int c = 0; c < cols; c++) {
+                    Cell cell = row.createCell(c);
+                    if (styles[c] != null) cell.setCellStyle(styles[c]);
+                }
+                row.getCell(0).setCellValue(r);
+                row.getCell(1).setCellValue(Objects.toString(u.getPersonalId(), ""));
+                row.getCell(2).setCellValue(Objects.toString(u.getFullName(), ""));
+                row.getCell(3).setCellValue(Objects.toString(u.getDepartment().getDepartmentName(), ""));
+                r++;
+            }
+            if (!staff.isEmpty()) {
+                // cột tháng (E–P) chỉ A–D; cột "Kỷ luật" (Q) chọn từ danh sách — người điền biết ngay giá trị hợp lệ
+                DataValidationHelper v = sheet.getDataValidationHelper();
+                var months = v.createValidation(v.createExplicitListConstraint(new String[]{"A", "B", "C", "D"}),
+                        new org.apache.poi.ss.util.CellRangeAddressList(1, staff.size(), 4, 15));
+                months.setShowErrorBox(true);
+                sheet.addValidationData(months);
+                if (cols > 16) {
+                    var discipline = v.createValidation(v.createExplicitListConstraint(new String[]{"Khiển trách", "Cảnh cáo", "Cách chức", "Buộc thôi việc"}),
+                            new org.apache.poi.ss.util.CellRangeAddressList(1, staff.size(), 16, 16));
+                    discipline.setShowErrorBox(true);
+                    sheet.addValidationData(discipline);
+                }
+            }
+            wb.write(out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Không tạo được file mẫu: " + e.getMessage());
+        }
+    }
+
     private void requireSchool() {
         if (!currentScope().school()) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Phòng TC-HC được duyệt và ban hành điểm tháng.");

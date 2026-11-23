@@ -198,6 +198,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
     @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','TRUONG_DON_VI','THU_KY',"
             + "'QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','TV_HOI_DONG','TV_HOI_DONG_TRUONG','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @Override
+    @Transactional(readOnly = true) // mapper đọc roles (lazy) — open-in-view tắt nên phải có session
     @Cacheable(value = "users", key = "'list:' + (#keyword != null ? #keyword : '') + ':' + (#departmentId != null ? #departmentId : '') + ':' + (#roleName != null ? #roleName : '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<UserResponse> getUsers(String keyword, String departmentId, String roleName, Pageable pageable) {
         var page = userRepository.searchUsers(keyword, departmentId, roleName, pageable).map(userMapper::toUserResponse);
@@ -206,6 +207,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
 
     @PreAuthorize("isAuthenticated()")
     @Override
+    @Transactional(readOnly = true) // findById không nạp sẵn roles
     @Cacheable(value = "user", key = "'detail:' + #id")
     public UserResponse getUser(String id) {
         return userMapper.toUserResponse(
