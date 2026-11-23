@@ -546,20 +546,28 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 row.getCell(3).setCellValue(Objects.toString(u.getDepartment().getDepartmentName(), ""));
                 r++;
             }
-            if (!staff.isEmpty()) {
-                // cột tháng (E–P) chỉ A–D; cột "Kỷ luật" (Q) chọn từ danh sách — người điền biết ngay giá trị hợp lệ
-                DataValidationHelper v = sheet.getDataValidationHelper();
-                var months = v.createValidation(v.createExplicitListConstraint(new String[]{"A", "B", "C", "D"}),
-                        new org.apache.poi.ss.util.CellRangeAddressList(1, staff.size(), 4, 15));
-                months.setShowErrorBox(true);
-                sheet.addValidationData(months);
-                if (cols > 16) {
-                    var discipline = v.createValidation(v.createExplicitListConstraint(new String[]{"Khiển trách", "Cảnh cáo", "Cách chức", "Buộc thôi việc"}),
-                            new org.apache.poi.ss.util.CellRangeAddressList(1, staff.size(), 16, 16));
-                    discipline.setShowErrorBox(true);
-                    sheet.addValidationData(discipline);
-                }
-            }
+            // Ô chọn (dropdown) + gợi ý hiện khi bấm vào ô: người điền biết ngay giá trị hệ thống hiểu.
+            // Áp cho cả dòng trống phía dưới để thêm người vẫn có ô chọn.
+            int lastRow = Math.max(staff.size(), 500);
+            DataValidationHelper v = sheet.getDataValidationHelper();
+            java.util.function.BiConsumer<int[], String[]> dropdown = (range, opts) -> {
+                String[] values = java.util.Arrays.copyOfRange(opts, 2, opts.length);
+                var dv = v.createValidation(v.createExplicitListConstraint(values),
+                        new org.apache.poi.ss.util.CellRangeAddressList(1, lastRow, range[0], range[1]));
+                dv.setShowPromptBox(true);
+                dv.createPromptBox(opts[0], opts[1]);
+                dv.setShowErrorBox(true);
+                dv.setErrorStyle(DataValidation.ErrorStyle.STOP);
+                dv.createErrorBox("Giá trị không hợp lệ", "Chọn một giá trị trong danh sách: " + String.join(", ", values));
+                sheet.addValidationData(dv);
+            };
+            dropdown.accept(new int[]{4, 15}, new String[]{"Xếp loại tháng", "Chọn A, B, C hoặc D.", "A", "B", "C", "D"});
+            if (cols > 16) dropdown.accept(new int[]{16, 16}, new String[]{"Kỷ luật",
+                    "Chỉ chọn khi người này bị kỷ luật trong đợt; không bị kỷ luật thì để trống cả 3 cột kỷ luật.",
+                    "Khiển trách", "Cảnh cáo", "Cách chức", "Buộc thôi việc"});
+            if (cols > 17) dropdown.accept(new int[]{17, 17}, new String[]{"Tháng kỷ luật",
+                    "Tháng quyết định kỷ luật có hiệu lực (1–12); tháng đó phải có điểm trong dòng.",
+                    "8", "9", "10", "11", "12", "1", "2", "3", "4", "5", "6", "7"});
             wb.write(out);
             return out.toByteArray();
         } catch (java.io.IOException e) {
