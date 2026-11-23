@@ -47,7 +47,8 @@ public class PersonalEvaluation {
     String userId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "form_type", nullable = false, length = 30)
+    /** null: người kê khai chưa chọn Mẫu 01 / Mẫu 02 (bắt buộc khi nộp). */
+    @Column(name = "form_type", length = 30)
     EvaluationFormType formType;
 
     @Enumerated(EnumType.STRING)

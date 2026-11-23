@@ -139,6 +139,20 @@ public class MonthlyRatingController {
         return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.takeOverBatch(batchId, actor())).build();
     }
 
+    @PutMapping("/batches/{batchId}/cells")
+    @PreAuthorize(SCHOOL)
+    @Operation(summary = "TC-HC sửa một ô (cán bộ, tháng) của lô trước khi ban hành; rating rỗng = để trống tháng")
+    public ApiResponse<MonthlyRatingBatchDto> editBatchCell(@PathVariable String batchId, @RequestBody Map<String, String> body) {
+        String rating = body.get("rating"), discipline = body.get("disciplineLevel");
+        int month;
+        try { month = Integer.parseInt(body.getOrDefault("month", "")); }
+        catch (NumberFormatException e) { throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ."); }
+        return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.editBatchCell(batchId, body.get("userId"), month,
+                rating == null || rating.isBlank() ? null : fit.iuh.evaluation.engine.enums.MonthlyRatingGrade.valueOf(rating),
+                discipline == null || discipline.isBlank() ? null : fit.iuh.evaluation.engine.enums.DisciplineSeverity.valueOf(discipline),
+                body.get("disciplineDecision"))).build();
+    }
+
     @PostMapping("/batches/{batchId}/publish")
     @PreAuthorize(SCHOOL)
     @Operation(summary = "TC-HC ban hành lô: chép điểm vào bảng chính thức")

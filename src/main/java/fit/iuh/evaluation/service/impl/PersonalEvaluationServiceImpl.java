@@ -111,16 +111,12 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         }
         requireEvaluatedStaff(user);
 
-        // Xác định biểu mẫu mặc định theo đối tượng: Người lao động dùng Mẫu 02, Viên chức dùng Mẫu 01
-        boolean isNld = user.getRoles() != null && user.getRoles().stream()
-                .anyMatch(r -> r.getName() != null && (r.getName().contains("NGUOI_LAO_DONG") || r.getName().contains("NLD")));
-        EvaluationFormType defaultForm = isNld ? EvaluationFormType.MAU_02_NGUOI_LAO_DONG : EvaluationFormType.MAU_01_VIEN_CHUC;
-
-        // Tạo bản nháp mặc định (DRAFT) với thông tin sẵn có từ User
+        // Biểu mẫu để trống: người kê khai tự chọn Mẫu 01 (viên chức) / Mẫu 02 (người lao động) — bắt buộc khi nộp
         PersonalEvaluation draft = PersonalEvaluation.builder()
                 .period(period)
                 .userId(user.getId())
-                .formType(defaultForm)
+                .formType(null)
+                .cstdcsReportJson(previousProfile(user.getId()))
                 .status(PersonalEvaluationStatus.DRAFT)
                 .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
                 .isManager(Boolean.TRUE.equals(user.getIsManager()))
@@ -794,7 +790,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     ") không được tự xếp loại Hoàn thành xuất sắc nhiệm vụ");
         }
 
-        eval.setFormType(requestedForm != null ? requestedForm : EvaluationFormType.MAU_01_VIEN_CHUC);
+        if (requestedForm != null) eval.setFormType(requestedForm);
         eval.setSelfRating(requestedRating);
         eval.setStrengths(request.getStrengths());
         eval.setWeaknesses(request.getWeaknesses());
@@ -829,14 +825,18 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     "Không đủ điều kiện đăng ký danh hiệu — " + String.join(" | ", rejected));
         }
 
-        // CV 882 tr.6 & tr.11: hồ sơ CSTĐCS bắt buộc có Báo cáo thành tích (mẫu số 6)
+        if (submitting) {
+            List<String> missing = missingDeclarationFields(eval, request);
+            if (!missing.isEmpty())
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa điền đủ mẫu kê khai. Còn thiếu: " + String.join(", ", missing));
+        }
+
+        // CV 882 tr.6 & tr.11: hồ sơ CSTĐCS bắt buộc có Báo cáo thành tích (mẫu số 6). Sáng kiến lấy từ hệ thống Sáng kiến
+        // (engine đã kiểm có sáng kiến được công nhận khi xét theo nhánh sáng kiến) — không bắt người kê khai nhập.
         boolean registersCstdcs = finalTitles.stream().anyMatch(PersonalEvaluationServiceImpl::isCstdcsTitle);
         String cstdcsReport = request.getCstdcsReportJson() != null ? request.getCstdcsReportJson() : eval.getCstdcsReportJson();
         if (submitting && registersCstdcs) {
-            // Nhánh sáng kiến (không "Hoàn thành xuất sắc nhiệm vụ"): phải có sáng kiến kèm quyết định công nhận (CV 882 tr.6)
-            EligibilityResult cstdcs = resultForTitle(eligibility, "TITLE_CSTDCS");
-            boolean innovationBasis = cstdcs != null && cstdcs.basis() == fit.iuh.evaluation.engine.enums.CstdcsBasis.INNOVATION;
-            List<String> missing = missingCstdcsReportFields(cstdcsReport, innovationBasis);
+            List<String> missing = missingCstdcsReportFields(cstdcsReport);
             if (!missing.isEmpty()) {
                 throw new AppException(ErrorCode.INVALID_REQUEST,
                         "Đăng ký Chiến sĩ thi đua cơ sở bắt buộc điền Báo cáo thành tích (mẫu số 6) (CV 882 tr.6). Còn thiếu: "
@@ -884,14 +884,62 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         return title != null && (title.contains("CSTDCS") || title.contains("CSTĐCS"));
     }
 
-    /** Các mục bắt buộc của Mẫu 6 (frontend luôn gửi JSON đủ khóa nên phải kiểm tra từng giá trị, không chỉ chuỗi rỗng). */
+    /** Các mục bắt buộc của Mẫu 6 theo bản gốc (các dòng "nếu có" không bắt buộc). */
     private static final List<String[]> CSTDCS_REQUIRED_FIELDS = List.of(
             new String[]{"birthDate", "Ngày sinh"}, new String[]{"gender", "Giới tính"},
-            new String[]{"ethnicity", "Dân tộc, tôn giáo"}, new String[]{"homeTown", "Quê quán"},
-            new String[]{"residence", "Nơi thường trú"}, new String[]{"duties", "Quyền hạn, nhiệm vụ được giao"},
-            new String[]{"results", "Thành tích đã đạt được"});
+            new String[]{"ethnicity", "Dân tộc"}, new String[]{"religion", "Tôn giáo"}, new String[]{"homeTown", "Quê quán"},
+            new String[]{"residence", "Nơi thường trú"}, new String[]{"position", "Chức vụ (Đảng, chính quyền, đoàn thể)"},
+            new String[]{"duties", "Quyền hạn, nhiệm vụ được giao"}, new String[]{"results", "Thành tích đã đạt được của cá nhân"});
 
-    private List<String> missingCstdcsReportFields(String json, boolean innovationBasis) {
+    /** Lý lịch Mẫu 6 lấy lại từ hồ sơ gần nhất của người này (năm sau không phải nhập lại). */
+    private static final List<String> PROFILE_KEYS = List.of("birthDate", "gender", "ethnicity", "religion", "homeTown",
+            "residence", "position", "educationLevel", "degree");
+
+    private String previousProfile(String userId) {
+        try {
+            for (PersonalEvaluation e : evaluationRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
+                if (e.getCstdcsReportJson() == null || e.getCstdcsReportJson().isBlank()) continue;
+                com.fasterxml.jackson.databind.JsonNode old = objectMapper.readTree(e.getCstdcsReportJson());
+                var copy = objectMapper.createObjectNode();
+                for (String k : PROFILE_KEYS) if (!old.path(k).asText("").isBlank()) copy.put(k, old.path(k).asText());
+                return copy.isEmpty() ? null : objectMapper.writeValueAsString(copy);
+            }
+        } catch (Exception ex) {
+            log.warn("Không đọc được lý lịch Mẫu 6 cũ của {}: {}", userId, ex.getMessage());
+        }
+        return null;
+    }
+
+    /** Mẫu 01/02: không được để trống trường nào khi nộp (người quản lý dùng Mẫu 01 thêm 3 mục). */
+    private List<String> missingDeclarationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request) {
+        List<String> missing = new ArrayList<>();
+        if (eval.getFormType() == null) missing.add("Biểu mẫu (Mẫu 01 / Mẫu 02)");
+        com.fasterxml.jackson.databind.JsonNode c = null;
+        try {
+            if (request.getCriteriaScoresJson() != null) c = objectMapper.readTree(request.getCriteriaScoresJson());
+        } catch (Exception ignored) {
+            // JSON hỏng: coi như chưa điền
+        }
+        List<String[]> fields = new ArrayList<>(List.of(
+                new String[]{"position", "Chức vụ, chức danh"}, new String[]{"politicalIdeology", "Tư tưởng chính trị"},
+                new String[]{"ethicsLifestyle", "Phẩm chất đạo đức, lối sống"}, new String[]{"workStyle", "Tác phong, lề lối làm việc"},
+                new String[]{"disciplineSense", "Ý thức tổ chức kỷ luật"}, new String[]{"taskPerformance", "Kết quả thực hiện nhiệm vụ"},
+                new String[]{"serviceAttitude", "Thái độ phục vụ"}));
+        if (Boolean.TRUE.equals(eval.getIsManager()) && eval.getFormType() == EvaluationFormType.MAU_01_VIEN_CHUC) {
+            fields.add(new String[]{"unitOperationResult", "Kết quả hoạt động của đơn vị"});
+            fields.add(new String[]{"leadershipCapacity", "Năng lực lãnh đạo, quản lý"});
+            fields.add(new String[]{"solidarityCapacity", "Năng lực tập hợp, đoàn kết"});
+        }
+        for (String[] f : fields) if (c == null || c.path(f[0]).asText("").isBlank()) missing.add(f[1]);
+        if (isBlank(request.getStrengths())) missing.add("Ưu điểm");
+        if (isBlank(request.getWeaknesses())) missing.add("Khuyết điểm");
+        if (isBlank(request.getRemedies())) missing.add("Hướng khắc phục");
+        return missing;
+    }
+
+    private static boolean isBlank(String s) { return s == null || s.isBlank(); }
+
+    private List<String> missingCstdcsReportFields(String json) {
         com.fasterxml.jackson.databind.JsonNode node = null;
         try {
             if (json != null && !json.isBlank()) node = objectMapper.readTree(json);
@@ -902,17 +950,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         for (String[] f : CSTDCS_REQUIRED_FIELDS) {
             String v = node == null ? "" : node.path(f[0]).asText("");
             if (v.isBlank()) missing.add(f[1]);
-        }
-        if (innovationBasis) {
-            boolean hasRecognized = false;
-            if (node != null) {
-                for (com.fasterxml.jackson.databind.JsonNode i : node.path("initiatives")) {
-                    if (!i.path("name").asText("").isBlank() && !i.path("decision").asText("").isBlank()) hasRecognized = true;
-                }
-                // Hồ sơ lưu theo dạng cũ (một sáng kiến)
-                if (!node.path("initiativeName").asText("").isBlank() && !node.path("decisionNumber").asText("").isBlank()) hasRecognized = true;
-            }
-            if (!hasRecognized) missing.add("ít nhất 1 sáng kiến kèm quyết định công nhận (đăng ký theo tiêu chí có sáng kiến)");
         }
         return missing;
     }

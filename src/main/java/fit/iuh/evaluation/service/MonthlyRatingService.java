@@ -43,6 +43,10 @@ public interface MonthlyRatingService {
     /** Trưởng khoa / trưởng đơn vị tiếp quản lô nháp của đơn vị. */
     MonthlyRatingBatchDto takeOverBatch(String batchId, String actorId);
 
+    /** TC-HC sửa một ô (người, tháng) của lô trước khi ban hành; rating null = để trống. */
+    MonthlyRatingBatchDto editBatchCell(String batchId, String userId, int month, fit.iuh.evaluation.engine.enums.MonthlyRatingGrade rating,
+                                        fit.iuh.evaluation.engine.enums.DisciplineSeverity discipline, String disciplineDecision);
+
     /**
      * File mẫu điền sẵn danh sách cán bộ của người tải (thư ký / QTV khoa: đơn vị mình; TC-HC: toàn trường) trên nền mẫu chuẩn
      * {@code base} (giữ dòng tiêu đề + sheet hướng dẫn); cột tháng chỉ chọn A–D, cột kỷ luật chọn từ danh sách.

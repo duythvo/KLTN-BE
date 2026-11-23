@@ -166,6 +166,23 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             }
         }
 
+        // Điểm đã ban hành là chính thức, không sửa / nạp đè được nữa
+        Set<String> published = publishedUsers(period, parsed.fileUsers());
+        if (!published.isEmpty()) {
+            parsed.ratings().stream().filter(p -> published.contains(p.user().getId()))
+                    .map(p -> p.rowNumber() + "|" + p.user().getPersonalId()).distinct().forEach(key -> {
+                        String[] k = key.split("\\|", 2);
+                        result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
+                                .rowNumber(Integer.parseInt(k[0])).personalId(k[1])
+                                .reason("Cán bộ [" + k[1] + "] đã được ban hành điểm tháng — không sửa được nữa").build());
+                    });
+            result.setErrorCount(result.getErrors().size());
+            result.setSuccessCount(0);
+            result.setMessage("Tệp bị từ chối: " + published.size() + " cán bộ đã được ban hành điểm tháng (không sửa được). "
+                    + "Bỏ những người này khỏi tệp rồi nạp lại.");
+            return result;
+        }
+
         // Gộp trùng (cùng cán bộ, tháng, năm: dòng sau ghi đè dòng trước)
         Map<String, ParsedRating> unique = new LinkedHashMap<>();
         for (ParsedRating p : parsed.ratings()) unique.put(p.user().getId() + "_" + p.month() + "_" + p.year(), p);
@@ -402,6 +419,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         // lô nháp khoa chưa kịp gửi: sau hạn nạp điểm TC-HC xem và ban hành luôn (TC-HC chịu trách nhiệm thay xác nhận)
         boolean lateDraft = found.getStatus() == MonthlyRatingBatch.Status.DRAFT && ratingDeadlinePassed(found.getPeriod());
         MonthlyRatingBatch batch = lateDraft ? found : submittedBatch(batchId);
+        if (!publishedUsers(batch.getPeriod(), fileUsersOf(batch)).isEmpty())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Có cán bộ trong lô đã được ban hành điểm tháng (không sửa được nữa) — trả lại để đơn vị bỏ những người này.");
         requireRatingsWritable(batch.getPeriod(), true, allowAfterFreeze);
         applyToOfficial(batch, actorId);
         batch.setStatus(MonthlyRatingBatch.Status.PUBLISHED);
@@ -495,6 +514,48 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 .createdBy(actorId)
                 .source(fit.iuh.evaluation.entity.DisciplineRecord.SOURCE_MONTHLY_IMPORT).periodId(period.getId())
                 .build()).toList());
+    }
+
+    /** Người trong danh sách đã có điểm chính thức của đợt (đã ban hành → khoá). */
+    private Set<String> publishedUsers(EvaluationPeriod period, Collection<String> userIds) {
+        if (userIds == null || userIds.isEmpty()) return Set.of();
+        return monthlyRatingRepository.findByUserIdInAndPeriodIdOrderByMonthAsc(userIds, period.getId()).stream()
+                .map(MonthlyRating::getUserId).collect(Collectors.toSet());
+    }
+
+    /**
+     * TC-HC sửa một ô của lô trước khi ban hành (lô chờ duyệt, hoặc lô nháp quá hạn): rating null = để trống tháng
+     * (ban hành ghi Không xếp loại). Kỷ luật gắn với tháng như trong tệp.
+     */
+    @Override
+    @Transactional
+    public MonthlyRatingBatchDto editBatchCell(String batchId, String userId, int month, MonthlyRatingGrade rating,
+                                               fit.iuh.evaluation.engine.enums.DisciplineSeverity discipline, String disciplineDecision) {
+        requireSchool();
+        MonthlyRatingBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
+        boolean editable = batch.getStatus() == MonthlyRatingBatch.Status.SUBMITTED
+                || batch.getStatus() == MonthlyRatingBatch.Status.DRAFT && ratingDeadlinePassed(batch.getPeriod());
+        if (!editable) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ sửa được lô đang chờ duyệt (hoặc lô nháp đã quá hạn) — lô đã ban hành không sửa được.");
+        if (!ACADEMIC_MONTHS.contains(month)) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ.");
+        if (!fileUsersOf(batch).contains(userId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cán bộ không có trong lô.");
+        if (rating == null && discipline != null) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng để trống không ghi kỷ luật được.");
+        int year = month >= 8 ? academicStartYear(batch.getPeriod()) : academicStartYear(batch.getPeriod()) + 1;
+        MonthlyRatingBatchItem item = batch.getItems().stream()
+                .filter(i -> i.getUserId().equals(userId) && i.getMonth() == month).findFirst().orElse(null);
+        if (rating == null) {
+            if (item != null) batch.getItems().remove(item);
+        } else {
+            if (item == null) {
+                item = MonthlyRatingBatchItem.builder().batch(batch).userId(userId).month(month).year(year).build();
+                batch.getItems().add(item);
+            }
+            item.setRating(rating);
+            item.setDisciplineLevel(discipline);
+            item.setDisciplineDecision(discipline == null || disciplineDecision == null || disciplineDecision.isBlank() ? null : disciplineDecision.trim());
+        }
+        batch.setItemCount(batch.getItems().size());
+        return toDto(batchRepository.save(batch), new HashMap<>(), true);
     }
 
     private MonthlyRatingBatch submittedBatch(String batchId) {
@@ -626,6 +687,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 .or(() -> userRepository.findByPersonalId(request.getUserId()))
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + request.getUserId() + "] không tồn tại trong hệ thống IUH"));
 
+        if (monthlyRatingRepository.findByUserIdAndPeriodIdAndMonthAndYear(user.getId(), period.getId(), request.getMonth(), request.getYear()).isPresent())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Điểm tháng đã ban hành — không sửa được nữa.");
         MonthlyRating rating = monthlyRatingRepository
                 .findByUserIdAndPeriodIdAndMonthAndYear(user.getId(), period.getId(), request.getMonth(), request.getYear())
                 .orElseGet(() -> MonthlyRating.builder()
