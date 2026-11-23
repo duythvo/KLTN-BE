@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Điểm xếp loại thi đua hàng tháng. Thư ký / Quản trị viên Khoa nạp cho đơn vị mình (chờ duyệt);
+ * Điểm xếp loại thi đua hàng tháng. Trưởng khoa / Thư ký / Quản trị viên Khoa nạp cho đơn vị mình (chờ duyệt);
  * Phòng TC-HC duyệt, ban hành và nạp toàn trường. Phạm vi theo đơn vị được kiểm tra trong service.
  */
 @RestController
@@ -40,7 +40,7 @@ import java.util.Map;
 public class MonthlyRatingController {
 
     private static final String SCHOOL = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')";
-    private static final String SCHOOL_OR_UNIT = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'THU_KY', 'QUAN_TRI_VIEN_KHOA')";
+    private static final String SCHOOL_OR_UNIT = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY', 'QUAN_TRI_VIEN_KHOA')";
 
     MonthlyRatingService monthlyRatingService;
     EvaluationFileStorage fileStorage;
