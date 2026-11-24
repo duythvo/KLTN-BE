@@ -159,8 +159,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
     }
 
-    /** 00:00 mỗi ngày (và khi khởi động): đợt Chuẩn bị tới ngày bắt đầu → Đang mở, báo mọi viên chức một lần. */
-    @org.springframework.scheduling.annotation.Scheduled(cron = "0 0 0 * * *", zone = "Asia/Ho_Chi_Minh")
+    /**
+     * Mỗi giờ (và khi khởi động): đợt Chuẩn bị tới ngày bắt đầu → Đang mở, báo mọi viên chức một lần.
+     * Không còn cấp Trường: đợt Đang mở hết hạn giai đoạn bình xét → tự kết thúc (Lưu trữ).
+     */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 0 * * * *", zone = "Asia/Ho_Chi_Minh")
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     @Transactional
     public void activateDuePeriods() {
@@ -171,6 +174,13 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             periodRepository.save(p);
             notifyStaff(p, "Đã mở đợt đánh giá: " + p.getName(), "PERIOD_OPENED:" + p.getId());
             log.info("Đợt {} tới ngày bắt đầu → Đang mở.", p.getAcademicYear());
+        }
+        if (!fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) return;
+        for (EvaluationPeriod p : periodRepository.findByStatus(PeriodStatus.OPEN)) {
+            if (p.getUnitDeadline() == null || p.getUnitDeadline().after(now)) continue;
+            p.setStatus(PeriodStatus.ARCHIVED);
+            periodRepository.save(p);
+            log.info("Đợt {} hết hạn giai đoạn bình xét → kết thúc.", p.getAcademicYear());
         }
     }
 

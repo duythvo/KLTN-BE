@@ -66,6 +66,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     fit.iuh.evaluation.repository.UnitEvaluationRepository unitEvaluationRepository;
     fit.iuh.evaluation.voting.repository.VoteSessionRepository voteSessionRepository;
     fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidateRepository;
+    fit.iuh.evaluation.history.AchievementRecordRepository historyRepository;
 
     @lombok.experimental.NonFinal
     @jakarta.persistence.PersistenceContext
@@ -236,7 +237,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         EmulationDossier saved = dossierRepository.save(dossier);
         markUnitReviewed(period, dept);
-        if (eventPublisher != null) {
+        if (fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) recordUnitHistory(saved, period, dept);
+        else if (eventPublisher != null) {
             eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
                     "ADMIN_TCHC", "DOSSIER_PENDING_REVIEW", "Hồ sơ thi đua đơn vị đã nộp: " + dept.getDepartmentName(),
                     dept.getDepartmentName() + " đã nộp hồ sơ đề nghị khen thưởng (" + period.getName() + ")"
@@ -694,6 +696,51 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         notify(NotifyEvent.to(NotifyEvent.Audience.UNIT_APPROVERS, getDepartmentById(d.getDepartmentId()).getDepartmentCode(), "MINUTES_REJECTED",
                 "Thư ký báo sai biên bản họp thi đua", actor(actorPersonalId).getFullName() + ": " + reason.trim(), "/unit/emulation-proposal?tab=submit", null));
         return getMinutes(dossierId, actorPersonalId);
+    }
+
+    /**
+     * Không còn cấp Trường: khoa ký nộp bộ hồ sơ là hoàn tất — ghi Lịch sử thi đua (nguồn hệ thống, đã xác thực) theo kết quả
+     * của khoa: xếp loại cá nhân, LĐTT / CSTĐCS được đơn vị đề nghị, xếp loại và danh hiệu tập thể. Số văn bản = số tờ trình.
+     */
+    private void recordUnitHistory(EmulationDossier d, EvaluationPeriod period, Department dept) {
+        if (historyRepository == null) return;
+        String number = blank(d.getProposalNumber()) ? "—" : d.getProposalNumber().trim();
+        java.time.LocalDate day = java.time.LocalDate.now();
+        String authority = "Trưởng đơn vị — " + dept.getDepartmentName();
+        String by = d.getSubmittedBy();
+        java.util.function.BiFunction<fit.iuh.evaluation.history.AchievementCode, String, fit.iuh.evaluation.history.AchievementRecord> rec = (code, userId) ->
+                fit.iuh.evaluation.history.AchievementRecord.builder()
+                        .subjectType(userId != null ? fit.iuh.evaluation.history.AchievementRecord.SubjectType.PERSON
+                                : fit.iuh.evaluation.history.AchievementRecord.SubjectType.UNIT)
+                        .userId(userId).departmentId(userId == null ? dept.getId() : null).kind(code.getKind())
+                        .academicYear(period.getAcademicYear()).code(code).content(code.getLabel() + " (đơn vị đã duyệt)")
+                        .decisionNumber(number).decisionDate(day).issuingAuthority(authority)
+                        .source(fit.iuh.evaluation.history.AchievementRecord.Source.SYSTEM)
+                        .status(fit.iuh.evaluation.history.AchievementRecord.Status.VERIFIED)
+                        .reviewedBy(by).reviewedAt(java.time.Instant.now()).createdBy(by).build();
+        List<fit.iuh.evaluation.history.AchievementRecord> history = new ArrayList<>();
+        List<String> userIds = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();
+        for (PersonalEvaluation e : personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds)) {
+            if (e.getStatus() != PersonalEvaluationStatus.UNIT_REVIEWED) continue;
+            var rating = e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating();
+            if (rating != null) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.valueOf(rating.name()), e.getUserId()));
+            boolean cstdcs = nominated(d, e.getUserId(), "CSTDCS");
+            if (cstdcs || nominated(d, e.getUserId(), "LDTT"))
+                history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.LAO_DONG_TIEN_TIEN, e.getUserId()));
+            if (cstdcs) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.CHIEN_SI_THI_DUA_CO_SO, e.getUserId()));
+        }
+        unitEvaluationRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
+                .map(u -> u.getProposedRating()).ifPresent(r -> history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.valueOf(r.name()), null)));
+        if ("TITLE_LDTT_TT".equals(d.getUnitTitleProposed()))
+            history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.TAP_THE_LAO_DONG_TIEN_TIEN, null));
+        if ("TITLE_LDXS_TT".equals(d.getUnitTitleProposed()))
+            history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.TAP_THE_LAO_DONG_XUAT_SAC, null));
+        historyRepository.saveAll(history);
+    }
+
+    private static boolean nominated(EmulationDossier d, String userId, String code) {
+        return d.getNominations() != null && d.getNominations().stream().anyMatch(n -> Boolean.TRUE.equals(n.getIsRecommended())
+                && userId.equals(n.getUserId()) && n.getAwardTitle() != null && n.getAwardTitle().contains(code));
     }
 
     /** The unit meeting has reviewed its staff once the unit submits its emulation dossier. */

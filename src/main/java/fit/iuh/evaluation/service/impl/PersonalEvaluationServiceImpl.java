@@ -164,6 +164,12 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         return toResponseDtoFast(saved, targetUser, null);
     }
 
+    /**
+     * deploy_v6 (2026-11-25): bỏ bước trưởng đơn vị duyệt — nộp là vào danh sách bình xét; người quản lý là Đảng viên
+     * vào danh sách khi chi bộ nhận xét xong. Bỏ trả về. Bật lại bước duyệt / trả về: false.
+     */
+    public static final boolean AUTO_APPROVE = true;
+
     @Override
     @Transactional
     public PersonalEvaluationResponseDto submitEvaluation(PersonalEvaluationRequestDto request, String actorPersonalId) {
@@ -216,10 +222,13 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         evaluation.setApprovedAt(null);
         evaluation.setApprovedBy(null);
         evaluation.setUpdatedBy(actorPersonalId);
+        boolean autoListed = AUTO_APPROVE && !fit.iuh.evaluation.policy.EvaluationAccessPolicy.needsPartyReview(evaluation);
+        if (autoListed) markApproved(evaluation, actorPersonalId);
 
         PersonalEvaluation saved = evaluationRepository.save(evaluation);
         logAction(saved, resubmit ? EvaluationActionLog.Action.RESUBMITTED : EvaluationActionLog.Action.SUBMITTED, actor,
                 isProxy ? "Nộp hộ cho " + targetUser.getFullName() : null);
+        if (autoListed) logAction(saved, EvaluationActionLog.Action.APPROVED, actor, "Tự vào danh sách bình xét khi nộp");
 
         String periodName = saved.getPeriod() != null ? " — " + saved.getPeriod().getName() : "";
         if (isProxy) {
@@ -314,7 +323,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         if (scope != null) throw new AppException(ErrorCode.INVALID_REQUEST, scope);
         String lock = DossierWindowPolicy.reviewLockReason(eval.getPeriod(), new Date());
         if (lock != null) throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, lock);
-        if (eval.getStatus() == null || !eval.getStatus().isAwaitingApproval()) {
+        boolean listedByReview = AUTO_APPROVE && eval.getStatus() == PersonalEvaluationStatus.UNIT_APPROVED;
+        if (eval.getStatus() == null || !eval.getStatus().isAwaitingApproval() && !listedByReview) {
             throw new AppException(ErrorCode.INVALID_REQUEST, eval.getStatus() == PersonalEvaluationStatus.UNIT_APPROVED
                     ? "Hồ sơ đã được đơn vị duyệt, không thể sửa nhận xét chi bộ."
                     : "Chỉ nhận xét được hồ sơ cán bộ đã nộp.");
@@ -359,15 +369,18 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         PartyCellReview savedReview = partyReviewRepository.save(review);
 
-        // Chuyển trạng thái hồ sơ cá nhân sang PARTY_REVIEWED
+        // Chuyển trạng thái hồ sơ cá nhân sang PARTY_REVIEWED (bỏ bước duyệt: vào thẳng danh sách bình xét)
         eval.setStatus(PersonalEvaluationStatus.PARTY_REVIEWED);
+        if (AUTO_APPROVE) markApproved(eval, reviewerPersonalId);
         evaluationRepository.save(eval);
         logAction(eval, EvaluationActionLog.Action.PARTY_REVIEWED, reviewer, null);
+        if (AUTO_APPROVE && !listedByReview) logAction(eval, EvaluationActionLog.Action.APPROVED, reviewer, "Tự vào danh sách bình xét sau nhận xét chi bộ");
         userRepository.findById(eval.getUserId()).ifPresent(owner -> {
             String periodName = eval.getPeriod() != null ? " — " + eval.getPeriod().getName() : "";
             notify(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(owner.getId()), "PARTY_REVIEWED", "Chi bộ đã nhận xét hồ sơ của bạn" + periodName,
-                    "Chi bộ đã gửi nhận xét (Mẫu 03). Hồ sơ chuyển sang chờ trưởng đơn vị duyệt.", "/evaluation/my-dossier", null));
-            if (owner.getDepartment() != null) {
+                    AUTO_APPROVE ? "Chi bộ đã gửi nhận xét (Mẫu 03). Hồ sơ đã vào danh sách bình xét của đơn vị."
+                            : "Chi bộ đã gửi nhận xét (Mẫu 03). Hồ sơ chuyển sang chờ trưởng đơn vị duyệt.", "/evaluation/my-dossier", null));
+            if (!AUTO_APPROVE && owner.getDepartment() != null) {
                 notify(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.UNIT_APPROVERS, owner.getDepartment().getId(), "PARTY_REVIEWED",
                         "Hồ sơ đã có nhận xét chi bộ: " + owner.getFullName(),
                         "Hồ sơ của " + owner.getFullName() + " đã có nhận xét chi bộ, có thể duyệt" + periodName + ".",
@@ -398,6 +411,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @Override
     @Transactional
     public PersonalEvaluationResponseDto returnEvaluation(String evaluationId, String reason, String actorPersonalId) {
+        if (AUTO_APPROVE) throw new AppException(ErrorCode.INVALID_REQUEST, "Quy trình hiện tại không trả về hồ sơ — hồ sơ đã nộp vào thẳng danh sách bình xét.");
         reason = reason == null ? "" : reason.trim();
         if (reason.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập lý do trả về.");
         PersonalEvaluation eval = evaluationRepository.findById(evaluationId)

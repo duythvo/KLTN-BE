@@ -41,6 +41,12 @@ public class SchoolReviewService {
      */
     public static final boolean SIMPLE_SCHOOL = true;
 
+    /**
+     * deploy_v6 (2026-11-25): không còn cấp Trường. Khoa ký nộp bộ hồ sơ = hoàn tất (hồ sơ "Đơn vị đã duyệt", ghi lịch sử
+     * thi đua); hết hạn giai đoạn bình xét thì đợt tự kết thúc. Bật lại cấp Trường: false (đồng bộ FE schoolMode.NO_SCHOOL).
+     */
+    public static final boolean NO_SCHOOL = true;
+
     private final EmulationDossierRepository dossierRepository;
     private final EmulationDecisionRepository decisionRepository;
     private final PersonalEvaluationRepository evaluationRepository;
