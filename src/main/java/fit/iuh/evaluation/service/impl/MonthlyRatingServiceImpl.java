@@ -62,9 +62,9 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     static final Set<String> UNIT_ROLES = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI", "ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA");
 
     /**
-     * TẠM (2026-11-25, theo yêu cầu chủ dự án): khoa nạp điểm tháng là có hiệu lực ngay, không gửi Phòng TC-HC duyệt.
-     * Khoa nạp lại (ghi đè) được đến khi hồ sơ thi đua của khoa đã nộp lên Trường; bỏ hạn nạp điểm và mốc chốt danh sách
-     * với khoa. Bật lại luồng TC-HC duyệt: false (đồng bộ FE features/evaluation/schoolMode.ts UNIT_DIRECT_RATINGS).
+     * TẠM (2026-11-25, theo yêu cầu chủ dự án): khoa nạp → bản nháp xem lại → khoa tự ban hành, không gửi Phòng TC-HC duyệt.
+     * Đã ban hành thì khoá (người đã có điểm không nạp lại được; người chưa có điểm vẫn nạp bổ sung); nạp được đến khi hồ sơ
+     * thi đua của khoa hoàn tất; bỏ hạn nạp điểm và mốc chốt danh sách với khoa. Bật lại luồng TC-HC duyệt: false (đồng bộ FE features/evaluation/schoolMode.ts UNIT_DIRECT_RATINGS).
      */
     public static final boolean UNIT_DIRECT_PUBLISH = true;
 
@@ -177,7 +177,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         }
 
         // Điểm đã ban hành là chính thức, không sửa / nạp đè được nữa
-        Set<String> published = direct ? Set.of() : publishedUsers(period, parsed.fileUsers()); // khoa nạp trực tiếp: ghi đè được
+        Set<String> published = publishedUsers(period, parsed.fileUsers()); // đã ban hành: khoá
         if (!published.isEmpty()) {
             parsed.ratings().stream().filter(p -> published.contains(p.user().getId()))
                     .map(p -> p.rowNumber() + "|" + p.user().getPersonalId()).distinct().forEach(key -> {
@@ -391,7 +391,9 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Còn " + left + " người có tháng để trống chưa được xác nhận "
                     + "— sửa file và nạp lại nếu thiếu dữ liệu, hoặc xác nhận \"không được đánh giá\".");
         if (UNIT_DIRECT_PUBLISH) {
-            // có hiệu lực ngay: chép vào bảng chính thức (ghi đè điểm cũ của những người trong tệp)
+            // khoa tự ban hành: chép vào bảng chính thức; người đã có điểm ban hành thì không ghi đè (khoá)
+            if (!publishedUsers(batch.getPeriod(), fileUsersOf(batch)).isEmpty())
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Có viên chức trong lô đã được ban hành điểm tháng (không sửa được nữa) — bỏ những người này khỏi file rồi nạp lại.");
             applyToOfficial(batch, actorId);
             batch.setStatus(MonthlyRatingBatch.Status.PUBLISHED);
             batch.setReviewedBy(actorId);
