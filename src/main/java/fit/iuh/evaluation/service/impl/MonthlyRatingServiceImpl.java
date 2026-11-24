@@ -61,6 +61,13 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     static final Set<String> UNIT_HEAD_ROLES = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI");
     static final Set<String> UNIT_ROLES = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI", "ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA");
 
+    /**
+     * TẠM (2026-11-25, theo yêu cầu chủ dự án): khoa nạp điểm tháng là có hiệu lực ngay, không gửi Phòng TC-HC duyệt.
+     * Khoa nạp lại (ghi đè) được đến khi hồ sơ thi đua của khoa đã nộp lên Trường; bỏ hạn nạp điểm và mốc chốt danh sách
+     * với khoa. Bật lại luồng TC-HC duyệt: false (đồng bộ FE features/evaluation/schoolMode.ts UNIT_DIRECT_RATINGS).
+     */
+    public static final boolean UNIT_DIRECT_PUBLISH = true;
+
     EvaluationPeriodRepository periodRepository;
     MonthlyRatingRepository monthlyRatingRepository;
     MonthlyRatingBatchRepository batchRepository;
@@ -68,6 +75,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     DepartmentRepository departmentRepository;
     ApplicationEventPublisher eventPublisher;
     fit.iuh.evaluation.repository.DisciplineRecordRepository disciplineRecordRepository;
+    fit.iuh.evaluation.repository.EmulationDossierRepository dossierRepository;
 
     // =====================================================================
     // NẠP EXCEL
@@ -116,9 +124,11 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         EvaluationPeriod period = periodRepository.findById(periodId)
                 .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
         Scope scope = currentScope();
-        requireRatingsWritable(period, scope.school(), Boolean.TRUE.equals(afterFreezeConfirmed.get()));
+        boolean direct = UNIT_DIRECT_PUBLISH && !scope.school();
+        if (direct) requireUnitOpen(period, scope.departmentId());
+        else requireRatingsWritable(period, scope.school(), Boolean.TRUE.equals(afterFreezeConfirmed.get()));
 
-        if (!scope.school() && !batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
+        if (!direct && !scope.school() && !batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
                 period.getId(), scope.departmentId(), MonthlyRatingBatch.Status.PUBLISHED).isEmpty()) {
             throw new AppException(ErrorCode.INVALID_REQUEST,
                     "Điểm tháng của đơn vị đã được Phòng TC-HC ban hành — liên hệ Phòng TC-HC nếu cần điều chỉnh.");
@@ -167,7 +177,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         }
 
         // Điểm đã ban hành là chính thức, không sửa / nạp đè được nữa
-        Set<String> published = publishedUsers(period, parsed.fileUsers());
+        Set<String> published = direct ? Set.of() : publishedUsers(period, parsed.fileUsers()); // khoa nạp trực tiếp: ghi đè được
         if (!published.isEmpty()) {
             parsed.ratings().stream().filter(p -> published.contains(p.user().getId()))
                     .map(p -> p.rowNumber() + "|" + p.user().getPersonalId()).distinct().forEach(key -> {
@@ -233,7 +243,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             }
             MonthlyRatingBatch saved = batchRepository.save(batch);
             result.setMessage("Danh sách xếp loại đã được lưu nháp (" + unique.size() + " điểm tháng). "
-                    + "Kiểm tra lại, xác nhận các tháng để trống rồi gửi cho Phòng TC-HC.");
+                    + (direct ? "Kiểm tra lại, xác nhận các tháng để trống rồi bấm Xác nhận nạp điểm."
+                    : "Kiểm tra lại, xác nhận các tháng để trống rồi gửi cho Phòng TC-HC."));
             fillBatch(result, saved);
         }
         return result;
@@ -290,10 +301,24 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
 
     /** Thư ký / QTV khoa nạp, xác nhận và gửi đến hạn nạp điểm tháng; sau đó chỉ Phòng TC-HC xử lý (nạp thay). */
     private static void requireUnitWindow(EvaluationPeriod period) {
+        if (UNIT_DIRECT_PUBLISH) return; // khoa nạp trực tiếp: khoá theo hồ sơ đơn vị (requireUnitOpen), không theo hạn nạp
         if (period.getRatingDeadline() != null && !new java.util.Date().before(period.getRatingDeadline()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đã quá hạn nạp điểm tháng của đơn vị ("
                     + fit.iuh.evaluation.policy.DossierWindowPolicy.format(period.getRatingDeadline())
                     + ") — liên hệ Phòng TC-HC.");
+    }
+
+    /** Khoa nạp trực tiếp: đợt đang phát hành / mở và hồ sơ thi đua của khoa chưa nộp lên Trường. */
+    private void requireUnitOpen(EvaluationPeriod period, String departmentId) {
+        if (period.getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN
+                && period.getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.PREPARING)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá chưa phát hành hoặc đã đóng — không nạp hoặc sửa điểm tháng.");
+        if (dossierRepository == null || departmentId == null) return;
+        dossierRepository.findByPeriodIdAndDepartmentId(period.getId(), departmentId)
+                .filter(d -> d.getStatus() != fit.iuh.evaluation.entity.enums.EmulationDossierStatus.DRAFT
+                        && d.getStatus() != fit.iuh.evaluation.entity.enums.EmulationDossierStatus.RETURNED)
+                .ifPresent(d -> { throw new AppException(ErrorCode.INVALID_REQUEST,
+                        "Hồ sơ thi đua của đơn vị đã nộp lên Trường — không nạp / sửa điểm tháng nữa."); });
     }
 
     private MonthlyRatingBatch draftBatch(String batchId) {
@@ -360,10 +385,19 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     public MonthlyRatingBatchDto submitBatch(String batchId, String actorId) {
         MonthlyRatingBatch batch = draftBatch(batchId);
         requireUnitWindow(batch.getPeriod());
+        if (UNIT_DIRECT_PUBLISH) requireUnitOpen(batch.getPeriod(), batch.getDepartmentId());
         int left = unconfirmed(batch);
         if (left > 0)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Còn " + left + " người có tháng để trống chưa được xác nhận "
                     + "— sửa file và nạp lại nếu thiếu dữ liệu, hoặc xác nhận \"không được đánh giá\".");
+        if (UNIT_DIRECT_PUBLISH) {
+            // có hiệu lực ngay: chép vào bảng chính thức (ghi đè điểm cũ của những người trong tệp)
+            applyToOfficial(batch, actorId);
+            batch.setStatus(MonthlyRatingBatch.Status.PUBLISHED);
+            batch.setReviewedBy(actorId);
+            batch.setReviewedAt(Instant.now());
+            return toDto(batchRepository.save(batch), new HashMap<>(), true);
+        }
         batch.setStatus(MonthlyRatingBatch.Status.SUBMITTED);
         batch.setSubmittedBy(actorId);
         batch.setSubmittedAt(Instant.now());

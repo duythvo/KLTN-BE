@@ -58,7 +58,9 @@ public class Notification {
         /** Đợt tự chuyển sang giai đoạn mới (hết hạn giai đoạn trước): báo người phụ trách giai đoạn mới. */
         STAGE_STARTED,
         /** Đơn vị họp bình xét xong: báo viên chức kết quả của mình. */
-        MEETING_RESULT
+        MEETING_RESULT,
+        /** Nhà trường ban hành quyết định khen thưởng: báo người có tên. */
+        DECISION_ISSUED
     }
 
     @Id

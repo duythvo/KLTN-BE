@@ -25,6 +25,7 @@ import java.util.List;
 public class VoteSessionController {
 
     VotingService votingService;
+    org.springframework.core.env.Environment env;
 
     @PostMapping("/sessions")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
@@ -108,6 +109,9 @@ public class VoteSessionController {
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
     @Operation(summary = "Mô phỏng bỏ phiếu tự động của các thành viên dự họp")
     public ApiResponse<VoteSessionResponseDto> simulateVotes(@PathVariable String id) {
+        // công cụ kiểm thử: chỉ khi bật APP_TEST_TOOLS_ENABLED
+        if (!env.getProperty("app.test-tools.enabled", Boolean.class, false))
+            throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED, "Công cụ kiểm thử đang tắt.");
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<VoteSessionResponseDto>builder()
                 .result(votingService.simulateCouncilVotes(id, actorId))

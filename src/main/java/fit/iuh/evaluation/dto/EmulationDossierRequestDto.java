@@ -42,6 +42,8 @@ public class EmulationDossierRequestDto {
     // Bản scan chữ ký xác nhận (Bộ 5 file)
     String scannedCollectiveReportUrl;
     String scannedProposalUrl;
+    /** Chữ ký Trưởng đơn vị chọn khi nộp (Profile hoặc ký mới, data URL); trống = chữ ký Profile. */
+    String leaderSignature;
     String scannedIndividualMinutesUrl;
     String scannedQualityMinutesUrl;
     String scannedMinutesUrl;

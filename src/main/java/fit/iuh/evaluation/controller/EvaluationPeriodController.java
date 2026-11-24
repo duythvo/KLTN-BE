@@ -31,6 +31,7 @@ public class EvaluationPeriodController {
     EvaluationPeriodService periodService;
     fit.iuh.evaluation.policy.EvaluationAccessPolicy accessPolicy;
     fit.iuh.evaluation.service.WorkflowProgressService workflowProgressService;
+    org.springframework.core.env.Environment env;
 
     @GetMapping("/{periodId}/workflow-progress")
     @Operation(summary = "Trang lộ trình: các bước bắt buộc của người đang đăng nhập đã hoàn thành (mã bước → true/false)")
@@ -135,6 +136,9 @@ public class EvaluationPeriodController {
     public ApiResponse<PeriodResponseDto> endStageEarly(
             @PathVariable String periodId,
             @RequestBody(required = false) EndStageEarlyRequestDto request) {
+        // công cụ kiểm thử: chỉ khi bật APP_TEST_TOOLS_ENABLED
+        if (!env.getProperty("app.test-tools.enabled", Boolean.class, false))
+            throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED, "Công cụ kiểm thử đang tắt.");
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<PeriodResponseDto>builder()
                 .result(periodService.endStageEarly(periodId, request, actorId))

@@ -196,14 +196,23 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (!blank(dossier.getMeetingSecretaryId()) && !secretarySigned(dossier))
             missingDocs.add("chữ ký thư ký cuộc họp trên biên bản (thông tin cuộc họp đã đổi thì thư ký phải ký lại)");
         User leader = actor(actorPersonalId);
-        if (blank(leader.getSignatureUrl())) missingDocs.add("chữ ký của bạn trong Profile");
+        // chữ ký chọn khi nộp (Profile hoặc ký mới); không gửi thì dùng chữ ký Profile
+        String leaderSig = blank(request.getLeaderSignature()) ? leader.getSignatureUrl() : request.getLeaderSignature();
+        if (!blank(request.getLeaderSignature())) fit.iuh.shared.util.SignatureImages.requireValid(leaderSig);
+        if (blank(leaderSig)) missingDocs.add("chữ ký Trưởng đơn vị");
         if (blank(dossier.getScannedProposalUrl())) missingDocs.add("file Tờ trình (Mẫu 1)");
         if (blank(dossier.getScannedMinutesUrl())) missingDocs.add("file Biên bản họp (Mẫu 2)");
         if (blank(dossier.getScannedSummaryListUrl())) missingDocs.add("file Bảng tổng hợp (Mẫu 3)");
         if (collectiveProposed(dossier) && blank(dossier.getScannedCollectiveReportUrl()))
             missingDocs.add("file Báo cáo thành tích tập thể (Mẫu 4 / 5)");
         if (!missingDocs.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ còn thiếu: " + String.join(", ", missingDocs) + ".");
-        dossier.setLeaderSignature(leader.getSignatureUrl());
+        dossier.setLeaderSignature(leaderSig);
+        // Mẫu 6 đã ký lúc họp (chữ ký Profile): dùng cùng chữ ký đã chọn khi nộp
+        List<PersonalEvaluation> mau06Signed = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(),
+                        userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList()).stream()
+                .filter(e -> !blank(e.getLeaderSignatureUrl())).toList();
+        mau06Signed.forEach(e -> { e.setLeaderSignatureUrl(leaderSig); e.setLeaderSignerName(leader.getFullName()); });
+        personalEvaluationRepository.saveAll(mau06Signed);
 
         // 7. Trần 15% CSTĐCS (CV 882 tr.5) và cơ chế giải trình (S2-D1: đơn vị dưới 7 LĐTT có chỉ tiêu 0)
         int cstdcsQuota = dossier.getCstdcsQuota() == null ? 0 : dossier.getCstdcsQuota();
@@ -587,6 +596,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         m.put("requested", Boolean.TRUE.equals(d.getMinutesSignRequested()));
         m.put("signed", secretarySigned(d));
         m.put("signedAt", d.getSecretarySignedAt());
+        m.put("signature", secretarySigned(d) ? d.getSecretarySignature() : null);
         m.put("rejectReason", d.getSecretaryRejectReason());
         m.put("editable", editable(d));
         User me = actor(actorPersonalId);
@@ -657,14 +667,11 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         List<String> blockers = signBlockers(d);
         if (!blockers.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa ký được: " + String.join(" ", blockers));
         User me = actor(actorPersonalId);
-        if (blank(me.getSignatureUrl())) {
-            // Chưa có chữ ký Profile: ký tại chỗ và lưu luôn vào Profile
-            if (blank(signatureDataUrl)) throw new AppException(ErrorCode.INVALID_REQUEST, "Bạn chưa có chữ ký trong Profile — vẽ hoặc tải ảnh chữ ký để ký.");
-            fit.iuh.shared.util.SignatureImages.requireValid(signatureDataUrl);
-            me.setSignatureUrl(signatureDataUrl);
-            userRepository.save(me);
-        }
-        d.setSecretarySignature(me.getSignatureUrl());
+        // chữ ký chọn trong hộp ký (Profile hoặc ký mới); không gửi thì dùng chữ ký Profile
+        String sig = blank(signatureDataUrl) ? me.getSignatureUrl() : signatureDataUrl;
+        if (blank(sig)) throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn hoặc vẽ chữ ký để ký biên bản.");
+        if (!blank(signatureDataUrl)) fit.iuh.shared.util.SignatureImages.requireValid(signatureDataUrl);
+        d.setSecretarySignature(sig);
         d.setSecretarySignedAt(new Date());
         d.setSecretarySignedFingerprint(minutesFingerprint(d));
         d.setSecretaryRejectReason(null);
