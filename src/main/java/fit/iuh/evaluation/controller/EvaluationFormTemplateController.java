@@ -107,6 +107,47 @@ public class EvaluationFormTemplateController {
     private final fit.iuh.evaluation.template.EesDefaultTemplates defaultTemplates;
     private final fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
     private final fit.iuh.evaluation.template.EesInputFieldService inputFields;
+    private final fit.iuh.evaluation.template.SupplementService supplements;
+
+    @GetMapping("/supplements")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Mẫu bổ sung của đợt cho một hồ sơ: ownerType PERSON (hồ sơ cá nhân) | PARTY (chi bộ nhận xét) | UNIT (hồ sơ đơn vị)")
+    public ApiResponse<List<fit.iuh.evaluation.template.SupplementService.Item>> supplementItems(@RequestParam String periodId,
+            @RequestParam fit.iuh.evaluation.template.SupplementValue.OwnerType ownerType, @RequestParam String ownerId) {
+        return ApiResponse.<List<fit.iuh.evaluation.template.SupplementService.Item>>builder().result(supplements.items(periodId, ownerType, ownerId)).build();
+    }
+
+    @PutMapping("/supplements/{templateId}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Lưu giá trị một mẫu bổ sung của hồ sơ")
+    public ApiResponse<fit.iuh.evaluation.template.SupplementService.Item> saveSupplement(@PathVariable String templateId, @RequestParam String periodId,
+            @RequestParam fit.iuh.evaluation.template.SupplementValue.OwnerType ownerType, @RequestParam String ownerId,
+            @RequestBody java.util.Map<String, Object> values) {
+        return ApiResponse.<fit.iuh.evaluation.template.SupplementService.Item>builder().result(supplements.save(periodId, ownerType, ownerId, templateId, values)).build();
+    }
+
+    @GetMapping("/supplements/dossier/{dossierId}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Mẫu bổ sung trong bộ hồ sơ đơn vị: của đơn vị, từng người và chi bộ nhận xét")
+    public ApiResponse<fit.iuh.evaluation.template.SupplementService.DossierItems> supplementsOfDossier(@PathVariable String dossierId) {
+        return ApiResponse.<fit.iuh.evaluation.template.SupplementService.DossierItems>builder().result(supplements.byDossier(dossierId)).build();
+    }
+
+    @PostMapping("/supplements/{templateId}/render")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Điền mẫu bổ sung (phiên bản đợt đã ghim theo ngữ cảnh; không có thì bản mới nhất)")
+    public ResponseEntity<byte[]> renderSupplement(@PathVariable String templateId, @RequestBody RenderRequest request) {
+        var context = request == null ? null : request.context();
+        var pin = periodTemplates.resolve(fit.iuh.evaluation.template.SupplementService.CODE_PREFIX + templateId, context).orElse(null);
+        var version = pin != null ? templateVersions.findById(pin.getVersionId()).orElseThrow() : latestV3(templateId);
+        if (!fit.iuh.evaluation.template.SupplementService.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Không phải mẫu bổ sung.");
+        java.util.Map<String, Object> values = request == null || request.values() == null ? java.util.Map.of() : request.values();
+        byte[] out = markerDocuments.preview(templateId, version.getId(), values, context);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                .body(out);
+    }
 
     @GetMapping("/{code}/input-fields")
     @PreAuthorize("isAuthenticated()")

@@ -174,6 +174,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     fit.iuh.evaluation.template.EesInputFieldService inputFieldService;
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.template.SupplementService supplementService;
 
     private static final com.fasterxml.jackson.databind.ObjectMapper EXTRA_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -346,6 +349,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     ? "Hồ sơ đã được đơn vị duyệt, không thể sửa nhận xét chi bộ."
                     : "Chỉ nhận xét được hồ sơ cán bộ đã nộp.");
         }
+
+        if (supplementService != null && eval.getPeriod() != null)
+            supplementService.requireComplete(eval.getPeriod().getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.PARTY, eval.getId());
 
         PartyCellReview review = partyReviewRepository.findByEvaluation_Id(eval.getId())
                 .orElseGet(() -> PartyCellReview.builder()
@@ -926,6 +932,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
             String code = eval.getFormType() == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "MAU_02" : "MAU_01";
             inputFieldService.requireValid(code, eval.getPeriod().getId(), extraValues(eval.getExtraValuesJson()));
         }
+        if (submitting && supplementService != null && eval.getPeriod() != null)
+            supplementService.requireComplete(eval.getPeriod().getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.PERSON, eval.getId());
     }
 
     private static boolean isCstdcsTitle(String title) {

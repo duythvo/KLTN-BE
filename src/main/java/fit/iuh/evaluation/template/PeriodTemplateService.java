@@ -67,6 +67,23 @@ public class PeriodTemplateService {
             row.setVersionId(version.getId());
             repository.save(row);
         }
+        // Mẫu bổ sung: khoá "BO_SUNG:<id mẫu>" → id mẫu (loại EES:BO_SUNG, đối tượng chọn khi tạo mẫu)
+        for (var e : want.entrySet()) {
+            if (!e.getKey().startsWith(SupplementService.CODE_PREFIX) || e.getValue() == null || e.getValue().isBlank()) continue;
+            var version = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(e.getValue())
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Mẫu bổ sung đã chọn không tồn tại."));
+            if (!"v3".equals(version.getEngineVersion()) || !SupplementService.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
+                throw new AppException(ErrorCode.INVALID_REQUEST, "\"" + version.getFormTemplate().getName() + "\" không phải mẫu bổ sung V3.");
+            if (SupplementService.ownerOf(version.getFormTemplate().getTargetAudience()) == null)
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Mẫu bổ sung \"" + version.getFormTemplate().getName()
+                        + "\" phải có đối tượng Viên chức, Chi bộ hoặc Đơn vị.");
+            String code = SupplementService.CODE_PREFIX + e.getValue();
+            PeriodTemplate row = repository.findByPeriodIdAndFormCode(period.getId(), code)
+                    .orElseGet(() -> PeriodTemplate.builder().periodId(period.getId()).formCode(code).build());
+            row.setTemplateId(e.getValue());
+            row.setVersionId(version.getId());
+            repository.save(row);
+        }
         return list(period.getId());
     }
 
@@ -78,7 +95,7 @@ public class PeriodTemplateService {
             out.add(new Pinned(t.getFormCode(), t.getTemplateId(), t.getVersionId(),
                     v == null ? "(mẫu đã bị xoá)" : v.getFormTemplate().getName(), v == null ? null : v.getVersionNumber()));
         }
-        out.sort(Comparator.comparingInt(p -> codes().indexOf(p.code())));
+        out.sort(Comparator.comparingInt(p -> codes().contains(p.code()) ? codes().indexOf(p.code()) : Integer.MAX_VALUE));
         return out;
     }
 

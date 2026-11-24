@@ -67,6 +67,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     fit.iuh.evaluation.voting.repository.VoteSessionRepository voteSessionRepository;
     fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidateRepository;
     fit.iuh.evaluation.history.AchievementRecordRepository historyRepository;
+    /** Mẫu bổ sung của đơn vị (field injection: không đổi constructor dùng trong test). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.template.SupplementService supplementService;
 
     @lombok.experimental.NonFinal
     @jakarta.persistence.PersistenceContext
@@ -207,6 +211,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (collectiveProposed(dossier) && blank(dossier.getScannedCollectiveReportUrl()))
             missingDocs.add("file Báo cáo thành tích tập thể (Mẫu 4 / 5)");
         if (!missingDocs.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ còn thiếu: " + String.join(", ", missingDocs) + ".");
+        if (supplementService != null)
+            supplementService.requireComplete(period.getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.UNIT, dossier.getId());
         dossier.setLeaderSignature(leaderSig);
         // Mẫu 6 đã ký lúc họp (chữ ký Profile): dùng cùng chữ ký đã chọn khi nộp
         List<PersonalEvaluation> mau06Signed = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(),
@@ -927,7 +933,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
     private static final java.util.Set<EmulationDossierStatus> FINAL = java.util.EnumSet.of(EmulationDossierStatus.SUBMITTED,
             EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED);
-    private static final java.util.regex.Pattern DOC_KEY = java.util.regex.Pattern.compile("MAU_07|MAU_(0102|03|06):[A-Za-z0-9_-]{1,64}");
+    private static final java.util.regex.Pattern DOC_KEY = java.util.regex.Pattern.compile("MAU_07|MAU_(0102|03|06):[A-Za-z0-9_-]{1,64}|BS:[A-Za-z0-9-]{1,64}:[A-Za-z0-9_-]{1,64}");
 
     public static java.util.Map<String, String> archivedFiles(EmulationDossier d) {
         if (d.getArchivedFilesJson() == null || d.getArchivedFilesJson().isBlank()) return new java.util.LinkedHashMap<>();
