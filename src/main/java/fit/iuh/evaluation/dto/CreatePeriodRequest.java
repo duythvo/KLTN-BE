@@ -37,6 +37,9 @@ public class CreatePeriodRequest {
     /** Thẻ giai đoạn: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING; tên, mô tả. */
     java.util.List<java.util.Map<String, String>> phases;
 
+    /** Biểu mẫu của đợt: mã chức năng → id mẫu V3; chức năng không chọn dùng mẫu đang gắn chung. */
+    java.util.Map<String, String> templates;
+
 
     /** Công văn hướng dẫn tổng kết thi đua của Trường (số, ngày). */
     @NotBlank(message = "Số công văn hướng dẫn của Trường không được để trống")

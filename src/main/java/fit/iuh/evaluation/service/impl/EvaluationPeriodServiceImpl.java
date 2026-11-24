@@ -38,6 +38,10 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     org.springframework.context.ApplicationEventPublisher eventPublisher;
     RuleSetRepository ruleSetRepository;
+    /** Biểu mẫu theo đợt (field injection để không đổi constructor dùng trong test). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
     ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -106,6 +110,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .build();
 
         EvaluationPeriod saved = periodRepository.save(period);
+        if (periodTemplates != null) periodTemplates.pin(saved, request.getTemplates());
 
         // Khởi tạo RuleSet CV882 mặc định cho đợt đánh giá này
         try {

@@ -1,0 +1,102 @@
+package fit.iuh.evaluation.template;
+
+import fit.iuh.evaluation.entity.EvaluationPeriod;
+import fit.iuh.evaluation.entity.enums.PeriodStatus;
+import fit.iuh.innovation.dto.request.form.SourceContext;
+import fit.iuh.innovation.repository.form.TemplateVersionRepository;
+import fit.iuh.innovation.service.form.TemplateModuleAccess;
+import fit.iuh.shared.exception.AppException;
+import fit.iuh.shared.exception.ErrorCode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+
+/**
+ * Biểu mẫu theo đợt (deploy_v6): khi tạo đợt, mỗi chức năng ghim một phiên bản mẫu V3 (mặc định = mẫu đang gắn chung).
+ * Trình soạn V3 tạo phiên bản mới mỗi lần lưu, nên sửa mẫu ở thư viện không đổi mẫu của đợt đã ghim. Đợt đã phát hành: khoá.
+ */
+@Service
+@RequiredArgsConstructor
+public class PeriodTemplateService {
+
+    /** Chức năng gắn được vào đợt; không còn cấp Trường thì bỏ QĐ khen thưởng và Biên bản HĐ trường. */
+    public static List<String> codes() {
+        List<String> all = List.of("MAU_01", "MAU_02", "MAU_06_CSTDCS", "MAU_03", "MAU_1_TO_TRINH", "MAU_2_BIEN_BAN",
+                "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI", "QD_KHEN_THUONG", "BIEN_BAN_HD_TRUONG");
+        return fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL
+                ? all.stream().filter(c -> !c.equals("QD_KHEN_THUONG") && !c.equals("BIEN_BAN_HD_TRUONG")).toList() : all;
+    }
+
+    public record Pinned(String code, String templateId, String versionId, String templateName, Integer versionNumber) {}
+
+    private final PeriodTemplateRepository repository;
+    private final TemplateVersionRepository versions;
+    private final EesDefaultTemplates defaults;
+    private final fit.iuh.evaluation.repository.PersonalEvaluationRepository evaluations;
+    private final fit.iuh.evaluation.repository.EmulationDossierRepository dossiers;
+
+    /**
+     * Ghim mẫu cho đợt (chỉ đợt nháp): requested = mã chức năng → id mẫu; chức năng không gửi giữ mẫu đã ghim, chưa có thì
+     * lấy mẫu đang gắn chung. Mỗi mẫu ghim đúng phiên bản mới nhất lúc ghim.
+     */
+    @Transactional
+    public List<Pinned> pin(EvaluationPeriod period, Map<String, String> requested) {
+        if (period.getStatus() != null && period.getStatus() != PeriodStatus.DRAFT)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đã phát hành — không đổi biểu mẫu được.");
+        Map<String, String> want = requested == null ? Map.of() : requested;
+        for (String code : codes()) {
+            var current = repository.findByPeriodIdAndFormCode(period.getId(), code).orElse(null);
+            String templateId = want.get(code);
+            if (templateId == null || templateId.isBlank()) {
+                if (current != null) continue;
+                templateId = defaults.boundId(code);
+                if (templateId == null) continue; // chưa có mẫu V3: chức năng dùng mẫu mặc định {tenBien}
+            }
+            var version = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Mẫu đã chọn cho " + code + " không tồn tại."));
+            String type = version.getFormTemplate().getTemplateType();
+            if (!"v3".equals(version.getEngineVersion()) || !TemplateModuleAccess.isEes(type))
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ chọn được mẫu V3 thuộc đánh giá viên chức cho " + code + ".");
+            if (!(TemplateModuleAccess.EES_PREFIX + code).equalsIgnoreCase(type))
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Mẫu \"" + version.getFormTemplate().getName() + "\" là loại " + type
+                        + ", không dùng cho " + code + ".");
+            PeriodTemplate row = current != null ? current : PeriodTemplate.builder().periodId(period.getId()).formCode(code).build();
+            row.setTemplateId(templateId);
+            row.setVersionId(version.getId());
+            repository.save(row);
+        }
+        return list(period.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Pinned> list(String periodId) {
+        List<Pinned> out = new ArrayList<>();
+        for (PeriodTemplate t : repository.findByPeriodId(periodId)) {
+            var v = versions.findById(t.getVersionId()).orElse(null);
+            out.add(new Pinned(t.getFormCode(), t.getTemplateId(), t.getVersionId(),
+                    v == null ? "(mẫu đã bị xoá)" : v.getFormTemplate().getName(), v == null ? null : v.getVersionNumber()));
+        }
+        out.sort(Comparator.comparingInt(p -> codes().indexOf(p.code())));
+        return out;
+    }
+
+    /** Mẫu đợt ghim cho chức năng, theo ngữ cảnh điền mẫu (đợt, hoặc hồ sơ cá nhân / hồ sơ đơn vị thuộc đợt). */
+    @Transactional(readOnly = true)
+    public Optional<PeriodTemplate> resolve(String code, SourceContext context) {
+        String periodId = periodOf(context);
+        if (periodId == null) return Optional.empty();
+        return repository.findByPeriodIdAndFormCode(periodId, code).filter(t -> versions.existsById(t.getVersionId()));
+    }
+
+    private String periodOf(SourceContext c) {
+        if (c == null) return null;
+        if (c.periodId() != null && !c.periodId().isBlank()) return c.periodId();
+        if (c.evaluationId() != null && !c.evaluationId().isBlank())
+            return evaluations.findById(c.evaluationId()).map(e -> e.getPeriod().getId()).orElse(null);
+        if (c.dossierId() != null && !c.dossierId().isBlank())
+            return dossiers.findById(c.dossierId()).map(d -> d.getPeriod().getId()).orElse(null);
+        return null;
+    }
+}
