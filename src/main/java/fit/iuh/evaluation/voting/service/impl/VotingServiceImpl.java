@@ -224,7 +224,7 @@ public class VotingServiceImpl implements VotingService {
             int cast = (int) participationRepository.countBySessionId(sessionId);
             int need = quorum(members(session.getDepartmentId()).size());
             if (cast < need) throw new AppException(ErrorCode.INVALID_REQUEST, "Mới có " + cast + " phiếu — cần ít nhất " + need
-                    + " (2/3 thành viên đơn vị) mới đóng được. Gia hạn hoặc nhắc mọi người bỏ phiếu.");
+                    + (REQUIRE_TWO_THIRDS ? " (2/3 thành viên đơn vị)" : "") + " mới đóng được. Gia hạn hoặc nhắc mọi người bỏ phiếu.");
             // Người không bỏ phiếu không tính vào biểu quyết: số người dự họp = số phiếu đã nộp (PHASE-12 H3)
             session.setAttendeeCount(cast);
         }
@@ -641,7 +641,7 @@ public class VotingServiceImpl implements VotingService {
         if (unitRound(session) && cast < quorum(members(session.getDepartmentId()).size())) {
             session.setStatus(VoteSessionStatus.CANCELLED);
             session.setClosedAt(session.getExpiresAt());
-            session.setNote("Hết giờ nhưng chỉ có " + cast + " phiếu (dưới 2/3 thành viên) — vòng bị huỷ, mở lại vòng này.");
+            session.setNote("Hết giờ nhưng chỉ có " + cast + " phiếu" + (REQUIRE_TWO_THIRDS ? " (dưới 2/3 thành viên)" : "") + " — vòng bị huỷ, mở lại vòng này.");
             sessionRepository.save(session);
             return true;
         }
@@ -891,15 +891,21 @@ public class VotingServiceImpl implements VotingService {
         return userRepository.findByDepartment_Id(departmentId).stream().filter(u -> !u.isDisabled()).toList();
     }
 
-    /** Số người dự họp tối thiểu: 2/3 thành viên đơn vị (PHASE-12 H2). */
+    /**
+     * TẠM TẮT (2026-11-24, theo yêu cầu chủ dự án): chưa bắt 2/3 thành viên dự họp / bỏ phiếu (PHASE-12 H2).
+     * Bật lại: đổi thành true — áp cho số người dự họp khi mở vòng, số phiếu khi đóng vòng và khi hết giờ.
+     */
+    static final boolean REQUIRE_TWO_THIRDS = false;
+
+    /** Số người dự họp / số phiếu tối thiểu: 2/3 thành viên đơn vị khi bật, ngược lại chỉ cần 1. */
     static int quorum(int members) {
-        return (int) Math.ceil(members * 2 / 3.0);
+        return REQUIRE_TWO_THIRDS ? (int) Math.ceil(members * 2 / 3.0) : 1;
     }
 
     private static void requireAttendees(Integer attendeeCount, int members) {
         int need = quorum(members);
         if (attendeeCount == null || attendeeCount < need || attendeeCount > Math.max(1, members)) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Số người dự họp phải từ " + need + " (2/3) đến " + members + " thành viên đơn vị.");
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Số người dự họp phải từ " + need + (REQUIRE_TWO_THIRDS ? " (2/3)" : "") + " đến " + members + " thành viên đơn vị.");
         }
     }
 
