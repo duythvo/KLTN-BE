@@ -81,7 +81,7 @@ class MarkerTemplatePersistenceTest {
     @Autowired fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl templateManagement;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    @BeforeEach void authenticate() { SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused")); }
+    @BeforeEach void authenticate() { SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused", org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_QUAN_TRI_VIEN_HE_THONG"))); }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
     static final Map<String, Object> VALUES = Map.of("ho_va_ten", "Nguyễn Văn A", "don_vi", "Khoa CNTT");

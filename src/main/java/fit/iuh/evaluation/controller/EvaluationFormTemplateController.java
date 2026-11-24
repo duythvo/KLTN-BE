@@ -101,6 +101,25 @@ public class EvaluationFormTemplateController {
     private final fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocuments;
     private final fit.iuh.innovation.repository.form.TemplateVersionRepository templateVersions;
     private final jakarta.persistence.EntityManager em;
+    private final fit.iuh.evaluation.template.EesDataCatalog dataCatalog;
+    private final fit.iuh.innovation.service.form.marker.TemplateSourceResolver sourceResolver;
+
+    private final fit.iuh.evaluation.template.EesDefaultTemplates defaultTemplates;
+
+    @PostMapping("/{code}/v3/default")
+    @PreAuthorize(ADMINS)
+    @Operation(summary = "Dựng mẫu V3 từ bộ biểu mẫu gốc (bỏ dòng hướng dẫn, biến đã chọn dữ liệu) và dùng cho chức năng")
+    public ApiResponse<fit.iuh.evaluation.template.EesDefaultTemplates.Created> fromDefault(@PathVariable String code) {
+        template(code);
+        return ApiResponse.<fit.iuh.evaluation.template.EesDefaultTemplates.Created>builder().result(defaultTemplates.create(code, true)).build();
+    }
+
+    @GetMapping("/data-catalog")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Danh mục “Dữ liệu thông minh” cho biểu mẫu đánh giá viên chức / thi đua (nhóm, chức năng, mục dữ liệu)")
+    public ApiResponse<fit.iuh.evaluation.template.EesDataCatalog.Catalog> dataCatalog() {
+        return ApiResponse.<fit.iuh.evaluation.template.EesDataCatalog.Catalog>builder().result(dataCatalog.catalog()).build();
+    }
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper()
             .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
@@ -109,12 +128,18 @@ public class EvaluationFormTemplateController {
     // không sửa module sáng kiến. Hệ thống gửi giá trị đã định dạng (ngày dd/MM/yyyy, số…) → trường V3 dùng kiểu văn bản / bảng / ảnh.
 
     /** Một trường của mẫu V3 (cột nếu là bảng). */
-    public record V3Field(String name, String label, String type, List<V3Field> columns) {}
+    public record V3Field(String name, String label, String type, List<V3Field> columns, fit.iuh.innovation.dto.request.form.FieldSource source) {
+        public V3Field(String name, String label, String type, List<V3Field> columns) { this(name, label, type, columns, null); }
+        boolean system() { return source != null && "system".equals(source.kind()) && source.key() != null; }
+    }
     public record V3Option(String id, String name, Integer version, List<V3Field> fields) {}
     /** Kết quả gắn: tên trường không có trong danh mục biến, biến danh mục chưa có trường, trường sai kiểu. */
     public record V3Check(String code, String templateId, List<String> unknown, List<String> missing, List<String> wrongType) {}
     public record BindRequest(String templateId) {}
-    public record RenderRequest(java.util.Map<String, Object> values) {}
+    /** context: đợt / đơn vị / người / hồ sơ để hệ thống tự điền các trường "Dữ liệu hệ thống" của mẫu. */
+    public record RenderRequest(java.util.Map<String, Object> values, fit.iuh.innovation.dto.request.form.SourceContext context) {
+        public RenderRequest(java.util.Map<String, Object> values) { this(values, null); }
+    }
 
     private static final java.util.Set<String> FORMATTED_TYPES = java.util.Set.of("date", "number", "currency");
 
@@ -123,7 +148,7 @@ public class EvaluationFormTemplateController {
     @Operation(summary = "Mẫu trình soạn V3 dùng được cho biểu mẫu đánh giá viên chức (mẫu thư viện, bản mới nhất)")
     public ApiResponse<List<V3Option>> v3Options() {
         var versions = em.createQuery("select v from TemplateVersion v join fetch v.formTemplate t where v.engineVersion = 'v3'"
-                + " and t.innovationRound is null and v.versionNumber = (select max(v2.versionNumber) from TemplateVersion v2 where v2.formTemplate = t)"
+                + " and t.innovationRound is null and upper(t.templateType) like 'EES:%' and v.versionNumber = (select max(v2.versionNumber) from TemplateVersion v2 where v2.formTemplate = t)"
                 + " order by t.name", fit.iuh.innovation.entity.TemplateVersion.class).getResultList();
         return ApiResponse.<List<V3Option>>builder().result(versions.stream()
                 .map(v -> new V3Option(v.getFormTemplate().getId(), v.getFormTemplate().getName(), v.getVersionNumber(), fields(v))).toList()).build();
@@ -135,6 +160,8 @@ public class EvaluationFormTemplateController {
     public ApiResponse<V3Check> bindV3(@PathVariable String code, @RequestBody BindRequest request) throws Exception {
         FormTemplate t = template(code);
         var version = latestV3(request == null ? null : request.templateId());
+        if (!fit.iuh.innovation.service.form.TemplateModuleAccess.isEes(version.getFormTemplate().getTemplateType()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ gắn được biểu mẫu thuộc module đánh giá viên chức (loại EES:…).");
         List<String> names = new ArrayList<>(), wrong = new ArrayList<>();
         for (V3Field f : fields(version)) collect(f, names, wrong);
         if (!wrong.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Trường dùng kiểu ngày / số — hệ thống gửi giá trị đã định dạng, "
@@ -177,7 +204,7 @@ public class EvaluationFormTemplateController {
         if (templateId == null) return ResponseEntity.notFound().build();
         var version = latestV3(templateId);
         java.util.Map<String, Object> values = request == null || request.values() == null ? java.util.Map.of() : request.values();
-        byte[] out = markerDocuments.preview(templateId, version.getId(), remap(values, fields(version)));
+        byte[] out = markerDocuments.preview(templateId, version.getId(), withPageData(remap(values, fields(version)), values, version), request.context());
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
                 .body(out);
@@ -225,8 +252,35 @@ public class EvaluationFormTemplateController {
         return out;
     }
 
+    /**
+     * Trường "Dữ liệu hệ thống" mà trang của chức năng gửi theo mã danh mục (bản đang soạn, chưa lưu) → đúng tên trường của mẫu
+     * (cột của bảng theo cột danh sách). Phần còn lại (danh sách danh hiệu theo mốc, quyết định…) do render tự tính theo ngữ cảnh.
+     */
+    java.util.Map<String, Object> withPageData(java.util.Map<String, Object> mapped, java.util.Map<String, Object> page,
+                                               fit.iuh.innovation.entity.TemplateVersion version) {
+        java.util.Map<String, Object> out = new LinkedHashMap<>(mapped);
+        for (var f : sourceResolver.fields(version)) {
+            if (f.source() == null || !"system".equals(f.source().kind()) || f.source().params() != null) continue;
+            Object fromPage = page.get(f.source().key());
+            if (fromPage == null || fromPage instanceof String str && str.isBlank()) continue;
+            if (f.columns() != null && fromPage instanceof List<?> rows) {
+                List<Object> mappedRows = new ArrayList<>();
+                for (Object row : rows) {
+                    if (!(row instanceof java.util.Map<?, ?> r)) continue;
+                    java.util.Map<String, Object> m = new LinkedHashMap<>();
+                    for (var c : f.columns()) m.put(c.name(), c.source() == null ? r.get(c.name()) : r.get(c.source().key()));
+                    mappedRows.add(m);
+                }
+                fromPage = mappedRows;
+            } else if (fromPage instanceof Number || fromPage instanceof Boolean) fromPage = String.valueOf(fromPage);
+            out.put(f.name(), fromPage);
+        }
+        return out;
+    }
+
     private static void collect(V3Field f, List<String> names, List<String> wrong) {
         if (f == null || f.name() == null) return;
+        if (f.system()) { names.add(f.source().key()); return; } // hệ thống tự định dạng; cột lấy theo danh sách
         names.add(f.name());
         if (f.type() != null && FORMATTED_TYPES.contains(f.type())) wrong.add(f.name());
         if (f.columns() != null) f.columns().forEach(c -> collect(c, names, wrong));

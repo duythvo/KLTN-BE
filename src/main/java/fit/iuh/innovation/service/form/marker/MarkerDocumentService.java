@@ -77,6 +77,9 @@ public class MarkerDocumentService {
                     resolved.warnings().stream().filter(TemplateSourceResolver.Issue::required).map(w->w.path()+": "+w.message()).toList());
             values=resolved.values(); context=resolved.context();
         }
+        var computed=ComputedFields.apply(fields,values); // tổng điểm / mức đã chọn: luôn tính lại ở server
+        if(strict&&!computed.issues().isEmpty())throw new MarkerTemplateValidationException(computed.issues());
+        values=computed.values();
         byte[] output=sdtFill.fill(compiled,fields,attachments.resolve(fields,values),"error".equals(missingPolicy),true);
         return new Rendered(version,output,values,context);
     }

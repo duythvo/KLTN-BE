@@ -62,6 +62,26 @@ class MarkerTemplateValidatorTest {
         schema.path("$defs").path("Field").path("properties").path("type").path("enum").forEach(n -> types.add(n.asText()));
         assertEquals(MarkerTemplateValidator.TYPES, types);
     }
+    static MarkerFieldSchema field(String type, Double min, Double max, MarkerFieldSchema.Signer signer) {
+        return new MarkerFieldSchema("f", "F", type, null, null, null, null, null, null, null, 1.0, null, null, null, null, null, null, min, max, "score", signer);
+    }
+    @Test void boundsAndSignersAreKeptAndChecked() throws Exception {
+        var score = validator.normalize(List.of(field("number", 0.0, 20.0, null))).getFirst();
+        var saved = JSON.readValue(JSON.writeValueAsString(score), MarkerFieldSchema.class);
+        assertEquals(20.0, saved.max());
+        assertEquals("score", saved.preset());
+        var values = new MarkerValueValidator();
+        assertDoesNotThrow(() -> values.validate(List.of(score), Map.of("f", "20"), false));
+        var tooHigh = assertThrows(MarkerTemplateValidationException.class, () -> values.validate(List.of(score), Map.of("f", "21"), false));
+        assertEquals(List.of("f: phải trong khoảng 0 – 20"), tooHigh.getIssues());
+
+        var signer = new MarkerFieldSchema.Signer("UNIT_ROLE", "TRUONG_KHOA", 2);
+        assertEquals(signer, validator.normalize(List.of(field("signature", null, null, signer))).getFirst().signer());
+        for (var bad : List.of(field("text", 0.0, null, null), field("number", 5.0, 1.0, null),
+                field("text", null, null, signer), field("signature", null, null, new MarkerFieldSchema.Signer("UNIT_ROLE", null, 1)),
+                field("signature", null, null, new MarkerFieldSchema.Signer("CREATOR", null, 0))))
+            assertThrows(MarkerTemplateValidationException.class, () -> validator.normalize(List.of(bad)), bad.toString());
+    }
     @Test void optionKeysMatchVietnameseSlugAndCollisionRules() {
         assertEquals(List.of("dang", "dang_2", "field_12_thang"), MarkerTemplateValidator.optionKeys(List.of("Đặng", "Dang", "12 tháng")));
     }

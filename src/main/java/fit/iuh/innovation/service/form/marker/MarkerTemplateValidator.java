@@ -16,6 +16,7 @@ public class MarkerTemplateValidator {
         List<MarkerFieldSchema> normalized = fields.stream().map(f -> validateField(f, false)).toList();
         Set<String> names = new HashSet<>();
         for (var field : normalized) if (!names.add(field.name())) fail("Trùng tên biến: " + field.name());
+        checkComputed(normalized);
         return normalized;
     }
 
@@ -72,10 +73,59 @@ public class MarkerTemplateValidator {
             if (signature.widthPt() != null && (!Double.isFinite(signature.widthPt()) || signature.widthPt() <= 0 || signature.widthPt() > 2000)) fail("Độ rộng chữ ký không hợp lệ: " + f.name());
             if (signature.align() != null && !Set.of("left", "center", "right").contains(signature.align())) fail("Căn lề chữ ký không hợp lệ: " + f.name());
         }
+        if (f.min() != null || f.max() != null) {
+            if (!Set.of("number", "currency").contains(f.type())) fail("Giới hạn nhỏ nhất / lớn nhất chỉ dùng cho số hoặc tiền: " + f.name());
+            if (f.min() != null && !Double.isFinite(f.min()) || f.max() != null && !Double.isFinite(f.max())
+                    || f.min() != null && f.max() != null && f.min() > f.max()) fail("Giới hạn số không hợp lệ: " + f.name());
+        }
+        if (f.preset() != null && (f.preset().length() > 64 || !f.preset().matches("[A-Za-z0-9_]+"))) fail("Mã kiểm tra không hợp lệ: " + f.name());
+        if (f.signer() != null) {
+            var s = f.signer();
+            if (!"signature".equals(f.type())) fail("Chỉ ô chữ ký mới có người ký: " + f.name());
+            if (s.kind() == null || !SIGNER_KINDS.contains(s.kind())) fail("Kiểu người ký không hợp lệ: " + f.name());
+            if (Set.of("UNIT_ROLE", "SCHOOL_ROLE").contains(s.kind()) && (s.role() == null || !s.role().matches("[A-Z][A-Z0-9_]{1,63}")))
+                fail("Chọn role người ký: " + f.name());
+            if (s.step() == null || s.step() < 1 || s.step() > 20) fail("Thứ tự ký phải từ 1 đến 20: " + f.name());
+        }
+        if (f.compute() != null) {
+            var c = f.compute();
+            if (!Set.of("number", "currency").contains(f.type())) fail("Ô tự tính phải là số: " + f.name());
+            if (c.op() == null || !Set.of("sum", "pick").contains(c.op())) fail("Cách tính không hợp lệ: " + f.name());
+            if (c.of() == null || c.of().isEmpty() || c.of().size() > 200 || c.of().contains(f.name())) fail("Ô tự tính cần các ô nguồn: " + f.name());
+            if (f.source() != null || f.smartType() != null) fail("Ô tự tính không lấy dữ liệu nguồn: " + f.name());
+        }
+        if (f.fillStep() != null && (f.fillStep() < 1 || f.fillStep() > 20)) fail("Bước điền phải từ 1 đến 20: " + f.name());
+        if (f.fillStep() != null && f.compute() != null) fail("Ô tự tính không cần người điền: " + f.name());
         validateSource(f);
         return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), optionKeys, columns, f.pattern(), f.format(), f.signature(), f.confidence(), f.textStyle(),
-                f.smartType(), f.smartType() == null ? null : f.userFieldKey(), f.type().equals("repeat") ? !Boolean.FALSE.equals(f.repeatable()) : null, f.placeholder(), f.source());
+                f.smartType(), f.smartType() == null ? null : f.userFieldKey(), f.type().equals("repeat") ? !Boolean.FALSE.equals(f.repeatable()) : null, f.placeholder(), f.source(),
+                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep());
     }
+
+    /** Ô tự tính: ô nguồn là ô số ở cấp ngoài cùng, không vòng lặp (tổng của tổng được). */
+    private void checkComputed(List<MarkerFieldSchema> fields) {
+        Map<String, MarkerFieldSchema> byName = new HashMap<>();
+        fields.forEach(f -> byName.put(f.name(), f));
+        for (var f : fields) {
+            if (f.compute() == null) continue;
+            for (var n : f.compute().of()) {
+                var source = byName.get(n);
+                if (source == null || !Set.of("number", "currency").contains(source.type())) fail("Ô tự tính “" + f.label() + "” lấy từ ô không phải số: " + n);
+            }
+        }
+        Set<String> done = new HashSet<>();
+        for (var f : fields) visit(f, byName, new HashSet<>(), done);
+    }
+
+    private void visit(MarkerFieldSchema f, Map<String, MarkerFieldSchema> byName, Set<String> path, Set<String> done) {
+        if (f == null || f.compute() == null || done.contains(f.name())) return;
+        if (!path.add(f.name())) fail("Các ô tự tính tham chiếu vòng: " + f.name());
+        for (var n : f.compute().of()) visit(byName.get(n), byName, path, done);
+        path.remove(f.name());
+        done.add(f.name());
+    }
+
+    public static final Set<String> SIGNER_KINDS = Set.of("CREATOR", "SUBJECT", "MEETING_SECRETARY", "PARTY_SECRETARY", "UNIT_ROLE", "SCHOOL_ROLE", "PICK");
 
     /** Attributes the form can prefill from; mirrors KLTN-FE features/templateEditorV3/sources.ts. */
     static final Map<String, Set<String>> SOURCE_KEYS = Map.of(
@@ -85,9 +135,15 @@ public class MarkerTemplateValidator {
     private void validateSource(MarkerFieldSchema f) {
         if (f.source() != null) {
             var source = f.source();
-            if (f.smartType() != null || source.kind() == null || !Set.of("innovation", "user", "reference", "score", "innovations").contains(source.kind()))
+            if (f.smartType() != null || source.kind() == null || !Set.of("innovation", "user", "reference", "score", "innovations", "system").contains(source.kind()))
                 fail("Nguồn dữ liệu không hợp lệ: " + f.name());
-            if ("innovations".equals(source.kind())) {
+            if ("system".equals(source.kind())) {
+                // the catalog (SystemSourceProvider.validate) checks the key, the output shape and the parameters
+                if (source.key() == null || !source.key().matches("[A-Za-z_][A-Za-z0-9_]{0,63}")) fail("Chọn dữ liệu hệ thống: " + f.name());
+                if (source.params() != null && (source.params().size() > 20 || source.params().entrySet().stream().anyMatch(e ->
+                        e.getKey() == null || !e.getKey().matches("[A-Za-z_][A-Za-z0-9_]{0,63}") || e.getValue() == null || e.getValue().length() > 200)))
+                    fail("Tham số dữ liệu hệ thống không hợp lệ: " + f.name());
+            } else if ("innovations".equals(source.kind())) {
                 if (!Set.of("table", "repeat").contains(f.type())) fail("Danh sách sáng kiến cần bảng hoặc nhóm lặp.");
                 if (source.statuses() != null && (source.statuses().isEmpty() || source.statuses().stream().anyMatch(s -> {
                     try { fit.iuh.innovation.entity.enums.InnovationStatus.valueOf(s); return false; } catch (Exception e) { return true; }

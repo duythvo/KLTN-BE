@@ -14,6 +14,7 @@ public class MarkerValueValidator {
         List<String> issues=new ArrayList<>(); validate(fields,values,missingIsError,"",issues);
         if(!issues.isEmpty()) throw new MarkerTemplateValidationException(issues);
     }
+    private static String bound(Double v) { return v==null?"…":BigDecimal.valueOf(v).stripTrailingZeros().toPlainString(); }
     public static boolean empty(Object value) { return value==null || value instanceof String s && s.isBlank() || value instanceof Collection<?> list && list.isEmpty(); }
     private void validate(List<MarkerFieldSchema> fields, Map<?,?> values, boolean missingIsError,String prefix,List<String> issues) {
         for(var field:fields){
@@ -33,7 +34,13 @@ public class MarkerValueValidator {
                     }
                     case "radio","select" -> { if(!(value instanceof String) || !field.options().contains(text) && !field.optionKeys().contains(text)) throw new IllegalArgumentException(); }
                     case "date" -> { if(!text.matches("\\d{4}-\\d{2}-\\d{2}")) throw new IllegalArgumentException(); LocalDate.parse(text); }
-                    case "number","currency" -> { if(!text.matches("-?\\d+(\\.\\d+)?")) throw new IllegalArgumentException(); new BigDecimal(text); }
+                    case "number","currency" -> {
+                        if(!text.matches("-?\\d+(\\.\\d+)?")) throw new IllegalArgumentException();
+                        var number=new BigDecimal(text);
+                        if(field.min()!=null && number.compareTo(BigDecimal.valueOf(field.min()))<0 || field.max()!=null && number.compareTo(BigDecimal.valueOf(field.max()))>0) {
+                            issues.add(key+": phải trong khoảng "+bound(field.min())+" – "+bound(field.max())); continue;
+                        }
+                    }
                     case "idNumber" -> { if(!(value instanceof String) || !text.matches("(?:\\d{9}|\\d{12})")) throw new IllegalArgumentException(); }
                     case "email" -> { if(!text.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw new IllegalArgumentException(); }
                     case "tel" -> { if(!(value instanceof String) || !text.matches("[+\\d ()-]{7,20}")) throw new IllegalArgumentException(); }

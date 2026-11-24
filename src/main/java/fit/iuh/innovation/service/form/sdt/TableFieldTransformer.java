@@ -126,6 +126,41 @@ public class TableFieldTransformer {
         return new Result(out, classifier.analyze(out).get(tableIndex));
     }
 
+    /** A fixed cell (bảng chấm điểm: one row = one criterion) that becomes a plain variable. */
+    public record CellSpec(int row, int gridStart, String key, String label) {}
+
+    /**
+     * Fixed table (rows are not repeated): each chosen cell becomes its own scalar variable "kltn:key", the other cells stay
+     * as they are. Used for score sheets where every criterion row has its own score cells.
+     */
+    public Result applyCells(byte[] docx, int tableIndex, List<CellSpec> cells) {
+        var pkg = DocxXml.open(docx);
+        Document doc = pkg.doc(DOCUMENT);
+        var tables = TableClassifier.bodyTables(doc);
+        if (tableIndex < 0 || tableIndex >= tables.size()) throw fail("Không tìm thấy bảng số " + (tableIndex + 1));
+        if (cells == null || cells.isEmpty() || cells.size() > 500) throw fail("Chọn từ 1 đến 500 ô tạo biến.");
+        Element tbl = tables.get(tableIndex);
+        if (tbl.getElementsByTagNameNS(W, "tbl").getLength() > 0) throw fail("Chưa hỗ trợ bảng có bảng lồng trong ô.");
+        preserveColumnLayout(tbl);
+        var rows = TableClassifier.rows(tbl);
+        Set<String> keys = new HashSet<>();
+        Set<Element> targets = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (var spec : cells) {
+            if (spec == null || spec.key() == null || !VariableKeys.isValidKey(spec.key())) throw fail("Mã biến không hợp lệ: " + (spec == null ? null : spec.key()));
+            if (!keys.add(spec.key())) throw fail("Mã biến bị trùng: " + spec.key());
+            if (spec.row() < 0 || spec.row() >= rows.size()) throw fail("Dòng không có trong bảng: " + spec.key());
+            var cell = rows.get(spec.row()).cells().stream().filter(c -> c.gridStart() == spec.gridStart()).findFirst()
+                    .orElseThrow(() -> fail("Không có ô cho biến " + spec.key()));
+            if (cell.vContinue()) throw fail("Đặt biến ở ô đầu của vùng gộp dọc: " + spec.key());
+            if (!targets.add(cell.tc())) throw fail("Một ô chỉ có một biến: " + spec.key());
+            if (cell.tc().getElementsByTagNameNS(W, "sdt").getLength() > 0) throw fail("Ô đã có biến: " + spec.key());
+            fillCell(doc, cell.tc(), "kltn:" + spec.key(), spec.label() == null ? spec.key() : spec.label(), "[" + spec.key() + "]");
+        }
+        pkg.markChanged(DOCUMENT);
+        byte[] out = pkg.write();
+        return new Result(out, classifier.analyze(out).get(tableIndex));
+    }
+
     /** Long variable keys must not make AutoFit redistribute the header's existing column widths. */
     private static void preserveColumnLayout(Element tbl) {
         var grid = child(tbl, "tblGrid");
