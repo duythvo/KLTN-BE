@@ -108,6 +108,31 @@ public class EvaluationFormTemplateController {
     private final fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
     private final fit.iuh.evaluation.template.EesInputFieldService inputFields;
     private final fit.iuh.evaluation.template.SupplementService supplements;
+    private final fit.iuh.evaluation.template.EesSchoolFieldCleaner schoolFieldCleaner;
+
+    @GetMapping("/{code}/form-fields")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Form sinh theo mẫu: ô người điền nhập theo thứ tự trong mẫu, kèm ý nghĩa nghiệp vụ (bind) của từng ô")
+    public ApiResponse<List<fit.iuh.evaluation.template.EesInputFieldService.FormField>> formFields(
+            @PathVariable String code, @RequestParam(required = false) String periodId) {
+        template(code);
+        return ApiResponse.<List<fit.iuh.evaluation.template.EesInputFieldService.FormField>>builder().result(inputFields.formFields(code, periodId)).build();
+    }
+
+    @GetMapping("/school-fields")
+    @PreAuthorize(ADMINS)
+    @Operation(summary = "Xem trước biến cấp Trường / BGH sẽ bỏ khỏi các mẫu đang dùng")
+    public ApiResponse<List<fit.iuh.evaluation.template.EesSchoolFieldCleaner.Change>> schoolFieldsPreview() {
+        return ApiResponse.<List<fit.iuh.evaluation.template.EesSchoolFieldCleaner.Change>>builder().result(schoolFieldCleaner.preview()).build();
+    }
+
+    @PostMapping("/school-fields/remove")
+    @PreAuthorize(ADMINS)
+    @Operation(summary = "Bỏ biến cấp Trường / BGH khỏi các mẫu đang dùng (mỗi mẫu thành phiên bản mới, nội dung Word giữ nguyên)")
+    public ApiResponse<List<fit.iuh.evaluation.template.EesSchoolFieldCleaner.Change>> removeSchoolFields() {
+        String actor = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<List<fit.iuh.evaluation.template.EesSchoolFieldCleaner.Change>>builder().result(schoolFieldCleaner.apply(actor)).build();
+    }
 
     @GetMapping("/supplements")
     @PreAuthorize("isAuthenticated()")

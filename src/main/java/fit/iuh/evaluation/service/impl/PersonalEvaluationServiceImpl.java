@@ -363,17 +363,29 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         review.setReviewerId(reviewer.getId());
         // Mẫu 03: không được trống ô nào (4 mục con mục 1.1, nhiệm vụ, năng lực lãnh đạo, khuyết điểm)
-        if (java.util.stream.Stream.of(request.getPoliticalIdeology(), request.getEthicsLifestyle(),
-                request.getDisciplineAwareness(), request.getWorkStyle(), request.getDutyAssessment(),
-                request.getLeadershipAssessment(), request.getWeaknesses()).anyMatch(v -> v == null || v.isBlank())) {
+        java.util.Set<String> present03 = inputFieldService == null || eval.getPeriod() == null ? null
+                : inputFieldService.presentBinds("MAU_03", eval.getPeriod().getId());
+        java.util.Map<String, String> m03 = new java.util.LinkedHashMap<>();
+        m03.put("politicalIdeology", request.getPoliticalIdeology()); m03.put("ethicsLifestyle", request.getEthicsLifestyle());
+        m03.put("disciplineAwareness", request.getDisciplineAwareness()); m03.put("workStyle", request.getWorkStyle());
+        m03.put("dutyAssessment", request.getDutyAssessment()); m03.put("leadershipAssessment", request.getLeadershipAssessment());
+        m03.put("weaknesses", request.getWeaknesses());
+        if (m03.entrySet().stream().anyMatch(e -> (present03 == null || present03.contains(e.getKey())) && (e.getValue() == null || e.getValue().isBlank()))) {
             throw new AppException(ErrorCode.INVALID_REQUEST,
                     "Nhận xét chi bộ (Mẫu 03) phải điền đủ: 4 mục của mục 1.1 (tư tưởng chính trị; phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật; "
                             + "tác phong, lề lối làm việc), kết quả thực hiện nhiệm vụ, năng lực lãnh đạo / quản lý và khuyết điểm.");
         }
-        review.setPoliticalIdeology(request.getPoliticalIdeology().trim());
-        review.setEthicsLifestyle(request.getEthicsLifestyle().trim());
-        review.setDisciplineAwareness(request.getDisciplineAwareness().trim());
-        review.setWorkStyle(request.getWorkStyle().trim());
+        review.setPoliticalIdeology(trimOrEmpty(request.getPoliticalIdeology()));
+        review.setEthicsLifestyle(trimOrEmpty(request.getEthicsLifestyle()));
+        review.setDisciplineAwareness(trimOrEmpty(request.getDisciplineAwareness()));
+        review.setWorkStyle(trimOrEmpty(request.getWorkStyle()));
+        if (request.getExtraValues() != null) {
+            try {
+                review.setExtraValuesJson(EXTRA_JSON.writeValueAsString(request.getExtraValues()));
+            } catch (Exception e) {
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Thông tin bổ sung không hợp lệ.");
+            }
+        }
         review.setPoliticalMoralAssessment(String.join("\n",
                 "- Về tư tưởng chính trị: " + review.getPoliticalIdeology(),
                 "- Về phẩm chất đạo đức, lối sống: " + review.getEthicsLifestyle(),
@@ -428,6 +440,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .dutyAssessment(savedReview.getDutyAssessment())
                 .leadershipAssessment(savedReview.getLeadershipAssessment())
                 .weaknesses(savedReview.getWeaknesses())
+                .extraValues(extraValues(savedReview.getExtraValuesJson()))
                 .signatureUrl(savedReview.getSignatureUrl())
                 .reviewedAt(savedReview.getReviewedAt())
                 .build();
@@ -742,6 +755,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .dutyAssessment(review.getDutyAssessment())
                     .leadershipAssessment(review.getLeadershipAssessment())
                     .weaknesses(review.getWeaknesses())
+                    .extraValues(extraValues(review.getExtraValuesJson()))
                     .signatureUrl(review.getSignatureUrl())
                     .reviewedAt(review.getReviewedAt())
                     .build();
@@ -988,14 +1002,20 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
             fields.add(new String[]{"leadershipCapacity", "Năng lực lãnh đạo, quản lý"});
             fields.add(new String[]{"solidarityCapacity", "Năng lực tập hợp, đoàn kết"});
         }
-        for (String[] f : fields) if (c == null || c.path(f[0]).asText("").isBlank()) missing.add(f[1]);
-        if (isBlank(request.getStrengths())) missing.add("Ưu điểm");
-        if (isBlank(request.getWeaknesses())) missing.add("Khuyết điểm");
-        if (isBlank(request.getRemedies())) missing.add("Hướng khắc phục");
+        // form sinh theo mẫu (phương án A): chỉ bắt buộc ô có trong mẫu của đợt; chưa có mẫu V3 → bộ ô cố định như trước
+        java.util.Set<String> present = inputFieldService == null || eval.getPeriod() == null ? null
+                : inputFieldService.presentBinds(eval.getFormType() == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "MAU_02" : "MAU_01", eval.getPeriod().getId());
+        java.util.function.Predicate<String> asks = k -> present == null || present.contains(k);
+        for (String[] f : fields) if (asks.test(f[0]) && (c == null || c.path(f[0]).asText("").isBlank())) missing.add(f[1]);
+        if (asks.test("strengths") && isBlank(request.getStrengths())) missing.add("Ưu điểm");
+        if (asks.test("weaknesses") && isBlank(request.getWeaknesses())) missing.add("Khuyết điểm");
+        if (asks.test("remedies") && isBlank(request.getRemedies())) missing.add("Hướng khắc phục");
         return missing;
     }
 
     private static boolean isBlank(String s) { return s == null || s.isBlank(); }
+
+    private static String trimOrEmpty(String s) { return s == null ? "" : s.trim(); }
 
     private List<String> missingCstdcsReportFields(String json) {
         com.fasterxml.jackson.databind.JsonNode node = null;
@@ -1069,6 +1089,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     .dutyAssessment(r.getDutyAssessment())
                     .leadershipAssessment(r.getLeadershipAssessment())
                     .weaknesses(r.getWeaknesses())
+                    .extraValues(extraValues(r.getExtraValuesJson()))
                     .signatureUrl(r.getSignatureUrl())
                     .reviewedAt(r.getReviewedAt())
                     .build();

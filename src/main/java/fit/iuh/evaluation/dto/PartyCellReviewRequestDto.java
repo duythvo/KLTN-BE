@@ -38,6 +38,8 @@ public class PartyCellReviewRequestDto {
     String leadershipAssessment;
 
     String weaknesses;
+    /** Biến mới của mẫu Mẫu 03 (form sinh theo mẫu). */
+    java.util.Map<String, Object> extraValues;
 
 
 

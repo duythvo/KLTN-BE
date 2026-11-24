@@ -22,6 +22,8 @@ public class EmulationDossierRequestDto {
 
     // Tờ trình 01
     String proposalNumber;
+    /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}; null = giữ nguyên. */
+    java.util.Map<String, java.util.Map<String, Object>> extraValues;
     Date proposalDate;
     String unitTitleProposed;
 

@@ -36,20 +36,82 @@ public class EesInputFieldService {
 
     @Transactional(readOnly = true)
     public List<MarkerFieldSchema> inputFields(String code, String periodId) {
-        var pinned = periodTemplates.resolve(code, new SourceContext(null, null, null, null, periodId, null, null, null)).orElse(null);
-        String templateId = pinned != null ? pinned.getTemplateId() : defaults.boundId(code);
-        if (templateId == null) return List.of();
-        var version = pinned != null ? versions.findById(pinned.getVersionId()).orElse(null)
-                : versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
-        if (version == null || version.getFieldsV2Json() == null) return List.of();
-        List<MarkerFieldSchema> fields;
-        try {
-            fields = List.of(JSON.readValue(version.getFieldsV2Json(), MarkerFieldSchema[].class));
-        } catch (Exception e) {
-            return List.of();
-        }
+        List<MarkerFieldSchema> fields = templateFields(code, periodId);
+        if (fields == null) return List.of();
         Set<String> known = knownNames(code);
         return fields.stream().filter(f -> f != null && f.name() != null && isInput(f, known)).toList();
+    }
+
+    /**
+     * Phương án A — form sinh theo mẫu: ô người điền nhập (theo thứ tự trong mẫu), bind = ý nghĩa nghiệp vụ (khoá dữ liệu hệ thống
+     * mà ô đó điền, vd. politicalIdeology, strengths) hoặc null nếu là biến mới (lưu vào "Thông tin bổ sung").
+     */
+    public record FormField(MarkerFieldSchema field, String bind) {}
+
+    /** Ô người điền nhập trực tiếp theo chức năng (ý nghĩa nghiệp vụ); các bước sau đọc đúng các khoá này. */
+    public static final Map<String, List<String>> USER_BINDS = Map.of(
+            "MAU_01", List.of("position", "politicalIdeology", "ethicsLifestyle", "workStyle", "disciplineSense", "taskPerformance",
+                    "serviceAttitude", "unitOperationResult", "leadershipCapacity", "solidarityCapacity", "strengths", "weaknesses", "remedies"),
+            "MAU_02", List.of("position", "politicalIdeology", "ethicsLifestyle", "workStyle", "disciplineSense", "taskPerformance",
+                    "serviceAttitude", "strengths", "weaknesses", "remedies"),
+            "MAU_03", List.of("politicalIdeology", "ethicsLifestyle", "disciplineAwareness", "workStyle", "dutyAssessment",
+                    "leadershipAssessment", "weaknesses"));
+
+    @Transactional(readOnly = true)
+    public List<FormField> formFields(String code, String periodId) {
+        List<MarkerFieldSchema> fields = templateFields(code, periodId);
+        if (fields == null) return List.of();
+        Map<String, String> keyOf = catalogKeys(code);
+        List<String> binds = USER_BINDS.getOrDefault(code, List.of());
+        Set<String> known = knownNames(code);
+        List<FormField> out = new ArrayList<>();
+        for (var f : fields) {
+            if (f == null || f.name() == null) continue;
+            String key = keyOf.get(norm(f.name()));
+            if (key != null && binds.contains(key)) {
+                if (f.source() == null && f.compute() == null && f.fillStep() == null) out.add(new FormField(f, key));
+            } else if (isInput(f, known)) {
+                out.add(new FormField(f, null));
+            }
+        }
+        return out;
+    }
+
+    /** Khoá nghiệp vụ có trong mẫu của đợt (null = chức năng chưa có mẫu V3 → dùng bộ ô cố định như trước). */
+    @Transactional(readOnly = true)
+    public Set<String> presentBinds(String code, String periodId) {
+        List<MarkerFieldSchema> fields = templateFields(code, periodId);
+        if (fields == null) return null;
+        Map<String, String> keyOf = catalogKeys(code);
+        Set<String> out = new HashSet<>();
+        for (var f : fields) if (f != null && f.name() != null && keyOf.containsKey(norm(f.name()))) out.add(keyOf.get(norm(f.name())));
+        return out;
+    }
+
+    /** Trường của mẫu V3 chức năng dùng trong đợt (mẫu đợt đã ghim, không có thì mẫu gắn chung); null nếu chưa có mẫu V3. */
+    private List<MarkerFieldSchema> templateFields(String code, String periodId) {
+        var pinned = periodTemplates.resolve(code, new SourceContext(null, null, null, null, periodId, null, null, null)).orElse(null);
+        String templateId = pinned != null ? pinned.getTemplateId() : defaults.boundId(code);
+        if (templateId == null) return null;
+        var version = pinned != null ? versions.findById(pinned.getVersionId()).orElse(null)
+                : versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
+        if (version == null || version.getFieldsV2Json() == null) return null;
+        try {
+            return List.of(JSON.readValue(version.getFieldsV2Json(), MarkerFieldSchema[].class));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Tên biến (khoá / mã tiếng Việt, đã chuẩn hoá) → khoá nghiệp vụ, theo danh mục của chức năng. */
+    private Map<String, String> catalogKeys(String code) {
+        Map<String, String> out = new HashMap<>();
+        for (var e : catalog.catalog().entries()) {
+            if (e.slots() == null || !e.slots().contains(code) && !(code.equals("MAU_02") && e.slots().contains("MAU_01"))) continue;
+            out.put(norm(e.key()), e.key());
+            if (e.code() != null) out.put(norm(e.code()), e.key());
+        }
+        return out;
     }
 
     /** Nộp hồ sơ: ô bắt buộc của mục "Thông tin bổ sung" phải có giá trị hợp lệ. */
