@@ -1,0 +1,71 @@
+package fit.iuh.evaluation.service;
+
+import fit.iuh.evaluation.entity.EmulationDossier;
+import fit.iuh.evaluation.entity.enums.EmulationDossierStatus;
+import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
+import fit.iuh.evaluation.policy.EvaluationAccessPolicy;
+import fit.iuh.evaluation.repository.EmulationDossierRepository;
+import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
+import fit.iuh.shared.entity.Department;
+import fit.iuh.shared.repository.department.DepartmentRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.Date;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Lịch sử hồ sơ đã nộp qua các đợt: hồ sơ đơn vị (trưởng đơn vị — đơn vị mình; TC-HC — mọi đơn vị) và hồ sơ cá nhân của chính mình. */
+@Service
+@RequiredArgsConstructor
+public class SubmittedDossierService {
+    private final EmulationDossierRepository dossiers;
+    private final PersonalEvaluationRepository evaluations;
+    private final DepartmentRepository departments;
+    private final EvaluationAccessPolicy access;
+
+    /** Đã ký nộp (hồ sơ đang bị trả về để sửa không tính — đơn vị làm tiếp ở trang đơn vị). */
+    private static final Set<EmulationDossierStatus> SUBMITTED = EnumSet.of(EmulationDossierStatus.SUBMITTED,
+            EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED);
+    private static final Set<PersonalEvaluationStatus> NOT_SUBMITTED = EnumSet.of(PersonalEvaluationStatus.DRAFT, PersonalEvaluationStatus.RETURNED);
+
+    public record UnitItem(String periodId, String periodName, String academicYear, String periodStatus,
+                           String departmentId, String departmentName, String status, Date submittedAt) {}
+
+    public record PersonalItem(String evaluationId, String periodId, String periodName, String academicYear,
+                               String periodStatus, String status, Date submittedAt) {}
+
+    @Transactional(readOnly = true)
+    public List<UnitItem> units() {
+        List<EmulationDossier> list;
+        if (access.isSchool()) list = dossiers.findAll();
+        else {
+            String dept = EvaluationAccessPolicy.departmentOf(access.currentUser());
+            list = dept == null ? List.of() : dossiers.findByDepartmentId(dept);
+        }
+        Map<String, String> names = departments.findAll().stream()
+                .collect(Collectors.toMap(Department::getId, d -> d.getDepartmentName() == null ? "" : d.getDepartmentName(), (a, b) -> a));
+        return list.stream().filter(d -> SUBMITTED.contains(d.getStatus()))
+                .map(d -> new UnitItem(d.getPeriod().getId(), d.getPeriod().getName(), d.getPeriod().getAcademicYear(),
+                        String.valueOf(d.getPeriod().getStatus()), d.getDepartmentId(), names.getOrDefault(d.getDepartmentId(), ""),
+                        d.getStatus().name(), d.getSubmittedAt()))
+                .sorted(Comparator.comparing(UnitItem::academicYear, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(UnitItem::departmentName))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PersonalItem> mine() {
+        return evaluations.findByUserIdOrderByCreatedAtDesc(access.currentUser().getId()).stream()
+                .filter(e -> e.getStatus() != null && !NOT_SUBMITTED.contains(e.getStatus()))
+                .map(e -> new PersonalItem(e.getId(), e.getPeriod().getId(), e.getPeriod().getName(), e.getPeriod().getAcademicYear(),
+                        String.valueOf(e.getPeriod().getStatus()), e.getStatus().name(), e.getSubmittedAt()))
+                .toList();
+    }
+}

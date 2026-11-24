@@ -25,6 +25,7 @@ public interface EmulationDossierRepository extends JpaRepository<EmulationDossi
     );
 
     List<EmulationDossier> findByPeriodId(String periodId);
+    List<EmulationDossier> findByDepartmentId(String departmentId);
 
     List<EmulationDossier> findByPeriodIdAndStatus(String periodId, EmulationDossierStatus status);
 }
