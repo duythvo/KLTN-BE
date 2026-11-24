@@ -118,6 +118,10 @@ app:
   seed-test-data: ${SEED_TEST_DATA:false}
   # dev only: demo accounts (admin/admin, Password123!) + demo period on startup — never in production
   seed-demo-users: ${SEED_DEMO_USERS:false}
+  ees:
+    # mỗi lần khởi động: chức năng chưa có mẫu V3 / mẫu thiếu file trên MinIO → dựng từ bộ biểu mẫu gốc
+    # (template/evaluation/defaults), tải lên MinIO, gắn vào chức năng. auto (mặc định) · replace · false
+    seed-default-templates: ${EES_SEED_DEFAULT_TEMPLATES:auto}
 
 # Backups run pg_dump; BACKUP_COMMAND_PREFIX (comma-separated) wraps it, e.g. in Docker when the machine has no pg_dump
 admin:

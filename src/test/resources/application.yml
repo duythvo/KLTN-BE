@@ -45,3 +45,8 @@ migration:
 security:
   encryption:
     master-key: "test_master_encryption_key_256_bit_12345"
+
+# test: không dựng mẫu đánh giá viên chức lúc khởi động (runner EesDefaultTemplateSeeder)
+app:
+  ees:
+    seed-default-templates: "false"

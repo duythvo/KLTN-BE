@@ -44,7 +44,7 @@ public class MarkerDocumentController {
     }
     /** Filled document for an on-screen preview while the user is still typing; nothing is stored. */
     @PostMapping("/{id}/marker-preview")
-    @PreAuthorize("hasAnyRole('ADMIN','GIANG_VIEN','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN','GIANG_VIEN','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG','ADMIN_TCHC','TRUONG_DON_VI','THU_KY')")
     public ResponseEntity<byte[]> preview(@PathVariable String id,@RequestBody GenerateRequest request){
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))

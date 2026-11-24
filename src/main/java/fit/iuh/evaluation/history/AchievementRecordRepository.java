@@ -16,6 +16,9 @@ public interface AchievementRecordRepository extends JpaRepository<AchievementRe
     List<AchievementRecord> findBySubjectTypeAndUserIdInAndStatusOrderByAcademicYearDesc(
             AchievementRecord.SubjectType subjectType, Collection<String> userIds, AchievementRecord.Status status);
 
+    /** Kết quả chính thức của một quyết định khen thưởng (dòng hệ thống ghi khi ban hành). */
+    List<AchievementRecord> findByAcademicYearAndSourceAndDecisionNumber(String academicYear, AchievementRecord.Source source, String decisionNumber);
+
     List<AchievementRecord> findBySubjectTypeAndStatusOrderByAcademicYearDesc(
             AchievementRecord.SubjectType subjectType, AchievementRecord.Status status);
 }
