@@ -43,7 +43,7 @@ class UnitVoteSessionTest {
         when(sessions.findById("s1")).thenReturn(Optional.of(unitVote(new Date(System.currentTimeMillis() + 600_000))));
         when(users.findByPersonalId("gv-other")).thenReturn(Optional.of(User.builder().personalId("gv-other")
                 .department(Department.builder().id("d-qtkd").build()).build()));
-        assertThrows(AppException.class, () -> service.submitBallot("s1", new SubmitBallotRequest(List.of()), "gv-other"));
+        assertThrows(AppException.class, () -> service.submitBallot("s1", new SubmitBallotRequest(List.of(), null), "gv-other"));
         verify(participations, never()).save(any());
     }
 
@@ -51,7 +51,7 @@ class UnitVoteSessionTest {
     void expiredUnitVoteClosesAndRefusesBallots() {
         VoteSession expired = unitVote(new Date(System.currentTimeMillis() - 1_000));
         when(sessions.findById("s1")).thenReturn(Optional.of(expired));
-        assertThrows(AppException.class, () -> service.submitBallot("s1", new SubmitBallotRequest(List.of()), "gv1"));
+        assertThrows(AppException.class, () -> service.submitBallot("s1", new SubmitBallotRequest(List.of(), null), "gv1"));
         assertEquals(VoteSessionStatus.CLOSED, expired.getStatus());
         verify(participations, never()).save(any());
     }
