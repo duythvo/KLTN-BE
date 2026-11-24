@@ -40,7 +40,7 @@ public class SubmittedDossierService {
 
     public record PersonalItem(String evaluationId, String periodId, String periodName, String academicYear,
                                String periodStatus, String status, Date submittedAt,
-                               /** File đã lưu lúc đơn vị nộp: MAU_0102, MAU_06 -> object key (trống nếu đơn vị chưa nộp / chưa lưu). */
+                               /** File đã lưu lúc đơn vị nộp: MAU_0102, MAU_03 (nhận xét chi bộ, chỉ Đảng viên quản lý), MAU_06 -> object key (trống nếu đơn vị chưa nộp / chưa lưu). */
                                Map<String, String> files) {}
 
     @Transactional(readOnly = true)
@@ -80,7 +80,7 @@ public class SubmittedDossierService {
         if (d == null) return Map.of();
         var all = fit.iuh.evaluation.service.impl.EmulationDossierServiceImpl.archivedFiles(d);
         Map<String, String> out = new java.util.LinkedHashMap<>();
-        for (String k : List.of("MAU_0102", "MAU_06")) if (all.containsKey(k + ":" + evaluationId)) out.put(k, all.get(k + ":" + evaluationId));
+        for (String k : List.of("MAU_0102", "MAU_03", "MAU_06")) if (all.containsKey(k + ":" + evaluationId)) out.put(k, all.get(k + ":" + evaluationId));
         return out;
     }
 }
