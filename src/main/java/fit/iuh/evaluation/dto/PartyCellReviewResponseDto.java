@@ -25,6 +25,7 @@ public class PartyCellReviewResponseDto {
     String dutyAssessment;
     String leadershipAssessment;
     String weaknesses;
+    java.util.Map<String, Object> extraValues;
     String signatureUrl;
     Date reviewedAt;
 }

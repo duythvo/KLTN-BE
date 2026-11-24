@@ -214,6 +214,15 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (!missingDocs.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ còn thiếu: " + String.join(", ", missingDocs) + ".");
         if (supplementService != null)
             supplementService.requireComplete(period.getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.UNIT, dossier.getId());
+        // "Thông tin bổ sung" của các mẫu đơn vị: ô bắt buộc phải điền (Mẫu 4 / 5 chỉ khi đề nghị danh hiệu tập thể đó)
+        if (inputFieldService != null) {
+            var extras = extraValues(dossier);
+            for (String code : UNIT_FORM_CODES) {
+                if (code.equals("MAU_4_TAP_THE_LDTT") && !"TITLE_LDTT_TT".equals(dossier.getUnitTitleProposed())) continue;
+                if (code.equals("MAU_5_TAP_THE_LDXS") && !"TITLE_LDXS_TT".equals(dossier.getUnitTitleProposed())) continue;
+                inputFieldService.requireValid(code, period.getId(), extras.get(code));
+            }
+        }
         dossier.setLeaderSignature(leaderSig);
         // Mẫu 6 đã ký lúc họp (chữ ký Profile): dùng cùng chữ ký đã chọn khi nộp
         List<PersonalEvaluation> mau06Signed = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(),
@@ -300,7 +309,32 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
     // ── Helper Logic ─────────────────────────────────────────────────────────
 
+    /** Mẫu đơn vị có "Thông tin bổ sung" (biến mới của mẫu mà hệ thống không có dữ liệu). */
+    static final List<String> UNIT_FORM_CODES = List.of("MAU_1_TO_TRINH", "MAU_2_BIEN_BAN", "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI");
+
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    fit.iuh.evaluation.template.EesInputFieldService inputFieldService;
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Map<String, Object>> extraValues(EmulationDossier d) {
+        if (d.getExtraValuesJson() == null || d.getExtraValuesJson().isBlank()) return Map.of();
+        try {
+            return JSON.readValue(d.getExtraValuesJson(), Map.class);
+        } catch (Exception e) {
+            return Map.of();
+        }
+    }
+
     private void updateFields(EmulationDossier dossier, EmulationDossierRequestDto req) {
+        if (req.getExtraValues() != null) {
+            try {
+                dossier.setExtraValuesJson(JSON.writeValueAsString(req.getExtraValues()));
+            } catch (Exception e) {
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Thông tin bổ sung không hợp lệ.");
+            }
+        }
         dossier.setProposalNumber(req.getProposalNumber());
         dossier.setProposalDate(req.getProposalDate());
         dossier.setUnitTitleProposed(req.getUnitTitleProposed() != null ? req.getUnitTitleProposed() : "NONE");
@@ -1015,6 +1049,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .scannedMinutesUrl(d.getScannedMinutesUrl())
                 .scannedSummaryListUrl(d.getScannedSummaryListUrl())
                 .archivedFiles(archivedFiles(d))
+                .extraValues(extraValues(d))
                 .collectiveReportJson(d.getCollectiveReportJson())
                 .councilNote(d.getCouncilNote())
                 .leaderName(leaderOf(d.getDepartmentId()).map(User::getFullName).orElse(""))

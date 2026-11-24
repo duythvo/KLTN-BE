@@ -66,6 +66,10 @@ public class PartyCellReview {
     @Column(name = "weaknesses", columnDefinition = "text")
     String weaknesses;
 
+    /** Biến mới của mẫu Mẫu 03 (form sinh theo mẫu): tên biến → giá trị. */
+    @Column(name = "extra_values_json", columnDefinition = "text")
+    String extraValuesJson;
+
     @Enumerated(EnumType.STRING)
     /** Không còn dùng (Mẫu 03 gốc không có mục đề xuất xếp loại) — giữ cột cho dữ liệu cũ. */
     @Column(name = "suggested_rating", length = 50)
