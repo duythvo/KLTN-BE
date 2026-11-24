@@ -67,9 +67,10 @@ public class EesInputFieldService {
         List<FormField> out = new ArrayList<>();
         for (var f : fields) {
             if (f == null || f.name() == null) continue;
-            String key = keyOf.get(norm(f.name()));
+            String key = bindOf(f, keyOf);
             if (key != null && binds.contains(key)) {
-                if (f.source() == null && f.compute() == null && f.fillStep() == null) out.add(new FormField(f, key));
+                // mẫu dựng từ bộ gốc gắn cả ô người điền với 'Dữ liệu hệ thống' (nguồn = khoá trang gửi): bỏ nguồn để thành ô nhập
+                if (f.compute() == null && f.fillStep() == null) out.add(new FormField(withoutSource(f), key));
             } else if (isInput(f, known)) {
                 out.add(new FormField(f, null));
             }
@@ -84,8 +85,24 @@ public class EesInputFieldService {
         if (fields == null) return null;
         Map<String, String> keyOf = catalogKeys(code);
         Set<String> out = new HashSet<>();
-        for (var f : fields) if (f != null && f.name() != null && keyOf.containsKey(norm(f.name()))) out.add(keyOf.get(norm(f.name())));
+        for (var f : fields) if (f != null && f.name() != null && bindOf(f, keyOf) != null) out.add(bindOf(f, keyOf));
         return out;
+    }
+
+    /** Khoá nghiệp vụ của biến: nguồn 'Dữ liệu hệ thống' (khoá danh mục) nếu có, không thì tên biến trùng khoá / mã danh mục. */
+    private static String bindOf(MarkerFieldSchema f, Map<String, String> keyOf) {
+        if (f.source() != null && "system".equals(f.source().kind()) && f.source().key() != null) {
+            String k = keyOf.get(norm(f.source().key()));
+            if (k != null) return k;
+        }
+        return keyOf.get(norm(f.name()));
+    }
+
+    private static MarkerFieldSchema withoutSource(MarkerFieldSchema f) {
+        if (f.source() == null) return f;
+        return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), f.optionKeys(), f.columns(), f.pattern(), f.format(),
+                f.signature(), f.confidence(), f.textStyle(), f.smartType(), f.userFieldKey(), f.repeatable(), f.placeholder(), null,
+                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep());
     }
 
     /** Trường của mẫu V3 chức năng dùng trong đợt (mẫu đợt đã ghim, không có thì mẫu gắn chung); null nếu chưa có mẫu V3. */

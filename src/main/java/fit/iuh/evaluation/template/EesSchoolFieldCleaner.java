@@ -115,6 +115,8 @@ public class EesSchoolFieldCleaner {
         if (f == null || f.name() == null) return false;
         String n = norm(f.name());
         if (school.contains(n) || n.startsWith("school")) return true;
+        // mẫu dựng từ bộ gốc: biến gắn "Dữ liệu hệ thống" — nhận theo khoá nguồn (schoolSignature, si1…)
+        if (f.source() != null && f.source().key() != null && (school.contains(norm(f.source().key())) || norm(f.source().key()).startsWith("school"))) return true;
         return f.signer() != null && "SCHOOL_ROLE".equals(f.signer().kind()); // ô ký của Nhà trường / BGH / người có thẩm quyền
     }
 
