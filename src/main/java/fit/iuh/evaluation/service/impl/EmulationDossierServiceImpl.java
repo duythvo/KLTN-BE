@@ -154,8 +154,11 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (period.getStatus() != PeriodStatus.OPEN) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá hiện không ở trạng thái mở");
         }
-        if (period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline())) {
-            throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, "Đã quá hạn chót nộp hồ sơ thi đua cấp đơn vị (20/7 16h00)");
+        // hạn nộp đơn vị chỉ áp cho lần nộp đầu: hồ sơ cấp Trường trả về (thẩm định sau hạn) vẫn nộp lại được
+        boolean returned = dossierRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
+                .map(x -> x.getStatus() == EmulationDossierStatus.RETURNED).orElse(false);
+        if (!returned && period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline())) {
+            throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, "Đã quá hạn nộp hồ sơ thi đua cấp đơn vị (" + fit.iuh.evaluation.policy.DossierWindowPolicy.format(period.getUnitDeadline()) + ").");
         }
 
         // 2. Lấy bản ghi với khóa bi quan PESSIMISTIC_WRITE chống tranh chấp submit đồng thời

@@ -211,7 +211,13 @@ public class NotificationScheduler {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setVoting(@org.springframework.context.annotation.Lazy fit.iuh.evaluation.voting.service.VotingService voting) { this.voting = voting; }
 
-    /** Còn 3 / 1 ngày tới hạn nộp hồ sơ đơn vị mà đơn vị chưa họp bình xét xong: nhắc trưởng đơn vị và thư ký. */
+    /** Hồ sơ đơn vị; null trong test cũ → nhắc theo tiến độ họp. */
+    private fit.iuh.evaluation.repository.EmulationDossierRepository dossiers;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDossiers(fit.iuh.evaluation.repository.EmulationDossierRepository dossiers) { this.dossiers = dossiers; }
+
+    /** Còn 3 / 1 ngày tới hạn nộp hồ sơ đơn vị mà đơn vị chưa nộp (chưa họp xong hoặc họp xong chưa ký nộp): nhắc trưởng đơn vị và thư ký. */
     public int remindUnitMeetings(LocalDate today) {
         if (voting == null) return 0;
         int total = 0;
@@ -226,12 +232,16 @@ public class NotificationScheduler {
                     .map(u -> u.getDepartment().getId()).collect(Collectors.toSet());
             List<NotificationService.Message> messages = new ArrayList<>();
             for (String deptId : depts) {
-                if (voting.meetingFinished(period.getId(), deptId)) continue;
+                boolean submitted = dossiers != null && dossiers.findByPeriodIdAndDepartmentId(period.getId(), deptId)
+                        .map(d -> d.getStatus() != null && d.getStatus() != fit.iuh.evaluation.entity.enums.EmulationDossierStatus.DRAFT
+                                && d.getStatus() != fit.iuh.evaluation.entity.enums.EmulationDossierStatus.RETURNED).orElse(false);
+                if (submitted) continue;
+                boolean met = voting.meetingFinished(period.getId(), deptId);
                 Set<String> to = unitApprovers(deptId);
                 users.findByRoles_Name("THU_KY").stream().filter(u -> !u.isDisabled() && u.getDepartment() != null
                         && deptId.equals(u.getDepartment().getId())).map(User::getId).forEach(to::add);
-                to.forEach(userId -> messages.add(new NotificationService.Message(userId, "Nhắc họp bình xét thi đua — " + when,
-                        "Đơn vị chưa họp bình xét xong. Hạn nộp hồ sơ đơn vị " + period.getName() + " là " + DATE.format(deadline)
+                to.forEach(userId -> messages.add(new NotificationService.Message(userId, "Nhắc nộp hồ sơ thi đua đơn vị — " + when,
+                        (met ? "Đơn vị đã họp xong nhưng chưa ký duyệt & nộp hồ sơ. " : "Đơn vị chưa họp bình xét xong. ") + "Hạn nộp hồ sơ đơn vị " + period.getName() + " là " + DATE.format(deadline)
                                 + "; quá hạn thì đơn vị không nộp được hồ sơ lên cấp Trường.",
                         Notification.Type.STAGE_STARTED, "/unit/quality-evaluation",
                         "REMIND_MEETING:" + period.getId() + ":" + deptId + ":" + userId + ":D" + milestone)));

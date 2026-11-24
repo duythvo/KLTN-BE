@@ -53,7 +53,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/submit")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')") // chỉ trưởng đơn vị ký duyệt & nộp
     @Operation(summary = "Trưởng đơn vị nộp chính thức hồ sơ thi đua (kiểm soát trần 15% CSTĐCS, khóa bi quan, scan chữ ký)")
     public ApiResponse<EmulationDossierResponseDto> submitDossier(@RequestBody @Valid EmulationDossierRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
