@@ -55,6 +55,8 @@ public class PersonalEvaluationResponseDto {
     String leaderSignerName;
     Date signedAt;
     String cstdcsReportJson;
+    /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3). */
+    java.util.Map<String, Object> extraValues;
 
     Date submittedAt;
     Date createdAt;

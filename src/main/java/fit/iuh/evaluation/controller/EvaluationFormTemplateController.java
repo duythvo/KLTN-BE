@@ -46,7 +46,7 @@ public class EvaluationFormTemplateController {
     /** Mẫu cấu hình được: mã, tên, các biến mẫu mặc định dùng (hệ thống điền khi xuất). */
     public record FormTemplate(String code, String name, List<String> variables) {}
 
-    static final List<FormTemplate> TEMPLATES = List.of(
+    public static final List<FormTemplate> TEMPLATES = List.of(
             new FormTemplate("MAU_01", "Mẫu 01 — Phiếu đánh giá, xếp loại viên chức", List.of("academicYear", "fullName", "position",
                     "departmentName", "politicalIdeology", "ethicsLifestyle", "workStyle", "disciplineSense", "taskPerformance",
                     "serviceAttitude", "unitOperationResult", "leadershipCapacity", "solidarityCapacity", "strengths", "weaknesses",
@@ -106,6 +106,16 @@ public class EvaluationFormTemplateController {
 
     private final fit.iuh.evaluation.template.EesDefaultTemplates defaultTemplates;
     private final fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
+    private final fit.iuh.evaluation.template.EesInputFieldService inputFields;
+
+    @GetMapping("/{code}/input-fields")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Ô nhập tự sinh của chức năng: biến của mẫu V3 (mẫu đợt nếu có periodId) mà hệ thống không có dữ liệu")
+    public ApiResponse<List<fit.iuh.innovation.dto.request.form.MarkerFieldSchema>> inputFields(
+            @PathVariable String code, @RequestParam(required = false) String periodId) {
+        template(code);
+        return ApiResponse.<List<fit.iuh.innovation.dto.request.form.MarkerFieldSchema>>builder().result(inputFields.inputFields(code, periodId)).build();
+    }
 
     @GetMapping("/period/{periodId}")
     @PreAuthorize("isAuthenticated()")

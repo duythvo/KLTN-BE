@@ -116,6 +116,10 @@ public class PersonalEvaluation {
     @Column(name = "cstdcs_report_json", columnDefinition = "jsonb")
     String cstdcsReportJson;
 
+    /** "Thông tin bổ sung": giá trị ô nhập tự sinh từ biến của mẫu V3 (tên biến → giá trị). */
+    @Column(name = "extra_values_json", columnDefinition = "text")
+    String extraValuesJson;
+
     @Column(name = "return_reason", columnDefinition = "text")
     String returnReason;
 

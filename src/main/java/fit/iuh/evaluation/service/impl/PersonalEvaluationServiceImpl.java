@@ -170,6 +170,23 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
      */
     public static final boolean AUTO_APPROVE = true;
 
+    /** Ô nhập tự sinh từ mẫu V3 (field injection để không đổi constructor dùng trong test). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.template.EesInputFieldService inputFieldService;
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper EXTRA_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Map<String, Object> extraValues(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return EXTRA_JSON.readValue(json, java.util.Map.class);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     @Override
     @Transactional
     public PersonalEvaluationResponseDto submitEvaluation(PersonalEvaluationRequestDto request, String actorPersonalId) {
@@ -756,6 +773,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .signedAt(eval.getSignedAt())
                 .submittedAt(eval.getSubmittedAt())
                 .cstdcsReportJson(eval.getCstdcsReportJson())
+                .extraValues(extraValues(eval.getExtraValuesJson()))
                 .partyCellReview(partyReviewDto)
                 .workingMonths(12)
                 .ratedMonths(countRatedMonths(eval.getUserId(), period != null ? period.getId() : null))
@@ -895,6 +913,18 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         }
         if (request.getCstdcsReportJson() != null) {
             eval.setCstdcsReportJson(request.getCstdcsReportJson());
+        }
+        if (request.getExtraValues() != null) {
+            try {
+                eval.setExtraValuesJson(EXTRA_JSON.writeValueAsString(request.getExtraValues()));
+            } catch (Exception e) {
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Thông tin bổ sung không hợp lệ.");
+            }
+        }
+        // nộp: ô bắt buộc của "Thông tin bổ sung" (theo mẫu Mẫu 01 / 02 của đợt) phải có giá trị hợp lệ
+        if (submitting && inputFieldService != null && eval.getFormType() != null && eval.getPeriod() != null) {
+            String code = eval.getFormType() == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "MAU_02" : "MAU_01";
+            inputFieldService.requireValid(code, eval.getPeriod().getId(), extraValues(eval.getExtraValuesJson()));
         }
     }
 
@@ -1140,6 +1170,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .leaderSignerName(eval.getLeaderSignerName())
                 .signedAt(eval.getSignedAt())
                 .cstdcsReportJson(eval.getCstdcsReportJson())
+                .extraValues(extraValues(eval.getExtraValuesJson()))
                 .submittedAt(eval.getSubmittedAt())
                 .createdAt(eval.getCreatedAt())
                 .updatedAt(eval.getUpdatedAt())
