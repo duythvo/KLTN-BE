@@ -486,6 +486,9 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
     public String seedDeclarations(String departmentCodes, String periodId) {
         EvaluationPeriod period = resolvePeriod(periodId);
         StringBuilder out = new StringBuilder("Đợt " + period.getAcademicYear() + ":");
+        // người đang bấm tự kê khai để test — không nộp thay
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String caller = auth == null ? null : auth.getName();
         for (String code : departmentCodes.split(",")) {
             Department dept = departmentRepository.findByDepartmentCode(code.trim())
                     .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy khoa: " + code));
@@ -495,8 +498,9 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
             int i = 0;
             for (User u : staff) {
                 PersonalEvaluation eval = personalEvaluationRepository.findByPeriodIdAndUserId(period.getId(), u.getId()).orElse(null);
-                if (eval != null && eval.getStatus() != PersonalEvaluationStatus.DRAFT) { skipped.add(u.getPersonalId()); continue; }
-                if (eval == null) eval = PersonalEvaluation.builder().period(period).userId(u.getId()).createdBy("dev-seed").build();
+                // đã có hồ sơ (kể cả bản nháp đang soạn) hoặc là người đang bấm: không động vào
+                if (eval != null || u.getPersonalId().equals(caller) || u.getId().equals(caller)) { skipped.add(u.getPersonalId()); continue; }
+                eval = PersonalEvaluation.builder().period(period).userId(u.getId()).createdBy("dev-seed").build();
                 boolean manager = Boolean.TRUE.equals(u.getIsManager());
                 boolean lecturer = u.getRoles() != null && u.getRoles().stream().anyMatch(r -> "GIANG_VIEN".equals(r.getName()));
                 EvaluationFormType form = !lecturer && !manager ? EvaluationFormType.MAU_02_NGUOI_LAO_DONG : EvaluationFormType.MAU_01_VIEN_CHUC;
@@ -539,7 +543,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                         + (manager && Boolean.TRUE.equals(u.getIsPartyMember()) ? ", quản lý + đảng viên → chờ chi bộ nhận xét" : "") + ")");
             }
             out.append("\n").append(code.trim()).append(": đã nộp ").append(made.size()).append(" hồ sơ — ").append(String.join("; ", made))
-                    .append(skipped.isEmpty() ? "" : ". Bỏ qua (đã kê khai): " + String.join(", ", skipped));
+                    .append(skipped.isEmpty() ? "" : ". Bỏ qua (đã có hồ sơ / người đang bấm): " + String.join(", ", skipped));
         }
         return out.toString();
     }
