@@ -41,6 +41,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     /** Biểu mẫu theo đợt (field injection để không đổi constructor dùng trong test). */
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
     ObjectMapper objectMapper = new ObjectMapper();
 

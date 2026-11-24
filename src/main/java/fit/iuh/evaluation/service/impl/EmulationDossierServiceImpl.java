@@ -70,6 +70,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     /** Mẫu bổ sung của đơn vị (field injection: không đổi constructor dùng trong test). */
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.SupplementService supplementService;
 
     @lombok.experimental.NonFinal

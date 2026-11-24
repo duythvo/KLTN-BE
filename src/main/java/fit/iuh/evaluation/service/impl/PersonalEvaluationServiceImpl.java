@@ -173,9 +173,11 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     /** Ô nhập tự sinh từ mẫu V3 (field injection để không đổi constructor dùng trong test). */
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.EesInputFieldService inputFieldService;
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.SupplementService supplementService;
 
     private static final com.fasterxml.jackson.databind.ObjectMapper EXTRA_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
