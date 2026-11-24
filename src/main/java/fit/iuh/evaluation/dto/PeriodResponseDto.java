@@ -20,6 +20,9 @@ public class PeriodResponseDto {
     Date personalDeadline;
     Date reviewDeadline;
     Date unitDeadline;
+
+    /** Thẻ giai đoạn: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING; tên, mô tả. */
+    java.util.List<java.util.Map<String, String>> phases;
     Date endDate;
     PeriodStatus status;
     String activeStage;

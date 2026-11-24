@@ -36,6 +36,9 @@ public class PersonalEvaluationRequestDto {
     String signatureUrl;
     String cstdcsReportJson;
 
+    /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3): tên biến → giá trị; null = giữ nguyên. */
+    java.util.Map<String, Object> extraValues;
+
     // Tính năng nhập hộ (Proxy Input)
     Boolean isProxy;
     String proxyTargetUserId; // Khi Thư ký nhập hộ cho cán bộ nào đó

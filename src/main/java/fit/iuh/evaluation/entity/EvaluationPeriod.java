@@ -68,6 +68,10 @@ public class EvaluationPeriod {
     @Builder.Default
     PeriodStatus status = PeriodStatus.OPEN;
 
+    /** Tên / mô tả từng giai đoạn: [{"key":"STAGE_1_INDIVIDUAL","name":"…","description":"…"}, …]; null = tên mặc định. */
+    @Column(name = "phases_json", columnDefinition = "text")
+    String phasesJson;
+
     @Column(name = "active_stage")
     String activeStage; // STAGE_1_INDIVIDUAL, STAGE_2_PARTY_REVIEW, STAGE_3_UNIT_MEETING, STAGE_4_COUNCIL_APPRAISAL, STAGE_5_DECISION_ARCHIVE
 

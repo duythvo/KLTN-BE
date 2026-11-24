@@ -38,6 +38,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     org.springframework.context.ApplicationEventPublisher eventPublisher;
     RuleSetRepository ruleSetRepository;
+    /** Biểu mẫu theo đợt (field injection để không đổi constructor dùng trong test). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
     ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -82,11 +87,13 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             throw new AppException(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại");
         }
 
-        Date rating = endOfDay(request.getRatingDeadline()), start = startOfDay(request.getStartDate()),
+        Date start = startOfDay(request.getStartDate()),
                 personal = endOfDay(request.getPersonalDeadline()), review = endOfDay(request.getReviewDeadline()),
                 unit = endOfDay(request.getUnitDeadline());
+        Date rating = NO_RATING_PHASE ? ratingBefore(start) : endOfDay(request.getRatingDeadline());
         validateMilestones(rating, start, personal, review, unit);
-        requireNotPast(rating, start, personal, review, unit);
+        if (NO_RATING_PHASE) requireNotPast(start, personal, review, unit);
+        else requireNotPast(rating, start, personal, review, unit);
         requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
 
         EvaluationPeriod period = EvaluationPeriod.builder()
@@ -99,10 +106,12 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .personalDeadline(personal)
                 .reviewDeadline(review)
                 .unitDeadline(unit)
+                .phasesJson(phasesJson(request.getPhases()))
                 .status(PeriodStatus.DRAFT) // admin reviews deadlines, then opens explicitly
                 .build();
 
         EvaluationPeriod saved = periodRepository.save(period);
+        if (periodTemplates != null) periodTemplates.pin(saved, request.getTemplates());
 
         // Khởi tạo RuleSet CV882 mặc định cho đợt đánh giá này
         try {
@@ -150,7 +159,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
                 DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline());
         Date now = new Date();
-        for (Date d : new Date[]{period.getRatingDeadline(), period.getPersonalDeadline(),
+        for (Date d : new Date[]{NO_RATING_PHASE ? period.getPersonalDeadline() : period.getRatingDeadline(), period.getPersonalDeadline(),
                 DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline()})
             if (!d.after(now)) throw new AppException(ErrorCode.INVALID_REQUEST, "Có mốc đã qua — sửa mốc trước khi phát hành.");
         requireNotPast(period.getStartDate());
@@ -159,8 +168,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
     }
 
-    /** 00:00 mỗi ngày (và khi khởi động): đợt Chuẩn bị tới ngày bắt đầu → Đang mở, báo mọi viên chức một lần. */
-    @org.springframework.scheduling.annotation.Scheduled(cron = "0 0 0 * * *", zone = "Asia/Ho_Chi_Minh")
+    /**
+     * Mỗi giờ (và khi khởi động): đợt Chuẩn bị tới ngày bắt đầu → Đang mở, báo mọi viên chức một lần.
+     * Không còn cấp Trường: đợt Đang mở hết hạn giai đoạn bình xét → tự kết thúc (Lưu trữ).
+     */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 0 * * * *", zone = "Asia/Ho_Chi_Minh")
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     @Transactional
     public void activateDuePeriods() {
@@ -171,6 +183,13 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             periodRepository.save(p);
             notifyStaff(p, "Đã mở đợt đánh giá: " + p.getName(), "PERIOD_OPENED:" + p.getId());
             log.info("Đợt {} tới ngày bắt đầu → Đang mở.", p.getAcademicYear());
+        }
+        if (!fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) return;
+        for (EvaluationPeriod p : periodRepository.findByStatus(PeriodStatus.OPEN)) {
+            if (p.getUnitDeadline() == null || p.getUnitDeadline().after(now)) continue;
+            p.setStatus(PeriodStatus.ARCHIVED);
+            periodRepository.save(p);
+            log.info("Đợt {} hết hạn giai đoạn bình xét → kết thúc.", p.getAcademicYear());
         }
     }
 
@@ -355,8 +374,10 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
         Date[] requested = {endOfDay(request.getRatingDeadline()), startOfDay(request.getStartDate()), endOfDay(request.getPersonalDeadline()),
                 endOfDay(request.getReviewDeadline()), endOfDay(request.getUnitDeadline())};
-        if (requested[0] != null) period.setRatingDeadline(requested[0]);
+        if (requested[0] != null && !NO_RATING_PHASE) period.setRatingDeadline(requested[0]);
         if (requested[1] != null) period.setStartDate(requested[1]);
+        if (NO_RATING_PHASE) { requested[0] = null; period.setRatingDeadline(ratingBefore(period.getStartDate())); }
+        if (request.getPhases() != null) period.setPhasesJson(phasesJson(request.getPhases()));
         if (requested[2] != null) period.setPersonalDeadline(requested[2]);
         if (requested[3] != null) period.setReviewDeadline(requested[3]);
         if (requested[4] != null) period.setUnitDeadline(requested[4]);
@@ -468,11 +489,56 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .personalDeadline(p.getPersonalDeadline())
                 .reviewDeadline(DossierWindowPolicy.reviewDeadline(p))
                 .unitDeadline(p.getUnitDeadline())
+                .phases(phases(p.getPhasesJson()))
                 .endDate(p.getEndDate())
                 .status(p.getStatus())
                 .activeStage(stage)
                 .createdAt(p.getCreatedAt())
                 .build();
+    }
+
+    /**
+     * deploy_v6: nạp điểm tháng không còn là giai đoạn (khoa nạp trực tiếp, không theo hạn) — hạn nạp điểm tự đặt là cuối ngày
+     * trước ngày bắt đầu (cột vẫn bắt buộc, thứ tự mốc giữ nguyên). Bật lại mốc hạn nạp điểm: false.
+     */
+    static final boolean NO_RATING_PHASE = fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL;
+
+    private static Date ratingBefore(Date start) {
+        return start == null ? null : new Date(start.getTime() - 1000);
+    }
+
+    private static final java.util.Set<String> PHASE_KEYS = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_PARTY_REVIEW", "STAGE_3_UNIT_MEETING");
+    private static final com.fasterxml.jackson.databind.ObjectMapper PHASE_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    /** Chỉ giữ 3 loại giai đoạn hợp lệ, tên bắt buộc (≤ 255), mô tả ≤ 2000; rỗng → null (dùng tên mặc định). */
+    static String phasesJson(java.util.List<java.util.Map<String, String>> phases) {
+        if (phases == null || phases.isEmpty()) return null;
+        java.util.List<java.util.Map<String, String>> out = new java.util.ArrayList<>();
+        for (var p : phases) {
+            String key = p == null ? null : p.get("key");
+            if (key == null || !PHASE_KEYS.contains(key)) continue;
+            String name = p.get("name") == null ? "" : p.get("name").trim();
+            String desc = p.get("description") == null ? "" : p.get("description").trim();
+            if (name.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập tên cho từng giai đoạn.");
+            if (name.length() > 255 || desc.length() > 2000)
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Tên giai đoạn tối đa 255 ký tự, mô tả tối đa 2000 ký tự.");
+            out.add(java.util.Map.of("key", key, "name", name, "description", desc));
+        }
+        try {
+            return out.isEmpty() ? null : PHASE_JSON.writeValueAsString(out);
+        } catch (Exception e) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Thông tin giai đoạn không hợp lệ.");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static java.util.List<java.util.Map<String, String>> phases(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return PHASE_JSON.readValue(json, java.util.List.class);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** So theo mili-giây: Timestamp (từ DB) .equals(Date) luôn sai dù cùng thời điểm. */
