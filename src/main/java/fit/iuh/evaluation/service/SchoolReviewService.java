@@ -35,6 +35,12 @@ public class SchoolReviewService {
 
     private static final BigDecimal HALF = BigDecimal.valueOf(50);
 
+    /**
+     * TẠM (2026-11-24, theo yêu cầu chủ dự án): cấp Trường chỉ Duyệt / Không duyệt (trả về) từng hồ sơ rồi TC-HC ban hành.
+     * Giữ nguyên kết quả đơn vị; bỏ thẩm định chi tiết, Hội đồng trường bầu CSTĐCS, trần 20%, chữ ký Chủ tịch. Bật lại đủ bước: false.
+     */
+    public static final boolean SIMPLE_SCHOOL = true;
+
     private final EmulationDossierRepository dossierRepository;
     private final EmulationDecisionRepository decisionRepository;
     private final PersonalEvaluationRepository evaluationRepository;
@@ -387,7 +393,7 @@ public class SchoolReviewService {
         EmulationDossier d = dossier(dossierId);
         if (!editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ không ở trạng thái chờ thẩm định.");
         String text = reason == null ? "" : reason.trim();
-        if (approve) {
+        if (approve && !SIMPLE_SCHOOL) {
             List<String> m = missing(dossierId);
             if (!m.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa Thông qua được: " + String.join("; ", m) + ".");
         } else if (text.isEmpty()) {
@@ -453,9 +459,11 @@ public class SchoolReviewService {
             Map<String, Object> c = new LinkedHashMap<>();
             c.put("departmentId", d.getDepartmentId());
             c.put("departmentName", deptName);
-            c.put("rating", u == null ? null : u.getAppraisalRating());
-            c.put("title", d.getSchoolCollectiveTitle());
-            c.put("titleLabel", TITLE_LABEL.get(d.getSchoolCollectiveTitle()));
+            // Nhà trường chưa chốt (chế độ đơn giản) → giữ kết quả đơn vị đề nghị
+            String t = d.getSchoolCollectiveTitle() != null ? d.getSchoolCollectiveTitle() : title(d);
+            c.put("rating", u == null ? null : u.getAppraisalRating() != null ? u.getAppraisalRating() : u.getProposedRating());
+            c.put("title", t);
+            c.put("titleLabel", TITLE_LABEL.get(t));
             collectives.add(c);
         }
         List<Map<String, Object>> candidates = new ArrayList<>();
@@ -482,24 +490,30 @@ public class SchoolReviewService {
         return out;
     }
 
-    public record IssueRequest(String periodId, String decisionNumber, String signerTitle, String summary) {}
+    public record IssueRequest(String periodId, String decisionNumber, String signerTitle, String summary, String signerName) {}
 
     /** Ký & ban hành (1 lần): QĐ + mục IV Mẫu 01/02 + phần BGH Mẫu 07 dùng chữ ký Profile của CHU_TICH_HD_TRUONG. */
     @Transactional
     @SuppressWarnings("unchecked")
     public Map<String, Object> issue(IssueRequest r) {
         User signer = access.currentUser();
-        if (signer.getRoles() == null || signer.getRoles().stream().noneMatch(x -> "CHU_TICH_HD_TRUONG".equals(x.getName())))
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Chủ tịch Hội đồng trường (Hiệu trưởng) ký ban hành quyết định.");
-        if (signer.getSignatureUrl() == null || signer.getSignatureUrl().isBlank())
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa có chữ ký trong Hồ sơ cá nhân — cập nhật chữ ký trước khi ký.");
+        boolean chair = signer.getRoles() != null && signer.getRoles().stream().anyMatch(x -> "CHU_TICH_HD_TRUONG".equals(x.getName()));
+        if (SIMPLE_SCHOOL) {
+            // QĐ giấy ký ngoài hệ thống: TC-HC ghi nhận số QĐ + người ký, không dùng chữ ký Profile
+            if (!chair && !access.isSchool()) throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ TC-HC ghi nhận ban hành quyết định.");
+            if (r.signerName() == null || r.signerName().isBlank()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập họ tên người ký quyết định.");
+        } else {
+            if (!chair) throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Chủ tịch Hội đồng trường (Hiệu trưởng) ký ban hành quyết định.");
+            if (signer.getSignatureUrl() == null || signer.getSignatureUrl().isBlank())
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa có chữ ký trong Hồ sơ cá nhân — cập nhật chữ ký trước khi ký.");
+        }
         String number = r.decisionNumber() == null ? "" : r.decisionNumber().trim();
         if (number.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập số quyết định.");
         var period = periodRepository.findById(r.periodId()).orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
         if (decisionRepository.existsByPeriodId(period.getId())) throw new AppException(ErrorCode.DECISION_ALREADY_ISSUED);
         var pool = pool(period.getId());
         if (!pool.ready()) throw new AppException(ErrorCode.INVALID_REQUEST, "Còn hồ sơ chưa thẩm định: " + String.join(", ", pool.pending()) + ".");
-        if (!votingService.schoolVoteFinished(period.getId()))
+        if (!SIMPLE_SCHOOL && !votingService.schoolVoteFinished(period.getId()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa xong họp Hội đồng trường (còn vòng đang mở hoặc người bằng phiếu cần bầu lại).");
         Map<String, Object> list = finalList(period.getId());
         List<Map<String, Object>> people = (List<Map<String, Object>>) list.get("people");
@@ -512,9 +526,9 @@ public class SchoolReviewService {
         int coll = (int) collectives.stream().filter(c -> TITLE_LABEL.containsKey(String.valueOf(c.get("title")))).count();
         var decision = decisionRepository.save(fit.iuh.evaluation.entity.EmulationDecision.builder()
                 .period(period).decisionNumber(number).signDate(now)
-                .signerName(signer.getFullName())
+                .signerName(SIMPLE_SCHOOL ? r.signerName().trim() : signer.getFullName())
                 .signerTitle(r.signerTitle() == null || r.signerTitle().isBlank() ? "HIỆU TRƯỞNG" : r.signerTitle().trim())
-                .summary(r.summary()).signerId(signer.getId()).signature(signer.getSignatureUrl())
+                .summary(r.summary()).signerId(signer.getId()).signature(SIMPLE_SCHOOL ? null : signer.getSignatureUrl())
                 .totalLdttCount(ldtt).totalCstdcsCount(cstdcs).totalCollectiveCount(coll)
                 .status(fit.iuh.evaluation.entity.enums.EmulationDecisionStatus.ISSUED).issuedAt(now)
                 .createdBy(signer.getPersonalId()).build());

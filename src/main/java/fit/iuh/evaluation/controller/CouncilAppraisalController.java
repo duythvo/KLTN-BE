@@ -149,7 +149,7 @@ public class CouncilAppraisalController {
     }
 
     @PostMapping("/decision")
-    @PreAuthorize("hasRole('CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')") // chế độ đơn giản: TC-HC ghi nhận QĐ
     @Operation(summary = "PHASE-15 ④: Chủ tịch Hội đồng trường ký & ban hành quyết định (chữ ký Profile)")
     public ApiResponse<java.util.Map<String, Object>> issueDecision(@RequestBody fit.iuh.evaluation.service.SchoolReviewService.IssueRequest request) {
         return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.issue(request)).build();
