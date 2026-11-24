@@ -22,7 +22,7 @@ public class CreatePeriodRequest {
     @NotNull(message = "Ngày bắt đầu không được để trống")
     Date startDate;
 
-    @NotNull(message = "Hạn nạp điểm tháng không được để trống")
+    /** deploy_v6: không bắt buộc — tự đặt cuối ngày trước ngày bắt đầu (EvaluationPeriodServiceImpl.NO_RATING_PHASE). */
     Date ratingDeadline;
 
     @NotNull(message = "Hạn chót cá nhân (Mẫu 02) không được để trống")
@@ -33,6 +33,9 @@ public class CreatePeriodRequest {
 
     @NotNull(message = "Hạn chót cấp đơn vị (Mẫu 07) không được để trống")
     Date unitDeadline;
+
+    /** Thẻ giai đoạn: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING; tên, mô tả. */
+    java.util.List<java.util.Map<String, String>> phases;
 
 
     /** Công văn hướng dẫn tổng kết thi đua của Trường (số, ngày). */
