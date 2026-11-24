@@ -54,6 +54,8 @@ public class EmulationDossierResponseDto {
     String scannedQualityMinutesUrl;
     String scannedMinutesUrl;
     String scannedSummaryListUrl;
+    /** Bộ hồ sơ đã lưu lúc nộp: mã tài liệu (MAU_07, MAU_0102:<evaluationId>, MAU_03:…, MAU_06:…) -> object key. */
+    java.util.Map<String, String> archivedFiles;
 
     // Dữ liệu số hóa Báo cáo thành tích tập thể (Mẫu 04/05) & Lịch sử thi đua
     String collectiveReportJson;

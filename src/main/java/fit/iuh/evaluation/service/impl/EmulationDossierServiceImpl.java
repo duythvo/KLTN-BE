@@ -222,6 +222,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         dossier.setSubmittedAt(new Date());
         dossier.setSubmittedBy(actorPersonalId);
+        dossier.setArchivedFilesJson(null); // nộp (lại): bộ hồ sơ lưu lại theo nội dung mới
         dossier.setUpdatedBy(actorPersonalId);
 
         EmulationDossier saved = dossierRepository.save(dossier);
@@ -870,6 +871,42 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .count();
     }
 
+    private static final java.util.Set<EmulationDossierStatus> FINAL = java.util.EnumSet.of(EmulationDossierStatus.SUBMITTED,
+            EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED);
+    private static final java.util.regex.Pattern DOC_KEY = java.util.regex.Pattern.compile("MAU_07|MAU_(0102|03|06):[A-Za-z0-9_-]{1,64}");
+
+    public static java.util.Map<String, String> archivedFiles(EmulationDossier d) {
+        if (d.getArchivedFilesJson() == null || d.getArchivedFilesJson().isBlank()) return new java.util.LinkedHashMap<>();
+        try {
+            return JSON.readValue(d.getArchivedFilesJson(), new com.fasterxml.jackson.core.type.TypeReference<java.util.LinkedHashMap<String, String>>() {});
+        } catch (Exception e) {
+            return new java.util.LinkedHashMap<>();
+        }
+    }
+
+    /** Ghi nhận file của bộ hồ sơ đã nộp (đã tải lên kho của đơn vị). Chỉ thêm mã còn thiếu — file đã lưu không bị ghi đè. */
+    @Override
+    @Transactional
+    public java.util.Map<String, String> addArchivedFiles(String dossierId, java.util.Map<String, String> files) {
+        EmulationDossier d = dossierRepository.findById(dossierId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy hồ sơ."));
+        access.requireDepartment(d.getDepartmentId());
+        if (!FINAL.contains(d.getStatus())) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ chưa nộp.");
+        var map = archivedFiles(d);
+        if (files != null) files.forEach((doc, key) -> {
+            if (doc == null || !DOC_KEY.matcher(doc).matches()) throw new AppException(ErrorCode.INVALID_REQUEST, "Mã tài liệu không hợp lệ: " + doc);
+            if (!fit.iuh.evaluation.storage.EvaluationFileStorage.isDossierScanKey(key, d.getDepartmentId()))
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Tệp không thuộc hồ sơ của đơn vị.");
+            map.putIfAbsent(doc, key);
+        });
+        try {
+            d.setArchivedFilesJson(JSON.writeValueAsString(map));
+        } catch (Exception e) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Không ghi nhận được bộ hồ sơ.");
+        }
+        dossierRepository.save(d);
+        return map;
+    }
+
     private EmulationDossierResponseDto toResponseDto(EmulationDossier d, Department dept, EvaluationPeriod period) {
         List<EmulationNominationDto> nomDtos = d.getNominations().stream().map(n -> {
             User u = n.getUserId() != null ? userRepository.findById(n.getUserId()).orElse(null) : null;
@@ -916,6 +953,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .scannedQualityMinutesUrl(d.getScannedQualityMinutesUrl())
                 .scannedMinutesUrl(d.getScannedMinutesUrl())
                 .scannedSummaryListUrl(d.getScannedSummaryListUrl())
+                .archivedFiles(archivedFiles(d))
                 .collectiveReportJson(d.getCollectiveReportJson())
                 .councilNote(d.getCouncilNote())
                 .leaderName(leaderOf(d.getDepartmentId()).map(User::getFullName).orElse(""))

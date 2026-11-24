@@ -13,6 +13,9 @@ public interface EmulationDossierService {
 
     EmulationDossierResponseDto submitDossier(EmulationDossierRequestDto request, String actorPersonalId);
 
+    /** Ghi nhận file bộ hồ sơ đã nộp (chỉ thêm mã còn thiếu). */
+    java.util.Map<String, String> addArchivedFiles(String dossierId, java.util.Map<String, String> files);
+
     EmulationDossierResponseDto approveDossier(String id, String councilNote, String actorPersonalId);
 
     EmulationDossierResponseDto returnDossier(String id, String reason, String actorPersonalId);

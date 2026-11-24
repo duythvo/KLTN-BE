@@ -39,7 +39,9 @@ public class SubmittedDossierService {
                            String departmentId, String departmentName, String status, Date submittedAt) {}
 
     public record PersonalItem(String evaluationId, String periodId, String periodName, String academicYear,
-                               String periodStatus, String status, Date submittedAt) {}
+                               String periodStatus, String status, Date submittedAt,
+                               /** File đã lưu lúc đơn vị nộp: MAU_0102, MAU_06 -> object key (trống nếu đơn vị chưa nộp / chưa lưu). */
+                               Map<String, String> files) {}
 
     @Transactional(readOnly = true)
     public List<UnitItem> units() {
@@ -62,10 +64,23 @@ public class SubmittedDossierService {
 
     @Transactional(readOnly = true)
     public List<PersonalItem> mine() {
-        return evaluations.findByUserIdOrderByCreatedAtDesc(access.currentUser().getId()).stream()
+        var me = access.currentUser();
+        String dept = EvaluationAccessPolicy.departmentOf(me);
+        return evaluations.findByUserIdOrderByCreatedAtDesc(me.getId()).stream()
                 .filter(e -> e.getStatus() != null && !NOT_SUBMITTED.contains(e.getStatus()))
                 .map(e -> new PersonalItem(e.getId(), e.getPeriod().getId(), e.getPeriod().getName(), e.getPeriod().getAcademicYear(),
-                        String.valueOf(e.getPeriod().getStatus()), e.getStatus().name(), e.getSubmittedAt()))
+                        String.valueOf(e.getPeriod().getStatus()), e.getStatus().name(), e.getSubmittedAt(), myFiles(e.getPeriod().getId(), dept, e.getId())))
                 .toList();
+    }
+
+    /** Hồ sơ của chính mình trong bộ hồ sơ đơn vị đã lưu (không gồm nhận xét chi bộ Mẫu 03). */
+    private Map<String, String> myFiles(String periodId, String dept, String evaluationId) {
+        if (dept == null) return Map.of();
+        var d = dossiers.findByPeriodIdAndDepartmentId(periodId, dept).filter(x -> SUBMITTED.contains(x.getStatus())).orElse(null);
+        if (d == null) return Map.of();
+        var all = fit.iuh.evaluation.service.impl.EmulationDossierServiceImpl.archivedFiles(d);
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (String k : List.of("MAU_0102", "MAU_06")) if (all.containsKey(k + ":" + evaluationId)) out.put(k, all.get(k + ":" + evaluationId));
+        return out;
     }
 }

@@ -124,6 +124,10 @@ public class EmulationDossier {
     @Column(name = "scanned_summary_list_url", length = 512)
     String scannedSummaryListUrl;
 
+    /** Bộ hồ sơ đã nộp lưu thành file (JSON: mã tài liệu -> object key), để đổi mẫu / dữ liệu sau này không làm đổi hồ sơ cũ. */
+    @Column(name = "archived_files_json", columnDefinition = "text")
+    String archivedFilesJson;
+
     // Dữ liệu số hóa Báo cáo thành tích tập thể & Lịch sử thi đua (Mẫu 04/05)
     @Column(name = "collective_report_json", columnDefinition = "TEXT")
     String collectiveReportJson;

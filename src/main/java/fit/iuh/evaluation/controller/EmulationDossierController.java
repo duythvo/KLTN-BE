@@ -157,6 +157,13 @@ public class EmulationDossierController {
                 .result(emulationDossierService.applyLeaderComment(r.periodId(), r.departmentId(), r.evaluationIds(), r.comment(), actor)).build();
     }
 
+    @PostMapping("/{id}/archived-files")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @Operation(summary = "Ghi nhận file bộ hồ sơ đã nộp (Mẫu 7, từng người 01/02, 03, 6) — chỉ thêm, không ghi đè")
+    public ApiResponse<java.util.Map<String, String>> addArchivedFiles(@PathVariable String id, @RequestBody java.util.Map<String, String> files) {
+        return ApiResponse.<java.util.Map<String, String>>builder().result(emulationDossierService.addArchivedFiles(id, files)).build();
+    }
+
     @PostMapping(value = "/scans", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
     @Operation(summary = "Tải lên bản scan có chữ ký (Tờ trình, Biên bản họp, Báo cáo thành tích tập thể): PDF / JPG / PNG ≤ 10 MB")
