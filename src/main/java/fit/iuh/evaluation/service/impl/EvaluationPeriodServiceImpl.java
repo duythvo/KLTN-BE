@@ -439,14 +439,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         for (int i = 1; i < dates.length; i++)
             if (!day(dates[i]).isAfter(day(dates[i - 1])))
                 throw new AppException(ErrorCode.INVALID_REQUEST, labels[i] + " phải sau ngày " + labels[i - 1].toLowerCase() + " (không trùng ngày).");
-        // Bình xét online: Trưởng khoa đặt 3 vòng bỏ phiếu, mỗi vòng ≥ 1 ngày, cộng 1 ngày làm Mẫu 07 / tờ trình / ký
-        if (java.time.temporal.ChronoUnit.DAYS.between(day(review), day(unit)) < MIN_MEETING_DAYS)
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Giai đoạn bình xét (từ hạn duyệt hồ sơ đến hạn nộp hồ sơ đơn vị) phải dài ít nhất "
-                    + MIN_MEETING_DAYS + " ngày: 3 vòng bỏ phiếu (mỗi vòng ≥ 1 ngày) và 1 ngày hoàn tất hồ sơ.");
     }
 
-    /** Số ngày tối thiểu của giai đoạn bình xét (đồng bộ với FE periodRules). */
-    public static final int MIN_MEETING_DAYS = 4;
 
     /** Bắt đầu &lt; Hạn cá nhân &lt; Hạn duyệt hồ sơ &lt; Hạn đơn vị ≤ Kết thúc. */
     static void validateMilestoneOrder(Date start, Date personal, Date review, Date unit, Date end) {

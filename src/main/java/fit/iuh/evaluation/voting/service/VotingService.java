@@ -66,7 +66,7 @@ public interface VotingService {
     /** Xem lịch (và chạy các vòng đã tới giờ). */
     UnitVoteScheduleView unitSchedule(String periodId, String departmentId);
 
-    /** Trưởng khoa đặt / sửa lịch: vòng đã mở giữ nguyên giờ; mỗi vòng ≥ 1 ngày, nối tiếp nhau, trong giai đoạn bình xét. */
+    /** Trưởng khoa đặt / sửa lịch: vòng đã mở giữ nguyên giờ; mỗi vòng kết thúc sau khi bắt đầu, nối tiếp nhau, trong giai đoạn bình xét. */
     UnitVoteScheduleView saveUnitSchedule(String periodId, String departmentId, UnitVoteSchedule schedule, String actorId);
 
     /** Tác vụ định kỳ: mở / đóng các vòng tới giờ của mọi đơn vị đã đặt lịch. */

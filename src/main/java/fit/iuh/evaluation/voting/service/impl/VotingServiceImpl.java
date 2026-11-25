@@ -221,12 +221,10 @@ public class VotingServiceImpl implements VotingService {
             session.setAttendeeCount((int) participationRepository.countBySessionId(sessionId));
         } else if (session.getKind() != null) {
             requireMeetingOpen(session.getPeriodId(), session.getDepartmentId());
+            // Trưởng khoa kết thúc sớm vòng (bình xét online): tính trên số phiếu đã nộp — không ai bỏ phiếu thì không ai đạt
             int cast = (int) participationRepository.countBySessionId(sessionId);
-            int need = quorum(members(session.getDepartmentId()).size());
-            if (cast < need) throw new AppException(ErrorCode.INVALID_REQUEST, "Mới có " + cast + " phiếu — cần ít nhất " + need
-                    + (REQUIRE_TWO_THIRDS ? " (2/3 thành viên đơn vị)" : "") + " mới đóng được. Gia hạn hoặc nhắc mọi người bỏ phiếu.");
-            // Người không bỏ phiếu không tính vào biểu quyết: số người dự họp = số phiếu đã nộp (PHASE-12 H3)
             session.setAttendeeCount(cast);
+            session.setNote((session.getNote() == null ? "" : session.getNote() + " — ") + "Trưởng khoa kết thúc sớm.");
         }
 
         session.setStatus(VoteSessionStatus.CLOSED);
@@ -236,7 +234,12 @@ public class VotingServiceImpl implements VotingService {
         tallyVotesForSession(session);
 
         VoteSession saved = sessionRepository.save(session);
-        if (unitRound(saved)) notifyMeetingResults(saved.getPeriodId(), saved.getDepartmentId());
+        if (unitRound(saved)) {
+            notifyMeetingResults(saved.getPeriodId(), saved.getDepartmentId());
+            // vòng sau mở theo lịch (vòng 2 mở ngay nếu vừa xếp loại lại xong…)
+            if (dossierRepository != null)
+                dossierRepository.findByPeriodIdAndDepartmentIdWithLock(saved.getPeriodId(), saved.getDepartmentId()).ifPresent(this::advance);
+        }
 
 
         return toResponseDto(saved, actorId);
@@ -896,8 +899,11 @@ public class VotingServiceImpl implements VotingService {
             // không có hồ sơ nào trong danh sách bình xét (đã chốt): không có gì để bỏ phiếu — coi như họp xong
             var period = periodRepository.findById(periodId).orElse(null);
             List<User> staff = userRepository.findByDepartment_Id(departmentId).stream().filter(User::isEvaluatedStaff).toList();
-            return period != null && fit.iuh.evaluation.policy.DossierWindowPolicy.isListFrozen(period, new Date())
-                    && declared(periodId, staff).isEmpty();
+            if (period == null || !fit.iuh.evaluation.policy.DossierWindowPolicy.isListFrozen(period, new Date())
+                    || !declared(periodId, staff).isEmpty()) return false;
+            UnitVoteSchedule plan = dossierRepository == null ? null
+                    : dossierRepository.findByPeriodIdAndDepartmentId(periodId, departmentId).map(VotingServiceImpl::scheduleOf).orElse(null);
+            return plan != null && plan.round1Start() != null && !new Date().before(plan.round1Start());
         }
         // còn người không đạt vòng 1 chưa được xếp loại lại
         List<String> failedIds = candidateRepository.findBySessionIdOrderByOrderIndexAsc(r1.get().getId()).stream()
@@ -1122,7 +1128,6 @@ public class VotingServiceImpl implements VotingService {
     // ── Bình xét online (2026-11-25): Trưởng khoa đặt lịch 3 vòng, hệ thống tự mở / đóng ─────────────
 
     private static final com.fasterxml.jackson.databind.ObjectMapper SCHEDULE_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
-    private static final long DAY_MS = 24L * 60 * 60 * 1000;
     /** Cho phép giờ bắt đầu vòng 1 lệch về trước "bây giờ" một chút (người dùng chọn giờ hiện tại rồi bấm lưu). */
     private static final long START_SLACK_MS = 10L * 60 * 1000;
 
@@ -1229,7 +1234,7 @@ public class VotingServiceImpl implements VotingService {
         return view(period, d);
     }
 
-    /** Mỗi vòng ≥ 1 ngày, nối tiếp nhau, bắt đầu từ khi chốt danh sách (hạn duyệt hồ sơ), kết thúc trước hạn đơn vị. */
+    /** Mỗi vòng kết thúc sau khi bắt đầu (cùng ngày khác giờ được), nối tiếp nhau, từ khi chốt danh sách (hạn duyệt hồ sơ) tới hạn đơn vị. */
     static void validateSchedule(EvaluationPeriod period, UnitVoteSchedule s, Date now, boolean r1Open, boolean r2Open, boolean r3Open) {
         List<String> missing = new ArrayList<>();
         if (s.round1Start() == null || s.round1End() == null) missing.add("vòng 1");
@@ -1244,7 +1249,7 @@ public class VotingServiceImpl implements VotingService {
         int count = s.round3Enabled() ? 3 : 2;
         for (int i = 0; i < count; i++) {
             Date a = rounds[i][0], b = rounds[i][1];
-            if (b.getTime() - a.getTime() < DAY_MS) throw new AppException(ErrorCode.INVALID_REQUEST, names[i] + " phải kéo dài ít nhất 1 ngày (24 giờ).");
+            if (!b.after(a)) throw new AppException(ErrorCode.INVALID_REQUEST, names[i] + ": giờ kết thúc phải sau giờ bắt đầu.");
             if (open[i]) continue;
             if (windowStart != null && a.before(windowStart))
                 throw new AppException(ErrorCode.INVALID_REQUEST, names[i] + " chỉ bắt đầu từ khi chốt danh sách bình xét ("
