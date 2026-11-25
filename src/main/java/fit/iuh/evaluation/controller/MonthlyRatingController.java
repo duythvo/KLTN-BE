@@ -55,9 +55,10 @@ public class MonthlyRatingController {
     public ApiResponse<MonthlyRatingImportResultDto> importMonthlyRatings(
             @RequestParam("file") MultipartFile file,
             @RequestParam("periodId") String periodId,
-            @RequestParam(value = "allowAfterFreeze", defaultValue = "false") boolean allowAfterFreeze) {
+            @RequestParam(value = "allowAfterFreeze", defaultValue = "false") boolean allowAfterFreeze,
+            @RequestParam(value = "allowBlank", defaultValue = "false") boolean allowBlank) {
         return ApiResponse.<MonthlyRatingImportResultDto>builder()
-                .result(monthlyRatingService.importRatingsFromExcel(file, periodId, actor(), allowAfterFreeze))
+                .result(monthlyRatingService.importRatingsFromExcel(file, periodId, actor(), allowAfterFreeze, allowBlank))
                 .build();
     }
 

@@ -24,6 +24,11 @@ public class MonthlyRatingImportResultDto {
     fit.iuh.evaluation.entity.MonthlyRatingBatch.Status batchStatus;
     /** Thông điệp tóm tắt cho người nạp. */
     String message;
+    /** Họ tên người có ô xếp loại để trống (không tính tháng trước ngày tuyển dụng). */
+    @Builder.Default
+    List<String> blankStaff = new ArrayList<>();
+    /** true: tệp có ô trống, chưa nạp — người nạp xác nhận rồi gửi lại với allowBlank=true. */
+    boolean needsBlankConfirm;
 
     @Data
     @Builder
@@ -33,6 +38,8 @@ public class MonthlyRatingImportResultDto {
     public static class RowErrorDto {
         int rowNumber;
         String personalId;
+        /** Họ tên trong hệ thống (rỗng nếu mã không tồn tại → hiển thị mã). */
+        String fullName;
         String reason;
     }
 }

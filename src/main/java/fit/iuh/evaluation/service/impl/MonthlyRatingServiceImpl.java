@@ -84,17 +84,19 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     @Override
     @Transactional
     public MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy) {
-        return importRatingsFromExcel(file, periodId, createdBy, false);
+        return importRatingsFromExcel(file, periodId, createdBy, false, false);
     }
 
     @Override
     @Transactional
-    public MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy, boolean allowAfterFreeze) {
+    public MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy, boolean allowAfterFreeze, boolean allowBlank) {
         afterFreezeConfirmed.set(allowAfterFreeze);
+        blankConfirmed.set(allowBlank);
         try {
             return importExcel(file, periodId, createdBy);
         } finally {
             afterFreezeConfirmed.remove();
+            blankConfirmed.remove();
         }
     }
 
@@ -155,6 +157,13 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             result.setMessage("Có " + result.getErrors().size() + " lỗi — chưa nạp điểm nào. Sửa file theo danh sách lỗi rồi nạp lại.");
             return result;
         }
+        // Có ô xếp loại để trống → hỏi người nạp trước (tháng trống ghi "Không xếp loại" khi ban hành)
+        if (!result.getBlankStaff().isEmpty() && !Boolean.TRUE.equals(blankConfirmed.get())) {
+            result.setNeedsBlankConfirm(true);
+            result.setSuccessCount(0);
+            result.setMessage("Có " + result.getBlankStaff().size() + " viên chức đang thiếu điểm tháng — xác nhận để nạp.");
+            return result;
+        }
 
         // Thư ký Khoa: mọi dòng phải thuộc đơn vị mình — có dòng ngoài đơn vị thì từ chối cả tệp
         if (!scope.school()) {
@@ -162,10 +171,10 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                     .filter(p -> !scope.departmentId().equals(departmentOf(p.user())))
                     .toList();
             if (!outside.isEmpty()) {
-                outside.stream().map(p -> p.rowNumber() + "|" + p.user().getPersonalId()).distinct().forEach(key -> {
-                    String[] k = key.split("\\|", 2);
+                outside.stream().map(p -> p.rowNumber() + "|" + p.user().getPersonalId() + "|" + p.user().getFullName()).distinct().forEach(key -> {
+                    String[] k = key.split("\\|", 3);
                     result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                            .rowNumber(Integer.parseInt(k[0])).personalId(k[1])
+                            .rowNumber(Integer.parseInt(k[0])).personalId(k[1]).fullName(k[2])
                             .reason("Cán bộ [" + k[1] + "] không thuộc đơn vị của bạn").build());
                 });
                 result.setErrorCount(result.getErrors().size());
@@ -180,10 +189,10 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         Set<String> published = publishedUsers(period, parsed.fileUsers()); // đã ban hành: khoá
         if (!published.isEmpty()) {
             parsed.ratings().stream().filter(p -> published.contains(p.user().getId()))
-                    .map(p -> p.rowNumber() + "|" + p.user().getPersonalId()).distinct().forEach(key -> {
-                        String[] k = key.split("\\|", 2);
+                    .map(p -> p.rowNumber() + "|" + p.user().getPersonalId() + "|" + p.user().getFullName()).distinct().forEach(key -> {
+                        String[] k = key.split("\\|", 3);
                         result.getErrors().add(MonthlyRatingImportResultDto.RowErrorDto.builder()
-                                .rowNumber(Integer.parseInt(k[0])).personalId(k[1])
+                                .rowNumber(Integer.parseInt(k[0])).personalId(k[1]).fullName(k[2])
                                 .reason("Cán bộ [" + k[1] + "] đã được ban hành điểm tháng — không sửa được nữa").build());
                     });
             result.setErrorCount(result.getErrors().size());
@@ -791,6 +800,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     /** Phạm vi của người đang thao tác: toàn trường (TC-HC / quản trị) hoặc một đơn vị (Thư ký / QTV Khoa). */
     /** Xác nhận "vẫn nạp sau khi chốt danh sách" của lần nạp Excel hiện tại (truyền qua importRatingsStream). */
     private static final ThreadLocal<Boolean> afterFreezeConfirmed = new ThreadLocal<>();
+    /** Xác nhận "vẫn nạp dù có ô xếp loại để trống" của lần nạp Excel hiện tại. */
+    private static final ThreadLocal<Boolean> blankConfirmed = new ThreadLocal<>();
 
     /**
      * Điểm tháng chỉ được nạp / sửa khi đợt đang mở. Sau hạn duyệt hồ sơ (danh sách bình xét đã chốt, đơn vị có thể đã
@@ -1044,7 +1055,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                         if (gradeStr.isEmpty() || gradeStr.equals("-")) {
                             // chỉ tháng trước ngày tuyển dụng được để trống
                             if (user.getHireDate() == null || !java.time.YearMonth.of(y, m).isBefore(java.time.YearMonth.from(user.getHireDate())))
-                                addError(result, currentRowNum, rawPersonalId, "Thiếu điểm tháng " + m + "/" + y);
+                                if (!result.getBlankStaff().contains(user.getFullName())) result.getBlankStaff().add(user.getFullName());
                             continue;
                         }
                         MonthlyRatingGrade grade = parseRatingGrade(gradeStr);
@@ -1131,6 +1142,11 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             result.setTotalRows(totalRows);
             result.setSuccessCount(successCount);
             result.setErrorCount(result.getErrors().size());
+            // họ tên cho bảng lỗi (người nạp nhìn tên thay vì mã)
+            for (var err : result.getErrors()) {
+                User u = err.getPersonalId() == null ? null : userCache.get(err.getPersonalId().trim().toUpperCase());
+                if (u != null) err.setFullName(u.getFullName());
+            }
             return new ParseOutcome(ratings, result, fileUsers);
         } catch (AppException ae) {
             throw ae;

@@ -16,7 +16,7 @@ public interface MonthlyRatingService {
      */
     MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy);
     /** allowAfterFreeze: TC-HC xác nhận vẫn nạp sau khi danh sách bình xét đã chốt. */
-    MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy, boolean allowAfterFreeze);
+    MonthlyRatingImportResultDto importRatingsFromExcel(MultipartFile file, String periodId, String createdBy, boolean allowAfterFreeze, boolean allowBlank);
     MonthlyRatingImportResultDto importRatingsStream(InputStream inputStream, String periodId, String createdBy);
     MonthlyRatingImportResultDto importRatingsStream(InputStream inputStream, String periodId, String createdBy, String sourceFileName);
 
