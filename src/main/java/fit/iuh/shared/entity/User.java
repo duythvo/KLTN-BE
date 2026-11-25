@@ -91,6 +91,7 @@ public class User {
     @Column(name = "hire_date")
     LocalDate hireDate;
 
+    @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_url", columnDefinition = "text")
     String signatureUrl;
 

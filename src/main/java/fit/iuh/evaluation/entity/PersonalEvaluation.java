@@ -98,6 +98,7 @@ public class PersonalEvaluation {
     @Column(name = "party_cell_id")
     String partyCellId;
 
+    @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_url", columnDefinition = "text")
     String signatureUrl;
 
@@ -106,6 +107,7 @@ public class PersonalEvaluation {
     Date signedAt;
 
     /** Mẫu 6: chữ ký Trưởng đơn vị (bản sao khi hoàn thành họp) — chỉ người được đơn vị bầu CSTĐCS. */
+    @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "leader_signature_url", columnDefinition = "TEXT")
     String leaderSignatureUrl;
 

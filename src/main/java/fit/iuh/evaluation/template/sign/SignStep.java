@@ -49,6 +49,7 @@ public class SignStep {
     @Column(nullable = false, length = 16)
     Status status;
 
+    @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_image", columnDefinition = "text")
     String signatureImage;
 

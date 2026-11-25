@@ -1033,12 +1033,6 @@ public class VotingServiceImpl implements VotingService {
         User me = userRepository.findByPersonalId(actorId).orElse(null);
         if (me == null) return List.of();
         String deptId = me.getDepartment() == null ? null : me.getDepartment().getId();
-        if (deptId != null && dossierRepository != null) {
-            for (var d : dossierRepository.findByDepartmentId(deptId)) {
-                if (d.getVoteScheduleJson() == null || d.getPeriod() == null || d.getPeriod().getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN) continue;
-                dossierRepository.findByPeriodIdAndDepartmentIdWithLock(d.getPeriod().getId(), deptId).ifPresent(this::advance);
-            }
-        }
         boolean schoolVoter = me.getRoles() != null && me.getRoles().stream().anyMatch(r -> SCHOOL_VOTERS.contains(r.getName()));
         return sessionRepository.findByStatus(VoteSessionStatus.OPENED).stream()
                 .filter(s -> !closeIfExpired(s))
@@ -1299,13 +1293,30 @@ public class VotingServiceImpl implements VotingService {
     @Override
     @Transactional
     public void advanceUnitSchedules() {
-        for (var d : dossierRepository.findByVoteScheduleJsonIsNotNullAndPeriodStatus(fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN)) {
+        long now = System.currentTimeMillis();
+        for (Object[] row : dossierRepository.findVoteSchedules(fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN)) {
+            String periodId = (String) row[0], departmentId = (String) row[1];
+            UnitVoteSchedule s;
             try {
-                advance(d);
+                s = SCHEDULE_JSON.readValue((String) row[2], UnitVoteSchedule.class);
             } catch (Exception e) {
-                log.warn("Không chạy được lịch bỏ phiếu của đơn vị {} (đợt {}): {}", d.getDepartmentId(), d.getPeriod().getId(), e.getMessage());
+                continue;
+            }
+            if (!inVotingWindow(s, now)) continue; // ngoài khung bỏ phiếu: không có vòng nào cần mở / đóng
+            try {
+                dossierRepository.findByPeriodIdAndDepartmentIdWithLock(periodId, departmentId).ifPresent(this::advance);
+            } catch (Exception e) {
+                log.warn("Không chạy được lịch bỏ phiếu của đơn vị {} (đợt {}): {}", departmentId, periodId, e.getMessage());
             }
         }
+    }
+
+    /** Từ giờ bắt đầu vòng 1 tới 5 phút sau giờ kết thúc muộn nhất (đủ để đóng vòng cuối, kể cả khi vòng 2 / 3 bị lùi giờ). */
+    static boolean inVotingWindow(UnitVoteSchedule s, long now) {
+        if (s == null || s.round1Start() == null || now < s.round1Start().getTime()) return false;
+        long end = 0;
+        for (Date d : new Date[]{s.round1End(), s.round2End(), s.round3Enabled() ? s.round3End() : null}) if (d != null) end = Math.max(end, d.getTime());
+        return now <= end + 5 * 60_000L;
     }
 
     /**

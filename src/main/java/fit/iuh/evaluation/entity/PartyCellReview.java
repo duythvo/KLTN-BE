@@ -75,6 +75,7 @@ public class PartyCellReview {
     @Column(name = "suggested_rating", length = 50)
     AnnualEvaluationRating suggestedRating;
 
+    @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_url", columnDefinition = "text")
     String signatureUrl;
 
