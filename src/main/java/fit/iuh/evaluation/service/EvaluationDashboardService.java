@@ -121,7 +121,7 @@ public class EvaluationDashboardService {
         for (PersonalEvaluation e : submitted) {
             String json = e.getRegisteredTitlesJson();
             if (json == null) continue;
-            for (String t : List.of("TITLE_LDTT_CN", "TITLE_CSTDCS")) if (json.contains(t)) titles.merge(t, 1L, Long::sum);
+            for (String t : registeredTitle(json)) titles.merge(t, 1L, Long::sum);
         }
 
         // theo đơn vị
@@ -169,7 +169,7 @@ public class EvaluationDashboardService {
                 User u = userById.get(e.getUserId());
                 String json = e.getRegisteredTitlesJson() == null ? "" : e.getRegisteredTitlesJson();
                 return new SubmittedRow(u == null ? e.getUserId() : u.getFullName(), u == null ? null : u.getPersonalId(),
-                        name(e.getSelfRating()), List.of("TITLE_LDTT_CN", "TITLE_CSTDCS").stream().filter(json::contains).toList(),
+                        name(e.getSelfRating()), registeredTitle(json),
                         name(e.getUnitRating()), name(e.getSchoolRating()), e.getStatus().name());
             }).sorted(Comparator.comparing(SubmittedRow::fullName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
             var ue = unitEvaluations.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
@@ -201,5 +201,12 @@ public class EvaluationDashboardService {
             return new PartyRow(e.getId(), u == null ? e.getUserId() : u.getFullName(), u == null ? null : u.getPersonalId(),
                     u == null || u.getDepartment() == null ? null : u.getDepartment().getDepartmentName(), submitted, reviewed.contains(e.getId()));
         }).sorted(Comparator.comparing(PartyRow::reviewed).thenComparing(PartyRow::fullName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
+    }
+
+    /** Danh hiệu đăng ký hiển thị: danh hiệu cao nhất — đăng ký CSTĐCS (hồ sơ lưu kèm LĐTT) chỉ tính là CSTĐCS. */
+    static List<String> registeredTitle(String json) {
+        if (json == null) return List.of();
+        if (json.contains("TITLE_CSTDCS")) return List.of("TITLE_CSTDCS");
+        return json.contains("TITLE_LDTT_CN") ? List.of("TITLE_LDTT_CN") : List.of();
     }
 }
