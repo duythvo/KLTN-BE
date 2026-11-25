@@ -97,7 +97,11 @@ public class EesInputFieldService {
     @Transactional(readOnly = true)
     public boolean requireValidForm(String code, String periodId, java.util.function.Function<FormField, Object> valueOf, String what) {
         if (templateFields(code, periodId) == null) return false;
-        List<FormField> form = formFields(code, periodId);
+        return requireValidForm(code, periodId, formFields(code, periodId), valueOf, what);
+    }
+
+    /** Kiểm một bộ ô cho sẵn (vd. phần nhận xét lãnh đạo) theo kiểu / bắt buộc của mẫu. */
+    public boolean requireValidForm(String code, String periodId, List<FormField> form, java.util.function.Function<FormField, Object> valueOf, String what) {
         Map<String, Object> values = new HashMap<>();
         for (FormField f : form) {
             Object v = valueOf.apply(f);
@@ -109,6 +113,27 @@ public class EesInputFieldService {
             throw new AppException(ErrorCode.INVALID_REQUEST, what + " chưa hợp lệ: " + e.getMessage());
         }
         return true;
+    }
+
+    /**
+     * Phần nhận xét của lãnh đạo trực tiếp (Mẫu 01/02 mục III) sinh theo mẫu: ô gắn "nhận xét lãnh đạo" (bind leaderComment) và biến mới
+     * tên bắt đầu "leader" (phần người kê khai không thấy). Ý kiến tập thể, ngày ký, chữ ký, họ tên lãnh đạo do hệ thống điền.
+     */
+    @Transactional(readOnly = true)
+    public List<FormField> leaderFields(String code, String periodId) {
+        List<MarkerFieldSchema> fields = templateFields(code, periodId);
+        if (fields == null) return List.of();
+        Map<String, String> keyOf = catalogKeys(code);
+        Set<String> known = knownNames(code);
+        List<FormField> out = new ArrayList<>();
+        for (var f : fields) {
+            if (f == null || f.name() == null || f.compute() != null || f.fillStep() != null) continue;
+            if ("leaderComment".equals(bindOf(f, keyOf))) { out.add(new FormField(withoutSource(f), "leaderComment")); continue; }
+            String n = norm(f.name());
+            if (f.source() == null && f.signer() == null && !"signature".equalsIgnoreCase(f.type()) && !"image".equalsIgnoreCase(f.type())
+                    && n.startsWith("leader") && !known.contains(n)) out.add(new FormField(f, null));
+        }
+        return out;
     }
 
     /** Khoá nghiệp vụ người điền nhập có trong mẫu của đợt (rỗng nếu chức năng chưa có mẫu V3 — không hỏi ô nào). */

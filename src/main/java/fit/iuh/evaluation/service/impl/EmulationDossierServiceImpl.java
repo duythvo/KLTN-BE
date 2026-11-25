@@ -411,7 +411,9 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     /** Thứ tự sau họp: nhận xét của lãnh đạo đủ cho mọi người → đánh giá đơn vị (Mẫu 07, + Mẫu 4/5) → tờ trình / biên bản. */
     private void requireStepsBeforeMinutes(EvaluationPeriod period, Department dept, EmulationDossier d) {
         if (!meetingDone(period, dept)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cuộc họp chưa xong (chưa đóng vòng bầu CSTĐCS).");
-        List<String> noComment = commentable(period, dept).stream().filter(e -> blank(e.getLeaderComment()))
+        boolean commentRequired = inputFieldService == null || inputFieldService.leaderFields("MAU_01", period.getId()).isEmpty()
+                || inputFieldService.leaderFields("MAU_01", period.getId()).stream().anyMatch(f -> "leaderComment".equals(f.bind()) && Boolean.TRUE.equals(f.field().required()));
+        List<String> noComment = !commentRequired ? List.of() : commentable(period, dept).stream().filter(e -> blank(e.getLeaderComment()))
                 .map(e -> userRepository.findById(e.getUserId()).map(User::getFullName).orElse(e.getUserId())).toList();
         if (!noComment.isEmpty())
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa có nhận xét của lãnh đạo: " + String.join(", ", noComment) + ".");
@@ -490,7 +492,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
     @Override
     @Transactional
-    public Map<String, Object> applyLeaderComment(String periodId, String departmentId, List<String> evaluationIds, String comment, String actorPersonalId) {
+    public Map<String, Object> applyLeaderComment(String periodId, String departmentId, List<String> evaluationIds, String comment,
+                                                  Map<String, Object> extraValues, String actorPersonalId) {
         access.requireDepartment(departmentId);
         EvaluationPeriod period = getPeriodById(periodId);
         Department dept = getDepartmentById(departmentId);
@@ -500,7 +503,16 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         var d = dossierRepository.findByPeriodIdAndDepartmentId(periodId, departmentId).orElse(null);
         if (d != null && !editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đơn vị đã nộp — không sửa nhận xét.");
         String text = comment == null ? "" : comment.trim();
-        if (text.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập nội dung nhận xét.");
+        Map<String, Object> extras = extraValues == null ? Map.of() : extraValues;
+        // phần nhận xét sinh theo mẫu Mẫu 01 của đợt: kiểm đúng ô + bắt buộc của mẫu; chưa có mẫu V3 → bắt nội dung như trước
+        var leaderForm = inputFieldService == null ? List.<fit.iuh.evaluation.template.EesInputFieldService.FormField>of()
+                : inputFieldService.leaderFields("MAU_01", periodId);
+        if (leaderForm.isEmpty()) {
+            if (text.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập nội dung nhận xét.");
+        } else {
+            inputFieldService.requireValidForm("MAU_01", periodId, leaderForm, f -> "leaderComment".equals(f.bind())
+                    ? (text.isEmpty() ? null : text) : extras.get(f.field().name()), "Nhận xét của lãnh đạo");
+        }
         if (text.length() > 2000) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhận xét tối đa 2000 ký tự.");
         if (evaluationIds == null || evaluationIds.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn ít nhất một người.");
         Map<String, PersonalEvaluation> allowed = new HashMap<>();
@@ -510,10 +522,22 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             PersonalEvaluation e = allowed.get(id);
             if (e == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Có hồ sơ không thuộc danh sách được nhận xét của đơn vị.");
             e.setLeaderComment(text);
+            if (!extras.isEmpty()) e.setExtraValuesJson(mergeJson(e.getExtraValuesJson(), extras));
             targets.add(e);
         }
         personalEvaluationRepository.saveAll(targets);
         return getLeaderComments(periodId, departmentId, actorPersonalId);
+    }
+
+    /** Gộp biến mới của lãnh đạo vào "Thông tin bổ sung" của hồ sơ (cùng chỗ với biến mới của người kê khai, khác tên). */
+    private static String mergeJson(String json, Map<String, Object> extras) {
+        try {
+            Map<String, Object> m = blank(json) ? new LinkedHashMap<>() : JSON.readValue(json, LinkedHashMap.class);
+            m.putAll(extras);
+            return JSON.writeValueAsString(m);
+        } catch (Exception e) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Thông tin bổ sung không hợp lệ.");
+        }
     }
 
     private void notify(NotifyEvent e) {

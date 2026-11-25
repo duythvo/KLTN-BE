@@ -60,7 +60,11 @@ public class Notification {
         /** Đơn vị họp bình xét xong: báo viên chức kết quả của mình. */
         MEETING_RESULT,
         /** Nhà trường ban hành quyết định khen thưởng: báo người có tên. */
-        DECISION_ISSUED
+        DECISION_ISSUED,
+        /** Bình xét online: vòng 1 có người không quá 50% — Trưởng khoa cần xếp loại lại trước vòng 2. */
+        RERATE_NEEDED,
+        /** Bình xét online: Trưởng khoa xếp loại lại hồ sơ của mình (kèm lý do). */
+        UNIT_RERATED
     }
 
     @Id

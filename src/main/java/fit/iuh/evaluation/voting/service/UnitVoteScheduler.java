@@ -5,14 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Bình xét online: mỗi phút mở / đóng các vòng bỏ phiếu đơn vị tới giờ theo lịch Trưởng khoa đặt. */
+/** Bình xét online: mỗi 20 giây mở / đóng các vòng bỏ phiếu đơn vị tới giờ theo lịch Trưởng khoa đặt. */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class UnitVoteScheduler {
     private final VotingService votingService;
 
-    @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
+    @Scheduled(fixedDelay = 20_000, initialDelay = 20_000)
     public void run() {
         try {
             votingService.advanceUnitSchedules();

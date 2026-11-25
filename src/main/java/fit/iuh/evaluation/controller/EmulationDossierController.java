@@ -105,7 +105,9 @@ public class EmulationDossierController {
         return ApiResponse.<java.util.Map<String, Object>>builder().result(emulationDossierService.getLeaderComments(periodId, departmentId, actor)).build();
     }
 
-    public record LeaderCommentRequest(String periodId, String departmentId, java.util.List<String> evaluationIds, String comment) {}
+    /** extraValues: biến mới của phần nhận xét lãnh đạo (mẫu Mẫu 01 của đợt). */
+    public record LeaderCommentRequest(String periodId, String departmentId, java.util.List<String> evaluationIds, String comment,
+                                       java.util.Map<String, Object> extraValues) {}
 
     @PutMapping("/leader-comments")
     @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')")
@@ -113,7 +115,7 @@ public class EmulationDossierController {
     public ApiResponse<java.util.Map<String, Object>> applyLeaderComment(@RequestBody LeaderCommentRequest r) {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<java.util.Map<String, Object>>builder()
-                .result(emulationDossierService.applyLeaderComment(r.periodId(), r.departmentId(), r.evaluationIds(), r.comment(), actor)).build();
+                .result(emulationDossierService.applyLeaderComment(r.periodId(), r.departmentId(), r.evaluationIds(), r.comment(), r.extraValues(), actor)).build();
     }
 
     @PostMapping("/{id}/archived-files")

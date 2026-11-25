@@ -110,6 +110,15 @@ public class EvaluationFormTemplateController {
     private final fit.iuh.evaluation.template.SupplementService supplements;
     private final fit.iuh.evaluation.template.EesSchoolFieldCleaner schoolFieldCleaner;
 
+    @GetMapping("/{code}/leader-fields")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Phần nhận xét của lãnh đạo (Mẫu 01/02 III) sinh theo mẫu: ô nhận xét + biến mới của lãnh đạo")
+    public ApiResponse<List<fit.iuh.evaluation.template.EesInputFieldService.FormField>> leaderFields(
+            @PathVariable String code, @RequestParam(required = false) String periodId) {
+        template(code);
+        return ApiResponse.<List<fit.iuh.evaluation.template.EesInputFieldService.FormField>>builder().result(inputFields.leaderFields(code, periodId)).build();
+    }
+
     @GetMapping("/{code}/form-fields")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Form sinh theo mẫu: ô người điền nhập theo thứ tự trong mẫu, kèm ý nghĩa nghiệp vụ (bind) của từng ô")

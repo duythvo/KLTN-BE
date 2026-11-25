@@ -31,6 +31,7 @@ public interface EmulationDossierService {
     java.util.Map<String, Object> getLeaderComments(String periodId, String departmentId, String actorPersonalId);
 
     /** Áp dụng một nhận xét cho nhiều hồ sơ (chỉ Trưởng khoa, sau khi họp xong). */
-    java.util.Map<String, Object> applyLeaderComment(String periodId, String departmentId, List<String> evaluationIds, String comment, String actorPersonalId);
+    java.util.Map<String, Object> applyLeaderComment(String periodId, String departmentId, List<String> evaluationIds, String comment,
+                                                    java.util.Map<String, Object> extraValues, String actorPersonalId);
 }
 

@@ -286,6 +286,10 @@ public class VotingServiceImpl implements VotingService {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ viên chức của đơn vị mới được bỏ phiếu.");
         }
 
+        // Vòng CSTĐCS (2 / 3): ứng viên không bỏ phiếu
+        if (cstdcsRound(session) && voterId != null && nomineesOf(session).contains(voterId.toUpperCase()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Bạn là ứng viên CSTĐCS của vòng này nên không bỏ phiếu.");
+
         // Kiểm tra chống bầu 2 lần (Idempotency check theo ADR-010)
         if (participationRepository.existsBySessionIdAndVoterId(sessionId, voterId)) {
             throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Bạn đã thực hiện bỏ phiếu cho phiên này rồi! Hệ thống không cho phép bỏ phiếu lần hai.");
@@ -760,7 +764,27 @@ public class VotingServiceImpl implements VotingService {
         }
         candidateRepository.saveAll(candidates);
         session.setCandidates(candidates);
+        if (!ratingRound) {
+            Set<String> nominees = nomineesOf(session);
+            session.setTotalEligibleVoters((int) Math.max(1, members(departmentId).stream().filter(u -> !isNominee(u, nominees)).count()));
+            sessionRepository.save(session);
+        }
         return session;
+    }
+
+    private static boolean cstdcsRound(VoteSession s) {
+        return s.getKind() == VoteSessionKind.UNIT_CSTDCS || s.getKind() == VoteSessionKind.UNIT_CSTDCS_TIE;
+    }
+
+    /** Mã cán bộ (viết hoa) của các ứng viên trong vòng. */
+    private Set<String> nomineesOf(VoteSession s) {
+        List<VoteCandidate> list = s.getCandidates() != null && !s.getCandidates().isEmpty() ? s.getCandidates()
+                : candidateRepository.findBySessionIdOrderByOrderIndexAsc(s.getId());
+        return list.stream().map(VoteCandidate::getNomineeId).filter(Objects::nonNull).map(x -> x.toUpperCase()).collect(Collectors.toSet());
+    }
+
+    private static boolean isNominee(User u, Set<String> nominees) {
+        return u != null && u.getPersonalId() != null && nominees.contains(u.getPersonalId().toUpperCase());
     }
 
     /** Applies the meeting outcome after a unit round is tallied. */
@@ -1009,11 +1033,18 @@ public class VotingServiceImpl implements VotingService {
         User me = userRepository.findByPersonalId(actorId).orElse(null);
         if (me == null) return List.of();
         String deptId = me.getDepartment() == null ? null : me.getDepartment().getId();
+        if (deptId != null && dossierRepository != null) {
+            for (var d : dossierRepository.findByDepartmentId(deptId)) {
+                if (d.getVoteScheduleJson() == null || d.getPeriod() == null || d.getPeriod().getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN) continue;
+                dossierRepository.findByPeriodIdAndDepartmentIdWithLock(d.getPeriod().getId(), deptId).ifPresent(this::advance);
+            }
+        }
         boolean schoolVoter = me.getRoles() != null && me.getRoles().stream().anyMatch(r -> SCHOOL_VOTERS.contains(r.getName()));
         return sessionRepository.findByStatus(VoteSessionStatus.OPENED).stream()
                 .filter(s -> !closeIfExpired(s))
                 .filter(s -> s.getDepartmentId() == null ? (schoolRound(s) ? councilMember(me) : schoolVoter)
-                        : unitRound(s) && !me.isDisabled() && s.getDepartmentId().equals(deptId))
+                        : unitRound(s) && !me.isDisabled() && s.getDepartmentId().equals(deptId)
+                        && !(cstdcsRound(s) && isNominee(me, nomineesOf(s))))
                 .map(s -> toResponseDto(s, actorId)).toList();
     }
 
@@ -1343,8 +1374,11 @@ public class VotingServiceImpl implements VotingService {
             if (eventPublisher == null) return;
             String label = kind == VoteSessionKind.UNIT_RATING ? "Vòng 1 — biểu quyết xếp loại"
                     : kind == VoteSessionKind.UNIT_CSTDCS ? "Vòng 2 — bầu Chiến sĩ thi đua cơ sở" : "Vòng 3 — bầu lại CSTĐCS (bằng phiếu)";
-            eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(members(departmentId).stream().map(User::getId).toList(),
-                    "VOTE_OPEN", "Mời bỏ phiếu: " + label,
+            // ứng viên CSTĐCS không bỏ phiếu ở vòng 2 / 3 → không mời
+            Set<String> nominees = nomineesOf(s);
+            eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(members(departmentId).stream()
+                    .filter(u -> kind == VoteSessionKind.UNIT_RATING || !isNominee(u, nominees)).map(User::getId).toList(),
+                    "VOTE_OPENED", "Mời bỏ phiếu: " + label,
                     "Bình xét thi đua của đơn vị đang mở " + label.toLowerCase() + ". Bỏ phiếu trước "
                             + fit.iuh.evaluation.policy.DossierWindowPolicy.format(end) + ".",
                     "/evaluation/unit-voting", "VOTE_OPEN:" + s.getId()));
