@@ -46,6 +46,14 @@ public enum AchievementCode {
     public AchievementRecord.Kind getKind() { return kind; }
     public String getLabel() { return label; }
 
+    /**
+     * Có tính là đạt Lao động tiên tiến không: CSTĐCS chỉ xét cho người đạt LĐTT nên đã gồm LĐTT. Lịch sử chỉ ghi danh hiệu cao nhất
+     * của năm — quy tắc nào cần "đạt LĐTT" (vd. N năm liên tục) phải dùng hàm này, không đếm riêng dòng LĐTT.
+     */
+    public boolean countsAsLdtt() {
+        return this == LAO_DONG_TIEN_TIEN || this == CHIEN_SI_THI_DUA_CO_SO;
+    }
+
     /** Mã có dùng được cho loại dòng và đối tượng này không. */
     public boolean fits(AchievementRecord.Kind k, AchievementRecord.SubjectType subject) {
         boolean kindOk = this == OTHER || kind == k;

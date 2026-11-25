@@ -556,8 +556,9 @@ public class SchoolReviewService {
             String userId = (String) p.get("userId");
             Object rating = p.get("finalRating");
             if (rating != null) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.valueOf(String.valueOf(rating)), new String[]{userId, null}));
-            if (Boolean.TRUE.equals(p.get("isLdtt"))) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.LAO_DONG_TIEN_TIEN, new String[]{userId, null}));
+            // một năm một danh hiệu: CSTĐCS (đã gồm LĐTT) hoặc LĐTT
             if (Boolean.TRUE.equals(p.get("isCstdcs"))) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.CHIEN_SI_THI_DUA_CO_SO, new String[]{userId, null}));
+            else if (Boolean.TRUE.equals(p.get("isLdtt"))) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.LAO_DONG_TIEN_TIEN, new String[]{userId, null}));
             evaluationRepository.findById((String) p.get("evaluationId")).ifPresent(e -> {
                 if (e.getStatus() != null && e.getStatus().isApprovedForEmulation()) {
                     e.setStatus(fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus.FINAL_APPROVED);

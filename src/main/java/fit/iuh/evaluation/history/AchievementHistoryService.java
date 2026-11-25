@@ -90,6 +90,7 @@ public class AchievementHistoryService {
                 .subjectType(SubjectType.PERSON).userId(me.getId())
                 .source(Source.SELF_DECLARED).status(Status.PENDING).createdBy(me.getPersonalId()).build();
         apply(r, input);
+        oneTitlePerYear(r);
         return Item.of(records.save(stamp(r, true)));
     }
 
@@ -97,6 +98,7 @@ public class AchievementHistoryService {
     public Item update(String id, Item input) {
         AchievementRecord r = ownPersonal(id);
         apply(r, input);
+        oneTitlePerYear(r);
         resetReview(r);
         return Item.of(records.save(stamp(r, false)));
     }
@@ -128,7 +130,13 @@ public class AchievementHistoryService {
             } catch (AppException e) {
                 throw new AppException(ErrorCode.INVALID_REQUEST, "Dòng " + (i + 2) + ": " + e.getMessage());
             }
-            if (existing.add(key(r.getKind(), r.getAcademicYear(), r.getContent()))) toSave.add(stamp(r, true));
+            if (!existing.add(key(r.getKind(), r.getAcademicYear(), r.getContent()))) continue;
+            try {
+                oneTitlePerYear(r, toSave);
+            } catch (AppException e) {
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Dòng " + (i + 2) + ": " + e.getMessage());
+            }
+            toSave.add(stamp(r, true));
         }
         records.saveAll(toSave);
         return mine();
@@ -195,6 +203,8 @@ public class AchievementHistoryService {
         r.setReviewedBy(me.getPersonalId());
         r.setReviewedAt(Instant.now());
         AchievementRecord saved = records.save(stamp(r, false));
+        if (outcome == Status.VERIFIED && saved.getSubjectType() == SubjectType.PERSON && saved.getCode() == AchievementCode.CHIEN_SI_THI_DUA_CO_SO)
+            records.deleteAll(sameYearTitles(saved, List.of()).stream().filter(x -> x.getCode() == AchievementCode.LAO_DONG_TIEN_TIEN).toList());
         if (eventPublisher != null && saved.getSubjectType() == SubjectType.PERSON && saved.getUserId() != null) {
             boolean ok = outcome == Status.VERIFIED;
             eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(java.util.List.of(saved.getUserId()), "HISTORY_REVIEWED",
@@ -279,6 +289,37 @@ public class AchievementHistoryService {
             if (c != AchievementCode.OTHER && c.fits(kind, subject) && c.getLabel().equalsIgnoreCase(content)) return c;
         }
         return AchievementCode.OTHER;
+    }
+
+    /**
+     * Một năm một danh hiệu cá nhân (CSTĐCS đã gồm LĐTT): năm đã có CSTĐCS thì không thêm LĐTT; thêm CSTĐCS thì bỏ dòng LĐTT
+     * chưa xác thực cùng năm (dòng LĐTT đã xác thực bỏ khi CSTĐCS được xác thực). Dòng bị từ chối không tính.
+     */
+    private void oneTitlePerYear(AchievementRecord r) {
+        oneTitlePerYear(r, new ArrayList<>());
+    }
+
+    private void oneTitlePerYear(AchievementRecord r, List<AchievementRecord> pending) {
+        if (r.getSubjectType() != SubjectType.PERSON || r.getCode() == null || !r.getCode().countsAsLdtt()) return;
+        List<AchievementRecord> same = sameYearTitles(r, pending);
+        if (r.getCode() == AchievementCode.LAO_DONG_TIEN_TIEN && same.stream().anyMatch(x -> x.getCode() == AchievementCode.CHIEN_SI_THI_DUA_CO_SO))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Năm học " + r.getAcademicYear()
+                    + " đã có Chiến sĩ thi đua cơ sở (đã gồm Lao động tiên tiến) — không thêm Lao động tiên tiến.");
+        if (r.getCode() == AchievementCode.CHIEN_SI_THI_DUA_CO_SO) {
+            List<AchievementRecord> drop = same.stream()
+                    .filter(x -> x.getCode() == AchievementCode.LAO_DONG_TIEN_TIEN && x.getStatus() != Status.VERIFIED).toList();
+            drop.stream().filter(x -> x.getId() != null).forEach(records::delete);
+            pending.removeIf(drop::contains);
+        }
+    }
+
+    /** Dòng danh hiệu LĐTT / CSTĐCS khác của cùng người, cùng năm (đã lưu + đang nhập), trừ dòng bị từ chối. */
+    private List<AchievementRecord> sameYearTitles(AchievementRecord r, List<AchievementRecord> pending) {
+        List<AchievementRecord> all = new ArrayList<>(records.findByUserIdOrderByAcademicYearDescCreatedAtAsc(r.getUserId()));
+        all.addAll(pending);
+        return all.stream().filter(x -> x != r && (r.getId() == null || !r.getId().equals(x.getId()))
+                && x.getSubjectType() == SubjectType.PERSON && Objects.equals(x.getAcademicYear(), r.getAcademicYear())
+                && x.getStatus() != Status.REJECTED && x.getCode() != null && x.getCode().countsAsLdtt()).toList();
     }
 
     private static void resetReview(AchievementRecord r) {

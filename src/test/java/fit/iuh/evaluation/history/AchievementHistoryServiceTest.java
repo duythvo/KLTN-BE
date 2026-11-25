@@ -244,4 +244,18 @@ class AchievementHistoryServiceTest {
         signIn(tchc, "ROLE_ADMIN_TCHC");
         assertEquals(Status.VERIFIED, service.verify("t1").status());
     }
+
+    @Test
+    @DisplayName("Một năm một danh hiệu: đã có CSTĐCS thì không thêm LĐTT; thêm CSTĐCS thì bỏ LĐTT chưa xác thực cùng năm")
+    void cstdcsAlreadyIncludesLdtt() {
+        AchievementRecord cstdcs = personal("c1", "u1", Status.VERIFIED);
+        cstdcs.setCode(AchievementCode.CHIEN_SI_THI_DUA_CO_SO);
+        when(records.findByUserIdOrderByAcademicYearDescCreatedAtAsc("u1")).thenReturn(List.of(cstdcs));
+        assertThrows(AppException.class, () -> service.create(item(Kind.TITLE, "2023-2024", AchievementCode.LAO_DONG_TIEN_TIEN, null)));
+
+        AchievementRecord ldtt = personal("l1", "u1", Status.PENDING);
+        when(records.findByUserIdOrderByAcademicYearDescCreatedAtAsc("u1")).thenReturn(List.of(ldtt));
+        service.create(item(Kind.TITLE, "2023-2024", AchievementCode.CHIEN_SI_THI_DUA_CO_SO, null));
+        verify(records).delete(ldtt);
+    }
 }

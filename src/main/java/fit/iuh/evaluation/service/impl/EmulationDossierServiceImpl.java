@@ -570,10 +570,9 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             if (e.getStatus() != PersonalEvaluationStatus.UNIT_REVIEWED) continue;
             var rating = e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating();
             if (rating != null) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.valueOf(rating.name()), e.getUserId()));
-            boolean cstdcs = nominated(d, e.getUserId(), "CSTDCS");
-            if (cstdcs || nominated(d, e.getUserId(), "LDTT"))
-                history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.LAO_DONG_TIEN_TIEN, e.getUserId()));
-            if (cstdcs) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.CHIEN_SI_THI_DUA_CO_SO, e.getUserId()));
+            // một năm một danh hiệu: CSTĐCS (đã gồm LĐTT — AchievementCode.countsAsLdtt) hoặc LĐTT
+            if (nominated(d, e.getUserId(), "CSTDCS")) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.CHIEN_SI_THI_DUA_CO_SO, e.getUserId()));
+            else if (nominated(d, e.getUserId(), "LDTT")) history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.LAO_DONG_TIEN_TIEN, e.getUserId()));
         }
         unitEvaluationRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
                 .map(u -> u.getProposedRating()).ifPresent(r -> history.add(rec.apply(fit.iuh.evaluation.history.AchievementCode.valueOf(r.name()), null)));
