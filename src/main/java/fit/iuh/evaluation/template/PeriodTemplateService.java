@@ -33,7 +33,6 @@ public class PeriodTemplateService {
 
     private final PeriodTemplateRepository repository;
     private final TemplateVersionRepository versions;
-    private final EesDefaultTemplates defaults;
     private final fit.iuh.evaluation.repository.PersonalEvaluationRepository evaluations;
     private final fit.iuh.evaluation.repository.EmulationDossierRepository dossiers;
 
@@ -46,13 +45,14 @@ public class PeriodTemplateService {
         if (period.getStatus() != null && period.getStatus() != PeriodStatus.DRAFT)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đã phát hành — không đổi biểu mẫu được.");
         Map<String, String> want = requested == null ? Map.of() : requested;
+        // mỗi giai đoạn phải đủ mẫu bắt buộc: mẫu ghim đúng là mẫu người tạo đợt chọn (không tự lấy mẫu "Đang dùng")
+        List<String> missing = new ArrayList<>();
         for (String code : codes()) {
             var current = repository.findByPeriodIdAndFormCode(period.getId(), code).orElse(null);
             String templateId = want.get(code);
             if (templateId == null || templateId.isBlank()) {
-                if (current != null) continue;
-                templateId = defaults.boundId(code);
-                if (templateId == null) continue; // chưa có mẫu V3: chức năng dùng mẫu mặc định {tenBien}
+                if (current == null) missing.add(code);
+                continue;
             }
             var version = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
                     .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Mẫu đã chọn cho " + code + " không tồn tại."));
@@ -67,6 +67,8 @@ public class PeriodTemplateService {
             row.setVersionId(version.getId());
             repository.save(row);
         }
+        if (!missing.isEmpty())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa chọn đủ mẫu bắt buộc cho các giai đoạn: " + String.join(", ", missing) + ".");
         // Mẫu bổ sung: khoá "BO_SUNG:<id mẫu>" → id mẫu (loại EES:BO_SUNG, đối tượng chọn khi tạo mẫu)
         for (var e : want.entrySet()) {
             if (!e.getKey().startsWith(SupplementService.CODE_PREFIX) || e.getValue() == null || e.getValue().isBlank()) continue;
