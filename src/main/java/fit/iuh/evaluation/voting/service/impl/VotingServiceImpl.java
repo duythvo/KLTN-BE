@@ -1033,6 +1033,7 @@ public class VotingServiceImpl implements VotingService {
         User me = userRepository.findByPersonalId(actorId).orElse(null);
         if (me == null) return List.of();
         String deptId = me.getDepartment() == null ? null : me.getDepartment().getId();
+        if (deptId != null) advanceDepartment(deptId);
         boolean schoolVoter = me.getRoles() != null && me.getRoles().stream().anyMatch(r -> SCHOOL_VOTERS.contains(r.getName()));
         return sessionRepository.findByStatus(VoteSessionStatus.OPENED).stream()
                 .filter(s -> !closeIfExpired(s))
@@ -1307,6 +1308,19 @@ public class VotingServiceImpl implements VotingService {
                 dossierRepository.findByPeriodIdAndDepartmentIdWithLock(periodId, departmentId).ifPresent(this::advance);
             } catch (Exception e) {
                 log.warn("Không chạy được lịch bỏ phiếu của đơn vị {} (đợt {}): {}", departmentId, periodId, e.getMessage());
+            }
+        }
+    }
+
+    /** Chạy lịch của một khoa nếu đang trong khung bỏ phiếu (đọc lịch bằng truy vấn nhẹ; ngoài khung không làm gì). */
+    private void advanceDepartment(String departmentId) {
+        long now = System.currentTimeMillis();
+        for (Object[] row : dossierRepository.findVoteSchedulesOfDepartment(departmentId, fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN)) {
+            try {
+                if (!inVotingWindow(SCHEDULE_JSON.readValue((String) row[1], UnitVoteSchedule.class), now)) continue;
+                dossierRepository.findByPeriodIdAndDepartmentIdWithLock((String) row[0], departmentId).ifPresent(this::advance);
+            } catch (Exception e) {
+                log.warn("Không chạy được lịch bỏ phiếu của đơn vị {}: {}", departmentId, e.getMessage());
             }
         }
     }

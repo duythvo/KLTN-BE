@@ -70,8 +70,10 @@ public class WorkflowProgressService {
         boolean meeting = dept != null && check("task_3_1", () -> voting.meetingFinished(periodId, dept));
         out.put("task_3_1", meeting);
         out.put("task_3_4", meeting);
+        // đánh giá tập thể: đã lưu mức xếp loại đơn vị và phiếu Mẫu 07 (không chờ ký hoàn tất)
         out.put("task_3_2", dept != null && check("task_3_2", () -> unitEvaluations.findByPeriodIdAndDepartmentId(periodId, dept)
-                .filter(u -> u.getStatus() != UnitEvaluationStatus.DRAFT).isPresent()));
+                .filter(u -> u.getStatus() != UnitEvaluationStatus.DRAFT
+                        || (u.getProposedRating() != null && u.getCriteriaScoresJson() != null && !u.getCriteriaScoresJson().isBlank())).isPresent()));
         out.put("task_3_3", dept != null && check("task_3_3", () -> dossiers.findByPeriodIdAndDepartmentId(periodId, dept)
                 .filter(d -> d.getStatus() != EmulationDossierStatus.DRAFT).isPresent()));
         // GĐ4: mọi hồ sơ đơn vị đã thông qua (hoặc đã ban hành QĐ); họp Hội đồng trường xong

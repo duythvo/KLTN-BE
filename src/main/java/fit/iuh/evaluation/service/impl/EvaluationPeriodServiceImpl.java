@@ -165,15 +165,20 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         requireNotPast(period.getStartDate());
         requireNoOtherActive(period);
         period.setStatus(target);
+        // ngày bắt đầu đã tới (vd. phát hành ngay trong ngày bắt đầu): mở luôn, không chờ tác vụ định kỳ
+        if (period.getStartDate() != null && !period.getStartDate().after(now)) {
+            period.setStatus(PeriodStatus.OPEN);
+            notifyStaff(period, "Đã mở đợt đánh giá: " + period.getName(), "PERIOD_OPENED:" + period.getId());
+        }
         // nạp điểm tháng không còn là giai đoạn (khoa nạp bất cứ lúc nào, tự ban hành) — không nhắc thư ký nạp trước hạn
         if (!NO_RATING_PHASE) notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
     }
 
     /**
-     * Mỗi giờ (và khi khởi động): đợt Chuẩn bị tới ngày bắt đầu → Đang mở, báo mọi viên chức một lần.
+     * Mỗi 5 phút (và khi khởi động): đợt Chuẩn bị tới ngày bắt đầu → Đang mở, báo mọi viên chức một lần.
      * Không còn cấp Trường: đợt Đang mở hết hạn giai đoạn bình xét → tự kết thúc (Lưu trữ).
      */
-    @org.springframework.scheduling.annotation.Scheduled(cron = "0 0 * * * *", zone = "Asia/Ho_Chi_Minh")
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 */5 * * * *", zone = "Asia/Ho_Chi_Minh")
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     @Transactional
     public void activateDuePeriods() {
@@ -291,7 +296,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             switch (current) {
                 case "STAGE_1_INDIVIDUAL" -> moveToStage(period, "STAGE_2_PARTY_REVIEW", now, now + 5 * DAY);       // chốt hạn cá nhân
                 case "STAGE_2_PARTY_REVIEW" -> moveToStage(period, "STAGE_3_UNIT_MEETING", now, now + 7 * DAY);     // chốt danh sách bình xét
-                case "STAGE_3_UNIT_MEETING" -> moveToStage(period, "STAGE_4_COUNCIL_APPRAISAL", now, now + 10 * DAY); // chốt hạn đơn vị
+                case "STAGE_3_UNIT_MEETING" -> {
+                    moveToStage(period, "STAGE_4_COUNCIL_APPRAISAL", now, now + 10 * DAY); // chốt hạn đơn vị
+                    // không còn cấp Trường: hết giai đoạn bình xét là kết thúc đợt luôn (một bước)
+                    if (fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) period.setStatus(PeriodStatus.ARCHIVED);
+                }
                 default -> moveToStage(period, "STAGE_5_DECISION_ARCHIVE", now, now);                             // chốt toàn bộ đợt
             }
         }

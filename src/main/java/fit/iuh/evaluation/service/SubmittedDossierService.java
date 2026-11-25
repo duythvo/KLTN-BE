@@ -67,7 +67,8 @@ public class SubmittedDossierService {
         var me = access.currentUser();
         String dept = EvaluationAccessPolicy.departmentOf(me);
         return evaluations.findByUserIdOrderByCreatedAtDesc(me.getId()).stream()
-                .filter(e -> e.getStatus() != null && !NOT_SUBMITTED.contains(e.getStatus()))
+                // chỉ hồ sơ đã vào danh sách bình xét (không lưu hồ sơ chưa được chi bộ nhận xét / bị loại khi chốt danh sách)
+                .filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation())
                 .map(e -> new PersonalItem(e.getId(), e.getPeriod().getId(), e.getPeriod().getName(), e.getPeriod().getAcademicYear(),
                         String.valueOf(e.getPeriod().getStatus()), e.getStatus().name(), e.getSubmittedAt(), myFiles(e.getPeriod().getId(), dept, e.getId())))
                 .toList();
