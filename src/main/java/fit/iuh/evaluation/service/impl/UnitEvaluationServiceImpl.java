@@ -51,6 +51,15 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
 
     UnitEvaluationRepository unitEvaluationRepository;
+    /** Mẫu 07 sinh theo mẫu của đợt: ô bắt buộc theo mẫu. */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.template.EesInputFieldService inputFieldService;
+
+    /** Ô Mẫu 07 bắt buộc theo mẫu của đợt (chưa có service: tất cả như trước). */
+    java.util.Set<String> mau07Asked(String periodId) {
+        return inputFieldService == null ? null : inputFieldService.requiredBinds("MAU_07_DON_VI", periodId);
+    }
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     fit.iuh.evaluation.service.MeetingOutcome outcome;
@@ -183,7 +192,8 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         }
         var precheck = getUnitPrecheckSummary(period.getId(), dept.getId());
         eval.setCriteriaScoresJson(validatedCriteria(eval.getCriteriaScoresJson(),
-                new CriteriaII1(precheck.getCriteriaII1Level(), precheck.getCriteriaII1Score(), precheck.getCriteriaII1Reason())));
+                new CriteriaII1(precheck.getCriteriaII1Level(), precheck.getCriteriaII1Score(), precheck.getCriteriaII1Reason()),
+                mau07Asked(period.getId())));
         applyDisciplineRatingCap(eval, period, dept);
 
         // Kiểm tra vi phạm trần xếp loại do kỷ luật
@@ -382,6 +392,14 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
     /** Bảng điểm Mẫu 07 khi nộp: Tiêu chí I đủ 5 mục 0–20, II.2 chọn 1 mức, II.3 số nhiệm vụ 0–5; II.1 do hệ thống ghi đè. */
     static String validatedCriteria(String json, CriteriaII1 ii1) {
+        return validatedCriteria(json, ii1, null);
+    }
+
+    /**
+     * Mẫu 07 sinh theo mẫu của đợt: chỉ bắt buộc ô Trưởng khoa phải nhập có trong mẫu (asked = khoá i1..i5, ii2, ii3; null = tất cả).
+     * Ô có giá trị thì luôn phải hợp lệ.
+     */
+    static String validatedCriteria(String json, CriteriaII1 ii1, java.util.Set<String> asked) {
         java.util.Map<String, Object> c;
         try {
             c = json == null || json.isBlank() ? new java.util.LinkedHashMap<>()
@@ -390,15 +408,19 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Bảng điểm Mẫu 07 không hợp lệ.");
         }
         List<String> missing = new ArrayList<>();
+        java.util.function.Predicate<String> ask = k -> asked == null || asked.contains(k);
         for (int i = 1; i <= 5; i++) {
             Object v = c.get("i" + i);
+            if (v == null && !ask.test("i" + i)) continue;
             if (!(v instanceof Number n) || n.intValue() < 0 || n.intValue() > 20 || n.doubleValue() != n.intValue())
                 missing.add("Tiêu chí I mục " + i + " (0–20)");
         }
         Object ii2 = c.get("ii2Level");
-        if (!java.util.Set.of("2.1", "2.2", "2.3", "2.4", "2.5").contains(String.valueOf(ii2))) missing.add("Tiêu chí II.2 (chọn 1 mức)");
+        if ((ii2 != null || ask.test("ii2")) && !java.util.Set.of("2.1", "2.2", "2.3", "2.4", "2.5").contains(String.valueOf(ii2)))
+            missing.add("Tiêu chí II.2 (chọn 1 mức)");
         Object ii3 = c.get("ii3Count");
-        if (!(ii3 instanceof Number n3) || n3.intValue() < 0 || n3.intValue() > 5) missing.add("Tiêu chí II.3 (0–5 nhiệm vụ)");
+        if ((ii3 != null || ask.test("ii3")) && (!(ii3 instanceof Number n3) || n3.intValue() < 0 || n3.intValue() > 5))
+            missing.add("Tiêu chí II.3 (0–5 nhiệm vụ)");
         if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Phiếu Mẫu 07 còn thiếu: " + String.join(", ", missing) + ".");
         c.put("ii1Level", ii1.level());
         c.put("ii1Score", ii1.score());

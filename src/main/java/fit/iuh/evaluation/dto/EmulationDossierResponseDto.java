@@ -64,14 +64,6 @@ public class EmulationDossierResponseDto {
     String councilNote;
     // PHASE-14: chữ ký
     String leaderName;
-    String meetingSecretaryId;
-    String meetingSecretaryName;
-    Boolean minutesSignRequested;
-    /** Chữ ký thư ký còn hiệu lực (nội dung biên bản chưa đổi từ lúc ký). */
-    Boolean secretarySigned;
-    Date secretarySignedAt;
-    String secretarySignature;
-    String secretaryRejectReason;
     String leaderSignature;
 
     List<EmulationNominationDto> nominations;

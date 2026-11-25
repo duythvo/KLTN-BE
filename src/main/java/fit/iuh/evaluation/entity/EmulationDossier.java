@@ -136,6 +136,10 @@ public class EmulationDossier {
     @Column(name = "collective_report_json", columnDefinition = "TEXT")
     String collectiveReportJson;
 
+    /** Lịch bỏ phiếu bình xét online do Trưởng khoa đặt (UnitVoteSchedule dạng JSON); null = chưa đặt. */
+    @Column(name = "vote_schedule_json", columnDefinition = "TEXT")
+    String voteScheduleJson;
+
     // PHASE-14: thư ký cuộc họp (viên chức của đơn vị) ký biên bản bằng chữ ký Profile; trưởng đơn vị ký khi nộp
     @Column(name = "meeting_secretary_id", length = 36)
     String meetingSecretaryId;

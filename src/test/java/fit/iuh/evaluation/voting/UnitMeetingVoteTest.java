@@ -96,7 +96,7 @@ class UnitMeetingVoteTest {
         when(candidates.findBySessionIdOrderByOrderIndexAsc("r1")).thenReturn(List.of(VoteCandidate.builder().evaluationId("e1").build()));
 
         AppException ex = assertThrows(AppException.class,
-                () -> service.startUnitSession("p1", "d1", VoteSessionKind.UNIT_CSTDCS, 15, "admin"));
+                () -> service.openUnitRound("p1", "d1", VoteSessionKind.UNIT_CSTDCS, new java.util.Date(System.currentTimeMillis() + 86_400_000L), "admin"));
         assertTrue(ex.getMessage().contains("chưa được xếp loại lại"), ex.getMessage());
     }
 

@@ -97,47 +97,6 @@ public class EmulationDossierController {
                 .build();
     }
 
-    @PostMapping("/minutes/request")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
-    @Operation(summary = "Gửi thư ký cuộc họp yêu cầu ký biên bản họp thi đua (Mẫu 2)")
-    public ApiResponse<EmulationDossierResponseDto> requestMinutes(@RequestParam String periodId, @RequestParam String departmentId) {
-        String actor = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<EmulationDossierResponseDto>builder().result(emulationDossierService.requestMinutesSignature(periodId, departmentId, actor)).build();
-    }
-
-    @GetMapping("/{id}/minutes")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Biên bản họp thi đua để thư ký cuộc họp xem trước khi ký")
-    public ApiResponse<java.util.Map<String, Object>> getMinutes(@PathVariable String id) {
-        String actor = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<java.util.Map<String, Object>>builder().result(emulationDossierService.getMinutes(id, actor)).build();
-    }
-
-    @PutMapping("/{id}/minutes")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Thư ký cuộc họp (hoặc quản lý đơn vị) lưu thông tin cuộc họp in vào biên bản (Mẫu 2)")
-    public ApiResponse<java.util.Map<String, Object>> saveMinutes(@PathVariable String id, @RequestBody java.util.Map<String, String> body) {
-        String actor = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<java.util.Map<String, Object>>builder().result(emulationDossierService.saveMinutesInfo(id, body, actor)).build();
-    }
-
-    @PostMapping("/{id}/minutes/sign")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Thư ký cuộc họp ký biên bản bằng chữ ký Profile (chưa có thì gửi kèm ảnh chữ ký, lưu vào Profile)")
-    public ApiResponse<java.util.Map<String, Object>> signMinutes(@PathVariable String id, @RequestBody(required = false) java.util.Map<String, String> body) {
-        String actor = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<java.util.Map<String, Object>>builder()
-                .result(emulationDossierService.signMinutes(id, body == null ? null : body.get("signature"), actor)).build();
-    }
-
-    @PostMapping("/{id}/minutes/reject")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Thư ký cuộc họp báo sai biên bản (kèm nội dung cần sửa)")
-    public ApiResponse<java.util.Map<String, Object>> rejectMinutes(@PathVariable String id, @RequestBody java.util.Map<String, String> body) {
-        String actor = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<java.util.Map<String, Object>>builder().result(emulationDossierService.rejectMinutes(id, body.get("reason"), actor)).build();
-    }
-
     @GetMapping("/leader-comments")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Nhận xét của lãnh đạo (Mẫu 01/02 III) và ý kiến tập thể của từng người")

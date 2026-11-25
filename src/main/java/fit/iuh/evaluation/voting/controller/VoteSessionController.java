@@ -118,34 +118,6 @@ public class VoteSessionController {
                 .build();
     }
 
-    public record StartUnitVoteRequest(@jakarta.validation.constraints.NotBlank String periodId,
-                                       @jakarta.validation.constraints.NotBlank String departmentId,
-                                       @jakarta.validation.constraints.NotNull fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
-                                       int durationMinutes,
-                                       /** Số người dự họp — mẫu số tỷ lệ biểu quyết (PHASE-10 S2-D2). */
-                                       Integer attendeeCount) {}
-
-    public record AttendeesRequest(int attendeeCount) {}
-
-    public record PaperResultRequest(@jakarta.validation.constraints.NotBlank String periodId,
-                                     @jakarta.validation.constraints.NotBlank String departmentId,
-                                     @jakarta.validation.constraints.NotNull fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
-                                     int attendeeCount,
-                                     /** evaluationId → số phiếu đồng ý */
-                                     java.util.Map<String, Integer> agreeVotes,
-                                     /** ứng viên có mặt (không tự bầu → mẫu số trừ 1) */
-                                     java.util.List<String> presentEvaluationIds) {}
-
-    public record CancelRequest(String reason) {}
-
-    @GetMapping("/unit-sessions/join")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Phòng bỏ phiếu: vòng họp đơn vị đang mở theo mã QR chiếu tại cuộc họp")
-    public ApiResponse<VoteSessionResponseDto> join(@RequestParam String code) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder().result(votingService.joinByCode(code, actorId)).build();
-    }
-
     public record CompleteMeetingRequest(String periodId, String departmentId) {}
 
     @PostMapping("/unit-sessions/complete")
@@ -156,11 +128,31 @@ public class VoteSessionController {
         return ApiResponse.<String>builder().result(votingService.completeMeeting(r.periodId(), r.departmentId(), actorId)).build();
     }
 
+    public record UnitScheduleRequest(@jakarta.validation.constraints.NotBlank String periodId,
+                                      @jakarta.validation.constraints.NotBlank String departmentId,
+                                      @jakarta.validation.constraints.NotNull VotingService.UnitVoteSchedule schedule) {}
+
+    @GetMapping("/unit-sessions/schedule")
+    @PreAuthorize("isAuthenticated()") // quyền xem theo đơn vị kiểm ở service
+    @Operation(summary = "Lịch bỏ phiếu bình xét online của đơn vị (và mở / đóng các vòng đã tới giờ)")
+    public ApiResponse<VotingService.UnitVoteScheduleView> unitSchedule(@RequestParam String periodId, @RequestParam String departmentId) {
+        return ApiResponse.<VotingService.UnitVoteScheduleView>builder().result(votingService.unitSchedule(periodId, departmentId)).build();
+    }
+
+    @PutMapping("/unit-sessions/schedule")
+    @PreAuthorize("isAuthenticated()") // chỉ Trưởng đơn vị — kiểm ở service
+    @Operation(summary = "Trưởng khoa đặt lịch 3 vòng bỏ phiếu (vòng 3 tuỳ chọn)")
+    public ApiResponse<VotingService.UnitVoteScheduleView> saveUnitSchedule(@RequestBody @Valid UnitScheduleRequest r) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VotingService.UnitVoteScheduleView>builder()
+                .result(votingService.saveUnitSchedule(r.periodId(), r.departmentId(), r.schedule(), actorId)).build();
+    }
+
     public record TiePickRequest(String periodId, String departmentId, java.util.List<String> evaluationIds, String reason) {}
 
     @PostMapping("/unit-sessions/tie-pick")
     @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service
-    @Operation(summary = "Bầu lại vẫn bằng tỷ lệ: chủ trì chọn người lấy suất CSTĐCS (bắt buộc lý do)")
+    @Operation(summary = "Bằng tỷ lệ ở suất cuối: Trưởng khoa chọn người lấy suất CSTĐCS (bắt buộc lý do)")
     public ApiResponse<VoteSessionResponseDto> pickTie(@RequestBody TiePickRequest r) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<VoteSessionResponseDto>builder()
@@ -168,17 +160,6 @@ public class VoteSessionController {
     }
 
     public record RerateRequest(fit.iuh.evaluation.engine.enums.AnnualEvaluationRating rating, String note) {}
-
-    @PostMapping("/unit-sessions")
-    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
-    @Operation(summary = "Mở (hoặc lấy phiên đang chạy) bỏ phiếu bình xét của đơn vị")
-    public ApiResponse<VoteSessionResponseDto> startUnitSession(@RequestBody @Valid StartUnitVoteRequest request) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.startUnitSession(request.periodId(), request.departmentId(), request.kind(), request.durationMinutes(),
-                        request.attendeeCount(), actorId))
-                .build();
-    }
 
     public record StartSchoolVoteRequest(@jakarta.validation.constraints.NotBlank String periodId,
                                          @jakarta.validation.constraints.NotNull fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
@@ -228,16 +209,6 @@ public class VoteSessionController {
                 .build();
     }
 
-    @PostMapping("/sessions/{id}/extend")
-    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
-    @Operation(summary = "Gia hạn phiên bỏ phiếu đơn vị")
-    public ApiResponse<VoteSessionResponseDto> extendUnitSession(@PathVariable String id, @RequestParam int minutes) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.extendUnitSession(id, minutes, actorId))
-                .build();
-    }
-
     @GetMapping("/sessions/open-for-me")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Các cuộc bỏ phiếu đang mở mà người đăng nhập được tham gia")
@@ -253,31 +224,6 @@ public class VoteSessionController {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         var e = votingService.rerate(evaluationId, request.rating(), request.note(), actorId);
         return ApiResponse.<String>builder().result(e.getUnitRating().name()).build();
-    }
-
-    @PutMapping("/sessions/{id}/attendees")
-    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
-    @Operation(summary = "Cập nhật số người dự họp khi phiên đơn vị đang mở")
-    public ApiResponse<VoteSessionResponseDto> updateAttendees(@PathVariable String id, @RequestBody AttendeesRequest request) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder().result(votingService.updateAttendees(id, request.attendeeCount(), actorId)).build();
-    }
-
-    @PostMapping("/unit-sessions/paper")
-    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
-    @Operation(summary = "Họp trực tiếp bằng phiếu giấy: nhập số người dự họp và số phiếu đồng ý của từng người")
-    public ApiResponse<VoteSessionResponseDto> recordPaper(@RequestBody @Valid PaperResultRequest request) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder().result(votingService.recordPaperUnitResult(request.periodId(),
-                request.departmentId(), request.kind(), request.attendeeCount(), request.agreeVotes(), request.presentEvaluationIds(), actorId)).build();
-    }
-
-    @PostMapping("/sessions/{id}/cancel")
-    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service (trưởng đơn vị / thư ký / thư ký cuộc họp)
-    @Operation(summary = "Huỷ vòng họp đơn vị gần nhất để làm lại (bắt buộc lý do)")
-    public ApiResponse<VoteSessionResponseDto> cancelUnitSession(@PathVariable String id, @RequestBody CancelRequest request) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder().result(votingService.cancelUnitSession(id, request.reason(), actorId)).build();
     }
 
     @GetMapping("/unit-sessions/cstdcs-preview")

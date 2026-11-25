@@ -362,18 +362,19 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                         .build());
 
         review.setReviewerId(reviewer.getId());
-        // Mẫu 03: không được trống ô nào (4 mục con mục 1.1, nhiệm vụ, năng lực lãnh đạo, khuyết điểm)
-        java.util.Set<String> present03 = inputFieldService == null || eval.getPeriod() == null ? null
-                : inputFieldService.presentBinds("MAU_03", eval.getPeriod().getId());
-        java.util.Map<String, String> m03 = new java.util.LinkedHashMap<>();
-        m03.put("politicalIdeology", request.getPoliticalIdeology()); m03.put("ethicsLifestyle", request.getEthicsLifestyle());
-        m03.put("disciplineAwareness", request.getDisciplineAwareness()); m03.put("workStyle", request.getWorkStyle());
-        m03.put("dutyAssessment", request.getDutyAssessment()); m03.put("leadershipAssessment", request.getLeadershipAssessment());
-        m03.put("weaknesses", request.getWeaknesses());
-        if (m03.entrySet().stream().anyMatch(e -> (present03 == null || present03.contains(e.getKey())) && (e.getValue() == null || e.getValue().isBlank()))) {
-            throw new AppException(ErrorCode.INVALID_REQUEST,
-                    "Nhận xét chi bộ (Mẫu 03) phải điền đủ: 4 mục của mục 1.1 (tư tưởng chính trị; phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật; "
-                            + "tác phong, lề lối làm việc), kết quả thực hiện nhiệm vụ, năng lực lãnh đạo / quản lý và khuyết điểm.");
+        // Mẫu 03 sinh theo mẫu của đợt (như Mẫu 01/02): kiểm đúng ô nhập + cờ bắt buộc của mẫu; mẫu không có ô nhập → không bắt ô nào
+        if (inputFieldService != null && eval.getPeriod() != null) {
+            java.util.Map<String, String> m03 = new java.util.HashMap<>();
+            m03.put("politicalIdeology", request.getPoliticalIdeology()); m03.put("ethicsLifestyle", request.getEthicsLifestyle());
+            m03.put("disciplineAwareness", request.getDisciplineAwareness()); m03.put("workStyle", request.getWorkStyle());
+            m03.put("dutyAssessment", request.getDutyAssessment()); m03.put("leadershipAssessment", request.getLeadershipAssessment());
+            m03.put("weaknesses", request.getWeaknesses());
+            java.util.Map<String, Object> extras03 = request.getExtraValues() == null ? java.util.Map.of() : request.getExtraValues();
+            inputFieldService.requireValidForm("MAU_03", eval.getPeriod().getId(), f -> {
+                if (f.bind() == null) return extras03.get(f.field().name());
+                String v = m03.get(f.bind());
+                return v == null || v.isBlank() ? null : v.trim();
+            }, "Nhận xét chi bộ (Mẫu 03)");
         }
         review.setPoliticalIdeology(trimOrEmpty(request.getPoliticalIdeology()));
         review.setEthicsLifestyle(trimOrEmpty(request.getEthicsLifestyle()));
@@ -659,7 +660,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @Transactional(readOnly = true)
     public List<PersonalEvaluationResponseDto> getEvaluationsByDepartment(String periodId, String departmentId, String actorPersonalId) {
         User actor = getUserByPersonalId(actorPersonalId);
-        if (!access.canViewDepartment(actor, departmentId) && !access.isMeetingSecretary(actor, periodId, departmentId)) {
+        if (!access.canViewDepartment(actor, departmentId)) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ xem được hồ sơ cán bộ thuộc đơn vị của mình.");
         }
         List<User> usersInDept = userRepository.findByDepartment_Id(departmentId);

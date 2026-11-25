@@ -36,32 +36,10 @@ public interface VotingService {
 
     VotingResultsSummaryDto getResultsSummary(String sessionId, String actorId);
 
-    /** Opens (or returns the running) unit vote of a faculty for a period; candidates are its staff declaring CSTĐCS. */
-    /** Mở vòng họp đơn vị; attendeeCount = số người dự họp (mẫu số tỷ lệ biểu quyết, PHASE-10 S2-D2). */
-    VoteSessionResponseDto startUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
-                                            int durationMinutes, Integer attendeeCount, String actorId);
 
-    /** Giữ cho mã cũ (test): chưa nhập số người dự họp thì tính trên số người đã bỏ phiếu. */
-    default VoteSessionResponseDto startUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
-                                                    int durationMinutes, String actorId) {
-        return startUnitSession(periodId, departmentId, kind, durationMinutes, null, actorId);
-    }
-
-    /** Cập nhật số người dự họp khi phiên đơn vị đang mở. */
-    VoteSessionResponseDto updateAttendees(String sessionId, int attendeeCount, String actorId);
-
-    /** Họp trực tiếp bằng phiếu giấy: nhập số người dự họp và số phiếu đồng ý của từng người (S2-D3). */
-    VoteSessionResponseDto recordPaperUnitResult(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
-                                                 int attendeeCount, java.util.Map<String, Integer> agreeByEvaluationId, java.util.Collection<String> presentEvaluationIds, String actorId);
-
-    /** Bằng phiếu ở ngưỡng chỉ tiêu CSTĐCS: chủ trì chọn đủ số người còn lại. */
-    /** Huỷ vòng họp gần nhất để làm lại (PHASE-12 H8). */
-    VoteSessionResponseDto cancelUnitSession(String sessionId, String reason, String actorId);
-    /** Phòng bỏ phiếu: vòng đơn vị đang mở theo mã QR (chỉ thành viên đơn vị). */
-    VoteSessionResponseDto joinByCode(String code, String actorId);
     /** "Hoàn thành & tiếp tục" sau họp: chép chữ ký Trưởng đơn vị vào Mẫu 6 của người được bầu CSTĐCS (chưa có chữ ký → báo + chặn). */
     String completeMeeting(String periodId, String departmentId, String actorId);
-    /** Bầu lại 1 lần vẫn bằng tỷ lệ ở suất cuối: chủ trì chọn đủ số người (bắt buộc lý do, ghi biên bản). */
+    /** Bằng tỷ lệ ở suất cuối (không bật vòng 3, hoặc vòng 3 vẫn bằng): Trưởng khoa chọn đủ số người (bắt buộc lý do). */
     VoteSessionResponseDto pickTiedCstdcs(String periodId, String departmentId, java.util.Collection<String> evaluationIds, String reason, String actorId);
 
     /** Người đăng ký CSTĐCS: còn đủ điều kiện sau họp không (mức đơn vị chốt + điểm tháng thật), kèm lý do. */
@@ -71,9 +49,26 @@ public interface VotingService {
 
     VoteSessionResponseDto currentUnitSession(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, String actorId);
 
-    VoteSessionResponseDto extendUnitSession(String sessionId, int minutes, String actorId);
-
     fit.iuh.evaluation.entity.PersonalEvaluation rerate(String evaluationId, fit.iuh.evaluation.engine.enums.AnnualEvaluationRating rating, String note, String actorId);
 
     List<VoteSessionResponseDto> openForMe(String actorId);
+
+    // ── Bình xét online (2026-11-25): Trưởng khoa đặt lịch, hệ thống tự mở / đóng các vòng ──
+
+    /** Lịch bỏ phiếu của đơn vị: vòng 1 (xếp loại), vòng 2 (CSTĐCS), vòng 3 tuỳ chọn (bầu lại khi bằng phiếu ở suất cuối). */
+    record UnitVoteSchedule(java.util.Date round1Start, java.util.Date round1End, java.util.Date round2Start, java.util.Date round2End,
+                            boolean round3Enabled, java.util.Date round3Start, java.util.Date round3End) {}
+
+    /** Lịch + khung giai đoạn bình xét (hạn duyệt hồ sơ → hạn đơn vị); pendingRerates = số người chờ xếp loại lại trước vòng 2. */
+    record UnitVoteScheduleView(UnitVoteSchedule schedule, java.util.Date windowStart, java.util.Date windowEnd, int pendingRerates,
+                                boolean editable) {}
+
+    /** Xem lịch (và chạy các vòng đã tới giờ). */
+    UnitVoteScheduleView unitSchedule(String periodId, String departmentId);
+
+    /** Trưởng khoa đặt / sửa lịch: vòng đã mở giữ nguyên giờ; mỗi vòng ≥ 1 ngày, nối tiếp nhau, trong giai đoạn bình xét. */
+    UnitVoteScheduleView saveUnitSchedule(String periodId, String departmentId, UnitVoteSchedule schedule, String actorId);
+
+    /** Tác vụ định kỳ: mở / đóng các vòng tới giờ của mọi đơn vị đã đặt lịch. */
+    void advanceUnitSchedules();
 }

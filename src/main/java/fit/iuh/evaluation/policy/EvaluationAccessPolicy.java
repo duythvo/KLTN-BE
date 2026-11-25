@@ -137,24 +137,17 @@ public class EvaluationAccessPolicy {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setDossiers(fit.iuh.evaluation.repository.EmulationDossierRepository dossiers) { this.dossiers = dossiers; }
 
-    /** Người được Trưởng khoa chọn làm thư ký cuộc họp (thư ký tạm) của đơn vị trong đợt — quyền theo hồ sơ, không theo vai trò. */
-    public boolean isMeetingSecretary(User actor, String periodId, String departmentId) {
-        return actor != null && dossiers != null && periodId != null && departmentId != null
-                && dossiers.findByPeriodIdAndDepartmentId(periodId, departmentId)
-                .map(d -> actor.getId().equals(d.getMeetingSecretaryId())).orElse(false);
-    }
-
     /** Điều hành cuộc họp bình xét (mở / đóng / huỷ vòng, phiếu giấy, xếp loại lại): Trưởng đơn vị, thư ký, thư ký cuộc họp của đơn vị. */
     public boolean canOperateMeeting(String periodId, String departmentId) {
         User me = currentUser();
         boolean sameUnit = departmentId != null && departmentId.equals(departmentOf(me));
-        return sameUnit && (has(UNIT_APPROVERS) || has(Set.of("ROLE_THU_KY")) || isMeetingSecretary(me, periodId, departmentId));
+        return sameUnit && has(UNIT_APPROVERS); // bình xét online (2026-11-25): Trưởng đơn vị làm toàn bộ giai đoạn này
     }
 
     public void requireMeetingOperator(String periodId, String departmentId) {
         if (canOperateMeeting(periodId, departmentId)) return;
         throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED,
-                "Chỉ Trưởng đơn vị, thư ký hoặc thư ký cuộc họp của đơn vị được điều hành cuộc họp.");
+                "Chỉ Trưởng đơn vị được điều hành bình xét của đơn vị.");
     }
 
     public User currentUser() {

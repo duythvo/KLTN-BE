@@ -123,13 +123,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                         .build());
 
         if (!editable(dossier)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp — chỉ sửa được khi bị trả về.");
-        // chọn thư ký tạm và soạn hồ sơ đơn vị chỉ từ khi vào giai đoạn bình xét
+        // soạn hồ sơ đơn vị chỉ từ khi vào giai đoạn bình xét
         String notStarted = fit.iuh.evaluation.policy.DossierWindowPolicy.meetingNotStartedReason(period, new Date());
         if (notStarted != null) throw new AppException(ErrorCode.INVALID_REQUEST, notStarted);
-        String oldSecretary = dossier.getMeetingSecretaryId();
         updateFields(dossier, request);
-        boolean secretaryChanged = dossier.getMeetingSecretaryId() != null && !Objects.equals(oldSecretary, dossier.getMeetingSecretaryId());
-        if (secretaryChanged) dossier.setMinutesSignRequested(true); // thư ký được chọn tự điền và ký (PHASE-16 D)
         dossier.setStatus(dossier.getStatus() == EmulationDossierStatus.RETURNED ? EmulationDossierStatus.RETURNED : EmulationDossierStatus.DRAFT);
         dossier.setUpdatedBy(actorPersonalId);
 
@@ -137,16 +134,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         rebuildNominations(dossier, period, dept);
 
         EmulationDossier saved = dossierRepository.save(dossier);
-        if (secretaryChanged) notifySecretary(saved, dept, period);
         return toResponseDto(saved, dept, period);
-    }
-
-    /** Báo giảng viên vừa được chọn làm thư ký cuộc họp: vào điền thông tin và ký biên bản. */
-    private void notifySecretary(EmulationDossier d, Department dept, EvaluationPeriod period) {
-        notify(NotifyEvent.toUsers(List.of(d.getMeetingSecretaryId()), "MINUTES_SIGN_REQUESTED",
-                "Bạn là thư ký cuộc họp thi đua — " + dept.getDepartmentName(),
-                "Bạn được chọn làm thư ký cuộc họp bình xét " + period.getName() + ". Điền thông tin cuộc họp và ký biên bản.",
-                "/evaluation/minutes-sign/" + d.getId(), null));
     }
 
     @Override
@@ -194,33 +182,35 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         // 5. Danh hiệu tập thể đề nghị phải đạt theo engine (mức xếp loại đơn vị, tỷ lệ LĐTT, CSTĐCS, kỷ luật)
         requireCollectiveTitleEligible(dossier, period, dept);
 
-        // 6. Thành phần hồ sơ CV 882 tr.11 (PHASE-14): hệ thống điền Mẫu 1, 2, 3, 4/5 kèm chữ ký Profile — không cần bản scan.
-        //    Bắt buộc: thông tin tờ trình / cuộc họp, chữ ký thư ký cuộc họp còn hiệu lực, chữ ký Profile của người nộp, các file đã điền.
+        // 6. Thành phần hồ sơ CV 882 tr.11 (PHASE-14): hệ thống điền Mẫu 1, 3, 4/5 kèm chữ ký Profile — không cần bản scan.
+        //    Bình xét online (2026-11-25): không còn biên bản / thư ký cuộc họp. Bắt buộc: số tờ trình, chữ ký Profile của người nộp, các file đã điền.
         List<String> missingDocs = new ArrayList<>();
-        if (blank(dossier.getProposalNumber())) missingDocs.add("số tờ trình");
-        missingDocs.addAll(missingMeetingInfo(dossier));
-        if (!blank(dossier.getMeetingSecretaryId()) && !secretarySigned(dossier))
-            missingDocs.add("chữ ký thư ký cuộc họp trên biên bản (thông tin cuộc họp đã đổi thì thư ký phải ký lại)");
         User leader = actor(actorPersonalId);
         // chữ ký chọn khi nộp (Profile hoặc ký mới); không gửi thì dùng chữ ký Profile
         String leaderSig = blank(request.getLeaderSignature()) ? leader.getSignatureUrl() : request.getLeaderSignature();
         if (!blank(request.getLeaderSignature())) fit.iuh.shared.util.SignatureImages.requireValid(leaderSig);
         if (blank(leaderSig)) missingDocs.add("chữ ký Trưởng đơn vị");
         if (blank(dossier.getScannedProposalUrl())) missingDocs.add("file Tờ trình (Mẫu 1)");
-        if (blank(dossier.getScannedMinutesUrl())) missingDocs.add("file Biên bản họp (Mẫu 2)");
         if (blank(dossier.getScannedSummaryListUrl())) missingDocs.add("file Bảng tổng hợp (Mẫu 3)");
         if (collectiveProposed(dossier) && blank(dossier.getScannedCollectiveReportUrl()))
             missingDocs.add("file Báo cáo thành tích tập thể (Mẫu 4 / 5)");
         if (!missingDocs.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ còn thiếu: " + String.join(", ", missingDocs) + ".");
         if (supplementService != null)
             supplementService.requireComplete(period.getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.UNIT, dossier.getId());
-        // "Thông tin bổ sung" của các mẫu đơn vị: ô bắt buộc phải điền (Mẫu 4 / 5 chỉ khi đề nghị danh hiệu tập thể đó)
+        // Mẫu đơn vị sinh theo mẫu của đợt: ô bắt buộc theo mẫu phải có (Mẫu 4 / 5 chỉ khi đề nghị danh hiệu tập thể đó).
+        // Tờ trình đọc số tờ trình, Mẫu 4/5 đọc báo cáo tập thể; biến mới đọc "Thông tin bổ sung"; Mẫu 07 kiểm điểm ở bước đánh giá đơn vị.
         if (inputFieldService != null) {
             var extras = extraValues(dossier);
             for (String code : UNIT_FORM_CODES) {
                 if (code.equals("MAU_4_TAP_THE_LDTT") && !"TITLE_LDTT_TT".equals(dossier.getUnitTitleProposed())) continue;
                 if (code.equals("MAU_5_TAP_THE_LDXS") && !"TITLE_LDXS_TT".equals(dossier.getUnitTitleProposed())) continue;
-                inputFieldService.requireValid(code, period.getId(), extras.get(code));
+                if (code.equals("MAU_07_DON_VI")) { inputFieldService.requireValid(code, period.getId(), extras.get(code)); continue; }
+                Map<String, Object> mine = extras.getOrDefault(code, Map.of());
+                String what = code.equals("MAU_1_TO_TRINH") ? "Tờ trình (Mẫu 1)" : "Báo cáo thành tích tập thể (Mẫu 4/5)";
+                inputFieldService.requireValidForm(code, period.getId(), f -> {
+                    String v = f.bind() == null ? null : "proposalNumber".equals(f.bind()) ? dossier.getProposalNumber() : meetingField(dossier, f.bind());
+                    return f.bind() == null ? mine.get(f.field().name()) : blank(v) ? null : v.trim();
+                }, what);
             }
         }
         dossier.setLeaderSignature(leaderSig);
@@ -310,7 +300,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     // ── Helper Logic ─────────────────────────────────────────────────────────
 
     /** Mẫu đơn vị có "Thông tin bổ sung" (biến mới của mẫu mà hệ thống không có dữ liệu). */
-    static final List<String> UNIT_FORM_CODES = List.of("MAU_1_TO_TRINH", "MAU_2_BIEN_BAN", "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI");
+    static final List<String> UNIT_FORM_CODES = List.of("MAU_1_TO_TRINH", "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI");
 
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -353,29 +343,12 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setScannedMinutesUrl(scanKey(req.getScannedMinutesUrl(), dossier));
         dossier.setScannedSummaryListUrl(scanKey(req.getScannedSummaryListUrl(), dossier));
         dossier.setCollectiveReportJson(req.getCollectiveReportJson());
-        String secretary = blank(req.getMeetingSecretaryId()) ? null : req.getMeetingSecretaryId().trim();
-        if (!Objects.equals(secretary, dossier.getMeetingSecretaryId())) {
-            if (secretary != null && userRepository.findById(secretary)
-                    .filter(u -> u.getDepartment() != null && dossier.getDepartmentId().equals(u.getDepartment().getId())).isEmpty())
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Thư ký cuộc họp phải là viên chức của đơn vị.");
-            dossier.setMeetingSecretaryId(secretary);
-            clearSecretarySignature(dossier);
-        }
     }
 
     // ── PHASE-14: chữ ký biên bản & trưởng đơn vị ────────────────────────────
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
     private static final Set<String> LEADER_ROLES = Set.of("TRUONG_KHOA", "TRUONG_DON_VI");
-    private static final Set<String> SECRETARY_ROLES = Set.of("THU_KY", "THU_KY_DON_VI");
-
-    private static void clearSecretarySignature(EmulationDossier d) {
-        d.setMinutesSignRequested(false);
-        d.setSecretarySignature(null);
-        d.setSecretarySignedAt(null);
-        d.setSecretarySignedFingerprint(null);
-        d.setSecretaryRejectReason(null);
-    }
 
     /** Trường thông tin cuộc họp nhập ở giao diện (lưu trong collectiveReportJson). */
     private static String meetingField(EmulationDossier d, String key) {
@@ -395,17 +368,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         return d.getNominations().stream().filter(n -> Boolean.TRUE.equals(n.getIsRecommended()) && title.equals(normalizeTitle(n.getAwardTitle()))).count();
     }
 
-    /** Nội dung biên bản (Mẫu 2) mà thư ký ký xác nhận; đổi bất kỳ mục nào thì phải ký lại. */
-    static String minutesFingerprint(EmulationDossier d) {
-        return String.join("|", day(d.getMeetingDate()), meetingField(d, "meetingLocation"), meetingField(d, "meetingEndTime"), meetingField(d, "meetingAgreeCount"),
-                String.valueOf(d.getAttendeeCount()), String.valueOf(d.getAbsentCount()), String.valueOf(d.getUnitTitleProposed()),
-                String.valueOf(recommended(d, "TITLE_LDTT_CN")), String.valueOf(recommended(d, "TITLE_CSTDCS")), String.valueOf(d.getMeetingSecretaryId()));
-    }
-
-    public static boolean secretarySigned(EmulationDossier d) {
-        return !blank(d.getSecretarySignature()) && minutesFingerprint(d).equals(d.getSecretarySignedFingerprint());
-    }
-
     private static boolean hasRole(User u, Set<String> roles) {
         return u.getRoles() != null && u.getRoles().stream().anyMatch(r -> roles.contains(r.getName()));
     }
@@ -422,26 +384,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .or(() -> staff.stream().filter(u -> hasRole(u, LEADER_ROLES)).findFirst());
     }
 
-    private Optional<User> defaultSecretaryOf(String departmentId) {
-        return userRepository.findByDepartment_Id(departmentId).stream().filter(u -> hasRole(u, SECRETARY_ROLES)).findFirst();
-    }
-
     private User actor(String personalId) {
         return userRepository.findByPersonalId(personalId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-    }
-
-    /** Thông tin cuộc họp bắt buộc trước khi gửi ký / nộp. */
-    private static List<String> missingMeetingInfo(EmulationDossier d) {
-        List<String> missing = new ArrayList<>();
-        if (d.getMeetingDate() == null) missing.add("ngày họp");
-        if (meetingField(d, "meetingLocation").isEmpty()) missing.add("địa điểm họp");
-        if (meetingField(d, "meetingEndTime").isEmpty()) missing.add("giờ kết thúc họp");
-        String agree = meetingField(d, "meetingAgreeCount");
-        if (!agree.matches("\\d{1,4}")) missing.add("số người nhất trí");
-        else if (d.getAttendeeCount() != null && d.getAttendeeCount() > 0 && Integer.parseInt(agree) > d.getAttendeeCount())
-            missing.add("số người nhất trí hợp lệ (không vượt số người dự họp " + d.getAttendeeCount() + ")");
-        if (blank(d.getMeetingSecretaryId())) missing.add("thư ký cuộc họp");
-        return missing;
     }
 
     private static final Map<AnnualEvaluationRating, String> RATING_LABEL = Map.of(
@@ -474,17 +418,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         var unit = unitEvaluationRepository == null ? null : unitEvaluationRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId()).orElse(null);
         if (unit == null || unit.getProposedRating() == null)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa xong đánh giá đơn vị: chọn mức xếp loại đơn vị và lưu Mẫu 07.");
-        UnitEvaluationServiceImpl.validatedCriteria(unit.getCriteriaScoresJson(), new UnitEvaluationServiceImpl.CriteriaII1(null, null, null));
+        UnitEvaluationServiceImpl.validatedCriteria(unit.getCriteriaScoresJson(), new UnitEvaluationServiceImpl.CriteriaII1(null, null, null),
+                inputFieldService == null ? null : inputFieldService.requiredBinds("MAU_07_DON_VI", period.getId()));
         String cap = unitEvaluationService == null ? null : unitEvaluationService.ratingCapViolation(period.getId(), dept.getId(), unit.getProposedRating());
         if (cap != null) throw new AppException(ErrorCode.RATING_CAP_VIOLATED, cap);
-        if (collectiveProposed(d)) {
-            List<String> empty = new ArrayList<>();
-            for (var k : List.of(Map.entry("organizationOverview", "đặc điểm tổ chức"), Map.entry("functionsAndTasks", "chức năng nhiệm vụ"),
-                    Map.entry("tasksResult", "thành tích (II.1)"), Map.entry("measuresAndCauses", "biện pháp (II.2)"),
-                    Map.entry("partyPolicyCompliance", "chấp hành chủ trương (II.3)"), Map.entry("partyAndUnionActivities", "hoạt động đảng, đoàn thể (II.4)")))
-                if (meetingField(d, k.getKey()).isEmpty()) empty.add(k.getValue());
-            if (!empty.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Báo cáo thành tích tập thể (Mẫu 4/5) còn thiếu: " + String.join(", ", empty) + ".");
-        }
     }
 
     /** Ý kiến tập thể (Mẫu 01/02 III.1) từ biểu quyết vòng 1. */
@@ -581,162 +518,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
     private void notify(NotifyEvent e) {
         if (eventPublisher != null) eventPublisher.publishEvent(e);
-    }
-
-    @Override
-    @Transactional
-    public EmulationDossierResponseDto requestMinutesSignature(String periodId, String departmentId, String actorPersonalId) {
-        access.requireDepartment(departmentId);
-        EvaluationPeriod period = getPeriodById(periodId);
-        Department dept = getDepartmentById(departmentId);
-        EmulationDossier d = dossierRepository.findByPeriodIdAndDepartmentId(periodId, departmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Lưu nháp hồ sơ trước khi gửi ký biên bản."));
-        if (!editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp.");
-        requireStepsBeforeMinutes(period, dept, d);
-        List<String> missing = missingMeetingInfo(d);
-        if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Còn thiếu: " + String.join(", ", missing) + ".");
-        d.setMinutesSignRequested(true);
-        d.setSecretaryRejectReason(null);
-        dossierRepository.save(d);
-        notify(NotifyEvent.toUsers(List.of(d.getMeetingSecretaryId()), "MINUTES_SIGN_REQUESTED",
-                "Ký biên bản họp thi đua — " + dept.getDepartmentName(),
-                "Bạn là thư ký cuộc họp bình xét thi đua " + period.getName() + ". Xem lại biên bản và ký xác nhận.",
-                "/evaluation/minutes-sign/" + d.getId(), null));
-        return toResponseDto(d, dept, period);
-    }
-
-    private EmulationDossier minutesDossier(String dossierId, String actorPersonalId, boolean secretaryOnly) {
-        EmulationDossier d = dossierRepository.findById(dossierId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy hồ sơ."));
-        boolean isSecretary = actor(actorPersonalId).getId().equals(d.getMeetingSecretaryId());
-        if (secretaryOnly && !isSecretary) throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ thư ký cuộc họp được ký biên bản.");
-        if (!isSecretary) access.requireDepartment(d.getDepartmentId());
-        return d;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Map<String, Object> getMinutes(String dossierId, String actorPersonalId) {
-        EmulationDossier d = minutesDossier(dossierId, actorPersonalId, false);
-        Department dept = getDepartmentById(d.getDepartmentId());
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("dossierId", d.getId());
-        m.put("periodId", d.getPeriod().getId());
-        m.put("departmentId", d.getDepartmentId());
-        m.put("periodName", d.getPeriod().getName());
-        m.put("academicYear", d.getPeriod().getAcademicYear());
-        m.put("departmentName", dept.getDepartmentName());
-        m.put("meetingDate", day(d.getMeetingDate()));
-        m.put("meetingLocation", meetingField(d, "meetingLocation"));
-        m.put("meetingEndTime", meetingField(d, "meetingEndTime"));
-        m.put("agreeCount", meetingField(d, "meetingAgreeCount"));
-        m.put("attendeeCount", d.getAttendeeCount());
-        m.put("absentCount", d.getAbsentCount());
-        m.put("unitTitleProposed", d.getUnitTitleProposed());
-        m.put("ldttCount", recommended(d, "TITLE_LDTT_CN"));
-        m.put("cstdcsCount", recommended(d, "TITLE_CSTDCS"));
-        m.put("chairmanName", leaderOf(d.getDepartmentId()).map(User::getFullName).orElse(""));
-        m.put("secretaryName", d.getMeetingSecretaryId() == null ? "" : userRepository.findById(d.getMeetingSecretaryId()).map(User::getFullName).orElse(""));
-        m.put("requested", Boolean.TRUE.equals(d.getMinutesSignRequested()));
-        m.put("signed", secretarySigned(d));
-        m.put("signedAt", d.getSecretarySignedAt());
-        m.put("signature", secretarySigned(d) ? d.getSecretarySignature() : null);
-        m.put("rejectReason", d.getSecretaryRejectReason());
-        m.put("editable", editable(d));
-        User me = actor(actorPersonalId);
-        boolean isSecretary = me.getId().equals(d.getMeetingSecretaryId());
-        m.put("isSecretary", isSecretary);
-        m.put("canEdit", editable(d) && (isSecretary || access.has(fit.iuh.evaluation.policy.EvaluationAccessPolicy.UNIT) || access.isSchool()));
-        m.put("chairmanPosition", meetingField(d, "chairmanPosition"));
-        m.put("secretaryPosition", meetingField(d, "secretaryPosition"));
-        m.put("signBlockers", signBlockers(d));
-        return m;
-    }
-
-    /** Lý do chưa ký được biên bản (rỗng = ký được): các bước sau họp chưa xong hoặc thiếu thông tin cuộc họp. */
-    private List<String> signBlockers(EmulationDossier d) {
-        List<String> out = new ArrayList<>();
-        try {
-            requireStepsBeforeMinutes(d.getPeriod(), getDepartmentById(d.getDepartmentId()), d);
-        } catch (AppException e) {
-            out.add(e.getMessage());
-        }
-        List<String> missing = missingMeetingInfo(d);
-        if (!missing.isEmpty()) out.add("Còn thiếu: " + String.join(", ", missing) + ".");
-        return out;
-    }
-
-    /** Các trường thông tin cuộc họp (lưu trong collectiveReportJson) mà thư ký được sửa. */
-    private static final List<String> MINUTES_KEYS = List.of("meetingLocation", "meetingEndTime", "meetingAgreeCount", "chairmanPosition", "secretaryPosition");
-
-    @Override
-    @Transactional
-    public Map<String, Object> saveMinutesInfo(String dossierId, Map<String, String> body, String actorPersonalId) {
-        EmulationDossier d = minutesDossier(dossierId, actorPersonalId, false);
-        if (!editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp — không sửa được biên bản.");
-        String notStarted = fit.iuh.evaluation.policy.DossierWindowPolicy.meetingNotStartedReason(d.getPeriod(), new Date());
-        if (notStarted != null) throw new AppException(ErrorCode.INVALID_REQUEST, notStarted);
-        boolean isSecretary = actor(actorPersonalId).getId().equals(d.getMeetingSecretaryId());
-        if (!isSecretary && !access.has(fit.iuh.evaluation.policy.EvaluationAccessPolicy.UNIT) && !access.isSchool())
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ thư ký cuộc họp hoặc lãnh đạo / thư ký đơn vị sửa được biên bản.");
-        Map<String, String> in = body == null ? Map.of() : body;
-        try {
-            var node = blank(d.getCollectiveReportJson()) ? JSON.createObjectNode()
-                    : (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(d.getCollectiveReportJson());
-            for (String k : MINUTES_KEYS) if (in.containsKey(k)) node.put(k, in.get(k) == null ? "" : in.get(k).trim());
-            d.setCollectiveReportJson(JSON.writeValueAsString(node));
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Không đọc được dữ liệu biên bản.");
-        }
-        if (in.containsKey("meetingDate")) {
-            String v = in.get("meetingDate");
-            try {
-                d.setMeetingDate(blank(v) ? null : new java.text.SimpleDateFormat("yyyy-MM-dd").parse(v.trim()));
-            } catch (java.text.ParseException e) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Ngày họp không hợp lệ.");
-            }
-        }
-        if (in.get("meetingAgreeCount") != null && !in.get("meetingAgreeCount").isBlank() && !in.get("meetingAgreeCount").trim().matches("\\d{1,4}"))
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Số người nhất trí phải là số.");
-        d.setUpdatedBy(actorPersonalId);
-        dossierRepository.save(d); // đổi nội dung sau khi ký → dấu vân tay lệch → chữ ký mất hiệu lực (secretarySigned)
-        return getMinutes(dossierId, actorPersonalId);
-    }
-
-    @Override
-    @Transactional
-    public Map<String, Object> signMinutes(String dossierId, String signatureDataUrl, String actorPersonalId) {
-        EmulationDossier d = minutesDossier(dossierId, actorPersonalId, true);
-        if (!editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp — không ký lại được.");
-        List<String> blockers = signBlockers(d);
-        if (!blockers.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa ký được: " + String.join(" ", blockers));
-        User me = actor(actorPersonalId);
-        // chữ ký chọn trong hộp ký (Profile hoặc ký mới); không gửi thì dùng chữ ký Profile
-        String sig = blank(signatureDataUrl) ? me.getSignatureUrl() : signatureDataUrl;
-        if (blank(sig)) throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn hoặc vẽ chữ ký để ký biên bản.");
-        if (!blank(signatureDataUrl)) fit.iuh.shared.util.SignatureImages.requireValid(signatureDataUrl);
-        d.setSecretarySignature(sig);
-        d.setSecretarySignedAt(new Date());
-        d.setSecretarySignedFingerprint(minutesFingerprint(d));
-        d.setSecretaryRejectReason(null);
-        dossierRepository.save(d);
-        notify(NotifyEvent.to(NotifyEvent.Audience.UNIT_APPROVERS, getDepartmentById(d.getDepartmentId()).getDepartmentCode(), "MINUTES_SIGNED",
-                "Thư ký đã ký biên bản họp thi đua", me.getFullName() + " đã ký biên bản. Trưởng đơn vị có thể ký duyệt và nộp hồ sơ.",
-                "/unit/emulation-proposal?tab=submit", null));
-        return getMinutes(dossierId, actorPersonalId);
-    }
-
-    @Override
-    @Transactional
-    public Map<String, Object> rejectMinutes(String dossierId, String reason, String actorPersonalId) {
-        if (blank(reason)) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập nội dung cần sửa.");
-        EmulationDossier d = minutesDossier(dossierId, actorPersonalId, true);
-        if (!editable(d)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp.");
-        clearSecretarySignature(d);
-        d.setSecretaryRejectReason(reason.trim());
-        dossierRepository.save(d);
-        notify(NotifyEvent.to(NotifyEvent.Audience.UNIT_APPROVERS, getDepartmentById(d.getDepartmentId()).getDepartmentCode(), "MINUTES_REJECTED",
-                "Thư ký báo sai biên bản họp thi đua", actor(actorPersonalId).getFullName() + ": " + reason.trim(), "/unit/emulation-proposal?tab=submit", null));
-        return getMinutes(dossierId, actorPersonalId);
     }
 
     /**
@@ -1053,15 +834,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .collectiveReportJson(d.getCollectiveReportJson())
                 .councilNote(d.getCouncilNote())
                 .leaderName(leaderOf(d.getDepartmentId()).map(User::getFullName).orElse(""))
-                .meetingSecretaryId(d.getMeetingSecretaryId() != null ? d.getMeetingSecretaryId()
-                        : defaultSecretaryOf(d.getDepartmentId()).map(User::getId).orElse(null))
-                .meetingSecretaryName((d.getMeetingSecretaryId() != null ? userRepository.findById(d.getMeetingSecretaryId())
-                        : defaultSecretaryOf(d.getDepartmentId())).map(User::getFullName).orElse(""))
-                .minutesSignRequested(Boolean.TRUE.equals(d.getMinutesSignRequested()))
-                .secretarySigned(secretarySigned(d))
-                .secretarySignedAt(d.getSecretarySignedAt())
-                .secretarySignature(secretarySigned(d) ? d.getSecretarySignature() : null)
-                .secretaryRejectReason(d.getSecretaryRejectReason())
                 .leaderSignature(d.getLeaderSignature())
                 .nominations(nomDtos)
                 .version(d.getVersion())

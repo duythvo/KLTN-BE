@@ -48,6 +48,10 @@ public class EesInputFieldService {
      */
     public record FormField(MarkerFieldSchema field, String bind) {}
 
+    /** Báo cáo thành tích tập thể (Mẫu 4 / 5): các ô đơn vị nhập, lưu trong collectiveReportJson của hồ sơ đơn vị. */
+    public static final List<String> COLLECTIVE_BINDS = List.of("address", "phone", "website", "establishmentHistory", "organizationOverview",
+            "functionsAndTasks", "tasksResult", "measuresAndCauses", "partyPolicyCompliance", "partyAndUnionActivities");
+
     /** Ô người điền nhập trực tiếp theo chức năng (ý nghĩa nghiệp vụ); các bước sau đọc đúng các khoá này. */
     public static final Map<String, List<String>> USER_BINDS = Map.of(
             "MAU_01", List.of("position", "politicalIdeology", "ethicsLifestyle", "workStyle", "disciplineSense", "taskPerformance",
@@ -58,7 +62,12 @@ public class EesInputFieldService {
             "MAU_06_CSTDCS", List.of("birthDate", "gender", "ethnicity", "homeTown", "residence", "position", "educationLevel",
                     "degree", "duties", "results"),
             "MAU_03", List.of("politicalIdeology", "ethicsLifestyle", "disciplineAwareness", "workStyle", "dutyAssessment",
-                    "leadershipAssessment", "weaknesses"));
+                    "leadershipAssessment", "weaknesses"),
+            // mẫu đơn vị (giai đoạn bình xét): ô Trưởng khoa nhập; Mẫu 07 ii2 = chọn mức II.2, ii3 = số nhiệm vụ khác (điểm do hệ thống tính)
+            "MAU_1_TO_TRINH", List.of("proposalNumber"),
+            "MAU_4_TAP_THE_LDTT", COLLECTIVE_BINDS,
+            "MAU_5_TAP_THE_LDXS", COLLECTIVE_BINDS,
+            "MAU_07_DON_VI", List.of("i1", "i2", "i3", "i4", "i5", "ii2", "ii3"));
 
     @Transactional(readOnly = true)
     public List<FormField> formFields(String code, String periodId) {
@@ -100,6 +109,24 @@ public class EesInputFieldService {
             throw new AppException(ErrorCode.INVALID_REQUEST, what + " chưa hợp lệ: " + e.getMessage());
         }
         return true;
+    }
+
+    /** Khoá nghiệp vụ người điền nhập có trong mẫu của đợt (rỗng nếu chức năng chưa có mẫu V3 — không hỏi ô nào). */
+    @Transactional(readOnly = true)
+    public Set<String> askedBinds(String code, String periodId) {
+        if (templateFields(code, periodId) == null) return Set.of();
+        Set<String> out = new HashSet<>();
+        for (FormField f : formFields(code, periodId)) if (f.bind() != null) out.add(f.bind());
+        return out;
+    }
+
+    /** Ô bắt buộc (theo mẫu) trong số các khoá nghiệp vụ người điền nhập. */
+    @Transactional(readOnly = true)
+    public Set<String> requiredBinds(String code, String periodId) {
+        if (templateFields(code, periodId) == null) return Set.of();
+        Set<String> out = new HashSet<>();
+        for (FormField f : formFields(code, periodId)) if (f.bind() != null && Boolean.TRUE.equals(f.field().required())) out.add(f.bind());
+        return out;
     }
 
     /** Khoá nghiệp vụ có trong mẫu của đợt (null = chức năng chưa có mẫu V3 → dùng bộ ô cố định như trước). */

@@ -25,6 +25,9 @@ public interface EmulationDossierRepository extends JpaRepository<EmulationDossi
     );
 
     List<EmulationDossier> findByPeriodId(String periodId);
+
+    /** Bình xét online: hồ sơ đơn vị đã đặt lịch bỏ phiếu ở các đợt đang mở (tác vụ định kỳ mở / đóng vòng). */
+    List<EmulationDossier> findByVoteScheduleJsonIsNotNullAndPeriodStatus(fit.iuh.evaluation.entity.enums.PeriodStatus status);
     List<EmulationDossier> findByDepartmentId(String departmentId);
 
     List<EmulationDossier> findByPeriodIdAndStatus(String periodId, EmulationDossierStatus status);
