@@ -54,6 +54,9 @@ public class EesInputFieldService {
                     "serviceAttitude", "unitOperationResult", "leadershipCapacity", "solidarityCapacity", "strengths", "weaknesses", "remedies"),
             "MAU_02", List.of("position", "politicalIdeology", "ethicsLifestyle", "workStyle", "disciplineSense", "taskPerformance",
                     "serviceAttitude", "strengths", "weaknesses", "remedies"),
+            // Mẫu 6: "ethnicity" là ô Dân tộc, tôn giáo (FE nhập 2 ô, ghép khi điền)
+            "MAU_06_CSTDCS", List.of("birthDate", "gender", "ethnicity", "homeTown", "residence", "position", "educationLevel",
+                    "degree", "duties", "results"),
             "MAU_03", List.of("politicalIdeology", "ethicsLifestyle", "disciplineAwareness", "workStyle", "dutyAssessment",
                     "leadershipAssessment", "weaknesses"));
 

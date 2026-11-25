@@ -894,7 +894,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         boolean registersCstdcs = finalTitles.stream().anyMatch(PersonalEvaluationServiceImpl::isCstdcsTitle);
         String cstdcsReport = request.getCstdcsReportJson() != null ? request.getCstdcsReportJson() : eval.getCstdcsReportJson();
         if (submitting && registersCstdcs) {
-            List<String> missing = missingCstdcsReportFields(cstdcsReport);
+            List<String> missing = missingCstdcsReportFields(cstdcsReport, eval.getPeriod() == null ? null : eval.getPeriod().getId());
             if (!missing.isEmpty()) {
                 throw new AppException(ErrorCode.INVALID_REQUEST,
                         "Đăng ký Chiến sĩ thi đua cơ sở bắt buộc điền Báo cáo thành tích (mẫu số 6) (CV 882 tr.6). Còn thiếu: "
@@ -1017,17 +1017,35 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
     private static String trimOrEmpty(String s) { return s == null ? "" : s.trim(); }
 
-    private List<String> missingCstdcsReportFields(String json) {
+    private List<String> missingCstdcsReportFields(String json, String periodId) {
         com.fasterxml.jackson.databind.JsonNode node = null;
         try {
             if (json != null && !json.isBlank()) node = objectMapper.readTree(json);
         } catch (Exception ignored) {
             // JSON hỏng: coi như chưa điền
         }
+        // form sinh theo mẫu Mẫu 6 của đợt: chỉ bắt buộc ô có trong mẫu (Tôn giáo đi cùng ô Dân tộc, tôn giáo); chưa có mẫu V3 → bộ ô cố định
+        java.util.Set<String> present = inputFieldService == null || periodId == null ? null : inputFieldService.presentBinds("MAU_06_CSTDCS", periodId);
+        if (present != null) {
+            present = new java.util.HashSet<>(present);
+            present.retainAll(fit.iuh.evaluation.template.EesInputFieldService.USER_BINDS.get("MAU_06_CSTDCS"));
+            if (present.isEmpty()) present = null; // mẫu không có ô nhập lý lịch / thành tích → bộ ô cố định (FE cũng vậy)
+        }
         List<String> missing = new ArrayList<>();
         for (String[] f : CSTDCS_REQUIRED_FIELDS) {
+            if (present != null && !present.contains("religion".equals(f[0]) ? "ethnicity" : f[0])) continue;
             String v = node == null ? "" : node.path(f[0]).asText("");
             if (v.isBlank()) missing.add(f[1]);
+        }
+        // biến mới của mẫu Mẫu 6 lưu trong extraValues của báo cáo; ô bắt buộc phải hợp lệ
+        if (missing.isEmpty() && inputFieldService != null && periodId != null) {
+            java.util.Map<String, Object> extras = null;
+            try {
+                if (node != null && node.has("extraValues")) extras = objectMapper.convertValue(node.get("extraValues"), java.util.Map.class);
+            } catch (Exception ignored) {
+                // hỏng: coi như chưa điền
+            }
+            inputFieldService.requireValid("MAU_06_CSTDCS", periodId, extras);
         }
         return missing;
     }
