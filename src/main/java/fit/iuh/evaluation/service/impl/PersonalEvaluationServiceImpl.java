@@ -957,12 +957,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     }
 
     /** Các mục bắt buộc của Mẫu 6 theo bản gốc (các dòng "nếu có" không bắt buộc). */
-    private static final List<String[]> CSTDCS_REQUIRED_FIELDS = List.of(
-            new String[]{"birthDate", "Ngày sinh"}, new String[]{"gender", "Giới tính"},
-            new String[]{"ethnicity", "Dân tộc"}, new String[]{"religion", "Tôn giáo"}, new String[]{"homeTown", "Quê quán"},
-            new String[]{"residence", "Nơi thường trú"}, new String[]{"position", "Chức vụ (Đảng, chính quyền, đoàn thể)"},
-            new String[]{"duties", "Quyền hạn, nhiệm vụ được giao"}, new String[]{"results", "Thành tích đã đạt được của cá nhân"});
-
     /** Lý lịch Mẫu 6 lấy lại từ hồ sơ gần nhất của người này (năm sau không phải nhập lại). */
     private static final List<String> PROFILE_KEYS = List.of("birthDate", "gender", "ethnicity", "religion", "homeTown",
             "residence", "position", "educationLevel", "degree");
@@ -1024,29 +1018,17 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         } catch (Exception ignored) {
             // JSON hỏng: coi như chưa điền
         }
-        // form sinh theo mẫu Mẫu 6 của đợt: chỉ bắt buộc ô có trong mẫu (Tôn giáo đi cùng ô Dân tộc, tôn giáo); chưa có mẫu V3 → bộ ô cố định
-        java.util.Set<String> present = inputFieldService == null || periodId == null ? null : inputFieldService.presentBinds("MAU_06_CSTDCS", periodId);
-        if (present != null) {
-            present = new java.util.HashSet<>(present);
-            present.retainAll(fit.iuh.evaluation.template.EesInputFieldService.USER_BINDS.get("MAU_06_CSTDCS"));
-            if (present.isEmpty()) present = null; // mẫu không có ô nhập lý lịch / thành tích → bộ ô cố định (FE cũng vậy)
-        }
         List<String> missing = new ArrayList<>();
-        for (String[] f : CSTDCS_REQUIRED_FIELDS) {
-            if (present != null && !present.contains("religion".equals(f[0]) ? "ethnicity" : f[0])) continue;
-            String v = node == null ? "" : node.path(f[0]).asText("");
-            if (v.isBlank()) missing.add(f[1]);
-        }
-        // biến mới của mẫu Mẫu 6 lưu trong extraValues của báo cáo; ô bắt buộc phải hợp lệ
-        if (missing.isEmpty() && inputFieldService != null && periodId != null) {
-            java.util.Map<String, Object> extras = null;
-            try {
-                if (node != null && node.has("extraValues")) extras = objectMapper.convertValue(node.get("extraValues"), java.util.Map.class);
-            } catch (Exception ignored) {
-                // hỏng: coi như chưa điền
-            }
-            inputFieldService.requireValid("MAU_06_CSTDCS", periodId, extras);
-        }
+        // form sinh hoàn toàn theo mẫu Mẫu 6 của đợt (như Mẫu 01/02): kiểm đúng ô nhập + cờ bắt buộc của mẫu; ô bind đọc khoá
+        // của báo cáo, biến mới đọc extraValues. Biến hệ thống không phải ô nhập nên không kiểm.
+        final com.fasterxml.jackson.databind.JsonNode report = node;
+        if (inputFieldService != null && periodId != null) inputFieldService.requireValidForm("MAU_06_CSTDCS", periodId, f -> {
+            if (report == null) return null;
+            com.fasterxml.jackson.databind.JsonNode v = f.bind() != null ? report.path(f.bind()) : report.path("extraValues").path(f.field().name());
+            if (v.isMissingNode() || v.isNull() || v.isTextual() && v.asText().isBlank()) return null;
+            return v.isTextual() ? v.asText() : objectMapper.convertValue(v, Object.class);
+        }, "Báo cáo thành tích (mẫu số 6)");
+        // mẫu không có ô nhập / chưa có mẫu V3: không có gì bắt buộc (không còn bộ ô cố định)
         return missing;
     }
 

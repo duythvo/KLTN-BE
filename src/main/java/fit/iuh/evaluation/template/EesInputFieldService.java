@@ -81,6 +81,27 @@ public class EesInputFieldService {
         return out;
     }
 
+    /**
+     * Form sinh hoàn toàn theo mẫu (Mẫu 6): kiểm mọi ô người điền nhập của mẫu đợt. valueOf(ô) = giá trị đã lưu
+     * (ô bind đọc khoá nghiệp vụ, biến mới đọc extraValues). Trả false nếu chức năng chưa có mẫu V3 (dùng bộ ô cố định).
+     */
+    @Transactional(readOnly = true)
+    public boolean requireValidForm(String code, String periodId, java.util.function.Function<FormField, Object> valueOf, String what) {
+        if (templateFields(code, periodId) == null) return false;
+        List<FormField> form = formFields(code, periodId);
+        Map<String, Object> values = new HashMap<>();
+        for (FormField f : form) {
+            Object v = valueOf.apply(f);
+            if (v != null) values.put(f.field().name(), v);
+        }
+        try {
+            validator.validate(form.stream().map(FormField::field).toList(), values, true);
+        } catch (MarkerTemplateValidationException e) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, what + " chưa hợp lệ: " + e.getMessage());
+        }
+        return true;
+    }
+
     /** Khoá nghiệp vụ có trong mẫu của đợt (null = chức năng chưa có mẫu V3 → dùng bộ ô cố định như trước). */
     @Transactional(readOnly = true)
     public Set<String> presentBinds(String code, String periodId) {
