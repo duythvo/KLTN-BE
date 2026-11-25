@@ -69,6 +69,11 @@ public class PeriodTemplateService {
         }
         if (!missing.isEmpty())
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa chọn đủ mẫu bắt buộc cho các giai đoạn: " + String.join(", ", missing) + ".");
+        // sửa đợt nháp: mẫu bổ sung đã gỡ khỏi danh sách chọn thì bỏ khỏi đợt
+        if (requested != null)
+            repository.findByPeriodId(period.getId()).stream()
+                    .filter(r -> r.getFormCode().startsWith(SupplementService.CODE_PREFIX) && !want.containsKey(r.getFormCode()))
+                    .forEach(repository::delete);
         // Mẫu bổ sung: khoá "BO_SUNG:<id mẫu>" → id mẫu (loại EES:BO_SUNG, đối tượng chọn khi tạo mẫu)
         for (var e : want.entrySet()) {
             if (!e.getKey().startsWith(SupplementService.CODE_PREFIX) || e.getValue() == null || e.getValue().isBlank()) continue;
