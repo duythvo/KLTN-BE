@@ -165,7 +165,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         requireNotPast(period.getStartDate());
         requireNoOtherActive(period);
         period.setStatus(target);
-        notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
+        // nạp điểm tháng không còn là giai đoạn (khoa nạp bất cứ lúc nào, tự ban hành) — không nhắc thư ký nạp trước hạn
+        if (!NO_RATING_PHASE) notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
     }
 
     /**
