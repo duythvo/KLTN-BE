@@ -32,8 +32,8 @@ public class EvaluationAccessPolicy {
 
     public static final Set<String> SCHOOL = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC");
     public static final Set<String> COUNCIL = Set.of("ROLE_TV_HOI_DONG_TRUONG", "ROLE_CHU_TICH_HD_TRUONG", "ROLE_HOI_DONG_THI_DUA_TRUONG");
-    public static final Set<String> UNIT = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI", "ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA");
-    public static final Set<String> UNIT_APPROVERS = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI");
+    public static final Set<String> UNIT = Set.of("ROLE_TRUONG_KHOA", "ROLE_QUAN_TRI_VIEN_KHOA");
+    public static final Set<String> UNIT_APPROVERS = Set.of("ROLE_TRUONG_KHOA");
     public static final Set<String> PARTY = Set.of("ROLE_BI_THU_CHI_BO", "ROLE_CHI_UY_VIEN");
 
     private final PartyCellRepository partyCells;
@@ -88,7 +88,7 @@ public class EvaluationAccessPolicy {
         java.util.List<String> gaps = new java.util.ArrayList<>();
         Set<String> withApprover = new HashSet<>();
         for (User u : all)
-            if (u.getDepartment() != null && (isUnitHead(u) || hasRole(u, "TRUONG_KHOA") || hasRole(u, "TRUONG_DON_VI")))
+            if (u.getDepartment() != null && (isUnitHead(u) || hasRole(u, "TRUONG_KHOA")))
                 withApprover.add(u.getDepartment().getId());
         staff.stream().map(User::getDepartment).filter(d -> !withApprover.contains(d.getId()))
                 .map(d -> d.getDepartmentName()).distinct()

@@ -58,8 +58,8 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     /** Phòng TC-HC và quản trị: nạp toàn trường, duyệt / ban hành lô. */
     static final Set<String> SCHOOL_ROLES = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC");
     /** Thư ký / Quản trị viên Khoa: nạp cho cán bộ trong đơn vị mình, chờ TC-HC duyệt. */
-    static final Set<String> UNIT_HEAD_ROLES = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI");
-    static final Set<String> UNIT_ROLES = Set.of("ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI", "ROLE_THU_KY", "ROLE_QUAN_TRI_VIEN_KHOA");
+    static final Set<String> UNIT_HEAD_ROLES = Set.of("ROLE_TRUONG_KHOA");
+    static final Set<String> UNIT_ROLES = Set.of("ROLE_TRUONG_KHOA", "ROLE_QUAN_TRI_VIEN_KHOA");
 
     /**
      * TẠM (2026-11-25, theo yêu cầu chủ dự án): khoa nạp → bản nháp xem lại → khoa tự ban hành, không gửi Phòng TC-HC duyệt.

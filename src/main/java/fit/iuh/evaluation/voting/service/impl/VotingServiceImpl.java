@@ -551,7 +551,7 @@ public class VotingServiceImpl implements VotingService {
             boolean isSameDept = voter.getDepartment().getId().equals(candidate.getDepartmentId());
             boolean isManager = Boolean.TRUE.equals(voter.getIsManager()) ||
                     (voter.getRoles() != null && voter.getRoles().stream()
-                            .anyMatch(r -> "TRUONG_KHOA".equals(r.getName()) || "TRUONG_DON_VI".equals(r.getName())));
+                            .anyMatch(r -> "TRUONG_KHOA".equals(r.getName())));
             if (isSameDept && isManager) {
                 return true;
             }
@@ -1122,7 +1122,6 @@ public class VotingServiceImpl implements VotingService {
         var dept = departmentRepository.findById(departmentId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đơn vị."));
         User leader = (dept.getHeadUserId() == null ? Optional.<User>empty() : userRepository.findById(dept.getHeadUserId()))
                 .or(() -> userRepository.findByDepartment_IdAndRoles_Name(departmentId, "TRUONG_KHOA"))
-                .or(() -> userRepository.findByDepartment_IdAndRoles_Name(departmentId, "TRUONG_DON_VI"))
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Đơn vị chưa có trưởng đơn vị để ký Báo cáo thành tích (Mẫu 6)."));
         Set<String> elected = latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS)
                 .map(r2 -> candidateRepository.findBySessionIdOrderByOrderIndexAsc(r2.getId()).stream()
@@ -1416,7 +1415,7 @@ public class VotingServiceImpl implements VotingService {
         if (eventPublisher == null) return;
         List<String> heads = userRepository.findByDepartment_Id(departmentId).stream()
                 .filter(u -> !u.isDisabled() && u.getRoles() != null
-                        && u.getRoles().stream().anyMatch(r -> "TRUONG_KHOA".equals(r.getName()) || "TRUONG_DON_VI".equals(r.getName())))
+                        && u.getRoles().stream().anyMatch(r -> "TRUONG_KHOA".equals(r.getName())))
                 .map(User::getId).toList();
         if (!heads.isEmpty()) eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(heads, type, title, text,
                 "/unit/quality-evaluation?tab=meeting_individual", dedupKey));

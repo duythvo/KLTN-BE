@@ -87,7 +87,7 @@ public class PersonalEvaluationController {
     }
 
     @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'BI_THU_CHI_BO', 'CHI_UY_VIEN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'BI_THU_CHI_BO', 'CHI_UY_VIEN')")
     @Operation(summary = "Trả về hồ sơ yêu cầu cán bộ chỉnh sửa lại (phạm vi toàn trường / đơn vị / chi bộ; trưởng đơn vị tự trả về hồ sơ của mình)")
     public ApiResponse<PersonalEvaluationResponseDto> returnEvaluation(
             @PathVariable String id,
@@ -99,7 +99,7 @@ public class PersonalEvaluationController {
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA')")
     @Operation(summary = "Trưởng đơn vị duyệt hồ sơ — hồ sơ vào danh sách bình xét thi đua cá nhân (Đảng viên cần nhận xét chi bộ trước)")
     public ApiResponse<PersonalEvaluationResponseDto> approveEvaluation(@PathVariable String id) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -109,7 +109,7 @@ public class PersonalEvaluationController {
     }
 
     @PostMapping("/approve-batch")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA')")
     @Operation(summary = "Duyệt hàng loạt hồ sơ; hồ sơ không duyệt được bị bỏ qua kèm lý do")
     public ApiResponse<fit.iuh.evaluation.dto.ApproveBatchResultDto> approveEvaluations(@RequestBody List<String> evaluationIds) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -145,7 +145,7 @@ public class PersonalEvaluationController {
     // ---- Bản scan chữ ký nộp hộ (MinIO) ----
 
     @PostMapping(value = "/proxy-signature", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Tải lên bản scan chữ ký / văn bản đồng ý khi nộp hộ (PDF, JPG, PNG ≤ 10 MB); trả về object key để gửi kèm khi nộp")
     public ApiResponse<Map<String, String>> uploadProxySignature(@RequestParam("file") MultipartFile file,
                                                                  @RequestParam("periodId") String periodId) {

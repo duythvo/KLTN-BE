@@ -40,7 +40,7 @@ import java.util.Map;
 public class MonthlyRatingController {
 
     private static final String SCHOOL = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')";
-    private static final String SCHOOL_OR_UNIT = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY', 'QUAN_TRI_VIEN_KHOA')";
+    private static final String SCHOOL_OR_UNIT = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_KHOA')";
 
     MonthlyRatingService monthlyRatingService;
     EvaluationFileStorage fileStorage;
@@ -134,7 +134,7 @@ public class MonthlyRatingController {
     }
 
     @PostMapping("/batches/{batchId}/take-over")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA')")
     @Operation(summary = "Trưởng khoa tiếp quản lô nháp của đơn vị (người nạp vắng mặt)")
     public ApiResponse<MonthlyRatingBatchDto> takeOverBatch(@PathVariable String batchId) {
         return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.takeOverBatch(batchId, actor())).build();

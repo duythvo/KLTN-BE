@@ -30,7 +30,7 @@ public class EmulationDossierController {
     fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Lấy hồ sơ bình xét thi đua của đơn vị")
     public ApiResponse<EmulationDossierResponseDto> getDossier(
             @RequestParam String periodId,
@@ -43,7 +43,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/draft")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA')")
     @Operation(summary = "Lưu bản nháp hồ sơ thi đua đơn vị (Tờ trình 01, Biên bản 02, Danh sách đề xuất)")
     public ApiResponse<EmulationDossierResponseDto> saveDraft(@RequestBody @Valid EmulationDossierRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -53,7 +53,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/submit")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')") // chỉ trưởng đơn vị ký duyệt & nộp
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA')") // chỉ trưởng đơn vị ký duyệt & nộp
     @Operation(summary = "Trưởng đơn vị nộp chính thức hồ sơ thi đua (kiểm soát trần 15% CSTĐCS, khóa bi quan, scan chữ ký)")
     public ApiResponse<EmulationDossierResponseDto> submitDossier(@RequestBody @Valid EmulationDossierRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -98,7 +98,7 @@ public class EmulationDossierController {
     }
 
     @GetMapping("/leader-comments")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'QUAN_TRI_VIEN_KHOA', 'THU_KY', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Nhận xét của lãnh đạo (Mẫu 01/02 III) và ý kiến tập thể của từng người")
     public ApiResponse<java.util.Map<String, Object>> leaderComments(@RequestParam String periodId, @RequestParam String departmentId) {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -110,7 +110,7 @@ public class EmulationDossierController {
                                        java.util.Map<String, Object> extraValues) {}
 
     @PutMapping("/leader-comments")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA')")
     @Operation(summary = "Áp dụng một nhận xét của lãnh đạo cho nhiều người (sau khi họp xong)")
     public ApiResponse<java.util.Map<String, Object>> applyLeaderComment(@RequestBody LeaderCommentRequest r) {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -119,14 +119,14 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/{id}/archived-files")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'TRUONG_DON_VI')")
+    @PreAuthorize("hasAnyRole('TRUONG_KHOA')")
     @Operation(summary = "Ghi nhận file bộ hồ sơ đã nộp (Mẫu 7, từng người 01/02, 03, 6) — chỉ thêm, không ghi đè")
     public ApiResponse<java.util.Map<String, String>> addArchivedFiles(@PathVariable String id, @RequestBody java.util.Map<String, String> files) {
         return ApiResponse.<java.util.Map<String, String>>builder().result(emulationDossierService.addArchivedFiles(id, files)).build();
     }
 
     @PostMapping(value = "/scans", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'TRUONG_DON_VI', 'THU_KY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA')")
     @Operation(summary = "Tải lên bản scan có chữ ký (Tờ trình, Biên bản họp, Báo cáo thành tích tập thể): PDF / JPG / PNG ≤ 10 MB")
     public ApiResponse<java.util.Map<String, String>> uploadScan(@RequestParam("file") org.springframework.web.multipart.MultipartFile file,
                                                                 @RequestParam String periodId, @RequestParam String departmentId) {
