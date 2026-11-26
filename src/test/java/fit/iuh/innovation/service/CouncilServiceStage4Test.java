@@ -433,7 +433,7 @@ class CouncilServiceStage4Test {
         when(departmentRepository.findById("d1")).thenReturn(Optional.of(d1));
         when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(openRound()));
         when(userRepository.findById("u1")).thenReturn(Optional.of(councilUser("u1", d1, PredefinedRole.TV_HOI_DONG)));
-        when(userRepository.findById("u2")).thenReturn(Optional.of(councilUser("u2", d1, PredefinedRole.THU_KY)));
+        when(userRepository.findById("u2")).thenReturn(Optional.of(councilUser("u2", d1, "THU_KY")));
         when(userRepository.findById("u3")).thenReturn(Optional.of(councilUser("u3", d1, PredefinedRole.TV_HOI_DONG)));
         when(councilRepository.saveAndFlush(any(Council.class))).thenAnswer(i -> i.getArgument(0));
 

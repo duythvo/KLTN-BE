@@ -167,7 +167,7 @@ class CouncilServiceStage3Test {
     void getCouncilResults_deniesUserFromOtherDepartment() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA, dept("d1"));
         when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u5", "gv5", dept("d2"), PredefinedRole.THU_KY));
+        loginAsUser(user("u5", "gv5", dept("d2"), "THU_KY"));
         when(councilMemberRepository.existsByCouncil_IdAndUser_Id("c1", "u5")).thenReturn(false);
 
         AppException ex = assertThrows(AppException.class, () -> councilService.getCouncilResults("c1"));

@@ -134,7 +134,7 @@ public class MonthlyRatingController {
     }
 
     @PostMapping("/batches/{batchId}/take-over")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA')")
+    @PreAuthorize("hasRole('TRUONG_KHOA')")
     @Operation(summary = "Trưởng khoa tiếp quản lô nháp của đơn vị (người nạp vắng mặt)")
     public ApiResponse<MonthlyRatingBatchDto> takeOverBatch(@PathVariable String batchId) {
         return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.takeOverBatch(batchId, actor())).build();

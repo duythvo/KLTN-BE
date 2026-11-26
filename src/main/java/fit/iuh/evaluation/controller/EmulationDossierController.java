@@ -53,7 +53,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/submit")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA')") // chỉ trưởng đơn vị ký duyệt & nộp
+    @PreAuthorize("hasRole('TRUONG_KHOA')") // chỉ trưởng đơn vị ký duyệt & nộp
     @Operation(summary = "Trưởng đơn vị nộp chính thức hồ sơ thi đua (kiểm soát trần 15% CSTĐCS, khóa bi quan, scan chữ ký)")
     public ApiResponse<EmulationDossierResponseDto> submitDossier(@RequestBody @Valid EmulationDossierRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -110,7 +110,7 @@ public class EmulationDossierController {
                                        java.util.Map<String, Object> extraValues) {}
 
     @PutMapping("/leader-comments")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA')")
+    @PreAuthorize("hasRole('TRUONG_KHOA')")
     @Operation(summary = "Áp dụng một nhận xét của lãnh đạo cho nhiều người (sau khi họp xong)")
     public ApiResponse<java.util.Map<String, Object>> applyLeaderComment(@RequestBody LeaderCommentRequest r) {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -119,7 +119,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/{id}/archived-files")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA')")
+    @PreAuthorize("hasRole('TRUONG_KHOA')")
     @Operation(summary = "Ghi nhận file bộ hồ sơ đã nộp (Mẫu 7, từng người 01/02, 03, 6) — chỉ thêm, không ghi đè")
     public ApiResponse<java.util.Map<String, String>> addArchivedFiles(@PathVariable String id, @RequestBody java.util.Map<String, String> files) {
         return ApiResponse.<java.util.Map<String, String>>builder().result(emulationDossierService.addArchivedFiles(id, files)).build();
