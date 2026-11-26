@@ -13,3 +13,8 @@ target/
 docs/
 scripts/
 *.log
+# test và script SQL mẫu không cần trong image
+src/test/
+src/main/resources/sql/
+*.md
+.github/

@@ -5,7 +5,7 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
 COPY src src
-RUN ./mvnw -q -B package -DskipTests
+RUN ./mvnw -q -B package -Dmaven.test.skip=true
 
 FROM eclipse-temurin:21-jre
 # fonts-liberation / fonts-dejavu: Times New Roman / Arial stand-ins with Vietnamese letters for DOCX -> PDF (PdfFonts)
