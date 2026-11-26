@@ -294,7 +294,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     private static final java.util.Set<String> PROXY_SCHOOL_ROLES = java.util.Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG");
     /** Nộp hộ cho cán bộ cùng đơn vị. */
     private static final java.util.Set<String> PROXY_UNIT_ROLES = java.util.Set.of(
-            "ROLE_TRUONG_KHOA", "ROLE_TRUONG_DON_VI", "ROLE_QUAN_TRI_VIEN_KHOA", "ROLE_THU_KY");
+            "ROLE_TRUONG_KHOA", "ROLE_QUAN_TRI_VIEN_KHOA");
 
     private static boolean actorHasAny(java.util.Set<String> roles) {
         var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();

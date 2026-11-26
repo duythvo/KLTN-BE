@@ -109,7 +109,7 @@ public class EvaluationDevController {
                 .build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-declarations")
     @Operation(summary = "Sinh hồ sơ kê khai ĐÃ NỘP (đủ trường, danh hiệu theo điều kiện thật) cho các khoa; người đã nộp thì bỏ qua")
     public ApiResponse<String> seedDeclarations(@RequestParam(defaultValue = "CNTT,QTKD") String departmentCodes,
@@ -117,7 +117,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(devService.seedDeclarations(departmentCodes, periodId)).build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-department-evaluations")
     @Operation(summary = "Tự động sinh và nộp hồ sơ kê khai cho toàn bộ viên chức trong Khoa (gồm 9 LĐTT, 3 ứng viên CSTĐCS có sáng kiến Mẫu 06)")
     public ApiResponse<String> seedDepartmentEvaluations(
@@ -128,7 +128,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-party-reviews")
     @Operation(summary = "Tự động hoàn thành nhận xét Chi bộ Đảng (Mẫu 03) cho tất cả Đảng viên")
     public ApiResponse<String> seedPartyReviews(
@@ -139,7 +139,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @PostMapping("/seed-unit-voting")
     @Operation(summary = "Tự động điền dữ liệu cuộc họp đơn vị và kết quả bỏ phiếu kín CSTĐCS trong trần 15%")
     public ApiResponse<String> seedUnitVoting(
@@ -169,7 +169,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','TRUONG_DON_VI','QUAN_TRI_VIEN_KHOA','THU_KY','BI_THU_CHI_BO','CHI_UY_VIEN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','TRUONG_KHOA','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @GetMapping("/department-summary")
     @Operation(summary = "Xem tóm tắt số liệu hồ sơ đã nộp của đơn vị")
     public ApiResponse<Map<String, Object>> getDepartmentSummary(

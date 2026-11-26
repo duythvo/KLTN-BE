@@ -25,6 +25,18 @@ import java.util.List;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    /**
+     * ADMIN bao gồm mọi vai trò: một tài khoản admin dùng được toàn bộ hai phân hệ mà không phải gắn từng vai trò.
+     * Áp dụng cho mọi kiểm tra theo token; thao tác gắn với đơn vị / chi bộ cụ thể vẫn kiểm tra theo người dùng trong DB.
+     */
+    @Bean
+    static org.springframework.security.access.hierarchicalroles.RoleHierarchy roleHierarchy() {
+        return org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl.withDefaultRolePrefix()
+                .role("ADMIN").implies("QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC", "QUAN_TRI_VIEN_QLKH_HTQT", "QUAN_TRI_VIEN_KHOA",
+                        "TRUONG_KHOA", "BI_THU_CHI_BO", "TV_HOI_DONG", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG", "GIANG_VIEN", "USER")
+                .build();
+    }
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173}")
     private List<String> allowedOrigins;
     private final String[] PUBLIC_ENDPOINTS = {
@@ -66,7 +78,10 @@ public class SecurityConfig {
         jwtGrantedAuthoritiesConverter.setAuthorityPrefix("");
 
         JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
-        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(jwtGrantedAuthoritiesConverter);
+        // mở rộng vai trò theo phân cấp ngay khi đọc token: cả chỗ kiểm tra thẳng danh sách vai trò (không qua @PreAuthorize) cũng thấy ADMIN có đủ
+        var hierarchy = roleHierarchy();
+        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(jwt ->
+                java.util.List.copyOf(hierarchy.getReachableGrantedAuthorities(jwtGrantedAuthoritiesConverter.convert(jwt))));
 
         return jwtAuthenticationConverter;
     }

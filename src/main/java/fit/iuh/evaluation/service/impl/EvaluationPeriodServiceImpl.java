@@ -207,7 +207,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         String y = period.getAcademicYear();
         String content = "Nạp điểm xếp loại tháng T8/" + y.substring(0, 4) + " – T7/" + y.substring(5) + " của đơn vị" + deadline
                 + " để Phòng TC-HC duyệt.";
-        for (String role : List.of("TRUONG_KHOA", "TRUONG_DON_VI", "THU_KY", "THU_KY_DON_VI", "QUAN_TRI_VIEN_KHOA")) {
+        for (String role : List.of("TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA")) {
             eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
                     role, "RATING_IMPORT_REQUESTED", title, content, "/evaluation/monthly-ratings", dedupKey));
         }

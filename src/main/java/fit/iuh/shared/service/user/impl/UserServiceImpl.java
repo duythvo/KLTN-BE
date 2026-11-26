@@ -195,7 +195,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
     }
 
     // Danh sách nhân sự chỉ cho vai trò quản lý / hội đồng (dùng ở picker thành viên); tài khoản thường không xem được.
-    @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','TRUONG_DON_VI','THU_KY',"
+    @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA',"
             + "'QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','TV_HOI_DONG','TV_HOI_DONG_TRUONG','BI_THU_CHI_BO','CHI_UY_VIEN')")
     @Override
     @Transactional(readOnly = true) // mapper đọc roles (lazy) — open-in-view tắt nên phải có session

@@ -192,9 +192,6 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
                 {"USER", "Người dùng hệ thống"},
                 {"BI_THU_CHI_BO", "Bí thư Chi bộ"},
                 {"TRUONG_KHOA", "Trưởng khoa"},
-                {"TRUONG_DON_VI", "Trưởng đơn vị"},
-                {"THU_KY", "Thư ký hội đồng"},
-                {"THU_KY_DON_VI", "Thư ký đơn vị"},
                 {"QUAN_TRI_VIEN_KHOA", "Quản trị viên khoa"},
                 {"ADMIN_TCHC", "Quản trị viên Ban TCHC"},
                 {"TV_HOI_DONG_TRUONG", "Thành viên hội đồng trường"},
@@ -239,12 +236,12 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
         // truongkhoa_cntt
         createOrUpdateUser("truongkhoa_cntt", "Password123!", "PGS.TS. Phạm Văn Trưởng Khoa",
                 "truongkhoa_cntt@iuh.edu.vn", "0901000004", cntt,
-                getRoles("TRUONG_KHOA", "TRUONG_DON_VI", "GIANG_VIEN", "USER"), true, true, partyCell.getId(), encoder);
+                getRoles("TRUONG_KHOA", "GIANG_VIEN", "USER"), true, true, partyCell.getId(), encoder);
 
         // thuky_cntt
         createOrUpdateUser("thuky_cntt", "Password123!", "ThS. Hoàng Thị Thư Ký",
                 "thuky_cntt@iuh.edu.vn", "0901000005", cntt,
-                getRoles("THU_KY", "THU_KY_DON_VI", "QUAN_TRI_VIEN_KHOA", "USER"), false, false, null, encoder);
+                getRoles("QUAN_TRI_VIEN_KHOA", "USER"), false, false, null, encoder);
 
         // hoidong_truong
         createOrUpdateUser("hoidong_truong", "Password123!", "GS.TS. Hội Đồng Trường",

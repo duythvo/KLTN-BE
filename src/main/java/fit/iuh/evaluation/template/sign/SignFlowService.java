@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SignFlowService {
     static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
-    static final Set<String> HEAD_ROLES = Set.of("TRUONG_KHOA", "TRUONG_DON_VI");
+    static final Set<String> HEAD_ROLES = Set.of("TRUONG_KHOA");
     static final ObjectMapper JSON = new ObjectMapper();
 
     private final SignRequestRepository requests;

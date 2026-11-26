@@ -428,10 +428,8 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         roleRepository.findById("USER").ifPresent(roles::add);
         if (c.personalId.equals("truongkhoa_cntt")) {
             roleRepository.findById("TRUONG_KHOA").ifPresent(roles::add);
-            roleRepository.findById("TRUONG_DON_VI").ifPresent(roles::add);
         }
         if (c.personalId.equals("bithu_chibo")) roleRepository.findById("BI_THU_CHI_BO").ifPresent(roles::add);
-        if (c.personalId.equals("thuky_cntt")) roleRepository.findById("THU_KY").ifPresent(roles::add);
         user.setRoles(roles);
 
         return userRepository.save(user);

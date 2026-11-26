@@ -238,8 +238,6 @@ public class NotificationScheduler {
                 if (submitted) continue;
                 boolean met = voting.meetingFinished(period.getId(), deptId);
                 Set<String> to = unitApprovers(deptId);
-                users.findByRoles_Name("THU_KY").stream().filter(u -> !u.isDisabled() && u.getDepartment() != null
-                        && deptId.equals(u.getDepartment().getId())).map(User::getId).forEach(to::add);
                 to.forEach(userId -> messages.add(new NotificationService.Message(userId, "Nhắc nộp hồ sơ thi đua đơn vị — " + when,
                         (met ? "Đơn vị đã họp xong nhưng chưa ký duyệt & nộp hồ sơ. " : "Đơn vị chưa họp bình xét xong. ") + "Hạn nộp hồ sơ đơn vị " + period.getName() + " là " + DATE.format(deadline)
                                 + "; quá hạn thì đơn vị không nộp được hồ sơ lên cấp Trường.",
@@ -279,7 +277,7 @@ public class NotificationScheduler {
                 title = "Bắt đầu bình xét thi đua đơn vị — " + period.getName();
                 content = "Đã chốt danh sách bình xét. Đơn vị tổ chức họp bình xét và nộp hồ sơ thi đua trước hạn "
                         + DossierWindowPolicy.format(unit) + ".";
-                to = roleUsers("THU_KY");
+                to = roleUsers("QUAN_TRI_VIEN_KHOA");
                 to.addAll(allUnitApprovers());
             } else if (personal != null && !now.before(personal)) {
                 stage = "S2"; link = UNIT_REVIEW_LINK;
@@ -353,7 +351,7 @@ public class NotificationScheduler {
         Set<String> ids = new LinkedHashSet<>();
         users.findAll().stream().filter(u -> !u.isDisabled() && u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId()))
                 .map(User::getId).forEach(ids::add);
-        ids.addAll(roleUsers("TRUONG_KHOA", "TRUONG_DON_VI"));
+        ids.addAll(roleUsers("TRUONG_KHOA"));
         return ids;
     }
 
@@ -376,7 +374,7 @@ public class NotificationScheduler {
         staff.stream().filter(u -> u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId()) && !u.isDisabled())
                 .map(User::getId).forEach(ids::add);
         if (ids.isEmpty()) {
-            for (String role : List.of("TRUONG_KHOA", "TRUONG_DON_VI"))
+            for (String role : List.of("TRUONG_KHOA"))
                 users.findByRoles_Name(role).stream().filter(u -> !u.isDisabled() && u.getDepartment() != null && deptId.equals(u.getDepartment().getId()))
                         .map(User::getId).forEach(ids::add);
         }

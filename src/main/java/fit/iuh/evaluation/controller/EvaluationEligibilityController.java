@@ -44,7 +44,7 @@ public class EvaluationEligibilityController {
     }
 
     @GetMapping("/user/{userId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_DON_VI', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
     @Operation(summary = "Quản lý/Admin kiểm tra sơ bộ điều kiện danh hiệu thi đua cho viên chức")
     public ApiResponse<PersonalEligibilitySummaryDto> getUserEligibility(
             @PathVariable String userId,
