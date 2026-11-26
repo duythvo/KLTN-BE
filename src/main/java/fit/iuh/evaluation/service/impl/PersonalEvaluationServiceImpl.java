@@ -1208,6 +1208,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .updatedAt(eval.getUpdatedAt())
                 .partyCellReview(partyReviewDto)
                 .workingMonths(workingMonths)
+                .hireDate(targetUser != null ? targetUser.getHireDate() : null)
                 .ratedMonths(countRatedMonths(eval.getUserId(), period != null ? period.getId() : null))
                 .isUnderSixMonths(isUnderSixMonths)
                 .hasActiveDiscipline(hasActiveDiscipline)

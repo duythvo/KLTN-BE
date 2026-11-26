@@ -66,6 +66,8 @@ public class PersonalEvaluationResponseDto {
 
     // Điều kiện bình xét thi đua & Kỷ luật (Phục vụ UI/UX & Data Integrity)
     Integer workingMonths;
+    /** Ngày tuyển dụng (hiện trên trang kê khai để biết vì sao thiếu tháng). */
+    java.time.LocalDate hireDate;
     /** Số tháng của năm học đã có kết quả bình xét (chỉ để hiển thị, không còn chặn kê khai). */
     Integer ratedMonths;
     Boolean isUnderSixMonths;

@@ -155,7 +155,8 @@ public class EvaluationEligibilityServiceImpl implements EvaluationEligibilitySe
             }
         }
         // CV 882 tr.5: "mới tuyển dụng" — ngày tuyển dụng nằm sau ngày bắt đầu năm học
-        boolean newHire = user.getHireDate() != null && user.getHireDate().isAfter(startDate);
+        // "mới tuyển dụng" so với đầu năm học (1/8), không phải ngày bắt đầu đợt (đợt có thể tạo muộn)
+        boolean newHire = user.getHireDate() != null && user.getHireDate().isAfter(LocalDate.of(startYear, 8, 1));
 
         // 3. Kỷ luật cao nhất trong năm học (Worst-case Wins) — kỷ luật nạp cùng file điểm tháng của đợt
         List<DisciplineRecord> disciplines = userDisciplines;
