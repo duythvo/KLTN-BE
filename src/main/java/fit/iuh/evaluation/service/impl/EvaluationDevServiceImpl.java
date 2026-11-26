@@ -18,6 +18,7 @@ import fit.iuh.shared.repository.department.DepartmentRepository;
 import fit.iuh.shared.repository.user.RoleRepository;
 import fit.iuh.shared.repository.user.UserRepository;
 import lombok.AccessLevel;
+import fit.iuh.evaluation.entity.EvaluationActionLog;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +47,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
     EmulationNominationRepository emulationNominationRepository;
     PasswordEncoder passwordEncoder;
     fit.iuh.evaluation.service.EvaluationEligibilityService eligibilityService;
+    fit.iuh.evaluation.repository.EvaluationActionLogRepository actionLogRepository;
 
     private static final String DEFAULT_SVG_SIGNATURE =
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -192,8 +194,20 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
 
                 partyCellReviewRepository.save(review);
                 if (eval.getStatus() == PersonalEvaluationStatus.SUBMITTED) {
-                    eval.setStatus(PersonalEvaluationStatus.PARTY_REVIEWED);
+                    // như Bí thư nhận xét thật: nhận xét xong là vào danh sách bình xét
+                    eval.setStatus(PersonalEvaluationServiceImpl.AUTO_APPROVE ? PersonalEvaluationStatus.UNIT_APPROVED : PersonalEvaluationStatus.PARTY_REVIEWED);
+                    if (PersonalEvaluationServiceImpl.AUTO_APPROVE) {
+                        eval.setApprovedAt(new Date());
+                        eval.setApprovedBy(reviewer.getPersonalId());
+                    }
                     personalEvaluationRepository.save(eval);
+                    for (var action : PersonalEvaluationServiceImpl.AUTO_APPROVE
+                            ? List.of(EvaluationActionLog.Action.PARTY_REVIEWED, EvaluationActionLog.Action.APPROVED)
+                            : List.of(EvaluationActionLog.Action.PARTY_REVIEWED))
+                        actionLogRepository.save(EvaluationActionLog.builder().evaluationId(eval.getId()).action(action)
+                                .actorPersonalId(reviewer.getPersonalId()).actorName(reviewer.getFullName())
+                                .note(action == EvaluationActionLog.Action.APPROVED ? "Tự vào danh sách bình xét sau nhận xét chi bộ" : null)
+                                .createdAt(new Date()).build());
                 }
                 reviewedCount++;
             }
