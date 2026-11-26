@@ -26,5 +26,6 @@ RUN mkdir -p /app/backups /app/storage && chown -R app:app /app
 COPY --from=build /app/target/KLTN_BE-0.0.1-SNAPSHOT.jar app.jar
 USER app
 VOLUME ["/app/backups"]
-EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+EXPOSE 8080 8081
+ENV SPRING_PROFILES_ACTIVE=prod
+ENTRYPOINT ["java", "-jar", "app.jar"]
