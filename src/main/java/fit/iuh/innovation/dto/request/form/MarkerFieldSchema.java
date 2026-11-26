@@ -21,11 +21,19 @@ public record MarkerFieldSchema(
         /** Read-only value computed from other fields (tổng điểm, mức đã chọn). */
         Compute compute,
         /** Filled by the signer of this step of the signing flow (cột BGH chấm…), not by the person who sends it. */
-        Integer fillStep) {
+        Integer fillStep,
+        /** Mục của văn bản (vd. "I. Thông tin chung") để form nhập chia thẻ; chỉ dùng hiển thị. */
+        String section) {
+    public MarkerFieldSchema(String name,String label,String type,Boolean required,List<String> options,List<String> optionKeys,
+            List<MarkerFieldSchema> columns,String pattern,String format,Signature signature,Double confidence,TextStyle textStyle,
+            String smartType,String userFieldKey,Boolean repeatable,String placeholder,FieldSource source,Double min,Double max,String preset,Signer signer,
+            Compute compute,Integer fillStep) {
+        this(name,label,type,required,options,optionKeys,columns,pattern,format,signature,confidence,textStyle,smartType,userFieldKey,repeatable,placeholder,source,min,max,preset,signer,compute,fillStep,null);
+    }
     public MarkerFieldSchema(String name,String label,String type,Boolean required,List<String> options,List<String> optionKeys,
             List<MarkerFieldSchema> columns,String pattern,String format,Signature signature,Double confidence,TextStyle textStyle,
             String smartType,String userFieldKey,Boolean repeatable,String placeholder,FieldSource source,Double min,Double max,String preset,Signer signer) {
-        this(name,label,type,required,options,optionKeys,columns,pattern,format,signature,confidence,textStyle,smartType,userFieldKey,repeatable,placeholder,source,min,max,preset,signer,null,null);
+        this(name,label,type,required,options,optionKeys,columns,pattern,format,signature,confidence,textStyle,smartType,userFieldKey,repeatable,placeholder,source,min,max,preset,signer,null,null,null);
     }
     public MarkerFieldSchema(String name,String label,String type,Boolean required,List<String> options,List<String> optionKeys,
             List<MarkerFieldSchema> columns,String pattern,String format,Signature signature,Double confidence,TextStyle textStyle,

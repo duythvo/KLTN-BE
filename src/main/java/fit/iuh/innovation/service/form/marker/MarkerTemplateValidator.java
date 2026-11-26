@@ -96,10 +96,12 @@ public class MarkerTemplateValidator {
         }
         if (f.fillStep() != null && (f.fillStep() < 1 || f.fillStep() > 20)) fail("Bước điền phải từ 1 đến 20: " + f.name());
         if (f.fillStep() != null && f.compute() != null) fail("Ô tự tính không cần người điền: " + f.name());
+        String section = f.section() == null || f.section().isBlank() ? null : f.section().strip();
+        if (section != null && section.length() > 200) fail("Tên mục tối đa 200 ký tự: " + f.name());
         validateSource(f);
         return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), optionKeys, columns, f.pattern(), f.format(), f.signature(), f.confidence(), f.textStyle(),
                 f.smartType(), f.smartType() == null ? null : f.userFieldKey(), f.type().equals("repeat") ? !Boolean.FALSE.equals(f.repeatable()) : null, f.placeholder(), f.source(),
-                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep());
+                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep(), section);
     }
 
     /** Ô tự tính: ô nguồn là ô số ở cấp ngoài cùng, không vòng lặp (tổng của tổng được). */

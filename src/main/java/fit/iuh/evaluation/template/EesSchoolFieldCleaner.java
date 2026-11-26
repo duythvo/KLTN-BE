@@ -158,7 +158,7 @@ public class EesSchoolFieldCleaner {
     private static MarkerFieldSchema withColumns(MarkerFieldSchema f, List<MarkerFieldSchema> cols) {
         return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), f.optionKeys(), cols, f.pattern(), f.format(),
                 f.signature(), f.confidence(), f.textStyle(), f.smartType(), f.userFieldKey(), f.repeatable(), f.placeholder(), f.source(),
-                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep());
+                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep(), f.section());
     }
 
     static String norm(String s) {

@@ -178,7 +178,7 @@ public class EesInputFieldService {
         if (f.source() == null) return f;
         return new MarkerFieldSchema(f.name(), f.label(), f.type(), f.required(), f.options(), f.optionKeys(), f.columns(), f.pattern(), f.format(),
                 f.signature(), f.confidence(), f.textStyle(), f.smartType(), f.userFieldKey(), f.repeatable(), f.placeholder(), null,
-                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep());
+                f.min(), f.max(), f.preset(), f.signer(), f.compute(), f.fillStep(), f.section());
     }
 
     /** Trường của mẫu V3 chức năng dùng trong đợt (mẫu đợt đã ghim, không có thì mẫu gắn chung); null nếu chưa có mẫu V3. */
