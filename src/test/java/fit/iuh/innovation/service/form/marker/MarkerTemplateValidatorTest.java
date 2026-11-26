@@ -65,6 +65,13 @@ class MarkerTemplateValidatorTest {
     static MarkerFieldSchema field(String type, Double min, Double max, MarkerFieldSchema.Signer signer) {
         return new MarkerFieldSchema("f", "F", type, null, null, null, null, null, null, null, 1.0, null, null, null, null, null, null, min, max, "score", signer);
     }
+    @Test void sectionSurvivesSaveRoundTrip() throws Exception {
+        var sent = JSON.readValue("[{\"name\":\"a\",\"label\":\"A\",\"type\":\"text\",\"confidence\":1.0,\"section\":\"  I. Thông tin chung \"},"
+                + "{\"name\":\"b\",\"label\":\"B\",\"type\":\"text\",\"confidence\":1.0,\"section\":\"  \"}]", MarkerFieldSchema[].class);
+        var stored = JSON.readTree(JSON.valueToTree(validator.normalize(List.of(sent))).toString());
+        assertEquals("I. Thông tin chung", stored.get(0).get("section").asText());
+        assertTrue(stored.get(1).get("section") == null || stored.get(1).get("section").isNull());
+    }
     @Test void boundsAndSignersAreKeptAndChecked() throws Exception {
         var score = validator.normalize(List.of(field("number", 0.0, 20.0, null))).getFirst();
         var saved = JSON.readValue(JSON.writeValueAsString(score), MarkerFieldSchema.class);
