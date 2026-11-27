@@ -83,9 +83,10 @@ public class EvaluationDevController {
                 .build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO')")
+    // giảng viên đang kê khai bấm "Tạo dữ liệu khoa" để có hồ sơ của những người còn lại
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO','GIANG_VIEN')")
     @PostMapping("/seed-declarations")
-    @Operation(summary = "Sinh hồ sơ kê khai ĐÃ NỘP (đủ trường, danh hiệu theo điều kiện thật) cho các khoa; người đã nộp thì bỏ qua")
+    @Operation(summary = "Tạo dữ liệu khoa: từng viên chức còn lại kê khai & nộp qua đúng luồng như tự nhập (chạy dưới tài khoản của họ)")
     public ApiResponse<String> seedDeclarations(@RequestParam(defaultValue = "CNTT") String departmentCodes,
                                                 @RequestParam(required = false) String periodId) {
         return ApiResponse.<String>builder().result(devService.seedDeclarations(departmentCodes, periodId)).build();
