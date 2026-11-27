@@ -822,7 +822,9 @@ public class VotingServiceImpl implements VotingService {
             r2Candidates = candidateRepository.findBySessionIdOrderByOrderIndexAsc(round2.getId());
             slots = quota - (int) r2Candidates.stream().filter(c -> Boolean.TRUE.equals(c.getIsPassed())).count();
         }
-        List<VoteCandidate> passed = candidates.stream().filter(c -> Boolean.TRUE.equals(c.getIsPassed()))
+        // Vòng bầu lại chỉ xếp hạng những người đã đạt > 50% ở vòng 2: không loại ai vì dưới 50% ở vòng này;
+        // vẫn bằng ở suất cuối (kể cả không ai bỏ phiếu → cùng 0%) thì giữ "bằng tỷ lệ" để Trưởng khoa chọn
+        List<VoteCandidate> passed = candidates.stream().filter(c -> session.getKind() == tieKind || Boolean.TRUE.equals(c.getIsPassed()))
                 .sorted(Comparator.comparing(VoteCandidate::getVoteRatio).reversed()).toList();
         candidates.forEach(c -> c.setIsPassed(false));
         String tie = "";
