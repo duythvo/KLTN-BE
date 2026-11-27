@@ -1077,8 +1077,11 @@ public class VotingServiceImpl implements VotingService {
         boolean noRound3 = plan == null || !plan.round3Enabled();
         if (!tieRoundDone(periodId, departmentId) && !noRound3)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đang chờ vòng 3 (bầu lại giữa những người bằng phiếu) — chỉ chọn khi vòng 3 vẫn bằng phiếu.");
-        VoteSession r2 = lock(latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Chưa có vòng bầu CSTĐCS.")));
+        VoteSession r2 = latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Chưa có vòng bầu CSTĐCS."));
+        // chỉ khoá dòng (SELECT … FOR UPDATE), không refresh: refresh lan (cascade) xuống danh sách ứng viên đã nạp ở bước
+        // kiểm tra họp (meetingFinished) → NullPointerException trong Hibernate khi Trưởng khoa chọn người bằng tỷ lệ
+        if (em != null && em.contains(r2)) em.lock(r2, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         List<VoteCandidate> list = candidateRepository.findBySessionIdOrderByOrderIndexAsc(r2.getId());
         List<VoteCandidate> tied = list.stream().filter(c -> c.getIsPassed() == null).toList();
         if (tied.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Không còn ai bằng tỷ lệ.");
