@@ -28,6 +28,19 @@ public class GlobalExceptionHandler {
     }
     private static final String MIN_ATTRIBUTE = "min";
 
+    @org.springframework.beans.factory.annotation.Value("${app.test-tools.enabled:false}")
+    private boolean testTools;
+
+    /** 5 dòng stack đầu tiên thuộc code dự án (fit.iuh.*), vd "VotingServiceImpl.pickTiedCstdcs:1083". */
+    static java.util.List<String> firstAppFrames(Throwable t) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Throwable c = t; c != null && out.size() < 5; c = c.getCause() == c ? null : c.getCause())
+            for (StackTraceElement f : c.getStackTrace())
+                if (f.getClassName().startsWith("fit.iuh.") && out.size() < 5)
+                    out.add(f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber());
+        return out;
+    }
+
     @ExceptionHandler(value = Exception.class)
     ResponseEntity<ApiResponse> handlingRunTimeException(Exception exception) {
         // Framework request errors (404 path, missing param, wrong method, file too large, bad enum/type) keep their 4xx status.
@@ -47,7 +60,8 @@ public class GlobalExceptionHandler {
                 .code(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode())
                 // chỉ kèm tên lỗi (vd. LazyInitializationException) để biết loại lỗi; chi tiết vẫn chỉ nằm trong log server
                 .message(ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage() + " (" + exception.getClass().getSimpleName() + ")")
-                .result(null)
+                // server test (APP_TEST_TOOLS_ENABLED): kèm vị trí trong code của dự án để tìm lỗi mà không cần mở log
+                .result(testTools ? Map.of("at", firstAppFrames(exception)) : null)
                 .build();
 
         return ResponseEntity.status(ErrorCode.UNCATEGORIZED_EXCEPTION.getStatusCode()).body(apiResponse);
