@@ -153,8 +153,9 @@ public class SchoolCouncilService {
 
     @Transactional
     public Map<String, Object> view(String periodId) {
-        if (!access.isSchool() && !access.isCouncilMember())
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Phòng TC-HC và Hội đồng trường xem được.");
+        // chi tiết đợt: TC-HC / admin, hoặc thành viên Hội đồng trường của chính đợt này (người khác chỉ xem lịch sử của mình)
+        if (!access.isSchool() && !access.isCouncilMemberOf(periodId))
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Bạn không thuộc Hội đồng trường của đợt này.");
         EvaluationPeriod period = period(periodId);
         closeExpired(period);
         User me = access.currentUser();

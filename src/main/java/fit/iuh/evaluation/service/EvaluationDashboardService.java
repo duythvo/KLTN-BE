@@ -81,7 +81,7 @@ public class EvaluationDashboardService {
     /** Số liệu trong một transaction (isEvaluatedStaff đọc roles); trần CSTĐCS tính riêng để lỗi ở đó không làm hỏng số liệu. */
     public Statistics statistics(String periodId, String departmentId) {
         Statistics base = tx.execute(st -> compute(periodId, departmentId));
-        boolean wholeSchool = (access.isSchool() || access.isCouncilMember()) && (departmentId == null || departmentId.isBlank());
+        boolean wholeSchool = access.isSchool() && (departmentId == null || departmentId.isBlank());
         if (base == null || !wholeSchool) return base;
         try {
             var pool = schoolReview.pool(periodId);
@@ -92,7 +92,7 @@ public class EvaluationDashboardService {
     }
 
     private Statistics compute(String periodId, String departmentId) {
-        boolean school = access.isSchool() || access.isCouncilMember();
+        boolean school = access.isSchool();
         if (!school) {
             if (!access.has(EvaluationAccessPolicy.UNIT))
                 throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ lãnh đạo đơn vị và Nhà trường xem được số liệu tổng hợp.");

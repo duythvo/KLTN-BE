@@ -149,6 +149,15 @@ public class EvaluationAccessPolicy {
                 .map(u -> schoolCouncils.existsMember(u.getId())).orElse(false);
     }
 
+    /** Có tên trong Hội đồng trường của đợt {@code periodId}: xem chi tiết đợt đó và hồ sơ các khoa của đợt (đang diễn ra hoặc đã qua). */
+    public boolean isCouncilMemberOf(String periodId) {
+        if (schoolCouncils == null || periodId == null || SecurityContextHolder.getContext().getAuthentication() == null) return false;
+        var council = schoolCouncils.findByPeriodId(periodId).orElse(null);
+        if (council == null) return false;
+        return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
+                .map(u -> council.getMemberIds().contains(u.getId())).orElse(false);
+    }
+
     /** Hồ sơ đơn vị (thư ký cuộc họp chọn trên hồ sơ); null trong test cũ. */
     private fit.iuh.evaluation.repository.EmulationDossierRepository dossiers;
 

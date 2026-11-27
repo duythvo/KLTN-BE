@@ -16,7 +16,7 @@ import java.util.Map;
 @SecurityRequirement(name = "bearer-key")
 public class SchoolCouncilController {
 
-    private static final String VIEWERS = "hasAnyRole('ADMIN', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMember()";
+    private static final String VIEWERS = "hasAnyRole('ADMIN', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMemberOf(#periodId)";
 
     private final SchoolCouncilService service;
 

@@ -30,7 +30,7 @@ public class UnitEvaluationController {
     UnitEvaluationService unitEvaluationService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMember()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMemberOf(#periodId)")
     @Operation(summary = "Lấy hồ sơ đánh giá chất lượng đơn vị theo đợt và đơn vị")
     public ApiResponse<UnitEvaluationResponseDto> getUnitEvaluation(
             @RequestParam String periodId,
@@ -63,7 +63,7 @@ public class UnitEvaluationController {
     }
 
     @GetMapping("/precheck-summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMember()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMemberOf(#periodId)")
     @Operation(summary = "Xem tổng hợp sơ bộ điều kiện thi đua và kỷ luật của đơn vị")
     public ApiResponse<UnitPrecheckSummaryDto> getUnitPrecheckSummary(
             @RequestParam String periodId,
