@@ -244,6 +244,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         EmulationDossier saved = dossierRepository.save(dossier);
         markUnitReviewed(period, dept);
+        setUnitEvaluationStatus(period.getId(), dept.getId(), fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.SUBMITTED, actorPersonalId);
         // lịch sử thi đua ghi khi Hội đồng trường chốt khoa (GĐ4 Công bố) — xem applySchoolDecision;
         // đợt tạo trước khi có GĐ4 (không có hạn công bố): khoa ký nộp là hoàn tất như cũ
         if (period.getEndDate() == null) recordUnitHistory(saved, period, dept, "Trưởng đơn vị — " + dept.getDepartmentName(),
@@ -568,6 +569,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         d.setCouncilNote(approved ? "Hội đồng trường đã duyệt" : "Hội đồng trường từ chối");
         d.setUpdatedBy(by);
         dossierRepository.save(d);
+        setUnitEvaluationStatus(period.getId(), dept.getId(), approved ? fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.APPROVED
+                : fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.RETURNED, by);
         if (approved) {
             List<String> userIds = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();
             List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds).stream()
@@ -580,6 +583,20 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 approved ? "Hội đồng trường đã duyệt hồ sơ thi đua của khoa" : "Hội đồng trường từ chối hồ sơ thi đua của khoa",
                 period.getName() + (approved ? " — kết quả đã ghi vào Lịch sử thi đua." : " — hồ sơ không được thông qua."),
                 "/unit/emulation-proposal?tab=submit", "SCHOOL_DECISION:" + d.getId()));
+    }
+
+    /** Mẫu 07 nằm trong bộ hồ sơ khoa: trạng thái đi cùng hồ sơ thi đua (nộp → Đã nộp; Trường duyệt / từ chối). */
+    private void setUnitEvaluationStatus(String periodId, String departmentId, fit.iuh.evaluation.entity.enums.UnitEvaluationStatus status, String by) {
+        if (unitEvaluationRepository == null) return;
+        unitEvaluationRepository.findByPeriodIdAndDepartmentId(periodId, departmentId).ifPresent(u -> {
+            u.setStatus(status);
+            if (status == fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.SUBMITTED) {
+                u.setSubmittedAt(new Date());
+                u.setSubmittedBy(by);
+            }
+            u.setUpdatedBy(by);
+            unitEvaluationRepository.save(u);
+        });
     }
 
     private void recordUnitHistory(EmulationDossier d, EvaluationPeriod period, Department dept, String authority, String suffix,
