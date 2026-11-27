@@ -71,12 +71,15 @@ public class DashboardStatisticsService {
             }
         }
         long khoa=count(scored,InnovationStatus.SUBMITTED,InnovationStatus.PENDING_KHOA_REVIEW);
-        long truong=count(scored,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW,InnovationStatus.TRUONG_APPROVED);
+        long truong=count(scored,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW);
+        long awaitingPublication=count(scored,InnovationStatus.TRUONG_APPROVED);
         long approved=count(scored,InnovationStatus.FINAL_APPROVED);
         long rejected=count(scored,InnovationStatus.KHOA_REJECTED,InnovationStatus.TRUONG_REJECTED);
+        // Nhãn trùng nhãn trạng thái sáng kiến ở FE (features/innovations/status.ts)
         List<DashboardStatisticsResponse.Stage> stages=List.of(
-                stage("khoa","Chờ Khoa",khoa,InnovationStatus.SUBMITTED,InnovationStatus.PENDING_KHOA_REVIEW),
-                stage("truong","Chờ Trường",truong,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW,InnovationStatus.TRUONG_APPROVED),
+                stage("khoa","Chờ khoa duyệt",khoa,InnovationStatus.SUBMITTED,InnovationStatus.PENDING_KHOA_REVIEW),
+                stage("truong","Chờ trường duyệt",truong,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW),
+                stage("truong-approved","Trường đạt – chờ công bố",awaitingPublication,InnovationStatus.TRUONG_APPROVED),
                 stage("recognized","Đã công nhận",approved,InnovationStatus.FINAL_APPROVED),
                 stage("khoa-rejected","Khoa từ chối",count(scored,InnovationStatus.KHOA_REJECTED),InnovationStatus.KHOA_REJECTED),
                 stage("truong-rejected","Trường từ chối",count(scored,InnovationStatus.TRUONG_REJECTED),InnovationStatus.TRUONG_REJECTED));
@@ -86,7 +89,7 @@ public class DashboardStatisticsService {
         final long denominator=total;
         var ratios=byStatus.entrySet().stream().map(e->new InnovationStatisticsResponse.StatusRatio(e.getKey().name(),e.getValue(),
                 denominator==0?0:Math.round(e.getValue()*10000.0/denominator)/100.0)).toList();
-        return new DashboardStatisticsResponse(total,submitted,approved,khoa,truong,khoa+truong,rejected,tracking,stages,faculties,ratios,monthly(roundId,departmentId,owner));
+        return new DashboardStatisticsResponse(total,submitted,approved,khoa,truong,khoa+truong+awaitingPublication,rejected,tracking,stages,faculties,ratios,monthly(roundId,departmentId,owner));
     }
     /** Submitted (non-draft) innovations per month for the last 12 months, oldest first, empty months included. */
     private List<InnovationStatisticsResponse.MonthlyCount> monthly(String roundId,String departmentId,String owner) {
