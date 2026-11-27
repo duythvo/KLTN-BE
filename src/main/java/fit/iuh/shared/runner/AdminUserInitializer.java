@@ -45,8 +45,8 @@ public class AdminUserInitializer implements CommandLineRunner {
     public void run(String... args) {
         try {
             initRoles();
-            initDepartments();
-            if (seedDemoUsers) initUsers();
+            // khoa / phòng do admin quản lý (bộ test: R__Seed_test_data) — chỉ tự tạo danh sách mặc định ở chế độ demo
+            if (seedDemoUsers) { initDepartments(); initUsers(); }
             else initBootstrapAdmin();
         } catch (Exception e) {
             log.error("Failed to initialize user accounts or roles: {}", e.getMessage(), e);
@@ -58,7 +58,6 @@ public class AdminUserInitializer implements CommandLineRunner {
                 {PredefinedRole.ADMIN_ROLE, "System administrator"},
                 {PredefinedRole.THU_KY, "Thư ký"},
                 {"GIANG_VIEN", "Giảng viên"},
-                {"CHUYEN_VIEN", "Chuyên viên"},
                 {PredefinedRole.QUAN_TRI_VIEN_KHOA, "Quản trị viên khoa"},
                 {PredefinedRole.TV_HOI_DONG, "Thành viên hội đồng khoa"},
                 {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"},
@@ -237,7 +236,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                         .departmentCode("PDT")
                         .departmentName("Phòng Đào tạo")
                         .build()));
-        Set<Role> userRoles = getRolesByName(PredefinedRole.CHUYEN_VIEN);
+        Set<Role> userRoles = getRolesByName(PredefinedRole.GIANG_VIEN);
         createOrUpdateUser(
                 "02001001",
                 "password123",

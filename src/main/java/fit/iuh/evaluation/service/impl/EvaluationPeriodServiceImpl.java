@@ -43,6 +43,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
+    /** GĐ4 Công bố: Hội đồng trường duyệt khoa (field injection để không đổi constructor dùng trong test). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    fit.iuh.evaluation.council.SchoolCouncilService schoolCouncil;
     ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -89,11 +94,12 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
         Date start = startOfDay(request.getStartDate()),
                 personal = endOfDay(request.getPersonalDeadline()), review = endOfDay(request.getReviewDeadline()),
-                unit = endOfDay(request.getUnitDeadline());
+                unit = endOfDay(request.getUnitDeadline()), publish = endOfDay(request.getEndDate());
         Date rating = NO_RATING_PHASE ? ratingBefore(start) : endOfDay(request.getRatingDeadline());
         validateMilestones(rating, start, personal, review, unit);
-        if (NO_RATING_PHASE) requireNotPast(start, personal, review, unit);
-        else requireNotPast(rating, start, personal, review, unit);
+        validatePublishDeadline(unit, publish);
+        if (NO_RATING_PHASE) requireNotPast(start, personal, review, unit, publish);
+        else requireNotPast(rating, start, personal, review, unit, publish);
         requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
 
         EvaluationPeriod period = EvaluationPeriod.builder()
@@ -106,6 +112,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .personalDeadline(personal)
                 .reviewDeadline(review)
                 .unitDeadline(unit)
+                .endDate(publish)
                 .phasesJson(phasesJson(request.getPhases()))
                 .status(PeriodStatus.DRAFT) // admin reviews deadlines, then opens explicitly
                 .build();
@@ -158,6 +165,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         }
         validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
                 DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline());
+        validatePublishDeadline(period.getUnitDeadline(), period.getEndDate());
         Date now = new Date();
         for (Date d : new Date[]{NO_RATING_PHASE ? period.getPersonalDeadline() : period.getRatingDeadline(), period.getPersonalDeadline(),
                 DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline()})
@@ -193,9 +201,14 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (!fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) return;
         for (EvaluationPeriod p : periodRepository.findByStatus(PeriodStatus.OPEN)) {
             if (p.getUnitDeadline() == null || p.getUnitDeadline().after(now)) continue;
+            // GĐ4 Công bố (có hạn công bố): Hội đồng trường duyệt khoa; hết hạn thì chốt các khoa còn lại rồi kết thúc đợt
+            if (p.getEndDate() != null && schoolCouncil != null) {
+                if (p.getEndDate().after(now)) { schoolCouncil.remind(p); continue; }
+                schoolCouncil.closeExpired(p);
+            }
             p.setStatus(PeriodStatus.ARCHIVED);
             periodRepository.save(p);
-            log.info("Đợt {} hết hạn giai đoạn bình xét → kết thúc.", p.getAcademicYear());
+            log.info("Đợt {} hết hạn → kết thúc.", p.getAcademicYear());
         }
     }
 
@@ -296,10 +309,13 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             switch (current) {
                 case "STAGE_1_INDIVIDUAL" -> moveToStage(period, "STAGE_2_PARTY_REVIEW", now, now + 5 * DAY);       // chốt hạn cá nhân
                 case "STAGE_2_PARTY_REVIEW" -> moveToStage(period, "STAGE_3_UNIT_MEETING", now, now + 7 * DAY);     // chốt danh sách bình xét
-                case "STAGE_3_UNIT_MEETING" -> {
-                    moveToStage(period, "STAGE_4_COUNCIL_APPRAISAL", now, now + 10 * DAY); // chốt hạn đơn vị
-                    // không còn cấp Trường: hết giai đoạn bình xét là kết thúc đợt luôn (một bước)
-                    if (fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) period.setStatus(PeriodStatus.ARCHIVED);
+                case "STAGE_3_UNIT_MEETING" -> moveToStage(period, "STAGE_4_COUNCIL_APPRAISAL", now, now + 10 * DAY); // chốt hạn đơn vị → GĐ4 Công bố
+                case "STAGE_4_COUNCIL_APPRAISAL" -> {
+                    // kết thúc sớm GĐ4: hạn công bố = bây giờ, chốt các khoa còn lại (Trường từ chối nếu chưa đủ phiếu), kết thúc đợt
+                    period.setEndDate(new Date(now));
+                    if (schoolCouncil != null) schoolCouncil.closeExpired(period);
+                    period.setStatus(PeriodStatus.ARCHIVED);
+                    period.setActiveStage("STAGE_5_DECISION_ARCHIVE");
                 }
                 default -> moveToStage(period, "STAGE_5_DECISION_ARCHIVE", now, now);                             // chốt toàn bộ đợt
             }
@@ -391,8 +407,12 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (requested[2] != null) period.setPersonalDeadline(requested[2]);
         if (requested[3] != null) period.setReviewDeadline(requested[3]);
         if (requested[4] != null) period.setUnitDeadline(requested[4]);
+        Date oldPublish = period.getEndDate(), publish = endOfDay(request.getEndDate());
+        if (publish != null) period.setEndDate(publish);
         validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
                 DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline());
+        validatePublishDeadline(period.getUnitDeadline(), period.getEndDate());
+        if (!sameTime(publish, oldPublish)) requireNotPast(publish);
         // mốc nhập mới không được trước hôm nay; mốc giữ nguyên thì bỏ qua
         for (int i = 0; i < requested.length; i++)
             if (!sameTime(requested[i], oldDates[i])) requireNotPast(requested[i]);
@@ -450,6 +470,13 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 throw new AppException(ErrorCode.INVALID_REQUEST, labels[i] + " phải sau ngày " + labels[i - 1].toLowerCase() + " (không trùng ngày).");
     }
 
+
+    /** GĐ4 Công bố: hạn công bố bắt buộc, sau ngày hạn nộp hồ sơ đơn vị (không trùng ngày). */
+    static void validatePublishDeadline(Date unit, Date publish) {
+        if (publish == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mốc: hạn công bố.");
+        if (unit != null && !day(publish).isAfter(day(unit)))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn công bố phải sau ngày hạn nộp hồ sơ đơn vị (không trùng ngày).");
+    }
 
     /** Bắt đầu &lt; Hạn cá nhân &lt; Hạn duyệt hồ sơ &lt; Hạn đơn vị ≤ Kết thúc. */
     static void validateMilestoneOrder(Date start, Date personal, Date review, Date unit, Date end) {
@@ -518,7 +545,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         return start == null ? null : new Date(start.getTime() - 1000);
     }
 
-    private static final java.util.Set<String> PHASE_KEYS = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_PARTY_REVIEW", "STAGE_3_UNIT_MEETING");
+    private static final java.util.Set<String> PHASE_KEYS = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_PARTY_REVIEW", "STAGE_3_UNIT_MEETING",
+            "STAGE_4_COUNCIL_APPRAISAL");
     private static final com.fasterxml.jackson.databind.ObjectMapper PHASE_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     /** Chỉ giữ 3 loại giai đoạn hợp lệ, tên bắt buộc (≤ 255), mô tả ≤ 2000; rỗng → null (dùng tên mặc định). */

@@ -34,6 +34,9 @@ public class CreatePeriodRequest {
     @NotNull(message = "Hạn chót cấp đơn vị (Mẫu 07) không được để trống")
     Date unitDeadline;
 
+    /** GĐ4 Công bố: hạn Hội đồng trường bỏ phiếu duyệt khoa (bắt buộc, sau hạn đơn vị); hết hạn thì đợt kết thúc. */
+    Date endDate;
+
     /** Thẻ giai đoạn: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING; tên, mô tả. */
     java.util.List<java.util.Map<String, String>> phases;
 

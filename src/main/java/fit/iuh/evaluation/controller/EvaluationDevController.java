@@ -58,22 +58,6 @@ public class EvaluationDevController {
         }
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN')")
-    @PostMapping("/run-v2-6-clean")
-    @Operation(summary = "Thực thi dọn sạch dữ liệu EES của Migration V2_6 và tái tạo dữ liệu thử nghiệm mới")
-    public ApiResponse<Object> runV26Clean() {
-        try {
-            resetRunner.resetAllEvaluationData();
-            return ApiResponse.builder()
-                    .result(Map.of(
-                            "success", true,
-                            "message", "Đã dọn sạch dữ liệu 21 bảng ees_*, bảo toàn 100% dữ liệu sáng kiến, và tái tạo tài khoản demo!"
-                    ))
-                    .build();
-        } catch (Exception e) {
-            return ApiResponse.builder().result("Lỗi thực thi: " + e.getMessage()).build();
-        }
-    }
 
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN')")
     @GetMapping("/flyway-history")
@@ -89,16 +73,6 @@ public class EvaluationDevController {
         }
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN')")
-    @PostMapping("/reset-and-seed")
-    @Operation(summary = "Reset toàn bộ dữ liệu đánh giá viên chức (bảo toàn 100% dữ liệu sáng kiến) và khởi tạo tài khoản demo")
-    public ApiResponse<String> resetAndSeed() {
-        resetRunner.resetAllEvaluationData();
-        String staff = devService.ensureDepartmentStaff("CNTT");
-        return ApiResponse.<String>builder()
-                .result("Reset thành công toàn bộ dữ liệu đánh giá viên chức! Đã tạo " + staff + " Khoa CNTT (gồm gv_cntt_01…20, gv_normal, gv_dangvien; mật khẩu: Password123!)")
-                .build();
-    }
 
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN')")
     @GetMapping("/users-summary")
@@ -112,7 +86,7 @@ public class EvaluationDevController {
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO')")
     @PostMapping("/seed-declarations")
     @Operation(summary = "Sinh hồ sơ kê khai ĐÃ NỘP (đủ trường, danh hiệu theo điều kiện thật) cho các khoa; người đã nộp thì bỏ qua")
-    public ApiResponse<String> seedDeclarations(@RequestParam(defaultValue = "CNTT,QTKD") String departmentCodes,
+    public ApiResponse<String> seedDeclarations(@RequestParam(defaultValue = "CNTT") String departmentCodes,
                                                 @RequestParam(required = false) String periodId) {
         return ApiResponse.<String>builder().result(devService.seedDeclarations(departmentCodes, periodId)).build();
     }

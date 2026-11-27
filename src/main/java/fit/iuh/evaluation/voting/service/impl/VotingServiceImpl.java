@@ -189,6 +189,7 @@ public class VotingServiceImpl implements VotingService {
     public VoteSessionResponseDto openSession(String sessionId, String actorId) {
         VoteSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
+        rejectSchoolUnit(session);
         if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
 
         if (session.getStatus() != VoteSessionStatus.CREATED) {
@@ -208,6 +209,7 @@ public class VotingServiceImpl implements VotingService {
     public VoteSessionResponseDto closeSession(String sessionId, String actorId) {
         VoteSession session = lock(sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId)));
+        rejectSchoolUnit(session);
         if (unitRound(session)) access.requireMeetingOperator(session.getPeriodId(), session.getDepartmentId());
         else if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
         else if (!access.isSchool() && !access.has(fit.iuh.evaluation.policy.EvaluationAccessPolicy.COUNCIL))
@@ -250,6 +252,7 @@ public class VotingServiceImpl implements VotingService {
     public VoteSessionResponseDto publishResults(String sessionId, String actorId) {
         VoteSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
+        rejectSchoolUnit(session);
         if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
 
         if (session.getStatus() != VoteSessionStatus.CLOSED && session.getStatus() != VoteSessionStatus.PUBLISHED) {
@@ -270,6 +273,7 @@ public class VotingServiceImpl implements VotingService {
         // Khóa phiên: các phiếu nộp cùng lúc và việc đóng phiên / hết giờ được xử lý lần lượt (R11, PHASE-10 WP1)
         VoteSession session = lock(sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId)));
+        rejectSchoolUnit(session);
 
         if (closeIfExpired(session) || session.getStatus() != VoteSessionStatus.OPENED) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Phiên bỏ phiếu đã đóng hoặc chưa mở.");
@@ -406,6 +410,7 @@ public class VotingServiceImpl implements VotingService {
     public VoteSessionResponseDto simulateCouncilVotes(String sessionId, String actorId) {
         VoteSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
+        rejectSchoolUnit(session);
         if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
 
         if (session.getStatus() == VoteSessionStatus.CREATED) {
@@ -897,6 +902,12 @@ public class VotingServiceImpl implements VotingService {
         return s.getKind() != null && s.getKind().school();
     }
 
+    /** Phiên duyệt khoa của Hội đồng trường chỉ đi qua SchoolCouncilService (phiếu theo thành viên đã chốt). */
+    private static void rejectSchoolUnit(VoteSession s) {
+        if (s.getKind() == VoteSessionKind.SCHOOL_UNIT)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Phiên duyệt khoa của Hội đồng trường — thao tác ở trang Hội đồng trường.");
+    }
+
     /** Thành viên đơn vị được dự họp / bỏ phiếu: mọi tài khoản đang hoạt động của đơn vị (PHASE-12 H1). */
     private List<User> members(String departmentId) {
         return userRepository.findByDepartment_Id(departmentId).stream().filter(u -> !u.isDisabled()).toList();
@@ -1036,6 +1047,7 @@ public class VotingServiceImpl implements VotingService {
         if (deptId != null) advanceDepartment(deptId);
         boolean schoolVoter = me.getRoles() != null && me.getRoles().stream().anyMatch(r -> SCHOOL_VOTERS.contains(r.getName()));
         return sessionRepository.findByStatus(VoteSessionStatus.OPENED).stream()
+                .filter(s -> s.getKind() != VoteSessionKind.SCHOOL_UNIT)
                 .filter(s -> !closeIfExpired(s))
                 .filter(s -> s.getDepartmentId() == null ? (schoolRound(s) ? councilMember(me) : schoolVoter)
                         : unitRound(s) && !me.isDisabled() && s.getDepartmentId().equals(deptId)
@@ -1472,7 +1484,7 @@ public class VotingServiceImpl implements VotingService {
 
     private VoteSessionResponseDto createSchoolSession(String periodId, VoteSessionKind kind, int durationMinutes, int attendeeCount, String mode, String actorId) {
         requireSchoolAccess();
-        if (kind == null || !kind.school()) throw new AppException(ErrorCode.INVALID_REQUEST, "Vòng bỏ phiếu không hợp lệ.");
+        if (kind == null || !kind.school() || kind == VoteSessionKind.SCHOOL_UNIT) throw new AppException(ErrorCode.INVALID_REQUEST, "Vòng bỏ phiếu không hợp lệ.");
         requireSchoolVoteOpen(periodId);
         if (durationMinutes < 1 || durationMinutes > 240) throw new AppException(ErrorCode.INVALID_REQUEST, "Thời lượng bỏ phiếu từ 1 đến 240 phút.");
         int members = councilMembers().size();

@@ -30,9 +30,9 @@ public class SubmittedDossierService {
     private final DepartmentRepository departments;
     private final EvaluationAccessPolicy access;
 
-    /** Đã ký nộp (hồ sơ đang bị trả về để sửa không tính — đơn vị làm tiếp ở trang đơn vị). */
+    /** Đã ký nộp; RETURNED = Hội đồng trường từ chối (GĐ4 Công bố, không nộp lại) — bộ hồ sơ vẫn là hồ sơ đã nộp. */
     private static final Set<EmulationDossierStatus> SUBMITTED = EnumSet.of(EmulationDossierStatus.SUBMITTED,
-            EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED);
+            EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED, EmulationDossierStatus.RETURNED);
     private static final Set<PersonalEvaluationStatus> NOT_SUBMITTED = EnumSet.of(PersonalEvaluationStatus.DRAFT, PersonalEvaluationStatus.RETURNED);
 
     public record UnitItem(String periodId, String periodName, String academicYear, String periodStatus,

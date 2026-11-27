@@ -19,7 +19,7 @@ public class PersonalEvaluationRequestDto {
     @NotBlank(message = "periodId không được để trống")
     String periodId;
 
-    @NotNull(message = "Loại biểu mẫu (Mẫu 02 hoặc Mẫu 06) không được để trống")
+    /** 2026-11-27: bỏ Mẫu 02 — backend luôn dùng Mẫu 01, trường này chỉ giữ để tương thích. */
     EvaluationFormType formType;
 
     @NotNull(message = "Mức tự đánh giá xếp loại chất lượng không được để trống")

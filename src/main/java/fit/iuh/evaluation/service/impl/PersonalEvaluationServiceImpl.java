@@ -111,11 +111,11 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         }
         requireEvaluatedStaff(user);
 
-        // Biểu mẫu để trống: người kê khai tự chọn Mẫu 01 (viên chức) / Mẫu 02 (người lao động) — bắt buộc khi nộp
+        // 2026-11-27: chỉ còn Mẫu 01 (viên chức) — bỏ Mẫu 02 người lao động
         PersonalEvaluation draft = PersonalEvaluation.builder()
                 .period(period)
                 .userId(user.getId())
-                .formType(null)
+                .formType(EvaluationFormType.MAU_01_VIEN_CHUC)
                 .cstdcsReportJson(previousProfile(user.getId()))
                 .status(PersonalEvaluationStatus.DRAFT)
                 .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
@@ -818,12 +818,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
      */
     private void updateEvaluationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request, User actor, User targetUser,
                                         boolean submitting) {
-        EvaluationFormType requestedForm = request.getFormType();
-        if (requestedForm == EvaluationFormType.MAU_02_VIEN_CHUC) {
-            requestedForm = EvaluationFormType.MAU_01_VIEN_CHUC;
-        } else if (requestedForm == EvaluationFormType.MAU_06_NGUOI_LAO_DONG) {
-            requestedForm = EvaluationFormType.MAU_02_NGUOI_LAO_DONG;
-        }
+        // 2026-11-27: chỉ còn Mẫu 01 (bỏ Mẫu 02 người lao động) — mọi giá trị gửi lên đều là Mẫu 01
+        EvaluationFormType requestedForm = EvaluationFormType.MAU_01_VIEN_CHUC;
         AnnualEvaluationRating requestedRating = request.getSelfRating() != null
                 ? request.getSelfRating() : AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
 
@@ -980,7 +976,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     /** Mẫu 01/02: không được để trống trường nào khi nộp (người quản lý dùng Mẫu 01 thêm 3 mục). */
     private List<String> missingDeclarationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request) {
         List<String> missing = new ArrayList<>();
-        if (eval.getFormType() == null) missing.add("Biểu mẫu (Mẫu 01 / Mẫu 02)");
+        if (eval.getFormType() == null) eval.setFormType(EvaluationFormType.MAU_01_VIEN_CHUC);
         com.fasterxml.jackson.databind.JsonNode c = null;
         try {
             if (request.getCriteriaScoresJson() != null) c = objectMapper.readTree(request.getCriteriaScoresJson());

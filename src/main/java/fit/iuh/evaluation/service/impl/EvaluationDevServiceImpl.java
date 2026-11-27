@@ -74,26 +74,20 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
     @Override
     @Transactional
     public String seedDepartmentEvaluations(String departmentCode, String periodId) {
+        // 2026-11-27: không tạo tài khoản — kê khai mẫu cho viên chức đang có của khoa (bộ test R__Seed_test_data),
+        // rồi đưa thẳng vào danh sách bình xét (đã nhận xét chi bộ + đã duyệt) để không phụ thuộc hạn duyệt
         EvaluationPeriod period = resolvePeriod(periodId);
-        StaffPlan plan = staffPlan(departmentCode);
-        Department dept = plan.dept();
-        List<StaffSeedConfig> manual = plan.manual(), configs = plan.configs();
-        manual.forEach(c -> ensureUser(c, dept));
-        int count = 0;
-        List<PersonalEvaluation> seeded = new ArrayList<>();
-        for (StaffSeedConfig c : configs) {
-            User user = ensureUser(c, dept);
-            seeded.add(createOrUpdateEvaluation(user, period, c));
-            count++;
-        }
-        // Hồ sơ seed vào thẳng danh sách bình xét (đã nhận xét chi bộ + đã duyệt) để không phụ thuộc hạn duyệt
-        seedPartyReviews("CB_CNTT", period.getId());
+        String code = departmentCode == null || departmentCode.isBlank() ? "CNTT" : departmentCode;
+        Department dept = resolveDepartment(code);
+        String made = seedDeclarations(code, period.getId());
+        seedPartyReviews("CB_" + code, period.getId());
         Date now = new Date();
+        List<String> ids = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();
+        List<PersonalEvaluation> seeded = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), ids).stream()
+                .filter(e -> "dev-seed".equals(e.getUpdatedBy()) && e.getStatus() != null && e.getStatus().isAwaitingApproval()).toList();
         seeded.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(now); e.setApprovedBy("dev-seed"); });
         personalEvaluationRepository.saveAll(seeded);
-
-        return "Đã tạo " + count + " hồ sơ đã nộp cho Khoa " + dept.getDepartmentName() + " (đã duyệt sẵn: 5 ứng viên CSTĐCS, 17 LĐTT, 1 HTNV) vào đợt "
-                + period.getAcademicYear() + ". gv_normal và gv_dangvien (quản lý, đảng viên) để trống cho bạn tự kê khai.";
+        return made + " | Đã đưa " + seeded.size() + " hồ sơ vào danh sách bình xét.";
     }
 
     private record StaffPlan(Department dept, List<StaffSeedConfig> manual, List<StaffSeedConfig> configs) {}
@@ -165,8 +159,8 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         PartyCell partyCell = partyCellRepository.findByCode(partyCellCode != null ? partyCellCode : "CB_CNTT")
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy Chi bộ: " + partyCellCode));
 
-        User reviewer = userRepository.findByPersonalId("bithu_chibo")
-                .orElseGet(() -> userRepository.findAll().stream().findFirst().orElseThrow());
+        User reviewer = Optional.ofNullable(partyCell.getSecretaryId()).flatMap(userRepository::findById)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Chi bộ " + partyCell.getCode() + " chưa có bí thư."));
 
         List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodId(period.getId());
         int reviewedCount = 0;
@@ -514,8 +508,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                 if (eval != null || u.getPersonalId().equals(caller) || u.getId().equals(caller)) { skipped.add(u.getPersonalId()); continue; }
                 eval = PersonalEvaluation.builder().period(period).userId(u.getId()).createdBy("dev-seed").build();
                 boolean manager = Boolean.TRUE.equals(u.getIsManager());
-                boolean lecturer = u.getRoles() != null && u.getRoles().stream().anyMatch(r -> "GIANG_VIEN".equals(r.getName()));
-                EvaluationFormType form = !lecturer && !manager ? EvaluationFormType.MAU_02_NGUOI_LAO_DONG : EvaluationFormType.MAU_01_VIEN_CHUC;
+                EvaluationFormType form = EvaluationFormType.MAU_01_VIEN_CHUC; // 2026-11-27: chỉ còn Mẫu 01
 
                 AnnualEvaluationRating rating = AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
                 String titles = "[]", note;
@@ -551,7 +544,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                 eval.setApprovedBy(null);
                 eval.setUpdatedBy("dev-seed");
                 personalEvaluationRepository.save(eval);
-                made.add(u.getPersonalId() + " (" + (form == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "Mẫu 02" : "Mẫu 01") + ", " + note
+                made.add(u.getPersonalId() + " (Mẫu 01, " + note
                         + (manager && Boolean.TRUE.equals(u.getIsPartyMember()) ? ", quản lý + đảng viên → chờ chi bộ nhận xét" : "") + ")");
             }
             out.append("\n").append(code.trim()).append(": đã nộp ").append(made.size()).append(" hồ sơ — ").append(String.join("; ", made))

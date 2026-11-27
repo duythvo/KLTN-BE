@@ -20,6 +20,9 @@ public interface EmulationDossierService {
 
     EmulationDossierResponseDto returnDossier(String id, String reason, String actorPersonalId);
 
+    /** GĐ4 Công bố: Hội đồng trường chốt khoa (duyệt / từ chối) — ghi lịch sử với ngày quyết định {@code day}. */
+    void applySchoolDecision(String dossierId, boolean approved, java.time.LocalDate day, String by);
+
     List<EmulationDossierResponseDto> getDossiersByPeriod(String periodId);
 
 

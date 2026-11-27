@@ -148,10 +148,11 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (period.getStatus() != PeriodStatus.OPEN) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá hiện không ở trạng thái mở");
         }
-        // hạn nộp đơn vị chỉ áp cho lần nộp đầu: hồ sơ cấp Trường trả về (thẩm định sau hạn) vẫn nộp lại được
-        boolean returned = dossierRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
-                .map(x -> x.getStatus() == EmulationDossierStatus.RETURNED).orElse(false);
-        if (!returned && period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline())) {
+        // GĐ4 Công bố: Hội đồng trường từ chối là kết thúc — không nộp lại
+        if (dossierRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
+                .map(x -> x.getStatus() == EmulationDossierStatus.RETURNED).orElse(false))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã bị Hội đồng trường từ chối — không nộp lại được.");
+        if (period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline())) {
             throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, "Đã quá hạn nộp hồ sơ thi đua cấp đơn vị (" + fit.iuh.evaluation.policy.DossierWindowPolicy.format(period.getUnitDeadline()) + ").");
         }
 
@@ -243,7 +244,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         EmulationDossier saved = dossierRepository.save(dossier);
         markUnitReviewed(period, dept);
-        if (fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) recordUnitHistory(saved, period, dept);
+        // lịch sử thi đua ghi khi Hội đồng trường chốt khoa (GĐ4 Công bố) — xem applySchoolDecision;
+        // đợt tạo trước khi có GĐ4 (không có hạn công bố): khoa ký nộp là hoàn tất như cũ
+        if (period.getEndDate() == null) recordUnitHistory(saved, period, dept, "Trưởng đơn vị — " + dept.getDepartmentName(),
+                " (đơn vị đã duyệt)", fit.iuh.evaluation.history.AchievementRecord.Status.VERIFIED, java.time.LocalDate.now(), saved.getSubmittedBy());
         else if (eventPublisher != null) {
             eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
                     "ADMIN_TCHC", "DOSSIER_PENDING_REVIEW", "Hồ sơ thi đua đơn vị đã nộp: " + dept.getDepartmentName(),
@@ -543,25 +547,54 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (eventPublisher != null) eventPublisher.publishEvent(e);
     }
 
+    static final String SCHOOL_AUTHORITY = "Trường ĐHCN TPHCM";
+
     /**
-     * Không còn cấp Trường: khoa ký nộp bộ hồ sơ là hoàn tất — ghi Lịch sử thi đua (nguồn hệ thống, đã xác thực) theo kết quả
-     * của khoa: xếp loại cá nhân, LĐTT / CSTĐCS được đơn vị đề nghị, xếp loại và danh hiệu tập thể. Số văn bản = số tờ trình.
+     * GĐ4 Công bố: Hội đồng trường chốt một khoa. Duyệt → hồ sơ "Trường đã duyệt", viên chức FINAL_APPROVED, lịch sử đã xác thực;
+     * từ chối → hồ sơ trả về (không nộp lại), lịch sử ghi "Trường từ chối" (REJECTED, không tính danh hiệu).
+     * Lịch sử theo kết quả của khoa: xếp loại cá nhân, LĐTT / CSTĐCS đề nghị, xếp loại và danh hiệu tập thể; số văn bản = số tờ trình.
      */
-    private void recordUnitHistory(EmulationDossier d, EvaluationPeriod period, Department dept) {
+    @Override
+    @Transactional
+    public void applySchoolDecision(String dossierId, boolean approved, java.time.LocalDate day, String by) {
+        EmulationDossier d = dossierRepository.findById(dossierId).orElseThrow(() -> new AppException(ErrorCode.EMULATION_DOSSIER_NOT_FOUND));
+        if (d.getStatus() != EmulationDossierStatus.SUBMITTED && d.getStatus() != EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION) return;
+        EvaluationPeriod period = d.getPeriod();
+        Department dept = getDepartmentById(d.getDepartmentId());
+        recordUnitHistory(d, period, dept, SCHOOL_AUTHORITY, approved ? " (Trường đã duyệt)" : " (Trường từ chối)",
+                approved ? fit.iuh.evaluation.history.AchievementRecord.Status.VERIFIED : fit.iuh.evaluation.history.AchievementRecord.Status.REJECTED,
+                day, by);
+        d.setStatus(approved ? EmulationDossierStatus.COUNCIL_APPROVED : EmulationDossierStatus.RETURNED);
+        d.setCouncilNote(approved ? "Hội đồng trường đã duyệt" : "Hội đồng trường từ chối");
+        d.setUpdatedBy(by);
+        dossierRepository.save(d);
+        if (approved) {
+            List<String> userIds = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();
+            List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds).stream()
+                    .filter(e -> e.getStatus() == PersonalEvaluationStatus.UNIT_REVIEWED).toList();
+            evals.forEach(e -> e.setStatus(PersonalEvaluationStatus.FINAL_APPROVED));
+            personalEvaluationRepository.saveAll(evals);
+        }
+        notify(NotifyEvent.to(NotifyEvent.Audience.UNIT_APPROVERS, dept.getDepartmentCode(),
+                approved ? "DOSSIER_APPROVED" : "DOSSIER_RETURNED",
+                approved ? "Hội đồng trường đã duyệt hồ sơ thi đua của khoa" : "Hội đồng trường từ chối hồ sơ thi đua của khoa",
+                period.getName() + (approved ? " — kết quả đã ghi vào Lịch sử thi đua." : " — hồ sơ không được thông qua."),
+                "/unit/emulation-proposal?tab=submit", "SCHOOL_DECISION:" + d.getId()));
+    }
+
+    private void recordUnitHistory(EmulationDossier d, EvaluationPeriod period, Department dept, String authority, String suffix,
+                                   fit.iuh.evaluation.history.AchievementRecord.Status status, java.time.LocalDate day, String by) {
         if (historyRepository == null) return;
         String number = blank(d.getProposalNumber()) ? "—" : d.getProposalNumber().trim();
-        java.time.LocalDate day = java.time.LocalDate.now();
-        String authority = "Trưởng đơn vị — " + dept.getDepartmentName();
-        String by = d.getSubmittedBy();
         java.util.function.BiFunction<fit.iuh.evaluation.history.AchievementCode, String, fit.iuh.evaluation.history.AchievementRecord> rec = (code, userId) ->
                 fit.iuh.evaluation.history.AchievementRecord.builder()
                         .subjectType(userId != null ? fit.iuh.evaluation.history.AchievementRecord.SubjectType.PERSON
                                 : fit.iuh.evaluation.history.AchievementRecord.SubjectType.UNIT)
                         .userId(userId).departmentId(userId == null ? dept.getId() : null).kind(code.getKind())
-                        .academicYear(period.getAcademicYear()).code(code).content(code.getLabel() + " (đơn vị đã duyệt)")
+                        .academicYear(period.getAcademicYear()).code(code).content(code.getLabel() + suffix)
                         .decisionNumber(number).decisionDate(day).issuingAuthority(authority)
                         .source(fit.iuh.evaluation.history.AchievementRecord.Source.SYSTEM)
-                        .status(fit.iuh.evaluation.history.AchievementRecord.Status.VERIFIED)
+                        .status(status)
                         .reviewedBy(by).reviewedAt(java.time.Instant.now()).createdBy(by).build();
         List<fit.iuh.evaluation.history.AchievementRecord> history = new ArrayList<>();
         List<String> userIds = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();

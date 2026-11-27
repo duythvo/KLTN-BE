@@ -33,7 +33,7 @@ public class SecurityConfig {
     @Bean
     static org.springframework.security.access.hierarchicalroles.RoleHierarchy roleHierarchy() {
         return org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl.withDefaultRolePrefix()
-                .role("ADMIN").implies("GIANG_VIEN", "CHUYEN_VIEN", "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
+                .role("ADMIN").implies("GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
                         "ADMIN_TCHC", "BI_THU_CHI_BO", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG")
                 .build();
     }
