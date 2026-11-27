@@ -38,9 +38,16 @@ public class InnovationRoundLifecycleService {
         // publishSchoolApproved clears the persistence context: run it after the loop, or the next rounds are detached
         java.util.List<String> toPublish = new java.util.ArrayList<>();
         for (InnovationRound round : rounds.findAll()) {
-            if (announcementStarted(round, today)) toPublish.add(round.getId());
-            if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE && round.getEndDate() != null
-                    && today.isAfter(InnovationSchedule.day(round.getEndDate()))) {
+            boolean ended = round.getEndDate() != null && today.isAfter(InnovationSchedule.day(round.getEndDate()))
+                    && (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE
+                        || round.getInnovationRoundStatus() == InnovationRoundStatus.COMPLETE);
+            if (announcementStarted(round, today) || ended) {
+                toPublish.add(round.getId());
+                // school voting is over: settle pending votes and close the school council (final results tab)
+                int votesSettled = councils.settleSchoolCouncils(round.getId());
+                if (votesSettled > 0) log.info("Settled {} school votes of round {}", votesSettled, round.getId());
+            }
+            if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE && ended) {
                 round.setInnovationRoundStatus(InnovationRoundStatus.COMPLETE);
                 rounds.save(round);
                 completed++;

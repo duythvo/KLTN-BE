@@ -63,10 +63,28 @@ class SchoolVotingTest {
         assertEquals(expected,idea.getStatus()); assertEquals(5,result.eligibleCount()); assertEquals(3,result.requiredYes());
         verify(audit).save(any()); verify(votes).saveAndFlush(any());
     }
-    @Test void exactHalfOfFourIsInsufficient() {
+    @Test void exactHalfOfFourPasses() { // đạt khi >= 50% thành viên hợp lệ đồng ý
         idea.setUser(members.get(0).getUser()); ballot(1,true); login(2);
         var result=service.vote("c","i",new SchoolDecisionRequest(true,null));
-        assertEquals(4,result.eligibleCount()); assertEquals(2,result.yes()); assertEquals(InnovationStatus.PENDING_TRUONG_REVIEW,idea.getStatus());
+        assertEquals(4,result.eligibleCount()); assertEquals(2,result.yes()); assertEquals(2,result.requiredYes());
+        assertEquals(InnovationStatus.TRUONG_APPROVED,idea.getStatus());
+    }
+    @Test void belowHalfOfFourStaysPending() {
+        idea.setUser(members.get(0).getUser()); login(2);
+        var result=service.vote("c","i",new SchoolDecisionRequest(true,null));
+        assertEquals(1,result.yes()); assertEquals(InnovationStatus.PENDING_TRUONG_REVIEW,idea.getStatus());
+    }
+    @Test void settleClosesCouncilAndDecidesPendingByCastVotes() { // hết thời gian biểu quyết: chốt theo phiếu đã có
+        idea.setUser(members.get(0).getUser()); ballot(1,true); ballot(2,true);
+        when(assignments.findByCouncil_Id("c")).thenReturn(List.of(CouncilInnovation.builder().innovation(idea).build()));
+        assertEquals(1,service.settle(council));
+        assertEquals(InnovationStatus.TRUONG_APPROVED,idea.getStatus()); assertEquals(CouncilStatus.COMPLETED,council.getStatus());
+    }
+    @Test void settleRejectsBelowHalf() {
+        idea.setUser(members.get(0).getUser()); ballot(1,true); ballot(2,false);
+        when(assignments.findByCouncil_Id("c")).thenReturn(List.of(CouncilInnovation.builder().innovation(idea).build()));
+        service.settle(council);
+        assertEquals(InnovationStatus.TRUONG_REJECTED,idea.getStatus()); assertEquals(CouncilStatus.COMPLETED,council.getStatus());
     }
     @Test void excludesAuthorAndLinkedCoauthorFromVotesAndDenominator() {
         idea.setUser(members.get(0).getUser()); idea.getCoInnovation().add(CoInnovation.builder().user(members.get(1).getUser()).build());

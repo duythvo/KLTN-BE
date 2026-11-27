@@ -60,9 +60,9 @@ public class SchoolVotingService {
         votes.saveAndFlush(vote); existing.add(vote);
         SchoolVoteSummary after=summarize(council,innovation,actor,existing);
         if(after.eligibleCount()>0) {
-            // a majority only decides; publication (FINAL_APPROVED) happens when the ANNOUNCEMENT phase starts
-            if(2*after.yes()>after.eligibleCount()) innovation.setStatus(InnovationStatus.TRUONG_APPROVED);
-            else if(2*(after.yes()+after.pending())<=after.eligibleCount()) innovation.setStatus(InnovationStatus.TRUONG_REJECTED);
+            // đạt khi >= 50% thành viên hợp lệ đồng ý; công bố (FINAL_APPROVED) khi tới giai đoạn Công bố
+            if(passes(after.yes(),after.eligibleCount())) innovation.setStatus(InnovationStatus.TRUONG_APPROVED);
+            else if(!passes(after.yes()+after.pending(),after.eligibleCount())) innovation.setStatus(InnovationStatus.TRUONG_REJECTED);
         }
         innovation.setUpdateBy(actor.getPersonalId());
         innovations.save(innovation);
@@ -93,7 +93,7 @@ public class SchoolVotingService {
                 CouncilSchedule.requireWorkingDay(council,fit.iuh.innovation.service.innovation.InnovationSchedule.today());
             } catch(AppException e) { reason=e.getMessage(); }
         }
-        return new SchoolVoteSummary(eligible.size(),yes,no,Math.max(0,eligible.size()-valid.size()),eligible.size()/2+1,
+        return new SchoolVoteSummary(eligible.size(),yes,no,Math.max(0,eligible.size()-valid.size()),requiredYes(eligible.size()),
                 ownReview==null?null:"SCHOOL_APPROVE".equals(ownReview.getScoreLevel()),reason==null,idea.getStatus().name(),reason);
     }
 
@@ -103,6 +103,37 @@ public class SchoolVotingService {
                 .collect(Collectors.groupingBy(v->v.getInnovation().getId()));
         return ideas.stream().collect(Collectors.toMap(Innovation::getId,
                 idea->summarize(council,idea,viewer,grouped.getOrDefault(idea.getId(),List.of()))));
+    }
+
+    /** Đạt khi số phiếu đồng ý >= 50% số thành viên hợp lệ. */
+    public static boolean passes(int yes,int eligible) { return eligible>0&&2*yes>=eligible; }
+    /** Số phiếu đồng ý tối thiểu để đạt (>= 50%). */
+    public static int requiredYes(int eligible) { return (eligible+1)/2; }
+
+    /**
+     * Hết thời gian biểu quyết (tới giai đoạn Công bố hoặc đợt đã kết thúc): chốt các hồ sơ còn treo theo phiếu đã có
+     * (đủ >= 50% đồng ý thì đạt, còn lại không đạt) rồi đóng hội đồng để kết quả chung cuộc hiển thị.
+     * @return số hồ sơ được chốt
+     */
+    public int settle(Council council) {
+        if(council.getReviewCouncilLevelEnum()!=ReviewCouncilLevelEnum.TRUONG
+                ||council.getStatus()==CouncilStatus.COMPLETED||council.getStatus()==CouncilStatus.CANCELLED) return 0;
+        int settled=0;
+        for(CouncilInnovation ci:assignments.findByCouncil_Id(council.getId())) {
+            Innovation idea=ci.getInnovation();
+            if(!idea.isScore()||!Set.of(InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW).contains(idea.getStatus())) continue;
+            Set<String> eligible=CouncilScoringRules.eligibleMembers(council,idea);
+            long yes=votes.findVotes(council.getId(),idea.getId()).stream()
+                    .filter(r->eligible.contains(r.getCouncilMember().getId())&&"SCHOOL_APPROVE".equals(r.getScoreLevel()))
+                    .map(r->r.getCouncilMember().getId()).distinct().count();
+            idea.setStatus(passes((int)yes,eligible.size())?InnovationStatus.TRUONG_APPROVED:InnovationStatus.TRUONG_REJECTED);
+            idea.setUpdateBy("SYSTEM");
+            innovations.save(idea);
+            settled++;
+        }
+        council.setStatus(CouncilStatus.COMPLETED);
+        councils.save(council);
+        return settled;
     }
 
     public void requireEditableRoster(Council council) {

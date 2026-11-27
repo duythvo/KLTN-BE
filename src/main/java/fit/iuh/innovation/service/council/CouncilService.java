@@ -46,6 +46,9 @@ public interface CouncilService {
     /** Settles pending innovations of faculty councils whose time is over; returns how many were settled. */
     int concludeExpiredKhoaCouncils(java.time.LocalDate today);
 
+    /** Voting is over for the round (announcement started / round ended): settles and closes its school councils. */
+    int settleSchoolCouncils(String roundId);
+
     CouncilDecisionResponse decideInnovation(String councilId, String innovationId, CouncilDecisionRequest request);
 
     CouncilDecisionResponse publishInnovation(String councilId, String innovationId);

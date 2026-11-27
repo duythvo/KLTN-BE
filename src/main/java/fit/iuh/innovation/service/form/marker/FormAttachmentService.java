@@ -93,6 +93,30 @@ public class FormAttachmentService {
         return result;
     }
 
+    /** Attachments found anywhere in saved form values (tables included): only signed, previously uploaded ones, once each. */
+    public List<Map<String, String>> collect(Object values) {
+        Map<String, Map<String, String>> found = new LinkedHashMap<>();
+        collect(values, found);
+        return new ArrayList<>(found.values());
+    }
+
+    private void collect(Object node, Map<String, Map<String, String>> found) {
+        if (node instanceof Map<?, ?> map) {
+            if (map.get("fileToken") instanceof String token && map.get("fileKey") instanceof String key) {
+                try {
+                    if (verify(token).equals(key))
+                        found.putIfAbsent(key, Map.of("fileName", key.substring(key.lastIndexOf('/') + 1), "fileToken", token));
+                } catch (MarkerTemplateValidationException ignored) {
+                    // altered or foreign link: not listed
+                }
+                return;
+            }
+            map.values().forEach(value -> collect(value, found));
+        } else if (node instanceof Collection<?> items) {
+            items.forEach(value -> collect(value, found));
+        }
+    }
+
     private Map<String, String> descriptor(String key) {
         validateKey(key);
         String payload = Base64.getUrlEncoder().withoutPadding().encodeToString(key.getBytes(StandardCharsets.UTF_8));

@@ -91,6 +91,38 @@ public class TestToolsController {
                 .result(roundService.getOperationWindow(roundId)).build();
     }
 
+    /**
+     * "Kết thúc đợt": dời toàn bộ lịch để ngày kết thúc đợt là hôm qua, rồi chạy job hằng ngày như production
+     * (chốt phiếu + đóng hội đồng Trường, công bố sáng kiến đạt, đợt chuyển "Đã kết thúc").
+     */
+    @PostMapping("/innovation-rounds/{roundId}/finish")
+    @CacheEvict(value = {"innovation-rounds", "innovation-round", "councils", "innovations", "innovation"}, allEntries = true)
+    public ApiResponse<Object> finishRound(@PathVariable String roundId) {
+        long[] days = new long[1];
+        tx.executeWithoutResult(status -> {
+            InnovationRound round = rounds.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+            if (round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE)
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ kết thúc được đợt đang hoạt động.");
+            if (round.getEndDate() == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt chưa có ngày kết thúc.");
+            days[0] = ChronoUnit.DAYS.between(InnovationSchedule.today().minusDays(1), InnovationSchedule.day(round.getEndDate()));
+            round.setStartDate(shift(round.getStartDate(), days[0]));
+            round.setEndDate(shift(round.getEndDate(), days[0]));
+            for (InnovationPhase p : round.getInnovationPhases()) {
+                p.setStartDate(shift(p.getStartDate(), days[0]));
+                p.setEndDate(shift(p.getEndDate(), days[0]));
+            }
+            for (Council c : councils.findByInnovationRound_Id(roundId)) {
+                c.setStartDate(shift(c.getStartDate(), days[0]));
+                c.setEndDate(shift(c.getEndDate(), days[0]));
+                c.setFinishAt(shift(c.getFinishAt(), days[0]));
+            }
+            rounds.save(round);
+        });
+        lifecycle.runDaily();
+        return ApiResponse.<Object>builder().message("Đã kết thúc đợt (lịch dời " + days[0] + " ngày).")
+                .result(roundService.getOperationWindow(roundId)).build();
+    }
+
     private static Date shift(Date date, long days) {
         return date == null ? null : new Date(date.getTime() - days * DAY);
     }

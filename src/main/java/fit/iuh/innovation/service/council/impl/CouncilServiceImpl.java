@@ -146,9 +146,11 @@ public class CouncilServiceImpl implements CouncilService {
                 .build();
 
         addMembersToCouncil(council, request.members());
-        if (level == ReviewCouncilLevelEnum.KHOA) {
-            InnovationSchedule.requireScoring(round, level, InnovationSchedule.today());
-        }
+        // HĐ Khoa chỉ lập trong thời gian chấm cấp Khoa, HĐ Trường chỉ lập trong thời gian chấm cấp Trường
+        if (!InnovationSchedule.canScore(round, level, InnovationSchedule.today()))
+            throw new AppException(ErrorCode.SCORING_WINDOW_CLOSED, level == ReviewCouncilLevelEnum.TRUONG
+                    ? "Chỉ thành lập hội đồng Trường trong thời gian chấm cấp Trường của đợt."
+                    : "Chỉ thành lập hội đồng Khoa trong thời gian chấm cấp Khoa của đợt.");
 
         Council savedCouncil = saveCouncilWithUniqueCode(council, StringUtils.hasText(request.code()),
                 level, department);
@@ -724,6 +726,16 @@ public class CouncilServiceImpl implements CouncilService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public int settleSchoolCouncils(String roundId) {
+        int settled = 0;
+        for (Council council : councilRepository.findByInnovationRound_Id(roundId))
+            settled += schoolVoting.settle(council);
+        return settled;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
     public int concludeExpiredKhoaCouncils(java.time.LocalDate today) {
         int settled = 0;
         Set<String> rounds = new HashSet<>();
@@ -826,7 +838,7 @@ public class CouncilServiceImpl implements CouncilService {
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
     public CouncilDecisionResponse publishInnovation(String councilId, String innovationId) {
-        throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Sáng kiến đạt khi trên 50% phiếu Trường đồng ý và được công bố tự động khi tới giai đoạn Công bố.");
+        throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Sáng kiến đạt khi từ 50% phiếu Trường đồng ý trở lên và được công bố tự động khi tới giai đoạn Công bố.");
     }
 
     @Override

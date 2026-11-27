@@ -16,7 +16,11 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTLvl;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTNumLvl;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTNumPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSpacing;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyle;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STNumberFormat;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STStyleType;
 
 import java.io.OutputStream;
 import java.math.BigInteger;
@@ -24,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -53,7 +58,86 @@ public final class DocxPdf {
             // never block the PDF because of numbering: xdocreport's own numbers are still better than nothing
             log.warn("PDF: không tính được số thứ tự danh sách: {}", e.getMessage());
         }
+        try {
+            new LineSpacing(document).complete();
+        } catch (RuntimeException e) {
+            log.warn("PDF: không bổ sung được giãn dòng: {}", e.getMessage());
+        }
         PdfConverter.getInstance().convert(document, out, PdfFonts.options());
+    }
+
+    /**
+     * A paragraph with its own {@code <w:spacing>} but no {@code w:line} (e.g. only before/after) inherits the line
+     * spacing of its style in Word. xdocreport does not: the leading becomes 0 and every wrapped line is drawn over the
+     * previous one. The inherited value (style chain, then document defaults, else single) is written on the paragraph.
+     */
+    static final class LineSpacing {
+        private static final BigInteger SINGLE = BigInteger.valueOf(240);
+        private final XWPFDocument document;
+        private final Map<String, Optional<CTSpacing>> byStyle = new HashMap<>();
+        private CTSpacing defaults;
+        private String defaultStyle;
+
+        LineSpacing(XWPFDocument document) {
+            this.document = document;
+            try {
+                var styles = document.getStyle();
+                if (styles.isSetDocDefaults() && styles.getDocDefaults().isSetPPrDefault()
+                        && styles.getDocDefaults().getPPrDefault().isSetPPr()
+                        && styles.getDocDefaults().getPPrDefault().getPPr().isSetSpacing())
+                    defaults = styles.getDocDefaults().getPPrDefault().getPPr().getSpacing();
+                for (CTStyle style : styles.getStyleList())
+                    if (style.isSetDefault() && Set.of("1", "true", "on").contains(String.valueOf(style.getDefault()))
+                            && style.getType() == STStyleType.PARAGRAPH) defaultStyle = style.getStyleId();
+            } catch (Exception e) {
+                // document without styles part: single spacing
+            }
+        }
+
+        void complete() {
+            visit(document);
+            document.getHeaderList().forEach(this::visit);
+            document.getFooterList().forEach(this::visit);
+        }
+
+        private void visit(IBody body) {
+            for (IBodyElement element : body.getBodyElements()) {
+                if (element instanceof XWPFParagraph p) fix(p);
+                else if (element instanceof XWPFTable t)
+                    t.getRows().forEach(r -> r.getTableCells().forEach(this::visit));
+            }
+        }
+
+        private void fix(XWPFParagraph paragraph) {
+            CTPPr ppr = paragraph.getCTP().getPPr();
+            if (ppr == null || !ppr.isSetSpacing() || ppr.getSpacing().isSetLine()) return;
+            CTSpacing spacing = ppr.getSpacing();
+            CTSpacing inherited = inherited(paragraph.getStyle() != null ? paragraph.getStyle() : defaultStyle);
+            if (inherited != null) {
+                spacing.xsetLine(inherited.xgetLine());
+                if (inherited.isSetLineRule()) spacing.setLineRule(inherited.getLineRule());
+            } else {
+                spacing.setLine(SINGLE);
+                spacing.setLineRule(STLineSpacingRule.AUTO);
+            }
+        }
+
+        /** Line spacing of the style (following basedOn), else the document defaults; null = single. */
+        private CTSpacing inherited(String styleId) {
+            if (styleId == null) return defaults != null && defaults.isSetLine() ? defaults : null;
+            return byStyle.computeIfAbsent(styleId, id -> {
+                Set<String> seen = new HashSet<>();
+                var styles = document.getStyles();
+                for (String current = id; current != null && styles != null && seen.add(current); ) {
+                    XWPFStyle style = styles.getStyle(current);
+                    if (style == null) break;
+                    var ppr = style.getCTStyle().getPPr();
+                    if (ppr != null && ppr.isSetSpacing() && ppr.getSpacing().isSetLine()) return Optional.of(ppr.getSpacing());
+                    current = style.getCTStyle().isSetBasedOn() ? style.getCTStyle().getBasedOn().getVal() : null;
+                }
+                return Optional.ofNullable(defaults != null && defaults.isSetLine() ? defaults : null);
+            }).orElse(null);
+        }
     }
 
     /** Word list numbering, computed in document order. */

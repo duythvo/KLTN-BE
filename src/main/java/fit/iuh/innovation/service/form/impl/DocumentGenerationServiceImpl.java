@@ -32,6 +32,8 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocumentService;
     fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
     fit.iuh.shared.service.storage.FileStorageService fileStorageService;
+    fit.iuh.innovation.service.form.marker.FormAttachmentService formAttachments;
+    tools.jackson.databind.ObjectMapper objectMapper;
 
     @Override
     @Transactional
@@ -86,9 +88,23 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         return generatedDocumentRepository.findByInnovationId(innovationId).stream()
                 .map(d -> new fit.iuh.innovation.dto.response.form.InnovationDocumentResponse(d.getId(), d.getGeneratedFileName(),
                         d.getFormTemplate() == null ? null : d.getFormTemplate().getId(),
-                        d.getFormTemplate() == null ? null : d.getFormTemplate().getTemplateType(), d.getCreatedAt()))
+                        d.getFormTemplate() == null ? null : d.getFormTemplate().getTemplateType(), d.getCreatedAt(), attachedFiles(d)))
                 .sorted(java.util.Comparator.comparing(d -> d.templateType() == null ? "" : d.templateType()))
                 .toList();
+    }
+
+    /** Files the author attached in the form ("file" fields, also inside tables), read from the saved values. */
+    private java.util.List<fit.iuh.innovation.dto.response.form.InnovationDocumentResponse.AttachedFile> attachedFiles(GeneratedDocument document) {
+        if (document.getInputValuesJson() == null || document.getInputValuesJson().isBlank()) return java.util.List.of();
+        try {
+            Object values = objectMapper.readValue(document.getInputValuesJson(), Object.class);
+            return formAttachments.collect(values).stream()
+                    .map(f -> new fit.iuh.innovation.dto.response.form.InnovationDocumentResponse.AttachedFile(f.get("fileName"), f.get("fileToken")))
+                    .toList();
+        } catch (RuntimeException e) {
+            log.warn("Không đọc được tệp đính kèm của tài liệu {}: {}", document.getId(), e.getMessage());
+            return java.util.List.of();
+        }
     }
 
     @Override
