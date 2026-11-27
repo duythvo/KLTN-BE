@@ -10,7 +10,16 @@ import org.apache.poi.xwpf.usermodel.XWPFNum;
 import org.apache.poi.xwpf.usermodel.XWPFNumbering;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFStyle;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
+import org.apache.xmlbeans.XmlCursor;
+import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTAnchor;
+import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTInline;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTDrawing;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTText;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STJc;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTAbstractNum;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTLvl;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTNumLvl;
@@ -27,6 +36,7 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -63,7 +73,148 @@ public final class DocxPdf {
         } catch (RuntimeException e) {
             log.warn("PDF: không bổ sung được giãn dòng: {}", e.getMessage());
         }
+        try {
+            new Layout(document).apply();
+        } catch (RuntimeException e) {
+            log.warn("PDF: không chỉnh được bố cục (ảnh nổi / căn lề): {}", e.getMessage());
+        }
         PdfConverter.getInstance().convert(document, out, PdfFonts.options());
+    }
+
+    /**
+     * Layout fixes xdocreport needs to match Word:
+     * <ul>
+     *   <li>floating pictures ({@code wp:anchor}, e.g. a signature placed under "Tác giả sáng kiến") are positioned by
+     *   xdocreport from the end of the text and land outside the page: each becomes an inline picture in its own
+     *   paragraph right after, indented by its horizontal offset;</li>
+     *   <li>leading spaces used to push text sideways are kept by Word but trimmed by iText: they become no-break spaces;</li>
+     *   <li>table cells justified on both sides are left aligned (narrow columns spread the letters apart).</li>
+     * </ul>
+     */
+    static final class Layout {
+        private static final String PICTURE = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+        private static final int EMU_PER_TWIP = 635;
+        private final XWPFDocument document;
+
+        Layout(XWPFDocument document) {
+            this.document = document;
+        }
+
+        void apply() {
+            visit(document, false);
+            document.getHeaderList().forEach(h -> visit(h, false));
+            document.getFooterList().forEach(f -> visit(f, false));
+        }
+
+        private void visit(IBody body, boolean inCell) {
+            for (IBodyElement element : new ArrayList<>(body.getBodyElements())) {
+                if (element instanceof XWPFParagraph p) {
+                    keepLeadingSpaces(p);
+                    if (inCell) leftAlign(p);
+                    unfloatPictures(p);
+                } else if (element instanceof XWPFTable t) {
+                    int header = headerRows(t);
+                    for (int r = 0; r < t.getRows().size(); r++) {
+                        boolean content = r >= header; // dòng tiêu đề giữ nguyên định dạng
+                        t.getRows().get(r).getTableCells().forEach(c -> visit(c, content));
+                    }
+                }
+            }
+        }
+
+        /** Header rows: the leading rows marked "repeat as header row", else the first row. */
+        static int headerRows(XWPFTable table) {
+            int marked = 0;
+            for (var row : table.getRows()) {
+                var trPr = row.getCtRow().getTrPr();
+                if (trPr != null && trPr.sizeOfTblHeaderArray() > 0) marked++;
+                else break;
+            }
+            return marked > 0 ? marked : Math.min(1, table.getRows().size());
+        }
+
+        private static void leftAlign(XWPFParagraph p) {
+            CTPPr ppr = p.getCTP().getPPr();
+            if (ppr == null || !ppr.isSetJc()) return;
+            String jc = String.valueOf(ppr.getJc().getVal());
+            if (Set.of("both", "distribute", "lowKashida", "mediumKashida", "highKashida", "thaiDistribute").contains(jc))
+                ppr.getJc().setVal(STJc.LEFT);
+        }
+
+        private static void keepLeadingSpaces(XWPFParagraph p) {
+            for (XWPFRun run : p.getRuns()) {
+                for (CTText t : run.getCTR().getTList()) {
+                    String text = t.getStringValue();
+                    if (text == null || text.isEmpty()) continue;
+                    int i = 0;
+                    while (i < text.length() && text.charAt(i) == ' ') i++;
+                    if (i > 0) t.setStringValue(" ".repeat(i) + text.substring(i));
+                    if (i < text.length()) return; // first visible character reached
+                }
+                if (!run.getCTR().getTabList().isEmpty()) return;
+            }
+        }
+
+        private void unfloatPictures(XWPFParagraph p) {
+            List<CTAnchor> moved = new ArrayList<>();
+            for (XWPFRun run : new ArrayList<>(p.getRuns())) {
+                CTR ctr = run.getCTR();
+                for (int d = ctr.sizeOfDrawingArray() - 1; d >= 0; d--) {
+                    CTDrawing drawing = ctr.getDrawingArray(d);
+                    for (int a = drawing.sizeOfAnchorArray() - 1; a >= 0; a--) {
+                        CTAnchor anchor = drawing.getAnchorArray(a);
+                        if (anchor.getGraphic() == null || anchor.getGraphic().getGraphicData() == null
+                                || !PICTURE.equals(anchor.getGraphic().getGraphicData().getUri())) continue; // shapes, text boxes: unchanged
+                        moved.add(0, (CTAnchor) anchor.copy());
+                        drawing.removeAnchor(a);
+                    }
+                    if (drawing.sizeOfAnchorArray() == 0 && drawing.sizeOfInlineArray() == 0) ctr.removeDrawing(d);
+                }
+            }
+            if (moved.isEmpty()) return;
+            XWPFParagraph holder = paragraphAfter(p);
+            for (CTAnchor anchor : moved) {
+                XWPFParagraph target = holder != null ? holder : p;
+                if (holder != null) place(holder, anchor);
+                CTInline inline = target.createRun().getCTR().addNewDrawing().addNewInline();
+                inline.setDistT(0L); inline.setDistB(0L); inline.setDistL(0L); inline.setDistR(0L);
+                inline.setExtent(anchor.getExtent());
+                if (anchor.isSetEffectExtent()) inline.setEffectExtent(anchor.getEffectExtent());
+                inline.setDocPr(anchor.getDocPr());
+                if (anchor.isSetCNvGraphicFramePr()) inline.setCNvGraphicFramePr(anchor.getCNvGraphicFramePr());
+                inline.setGraphic(anchor.getGraphic());
+            }
+        }
+
+        /** Horizontal position of the floating picture: its alignment, or its offset from the column as a left indent. */
+        private static void place(XWPFParagraph holder, CTAnchor anchor) {
+            CTPPr ppr = holder.getCTP().isSetPPr() ? holder.getCTP().getPPr() : holder.getCTP().addNewPPr();
+            var spacing = ppr.isSetSpacing() ? ppr.getSpacing() : ppr.addNewSpacing();
+            spacing.setBefore(BigInteger.ZERO);
+            spacing.setAfter(BigInteger.ZERO);
+            var h = anchor.getPositionH();
+            if (h == null) return;
+            if (h.isSetAlign()) {
+                String align = String.valueOf(h.getAlign());
+                ppr.addNewJc().setVal("center".equals(align) ? STJc.CENTER : "right".equals(align) || "outside".equals(align) ? STJc.RIGHT : STJc.LEFT);
+            } else if (h.isSetPosOffset() && Set.of("column", "margin", "character").contains(String.valueOf(h.getRelativeFrom()))) {
+                int twips = Math.max(0, h.getPosOffset() / EMU_PER_TWIP);
+                ppr.addNewJc().setVal(STJc.LEFT);
+                ppr.addNewInd().setLeft(BigInteger.valueOf(twips));
+            }
+        }
+
+        /** A new empty paragraph right after {@code p} in the same body, or null when it cannot be inserted. */
+        private static XWPFParagraph paragraphAfter(XWPFParagraph p) {
+            try (XmlCursor cursor = p.getCTP().newCursor()) {
+                if (!cursor.toNextSibling()) {
+                    return p.getBody() instanceof XWPFTableCell cell ? cell.addParagraph() : null;
+                }
+                return p.getBody().insertNewParagraph(cursor);
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
     }
 
     /**

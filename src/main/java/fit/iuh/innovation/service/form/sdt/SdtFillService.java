@@ -73,6 +73,7 @@ public class SdtFillService {
                 if (touched) pkg.markChanged(part);
             }
             OoxmlRepair.repair(pkg); // templates saved before the repair existed still open in Word
+            if (removeControls) TableCellAlignment.apply(pkg); // văn bản chính thức: ô bảng căn trái thay vì căn đều
             byte[] out = pkg.write();
             if (removeControls && !inspector.inspect(out).isEmpty()) throw fail("File xuất còn biến chưa được điền.");
             return out;
