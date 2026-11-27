@@ -113,7 +113,7 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
         if (dossier == null && period != null && departmentId != null)
             dossier = dossiers.findByPeriodIdAndDepartmentId(period.getId(), departmentId).orElse(null);
 
-        boolean wide = access.isSchool() || access.has(EvaluationAccessPolicy.COUNCIL);
+        boolean wide = access.isSchool() || access.isCouncilMember();
         if (!Objects.equals(subject.getId(), actor.getId()) && !wide
                 && !(evaluation != null ? access.canViewEvaluation(actor, evaluation, subject)
                     : access.has(EvaluationAccessPolicy.UNIT) && Objects.equals(EvaluationAccessPolicy.departmentOf(actor), EvaluationAccessPolicy.departmentOf(subject))))
@@ -221,7 +221,7 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
         String stage = p.getOrDefault("stage", "DECISION"), title = p.getOrDefault("title", "ALL");
         boolean school = "SCHOOL".equals(p.get("scope"));
         String departmentId = school ? null : department(c).getId();
-        if (school && !"DECISION".equals(stage) && !(access.isSchool() || access.has(EvaluationAccessPolicy.COUNCIL)))
+        if (school && !"DECISION".equals(stage) && !(access.isSchool() || access.isCouncilMember()))
             throw new Missing("Danh sách toàn trường chỉ xem được sau khi có quyết định.");
         String year = period(c).getAcademicYear();
         Map<String, String> deptNames = new HashMap<>();
@@ -247,7 +247,7 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
             }
             case "SCHOOL" -> {
                 if (!decisions.existsByPeriodId(c.period().getId())) {
-                    if (!(access.isSchool() || access.has(EvaluationAccessPolicy.COUNCIL)))
+                    if (!(access.isSchool() || access.isCouncilMember()))
                         throw new Missing("Kết quả Hội đồng trường chỉ công bố khi có quyết định.");
                     @SuppressWarnings("unchecked")
                     var people = (List<Map<String, Object>>) schoolReview.finalList(c.period().getId()).get("people");
@@ -307,7 +307,7 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
             }
             case "SCHOOL" -> {
                 if (!decisions.existsByPeriodId(period(c).getId())) {
-                    if (!(access.isSchool() || access.has(EvaluationAccessPolicy.COUNCIL)))
+                    if (!(access.isSchool() || access.isCouncilMember()))
                         throw new Missing("Kết quả Hội đồng trường chỉ công bố khi có quyết định.");
                     @SuppressWarnings("unchecked")
                     var list = (List<Map<String, Object>>) schoolReview.finalList(period(c).getId()).get("collectives");

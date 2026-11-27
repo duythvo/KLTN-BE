@@ -75,7 +75,7 @@ public class SchoolReviewService {
     public record ApplyRequest(String dossierId, List<String> evaluationIds, String comment, AnnualEvaluationRating rating, String ratingNote) {}
 
     private EmulationDossier dossier(String dossierId) {
-        if (!access.isSchool() && !access.has(EvaluationAccessPolicy.COUNCIL))
+        if (!access.isSchool() && !access.isCouncilMember())
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Nhà trường (TC-HC, Hội đồng) thẩm định hồ sơ đơn vị.");
         return dossierRepository.findById(dossierId).orElseThrow(() -> new AppException(ErrorCode.EMULATION_DOSSIER_NOT_FOUND));
     }
@@ -104,7 +104,7 @@ public class SchoolReviewService {
     /** Mọi đơn vị phải nộp hồ sơ (có cán bộ thuộc diện đánh giá hoặc đã có hồ sơ), kể cả đơn vị chưa nộp. */
     @Transactional(readOnly = true)
     public List<UnitProgress> progress(String periodId) {
-        if (!access.isSchool() && !access.has(EvaluationAccessPolicy.COUNCIL))
+        if (!access.isSchool() && !access.isCouncilMember())
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Nhà trường (TC-HC, Hội đồng) xem tiến độ thẩm định.");
         Map<String, EmulationDossier> byDept = new HashMap<>();
         dossierRepository.findByPeriodId(periodId).forEach(d -> byDept.putIfAbsent(d.getDepartmentId(), d));

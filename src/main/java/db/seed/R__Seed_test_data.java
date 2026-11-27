@@ -37,7 +37,7 @@ public class R__Seed_test_data extends BaseJavaMigration {
     /** Đổi số này khi sửa dữ liệu mẫu để Flyway chạy lại (vẫn không tạo trùng). */
     @Override
     public Integer getChecksum() {
-        return 20261127;
+        return 20261128;
     }
 
     private record Person(String personalId, String fullName, String deptCode, List<String> roles,
@@ -55,22 +55,23 @@ public class R__Seed_test_data extends BaseJavaMigration {
     /**
      * Bộ test 2026-11-27 (sau V2_58 dọn sạch): 1 khoa (CNTT) + TC-HC, QLKH, Ban Giám hiệu; chỉ giảng viên kê khai Mẫu 01.
      * Khoa CNTT: 9 người kê khai (~7 đạt LĐTT → 1 suất CSTĐCS), đủ người lập hội đồng sáng kiến khoa (chủ tịch / thư ký / ủy viên).
-     * Hội đồng trường: 1 chủ tịch + 3 thành viên (bỏ phiếu duyệt khoa ở GĐ4 Công bố, hội đồng sáng kiến trường).
+     * cthd, tvhd1–3 (BGH): giảng viên không kê khai, dùng để chọn vào hội đồng (thành viên / chủ tịch hội đồng là tạm thời theo hội đồng,
+     * không còn vai trò tài khoản riêng — 2026-11-27).
      * Ghi chú cuối dòng: trường hợp dùng để test (xem docs/TEST-ACCOUNTS.md).
      */
     private static final List<Person> PEOPLE = List.of(
             // ── phòng ban, Ban giám hiệu (không kê khai) ──
             p("tchc.test", "Nguyễn Thị Thu Hà", "TCHC", List.of("ADMIN_TCHC"), false, false, null),                 // đợt, điểm tháng, lập HĐ trường, lịch sử
             p("qlkh.test", "ThS. Võ Văn Khoa", "QLKH", List.of("QUAN_TRI_VIEN_QLKH_HTQT"), false, false, null),     // đợt sáng kiến, HĐ sáng kiến trường
-            p("cthd.test", "PGS.TS. Lê Minh Quang", "BGH", List.of("CHU_TICH_HD_TRUONG"), true, false, null),
-            p("tvhd1.test", "TS. Phạm Thanh Tùng", "BGH", List.of("TV_HOI_DONG_TRUONG"), true, false, null),
-            p("tvhd2.test", "TS. Đặng Thị Mai", "BGH", List.of("TV_HOI_DONG_TRUONG"), true, false, null),
-            p("tvhd3.test", "TS. Lý Quốc Bảo", "BGH", List.of("TV_HOI_DONG_TRUONG"), true, false, null),
+            p("cthd.test", "PGS.TS. Lê Minh Quang", "BGH", List.of("GIANG_VIEN"), true, false, null),
+            p("tvhd1.test", "TS. Phạm Thanh Tùng", "BGH", List.of("GIANG_VIEN"), true, false, null),
+            p("tvhd2.test", "TS. Đặng Thị Mai", "BGH", List.of("GIANG_VIEN"), true, false, null),
+            p("tvhd3.test", "TS. Lý Quốc Bảo", "BGH", List.of("GIANG_VIEN"), true, false, null),
             // ── Khoa Công nghệ thông tin (Chi bộ CB_CNTT) ──
             p("tk.cntt.test", "PGS.TS. Trần Văn Hùng", "CNTT", List.of("QUAN_TRI_VIEN_KHOA", "GIANG_VIEN"), true, true, "CB_CNTT"),   // trưởng đơn vị; quản lý + Đảng viên → Mẫu 03; CT HĐ sáng kiến khoa
             p("bt.cntt.test", "TS. Nguyễn Thị Lan", "CNTT", List.of("BI_THU_CHI_BO"), false, true, "CB_CNTT"),                         // nhận xét Mẫu 03, không kê khai
-            p("gv1.cntt.test", "ThS. Bùi Quốc Anh", "CNTT", List.of("GIANG_VIEN", "TV_HOI_DONG"), false, false, null),                 // có sáng kiến công nhận → CSTĐCS
-            p("gv2.cntt.test", "ThS. Đỗ Thị Thanh Tâm", "CNTT", List.of("GIANG_VIEN", "TV_HOI_DONG"), true, true, "CB_CNTT"),         // quản lý + Đảng viên; đồng tác giả sáng kiến
+            p("gv1.cntt.test", "ThS. Bùi Quốc Anh", "CNTT", List.of("GIANG_VIEN"), false, false, null),                 // có sáng kiến công nhận → CSTĐCS
+            p("gv2.cntt.test", "ThS. Đỗ Thị Thanh Tâm", "CNTT", List.of("GIANG_VIEN"), true, true, "CB_CNTT"),         // quản lý + Đảng viên; đồng tác giả sáng kiến
             p("gv3.cntt.test", "ThS. Ngô Minh Khang", "CNTT", List.of("GIANG_VIEN", "THU_KY"), false, false, null),                    // thư ký HĐ sáng kiến khoa; tự xếp loại xuất sắc
             p("gv4.cntt.test", "ThS. Trịnh Thu Trang", "CNTT", List.of("GIANG_VIEN"), false, false, null),                             // file điểm: 1 tháng C → không LĐTT
             p("gv5.cntt.test", "ThS. Vũ Hoàng Long", "CNTT", List.of("GIANG_VIEN"), false, false, null, LocalDate.of(2026, 2, 1)),     // mới tuyển dụng
@@ -85,9 +86,8 @@ public class R__Seed_test_data extends BaseJavaMigration {
     private static final Map<String, String> CELL_NAMES = Map.of("CB_CNTT", "Chi bộ Khoa Công nghệ thông tin");
     private static final Map<String, String> ROLE_DESC = Map.ofEntries(
             Map.entry("GIANG_VIEN", "Giảng viên"), Map.entry("THU_KY", "Thư ký"),
-            Map.entry("QUAN_TRI_VIEN_KHOA", "Quản trị viên khoa"), Map.entry("TV_HOI_DONG", "Thành viên hội đồng khoa"),
+            Map.entry("QUAN_TRI_VIEN_KHOA", "Quản trị viên khoa"),
             Map.entry("BI_THU_CHI_BO", "Bí thư Chi bộ"), Map.entry("ADMIN_TCHC", "Quản trị viên Ban TCHC"),
-            Map.entry("CHU_TICH_HD_TRUONG", "Chủ tịch hội đồng trường"), Map.entry("TV_HOI_DONG_TRUONG", "Thành viên hội đồng trường"),
             Map.entry("QUAN_TRI_VIEN_QLKH_HTQT", "Quản trị viên phòng QLKH & HTQT"), Map.entry("ADMIN", "Quản trị viên hệ thống"));
 
     /** Lịch sử danh hiệu các năm trước (hiện trên Mẫu 6, xét khen cao): [mã nhân sự, năm học, mã danh hiệu / xếp loại]. */

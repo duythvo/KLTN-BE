@@ -30,7 +30,7 @@ public class EmulationDossierController {
     fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMember()")
     @Operation(summary = "Lấy hồ sơ bình xét thi đua của đơn vị")
     public ApiResponse<EmulationDossierResponseDto> getDossier(
             @RequestParam String periodId,
@@ -98,7 +98,7 @@ public class EmulationDossierController {
     }
 
     @GetMapping("/leader-comments")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMember()")
     @Operation(summary = "Nhận xét của lãnh đạo (Mẫu 01/02 III) và ý kiến tập thể của từng người")
     public ApiResponse<java.util.Map<String, Object>> leaderComments(@RequestParam String periodId, @RequestParam String departmentId) {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();

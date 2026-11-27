@@ -31,6 +31,8 @@ import java.util.Set;
 public class EvaluationAccessPolicy {
 
     public static final Set<String> SCHOOL = Set.of("ROLE_ADMIN", "ROLE_ADMIN_TCHC");
+    /** @deprecated 2026-11-27: thành viên Hội đồng trường là tạm thời theo đợt — dùng {@link #isCouncilMember()}. */
+    @Deprecated
     public static final Set<String> COUNCIL = Set.of("ROLE_TV_HOI_DONG_TRUONG", "ROLE_CHU_TICH_HD_TRUONG", "ROLE_HOI_DONG_THI_DUA_TRUONG");
     public static final Set<String> UNIT = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
     public static final Set<String> UNIT_APPROVERS = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
@@ -131,6 +133,22 @@ public class EvaluationAccessPolicy {
     }
 
     /** Người đang đăng nhập (theo mã nhân sự trong token). */
+    /** Hội đồng trường (thành viên tạm thời theo đợt); null trong test cũ. */
+    private fit.iuh.evaluation.council.SchoolCouncilRepository schoolCouncils;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSchoolCouncils(fit.iuh.evaluation.council.SchoolCouncilRepository schoolCouncils) { this.schoolCouncils = schoolCouncils; }
+
+    /**
+     * Người đang đăng nhập có tên trong một Hội đồng trường (đang diễn ra hoặc đã qua): được xem dữ liệu cấp trường / hồ sơ các khoa.
+     * Thay cho vai trò cố định TV_HOI_DONG_TRUONG / CHU_TICH_HD_TRUONG (đã bỏ 2026-11-27). Bỏ phiếu còn kiểm thêm đúng đợt + GĐ4.
+     */
+    public boolean isCouncilMember() {
+        if (schoolCouncils == null || SecurityContextHolder.getContext().getAuthentication() == null) return false;
+        return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
+                .map(u -> schoolCouncils.existsMember(u.getId())).orElse(false);
+    }
+
     /** Hồ sơ đơn vị (thư ký cuộc họp chọn trên hồ sơ); null trong test cũ. */
     private fit.iuh.evaluation.repository.EmulationDossierRepository dossiers;
 
@@ -162,7 +180,7 @@ public class EvaluationAccessPolicy {
      * đơn vị (quyền theo vai trò đã giới hạn ở controller); còn lại chỉ đơn vị của chính mình.
      */
     public void requireDepartment(String departmentId) {
-        if (isSchool() || has(COUNCIL)) return;
+        if (isSchool() || isCouncilMember()) return;
         if (departmentId != null && departmentId.equals(departmentOf(currentUser()))) return;
         throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED,
                 "Chỉ xem hoặc thao tác được dữ liệu của đơn vị mình.");
@@ -171,12 +189,12 @@ public class EvaluationAccessPolicy {
     // ── xem ─────────────────────────────────────────────────────────────────
 
     public boolean canViewDepartment(User actor, String departmentId) {
-        if (isSchool() || has(COUNCIL)) return true;
+        if (isSchool() || isCouncilMember()) return true;
         return has(UNIT) && departmentId != null && departmentId.equals(departmentOf(actor));
     }
 
     public boolean canViewEvaluation(User actor, PersonalEvaluation e, User target) {
-        if (same(actor, target) || isSchool() || has(COUNCIL)) return true;
+        if (same(actor, target) || isSchool() || isCouncilMember()) return true;
         if (has(UNIT) && sameDepartment(actor, target)) return true;
         return has(PARTY) && needsPartyReview(e) && e.getPartyCellId() != null && partyCellsOf(actor).contains(e.getPartyCellId());
     }

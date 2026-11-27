@@ -16,7 +16,7 @@ import java.util.Map;
 @SecurityRequirement(name = "bearer-key")
 public class SchoolCouncilController {
 
-    private static final String VIEWERS = "hasAnyRole('ADMIN', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')";
+    private static final String VIEWERS = "hasAnyRole('ADMIN', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMember()";
 
     private final SchoolCouncilService service;
 
@@ -26,6 +26,13 @@ public class SchoolCouncilController {
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     public ApiResponse<List<SchoolCouncilService.Member>> memberCandidates() {
         return ApiResponse.<List<SchoolCouncilService.Member>>builder().result(service.memberCandidates()).build();
+    }
+
+    /** Lịch sử tham gia Hội đồng trường của tôi (thành viên tạm thời theo đợt). */
+    @GetMapping("/my-history")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<List<Map<String, Object>>> myHistory() {
+        return ApiResponse.<List<Map<String, Object>>>builder().result(service.myHistory()).build();
     }
 
     @GetMapping("/{periodId}")
@@ -41,7 +48,7 @@ public class SchoolCouncilController {
     }
 
     @PostMapping("/votes/{sessionId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("isAuthenticated()") // thành viên hội đồng của đợt — kiểm ở service
     public ApiResponse<Map<String, Object>> vote(@PathVariable String sessionId, @RequestBody VoteRequest request) {
         if (request == null || request.agree() == null)
             throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INVALID_REQUEST, "Chọn Đồng ý hoặc Không đồng ý.");

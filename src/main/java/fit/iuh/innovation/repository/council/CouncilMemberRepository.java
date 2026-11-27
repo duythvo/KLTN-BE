@@ -26,6 +26,12 @@ public interface CouncilMemberRepository extends JpaRepository<CouncilMember, St
 
     boolean existsByUser_PersonalId(String personalId);
 
+    /** Chủ tịch của hội đồng (vai trò trong hội đồng, không phải vai trò tài khoản) khi hội đồng chưa kết thúc / huỷ. */
+    @org.springframework.data.jpa.repository.Query("select count(m) > 0 from CouncilMember m where m.council.id = :councilId and m.user.personalId = :personalId"
+            + " and m.role = fit.iuh.innovation.entity.enums.CouncilRole.CHU_TICH"
+            + " and m.council.status not in (fit.iuh.innovation.entity.enums.CouncilStatus.COMPLETED, fit.iuh.innovation.entity.enums.CouncilStatus.CANCELLED)")
+    boolean isActiveChair(@Param("councilId") String councilId, @Param("personalId") String personalId);
+
     long countByCouncil_IdAndRole(String councilId, CouncilRole role);
 
     @Query("""

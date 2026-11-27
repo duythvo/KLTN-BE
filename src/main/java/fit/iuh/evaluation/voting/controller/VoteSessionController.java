@@ -28,7 +28,7 @@ public class VoteSessionController {
     org.springframework.core.env.Environment env;
 
     @PostMapping("/sessions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'QUAN_TRI_VIEN_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Tạo mới phiên bỏ phiếu kín điện tử")
     public ApiResponse<VoteSessionResponseDto> createSession(@RequestBody @Valid CreateVoteSessionRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -56,7 +56,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/open")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'QUAN_TRI_VIEN_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Mở phiên bỏ phiếu để bắt đầu nhận phiếu")
     public ApiResponse<VoteSessionResponseDto> openSession(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -76,7 +76,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/publish")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'QUAN_TRI_VIEN_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Công bố kết quả kiểm phiếu cho toàn thể Hội đồng / Đơn vị")
     public ApiResponse<VoteSessionResponseDto> publishResults(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -106,7 +106,7 @@ public class VoteSessionController {
     }
 
     @PostMapping("/sessions/{id}/simulate-votes")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'QUAN_TRI_VIEN_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Mô phỏng bỏ phiếu tự động của các thành viên dự họp")
     public ApiResponse<VoteSessionResponseDto> simulateVotes(@PathVariable String id) {
         // công cụ kiểm thử: chỉ khi bật APP_TEST_TOOLS_ENABLED
@@ -169,7 +169,7 @@ public class VoteSessionController {
                                      @jakarta.validation.constraints.NotNull fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
                                      int attendeeCount, java.util.Map<String, Integer> agreeVotes) {}
 
-    private static final String SCHOOL_ROLES = "hasAnyRole('ADMIN', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')";
+    private static final String SCHOOL_ROLES = "hasAnyRole('ADMIN', 'ADMIN_TCHC')";
 
     @PostMapping("/school-sessions")
     @PreAuthorize(SCHOOL_ROLES)

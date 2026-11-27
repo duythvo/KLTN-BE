@@ -97,8 +97,7 @@ public class CouncilServiceImpl implements CouncilService {
         }
 
         User creator = getCurrentUser();
-        if (!hasAnyRole(creator, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT,
-                PredefinedRole.CHU_TICH_HD_TRUONG, PredefinedRole.ADMIN_ROLE)) {
+        if (!hasAnyRole(creator, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, PredefinedRole.ADMIN_ROLE)) {
             throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
         }
 
@@ -965,13 +964,12 @@ public class CouncilServiceImpl implements CouncilService {
                 assignments.getOrDefault(c.getId(), List.of()), scores.getOrDefault(c.getId(), List.of())))).toList();
     }
 
+    /**
+     * Vai trò của người đang đăng nhập (user luôn là người gọi) theo token — đã mở rộng theo phân cấp ADMIN;
+     * DB của admin chỉ có ADMIN nên không đọc user.getRoles().
+     */
     private boolean hasAnyRole(User user, String... roleNames) {
-        if (user == null || user.getRoles() == null) {
-            return false;
-        }
-        Set<String> allowed = new HashSet<>(Arrays.asList(roleNames));
-        return user.getRoles().stream()
-                .anyMatch(r -> r.getName() != null && allowed.contains(r.getName()));
+        return user != null && fit.iuh.shared.security.CurrentRoles.has(roleNames);
     }
 
     /** Quản trị hệ thống / QLKH-HTQT: quyền toàn hệ thống, bỏ qua scope khoa. */
@@ -1012,7 +1010,8 @@ public class CouncilServiceImpl implements CouncilService {
             return;
         }
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
-            if (hasAnyRole(currentUser, PredefinedRole.CHU_TICH_HD_TRUONG)) {
+            // Chủ tịch là vai trò trong hội đồng (tạm thời), không còn là vai trò tài khoản
+            if (councilMemberRepository.isActiveChair(council.getId(), currentUser.getPersonalId())) {
                 return;
             }
             throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
@@ -1158,6 +1157,10 @@ public class CouncilServiceImpl implements CouncilService {
      * (Chủ tịch/Thư ký/Ủy viên) được xác định theo ngữ cảnh phân công qua CouncilMember.role.
      */
     private void validateMemberEligibility(Council council, User user, CouncilRole role) {
+        // mọi tài khoản đang hoạt động chọn được vào hội đồng (vai trò trong hội đồng là tạm thời), trừ quản trị hệ thống
+        if (user.isDisabled() || user.getRoles() != null && user.getRoles().stream().anyMatch(r -> PredefinedRole.ADMIN_ROLE.equals(r.getName()))) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Không chọn được tài khoản quản trị hệ thống hoặc tài khoản bị khoá vào hội đồng.");
+        }
         // 1. Không trùng vai trò Chủ tịch / Thư ký (mỗi vai trò chỉ 1 người)
         if (role == CouncilRole.CHU_TICH || role == CouncilRole.THU_KY) {
             boolean roleTaken = council.getCouncilMembers().stream()

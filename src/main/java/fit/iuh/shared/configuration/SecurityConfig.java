@@ -33,8 +33,8 @@ public class SecurityConfig {
     @Bean
     static org.springframework.security.access.hierarchicalroles.RoleHierarchy roleHierarchy() {
         return org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl.withDefaultRolePrefix()
-                .role("ADMIN").implies("GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
-                        "ADMIN_TCHC", "BI_THU_CHI_BO", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG")
+                .role("ADMIN").implies("GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
+                        "ADMIN_TCHC", "BI_THU_CHI_BO")
                 .build();
     }
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173}")
@@ -45,6 +45,19 @@ public class SecurityConfig {
 
     @Autowired
     private CustomJwtDecoder customJwtDecoder;
+
+    /** Tư cách thành viên hội đồng (sáng kiến / hội đồng trường) — nạp lười: chỉ hỏi DB khi người gọi không có vai trò của phân hệ. */
+    @Autowired
+    private org.springframework.beans.factory.ObjectProvider<fit.iuh.innovation.security.CouncilAccessEvaluator> councilAccess;
+    @Autowired
+    private org.springframework.beans.factory.ObjectProvider<fit.iuh.evaluation.policy.EvaluationAccessPolicy> evaluationAccess;
+
+    private static boolean hasAnyRole(org.springframework.security.core.Authentication auth, String... roles) {
+        if (auth == null || !auth.isAuthenticated()) return false;
+        for (var a : auth.getAuthorities())
+            for (String r : roles) if (("ROLE_" + r).equals(a.getAuthority())) return true;
+        return false;
+    }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception {
@@ -61,15 +74,20 @@ public class SecurityConfig {
                                         "/v3/api-docs/**")
                                 .permitAll()
                                 // tách phân hệ: chỉ vai trò thuộc phân hệ mới gọi được API của phân hệ đó (nhiều vai trò thì vào nhiều phân hệ)
+                                // thành viên hội đồng (tạm thời theo hội đồng, không còn là vai trò) vào được phân hệ của hội đồng mình
                                 .requestMatchers("/api/innovations/**", "/api/innovation-rounds/**", "/api/councils/**",
                                         "/api/scoring-rule-sets/**", "/api/documents/**")
-                                .hasAnyRole(fit.iuh.shared.constant.PredefinedRole.INNOVATION_ROLES)
+                                .access((auth, ctx) -> new org.springframework.security.authorization.AuthorizationDecision(
+                                        hasAnyRole(auth.get(), fit.iuh.shared.constant.PredefinedRole.INNOVATION_ROLES)
+                                                || councilAccess.getObject().hasAnyMembership()))
                                 // dùng chung: chuông thông báo, nút dữ liệu thử nghiệm, danh mục nguồn dữ liệu của trình soạn mẫu (QLKH cũng dùng)
                                 .requestMatchers("/api/ees/v1/notifications/**", "/api/ees/v1/dev/**",
                                         "/api/ees/v1/form-templates/data-catalog")
                                 .authenticated()
                                 .requestMatchers("/api/ees/v1/**")
-                                .hasAnyRole(fit.iuh.shared.constant.PredefinedRole.EVALUATION_ROLES)
+                                .access((auth, ctx) -> new org.springframework.security.authorization.AuthorizationDecision(
+                                        hasAnyRole(auth.get(), fit.iuh.shared.constant.PredefinedRole.EVALUATION_ROLES)
+                                                || evaluationAccess.getObject().isCouncilMember()))
                                 .anyRequest()
                                 .authenticated()
                 )

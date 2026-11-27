@@ -52,7 +52,10 @@ import java.util.*;
 @Slf4j
 public class SchoolCouncilService {
 
-    static final Set<String> MEMBER_ROLES = Set.of("TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG");
+    /** Thành viên hội đồng là tạm thời theo đợt (2026-11-27): chọn được mọi tài khoản đang hoạt động trừ quản trị hệ thống. */
+    private static boolean selectable(User u) {
+        return !u.isDisabled() && (u.getRoles() == null || u.getRoles().stream().noneMatch(r -> "ADMIN".equals(r.getName())));
+    }
     private static final Set<EmulationDossierStatus> PENDING = EnumSet.of(EmulationDossierStatus.SUBMITTED, EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION);
     private static final Set<EmulationDossierStatus> SHOWN = EnumSet.of(EmulationDossierStatus.SUBMITTED,
             EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED, EmulationDossierStatus.RETURNED);
@@ -96,10 +99,8 @@ public class SchoolCouncilService {
     @Transactional(readOnly = true)
     public List<Member> memberCandidates() {
         requireSchool();
-        Map<String, Member> out = new LinkedHashMap<>();
-        MEMBER_ROLES.forEach(r -> users.findByRoles_Name(r).stream().filter(u -> !u.isDisabled())
-                .forEach(u -> out.put(u.getId(), member(u))));
-        return out.values().stream().sorted(Comparator.comparing(Member::fullName, Comparator.nullsLast(String::compareTo))).toList();
+        return users.findActiveWithRoles().stream().filter(SchoolCouncilService::selectable).map(this::member)
+                .sorted(Comparator.comparing(Member::fullName, Comparator.nullsLast(String::compareTo))).toList();
     }
 
     @Transactional
@@ -119,8 +120,8 @@ public class SchoolCouncilService {
         List<User> members = new ArrayList<>();
         for (String id : ids) {
             User u = users.findById(id).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy thành viên: " + id));
-            if (u.isDisabled() || !isMemberRole(u))
-                throw new AppException(ErrorCode.INVALID_REQUEST, u.getFullName() + " không có vai trò Thành viên / Chủ tịch hội đồng trường.");
+            if (!selectable(u))
+                throw new AppException(ErrorCode.INVALID_REQUEST, u.getFullName() + " không chọn được (tài khoản bị khoá hoặc là quản trị hệ thống).");
             members.add(u);
         }
         User me = access.currentUser();
@@ -152,7 +153,7 @@ public class SchoolCouncilService {
 
     @Transactional
     public Map<String, Object> view(String periodId) {
-        if (!access.isSchool() && !access.has(EvaluationAccessPolicy.COUNCIL))
+        if (!access.isSchool() && !access.isCouncilMember())
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Phòng TC-HC và Hội đồng trường xem được.");
         EvaluationPeriod period = period(periodId);
         closeExpired(period);
@@ -319,8 +320,41 @@ public class SchoolCouncilService {
         return new Member(u.getId(), u.getFullName(), u.getDepartment() == null ? null : u.getDepartment().getDepartmentName());
     }
 
-    private static boolean isMemberRole(User u) {
-        return u.getRoles() != null && u.getRoles().stream().anyMatch(r -> MEMBER_ROLES.contains(r.getName()));
+    /**
+     * Lịch sử tham gia Hội đồng trường của người đang đăng nhập: mỗi đợt mình là thành viên — tên hội đồng, số khoa,
+     * kết quả, mình đã bỏ phiếu bao nhiêu khoa (phiếu kín: không lưu mình chọn gì). Còn hay hết GĐ4 đều xem được.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> myHistory() {
+        User me = access.currentUser();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (SchoolCouncil c : councils.findByMember(me.getId())) {
+            EvaluationPeriod p = periods.findById(c.getPeriodId()).orElse(null);
+            if (p == null) continue;
+            List<VoteSession> units = sessions.findByPeriodIdOrderByCreatedAtDesc(p.getId()).stream()
+                    .filter(x -> x.getKind() == VoteSessionKind.SCHOOL_UNIT).toList();
+            long voted = units.stream().filter(x -> participations.existsBySessionIdAndVoterId(x.getId(), me.getPersonalId())).count();
+            long approvedUnits = 0, rejectedUnits = 0;
+            for (VoteSession x : units) {
+                if (x.getStatus() != VoteSessionStatus.CLOSED) continue;
+                Boolean passed = candidates.findBySessionIdOrderByOrderIndexAsc(x.getId()).stream().findFirst().map(VoteCandidate::getIsPassed).orElse(null);
+                if (Boolean.TRUE.equals(passed)) approvedUnits++; else if (Boolean.FALSE.equals(passed)) rejectedUnits++;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("periodId", p.getId());
+            row.put("periodName", p.getName());
+            row.put("academicYear", p.getAcademicYear());
+            row.put("councilName", c.getName());
+            row.put("createdAt", c.getCreatedAt());
+            row.put("phaseEnd", p.getEndDate());
+            row.put("active", publishPhaseOpen(p, new Date()));
+            row.put("unitCount", units.size());
+            row.put("votedCount", voted);
+            row.put("approvedCount", approvedUnits);
+            row.put("rejectedCount", rejectedUnits);
+            out.add(row);
+        }
+        return out;
     }
 
     private void requireSchool() {

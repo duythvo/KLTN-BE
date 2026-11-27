@@ -212,7 +212,7 @@ public class VotingServiceImpl implements VotingService {
         rejectSchoolUnit(session);
         if (unitRound(session)) access.requireMeetingOperator(session.getPeriodId(), session.getDepartmentId());
         else if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
-        else if (!access.isSchool() && !access.has(fit.iuh.evaluation.policy.EvaluationAccessPolicy.COUNCIL))
+        else if (!access.isSchool() && !access.isCouncilMember())
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Phòng TC-HC / Hội đồng trường đóng được phiên cấp Trường.");
 
         if (session.getStatus() != VoteSessionStatus.OPENED) {
@@ -1033,7 +1033,7 @@ public class VotingServiceImpl implements VotingService {
     @Transactional
     public VoteSessionResponseDto currentUnitSession(String periodId, String departmentId, VoteSessionKind kind, String actorId) {
         // Thành viên đơn vị xem được phiên của đơn vị mình (để bỏ phiếu); toàn trường xem mọi đơn vị
-        if (!access.isSchool() && !access.has(fit.iuh.evaluation.policy.EvaluationAccessPolicy.COUNCIL)
+        if (!access.isSchool() && !access.isCouncilMember()
                 && (departmentId == null || !departmentId.equals(fit.iuh.evaluation.policy.EvaluationAccessPolicy.departmentOf(access.currentUser())))) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ xem được phiên bỏ phiếu của đơn vị mình.");
         }
@@ -1468,7 +1468,7 @@ public class VotingServiceImpl implements VotingService {
     }
 
     private void requireSchoolAccess() {
-        if (!access.isSchool() && !access.has(fit.iuh.evaluation.policy.EvaluationAccessPolicy.COUNCIL))
+        if (!access.isSchool() && !access.isCouncilMember())
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Nhà trường (TC-HC, Hội đồng) điều hành họp Hội đồng trường.");
     }
 
