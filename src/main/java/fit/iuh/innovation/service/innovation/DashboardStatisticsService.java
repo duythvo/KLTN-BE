@@ -105,10 +105,12 @@ public class DashboardStatisticsService {
     private Scope scope(String departmentId,String scope) {
         var user=users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
                 .orElseThrow(()->new AppException(ErrorCode.USER_NOT_EXISTED));
-        Set<String> roles=user.getRoles().stream().map(r->r.getName()).collect(Collectors.toSet());
-        boolean global=roles.contains(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
-        boolean faculty=roles.contains(PredefinedRole.QUAN_TRI_VIEN_KHOA);
+        // quyền theo token (ADMIN bao gồm mọi vai trò); admin không thuộc khoa nào → xem toàn trường
+        boolean admin=fit.iuh.shared.security.CurrentRoles.isAdmin();
+        boolean global=admin||fit.iuh.shared.security.CurrentRoles.has(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
+        boolean faculty=fit.iuh.shared.security.CurrentRoles.has(PredefinedRole.QUAN_TRI_VIEN_KHOA);
         String selected=scope==null?(global?"GLOBAL":faculty?"FACULTY":"PERSONAL"):scope;
+        if("FACULTY".equals(selected)&&admin&&user.getDepartment()==null) selected="GLOBAL";
         String owner=null;
         switch(selected) {
             case "GLOBAL" -> { if(!global) throw new AppException(ErrorCode.UNAUTHORIZED); }

@@ -33,7 +33,7 @@ public class SchoolVotingService {
         Council council=councils.findDetailById(councilId).orElseThrow(()->new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
         User viewer=viewer();
         boolean member=council.getCouncilMembers().stream().anyMatch(m->Objects.equals(m.getUser().getId(),viewer.getId()));
-        boolean manager=viewer.getRoles().stream().anyMatch(r->Set.of(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT).contains(r.getName()));
+        boolean manager=fit.iuh.shared.security.CurrentRoles.has(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
         if(!member&&!manager) throw new AppException(ErrorCode.UNAUTHORIZED);
         Innovation innovation=assigned(council,innovationId);
         return summarize(council,innovation,viewer,votes.findVotes(councilId,innovationId));
