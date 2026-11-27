@@ -27,7 +27,7 @@ public class AdvancedAwardController {
     AdvancedAwardService advancedAwardService;
 
     @GetMapping("/check/{userId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG')")
     @Operation(summary = "Thẩm định điều kiện các danh hiệu cấp cao dựa trên chuỗi thành tích nhiều năm")
     public ApiResponse<AdvancedAwardCheckResultDto> checkAdvancedAwards(
             @PathVariable String userId,
@@ -39,7 +39,7 @@ public class AdvancedAwardController {
     }
 
     @GetMapping("/candidates")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG')")
     @Operation(summary = "Lấy danh sách các ứng viên đủ điều kiện đề xuất danh hiệu cấp cao trong năm học")
     public ApiResponse<List<AdvancedAwardCheckResultDto>> getAllEligibleCandidates(
             @RequestParam(required = false, defaultValue = "2026-2027") String academicYear
@@ -50,7 +50,7 @@ public class AdvancedAwardController {
     }
 
     @GetMapping("/{userId}/history")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG')")
     @Operation(summary = "Lấy danh sách lịch sử khen thưởng các năm trước của nhân sự")
     public ApiResponse<List<HistoricalAwardDto>> getHistoricalAwards(@PathVariable String userId) {
         return ApiResponse.<List<HistoricalAwardDto>>builder()
@@ -59,7 +59,7 @@ public class AdvancedAwardController {
     }
 
     @PostMapping("/history")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Thêm bản ghi khen thưởng lịch sử")
     public ApiResponse<HistoricalAwardDto> addHistoricalAward(@RequestBody HistoricalAwardDto dto) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -69,7 +69,7 @@ public class AdvancedAwardController {
     }
 
     @DeleteMapping("/history/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Xóa bản ghi khen thưởng lịch sử")
     public ApiResponse<String> deleteHistoricalAward(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -78,7 +78,7 @@ public class AdvancedAwardController {
     }
 
     @PostMapping("/{userId}/seed")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Khởi tạo dữ liệu mẫu thành tích 5 năm liên tục cho nhân sự")
     public ApiResponse<AdvancedAwardCheckResultDto> seedHistoricalAwards(
             @PathVariable String userId,

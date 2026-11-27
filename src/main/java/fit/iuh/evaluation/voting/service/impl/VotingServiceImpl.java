@@ -551,7 +551,7 @@ public class VotingServiceImpl implements VotingService {
             boolean isSameDept = voter.getDepartment().getId().equals(candidate.getDepartmentId());
             boolean isManager = Boolean.TRUE.equals(voter.getIsManager()) ||
                     (voter.getRoles() != null && voter.getRoles().stream()
-                            .anyMatch(r -> "TRUONG_KHOA".equals(r.getName())));
+                            .anyMatch(r -> "QUAN_TRI_VIEN_KHOA".equals(r.getName())));
             if (isSameDept && isManager) {
                 return true;
             }
@@ -636,8 +636,8 @@ public class VotingServiceImpl implements VotingService {
 
     private static final Set<AnnualEvaluationRating> GOOD = EnumSet.of(
             AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU, AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU);
-    private static final Set<String> SCHOOL_VOTERS = Set.of("ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG",
-            "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG");
+    private static final Set<String> SCHOOL_VOTERS = Set.of("ADMIN", "ADMIN_TCHC",
+            "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG");
 
     /** Closes and tallies an open unit vote whose time is up; true when it did. */
     private boolean closeIfExpired(VoteSession session) {
@@ -1121,7 +1121,7 @@ public class VotingServiceImpl implements VotingService {
         if (!meetingFinished(periodId, departmentId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cuộc họp chưa kết thúc.");
         var dept = departmentRepository.findById(departmentId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đơn vị."));
         User leader = (dept.getHeadUserId() == null ? Optional.<User>empty() : userRepository.findById(dept.getHeadUserId()))
-                .or(() -> userRepository.findByDepartment_IdAndRoles_Name(departmentId, "TRUONG_KHOA"))
+                .or(() -> userRepository.findByDepartment_IdAndRoles_Name(departmentId, "QUAN_TRI_VIEN_KHOA"))
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Đơn vị chưa có trưởng đơn vị để ký Báo cáo thành tích (Mẫu 6)."));
         Set<String> elected = latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS)
                 .map(r2 -> candidateRepository.findBySessionIdOrderByOrderIndexAsc(r2.getId()).stream()
@@ -1413,10 +1413,8 @@ public class VotingServiceImpl implements VotingService {
 
     private void notifyHeads(String departmentId, String type, String title, String text, String dedupKey) {
         if (eventPublisher == null) return;
-        List<String> heads = userRepository.findByDepartment_Id(departmentId).stream()
-                .filter(u -> !u.isDisabled() && u.getRoles() != null
-                        && u.getRoles().stream().anyMatch(r -> "TRUONG_KHOA".equals(r.getName())))
-                .map(User::getId).toList();
+        List<String> heads = userRepository.findAllByDepartment_IdAndRoles_Name(departmentId, "QUAN_TRI_VIEN_KHOA").stream()
+                .filter(u -> !u.isDisabled()).map(User::getId).toList();
         if (!heads.isEmpty()) eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(heads, type, title, text,
                 "/unit/quality-evaluation?tab=meeting_individual", dedupKey));
     }

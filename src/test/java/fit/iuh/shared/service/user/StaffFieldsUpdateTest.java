@@ -57,7 +57,7 @@ class StaffFieldsUpdateTest {
 
     @Test
     void adminSetsStaffFieldsAndBlankPartyCellClearsIt() {
-        login("admin", "ROLE_QUAN_TRI_VIEN_HE_THONG");
+        login("admin", "ROLE_ADMIN");
         gv.setPartyCellId("cell-1");
         service.updateUser("u1", new UserUpdateRequest(null, null, null, null, true, true, "", null, LocalDate.of(2015, 9, 1)));
         assertTrue(gv.getIsManager());

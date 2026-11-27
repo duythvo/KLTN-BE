@@ -56,11 +56,10 @@ public class AdminUserInitializer implements CommandLineRunner {
     private void initRoles() {
         String[][] defaultRoles = {
                 {PredefinedRole.ADMIN_ROLE, "System administrator"},
-                {PredefinedRole.QUAN_TRI_VIEN_HE_THONG, "Quản trị viên hệ thống"},
-                {PredefinedRole.USER_ROLE, "Default user"},
+                {PredefinedRole.THU_KY, "Thư ký"},
                 {"GIANG_VIEN", "Giảng viên"},
+                {"CHUYEN_VIEN", "Chuyên viên"},
                 {PredefinedRole.QUAN_TRI_VIEN_KHOA, "Quản trị viên khoa"},
-                {PredefinedRole.TRUONG_KHOA, "Trưởng khoa"},
                 {PredefinedRole.TV_HOI_DONG, "Thành viên hội đồng khoa"},
                 {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"},
                 {PredefinedRole.TV_HOI_DONG_TRUONG, "Thành viên hội đồng trường"},
@@ -115,16 +114,15 @@ public class AdminUserInitializer implements CommandLineRunner {
         if (bootstrapAdminPassword == null || bootstrapAdminPassword.isBlank()) return;
         createOrUpdateUser("admin", bootstrapAdminPassword, "Quản Trị Viên Hệ Thống", "admin@iuh.edu.vn", "",
                 departmentRepository.findByDepartmentCode("CNTT").orElse(null),
-                new HashSet<>(roleRepository.findAll()), new BCryptPasswordEncoder(10));
+                getRolesByName(PredefinedRole.ADMIN_ROLE), new BCryptPasswordEncoder(10));
     }
 
     private void initUsers() {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         Department cnttDept = departmentRepository.findByDepartmentCode("CNTT").orElse(null);
 
-        // Fetch all roles for superadmin
-        List<Role> allRoles = roleRepository.findAll();
-        Set<Role> allRolesSet = new HashSet<>(allRoles);
+        // tài khoản quản trị chỉ cần ADMIN (ADMIN bao gồm mọi vai trò); không gắn vai trò khoa để khỏi chiếm chỗ QTV khoa
+        Set<Role> allRolesSet = getRolesByName(PredefinedRole.ADMIN_ROLE);
 
         // 1. Super Admin (Full quyền)
         createOrUpdateUser(
@@ -139,7 +137,7 @@ public class AdminUserInitializer implements CommandLineRunner {
         );
 
         // 2. Giảng viên (Giảng viên)
-        Set<Role> gvRoles = getRolesByName("GIANG_VIEN", PredefinedRole.USER_ROLE);
+        Set<Role> gvRoles = getRolesByName("GIANG_VIEN");
         createOrUpdateUser(
                 "giangvien",
                 "password123",
@@ -152,7 +150,7 @@ public class AdminUserInitializer implements CommandLineRunner {
         );
 
         // 3. Thành viên Hội đồng Khoa
-        Set<Role> tvhdRoles = getRolesByName(PredefinedRole.TV_HOI_DONG, "GIANG_VIEN", PredefinedRole.USER_ROLE);
+        Set<Role> tvhdRoles = getRolesByName(PredefinedRole.TV_HOI_DONG, "GIANG_VIEN");
         createOrUpdateUser(
                 "tv_hoidong",
                 "password123",
@@ -165,7 +163,9 @@ public class AdminUserInitializer implements CommandLineRunner {
         );
 
         // 4. Quản trị viên Khoa & Trưởng Khoa
-        Set<Role> qtvKhoaRoles = getRolesByName(PredefinedRole.QUAN_TRI_VIEN_KHOA, PredefinedRole.TRUONG_KHOA, "GIANG_VIEN", PredefinedRole.USER_ROLE);
+        Set<Role> qtvKhoaRoles = cnttDept != null && userRepository.unitAdminTakenByOther(cnttDept.getId(), "qtv_khoa")
+                ? getRolesByName("GIANG_VIEN") // mỗi khoa 1 QTV khoa: khoa đã có người giữ thì tài khoản mẫu chỉ là giảng viên
+                : getRolesByName(PredefinedRole.QUAN_TRI_VIEN_KHOA, "GIANG_VIEN");
         createOrUpdateUser(
                 "qtv_khoa",
                 "password123",
@@ -178,7 +178,7 @@ public class AdminUserInitializer implements CommandLineRunner {
         );
 
         // 5. Quản trị viên QLKH & HTQT
-        Set<Role> qlkhRoles = getRolesByName(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, PredefinedRole.USER_ROLE);
+        Set<Role> qlkhRoles = getRolesByName(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
         createOrUpdateUser(
                 "qtv_qlkh",
                 "password123",
@@ -237,7 +237,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                         .departmentCode("PDT")
                         .departmentName("Phòng Đào tạo")
                         .build()));
-        Set<Role> userRoles = getRolesByName(PredefinedRole.USER_ROLE);
+        Set<Role> userRoles = getRolesByName(PredefinedRole.CHUYEN_VIEN);
         createOrUpdateUser(
                 "02001001",
                 "password123",

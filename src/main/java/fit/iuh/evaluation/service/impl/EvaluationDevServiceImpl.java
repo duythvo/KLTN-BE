@@ -424,10 +424,10 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
 
         // Assign standard role
         Set<Role> roles = new HashSet<>();
-        roleRepository.findById("GIANG_VIEN").ifPresent(roles::add);
-        roleRepository.findById("USER").ifPresent(roles::add);
-        if (c.personalId.equals("truongkhoa_cntt")) {
-            roleRepository.findById("TRUONG_KHOA").ifPresent(roles::add);
+        // Bí thư chỉ có vai trò Bí thư (không kê khai, không vào phân hệ sáng kiến)
+        if (!c.personalId.equals("bithu_chibo")) roleRepository.findById("GIANG_VIEN").ifPresent(roles::add);
+        if (c.personalId.equals("truongkhoa_cntt") && !userRepository.unitAdminTakenByOther(dept.getId(), c.personalId)) { // mỗi khoa 1 QTV khoa
+            roleRepository.findById("QUAN_TRI_VIEN_KHOA").ifPresent(roles::add);
         }
         if (c.personalId.equals("bithu_chibo")) roleRepository.findById("BI_THU_CHI_BO").ifPresent(roles::add);
         user.setRoles(roles);

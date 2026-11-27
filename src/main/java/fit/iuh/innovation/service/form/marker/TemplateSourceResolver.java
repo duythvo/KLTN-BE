@@ -27,8 +27,8 @@ public class TemplateSourceResolver {
     /** "Dữ liệu hệ thống" of staff-evaluation templates (absent in slices / tests without the evaluation module). */
     @org.springframework.beans.factory.annotation.Autowired(required = false) private SystemSourceProvider system;
     void setSystemSourceProvider(SystemSourceProvider system) { this.system = system; }
-    private static final Set<String> GLOBAL = Set.of("ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT");
-    private static final Set<String> FACULTY = Set.of("TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA");
+    private static final Set<String> GLOBAL = Set.of("ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT");
+    private static final Set<String> FACULTY = Set.of("QUAN_TRI_VIEN_KHOA");
     private static final Pattern TOKEN = Pattern.compile("\\{([^{}]+)\\}");
     public record Issue(String path, String message, boolean required) {}
     public record Resolved(Map<String,Object> values, SourceContext context, List<Issue> warnings, List<String> lockedPaths) {}

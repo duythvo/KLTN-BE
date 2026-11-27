@@ -251,7 +251,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Trưởng khoa duyệt hồ sơ giảng viên (không phải quản lý Đảng viên) → UNIT_APPROVED")
         void approveSubmitted() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             PersonalEvaluation e = dossier("e1", staff, PersonalEvaluationStatus.SUBMITTED, false, false);
 
             PersonalEvaluationResponseDto res = service.approveEvaluation("e1", "TK01");
@@ -264,7 +264,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Đảng viên KHÔNG giữ chức vụ quản lý: không cần chi bộ nhận xét, duyệt được ngay")
         void partyMemberWithoutManagerRoleNoPartyReview() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             dossier("e1", staff, PersonalEvaluationStatus.SUBMITTED, false, true);
 
             assertThat(service.approveEvaluation("e1", "TK01").getStatus()).isEqualTo(PersonalEvaluationStatus.UNIT_APPROVED);
@@ -273,7 +273,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Viên chức quản lý là Đảng viên: chưa có nhận xét chi bộ thì không duyệt được")
         void managerPartyMemberNeedsPartyReview() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             dossier("e1", deputy, PersonalEvaluationStatus.SUBMITTED, true, true);
 
             assertThatThrownBy(() -> service.approveEvaluation("e1", "TK01"))
@@ -283,7 +283,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Sau hạn duyệt: danh sách đã chốt, không duyệt / trả về được nữa")
         void noApproveOrReturnAfterReviewDeadline() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             period.setReviewDeadline(new Date(System.currentTimeMillis() - 1000));
             dossier("e1", staff, PersonalEvaluationStatus.SUBMITTED, false, false);
 
@@ -296,7 +296,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Trưởng khoa đơn vị khác không duyệt / không trả về được")
         void otherUnitHeadOutOfScope() {
-            login(otherHead, "ROLE_TRUONG_KHOA");
+            login(otherHead, "ROLE_QUAN_TRI_VIEN_KHOA");
             dossier("e1", staff, PersonalEvaluationStatus.SUBMITTED, false, false);
 
             assertThatThrownBy(() -> service.approveEvaluation("e1", "TK02"))
@@ -308,7 +308,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Trưởng đơn vị tự rà soát và duyệt hồ sơ của chính mình")
         void unitHeadApprovesOwnDossier() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             dossier("e-head", head, PersonalEvaluationStatus.SUBMITTED, true, false);
 
             assertThat(service.approveEvaluation("e-head", "TK01").getStatus()).isEqualTo(PersonalEvaluationStatus.UNIT_APPROVED);
@@ -319,7 +319,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Trưởng đơn vị là Đảng viên: vẫn phải chờ chi bộ nhận xét trước khi tự duyệt")
         void unitHeadPartyMemberWaitsForPartyReview() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             dossier("e-head", head, PersonalEvaluationStatus.SUBMITTED, true, true);
 
             assertThatThrownBy(() -> service.approveEvaluation("e-head", "TK01"))
@@ -341,7 +341,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Trưởng đơn vị tự trả về hồ sơ của mình để sửa (trước hạn duyệt)")
         void unitHeadReturnsOwnDossier() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             dossier("e-head", head, PersonalEvaluationStatus.SUBMITTED, true, false);
 
             assertThat(service.returnEvaluation("e-head", "Sửa tiêu chí 5", "TK01").getStatus())
@@ -351,7 +351,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Trả về hồ sơ đã duyệt (trước hạn duyệt): về RETURNED, bỏ dấu duyệt")
         void returnApprovedDossier() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             PersonalEvaluation e = dossier("e1", staff, PersonalEvaluationStatus.UNIT_APPROVED, false, false);
             e.setApprovedAt(new Date());
 
@@ -367,7 +367,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Duyệt hàng loạt: bỏ qua kèm lý do (chờ chi bộ, tự duyệt của người không phải trưởng đơn vị, không tồn tại)")
         void batchApproveSkipsWithReasons() {
-            login(head, "ROLE_TRUONG_KHOA");
+            login(head, "ROLE_QUAN_TRI_VIEN_KHOA");
             PersonalEvaluation ok = dossier("e1", staff, PersonalEvaluationStatus.SUBMITTED, false, false);
             PersonalEvaluation waitingParty = dossier("e2", deputy, PersonalEvaluationStatus.SUBMITTED, true, true);
             when(evaluationRepository.findAllById(anyList())).thenReturn(List.of(ok, waitingParty));
@@ -389,7 +389,7 @@ class DossierApprovalWorkflowTest {
         @DisplayName("Lãnh đạo đơn vị khác không xem được danh sách / chi tiết hồ sơ; toàn trường thì được")
         void departmentScope() {
             dossier("e1", staff, PersonalEvaluationStatus.SUBMITTED, false, false);
-            login(otherHead, "ROLE_TRUONG_KHOA");
+            login(otherHead, "ROLE_QUAN_TRI_VIEN_KHOA");
             assertThatThrownBy(() -> service.getEvaluationsByDepartment("p1", "d-cntt", "TK02"))
                     .isInstanceOf(AppException.class).hasMessageContaining("thuộc đơn vị của mình");
             assertThatThrownBy(() -> service.getEvaluationById("e1", "TK02")).isInstanceOf(AppException.class);
@@ -438,7 +438,7 @@ class DossierApprovalWorkflowTest {
         @Test
         @DisplayName("Trưởng khoa / thư ký chỉ thao tác đơn vị mình; toàn trường và hội đồng trường thì mọi đơn vị")
         void requireDepartment() {
-            login(otherHead, "ROLE_TRUONG_KHOA");
+            login(otherHead, "ROLE_QUAN_TRI_VIEN_KHOA");
             assertThatThrownBy(() -> policy().requireDepartment("d-cntt"))
                     .isInstanceOf(AppException.class).hasMessageContaining("đơn vị mình");
             policy().requireDepartment("d-kt");

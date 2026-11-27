@@ -69,8 +69,8 @@ class CouncilWorkflowPersistenceTest {
             String suffix = UUID.randomUUID().toString();
             var department = Department.builder().departmentName("Department " + suffix).departmentCode(suffix).build();
             em.persist(department);
-            Role role = em.find(Role.class, PredefinedRole.QUAN_TRI_VIEN_HE_THONG);
-            if (role == null) { role = Role.builder().name(PredefinedRole.QUAN_TRI_VIEN_HE_THONG).build(); em.persist(role); }
+            Role role = em.find(Role.class, PredefinedRole.ADMIN_ROLE);
+            if (role == null) { role = Role.builder().name(PredefinedRole.ADMIN_ROLE).build(); em.persist(role); }
             var users = new ArrayList<User>();
             for (int n=0;n<4;n++) {
                 var user = User.builder().personalId(suffix + n).fullName("Fixture " + n).department(department)
@@ -95,7 +95,7 @@ class CouncilWorkflowPersistenceTest {
         });
     }
     void login(Fixture f) { SecurityContextHolder.getContext().setAuthentication(
-            new TestingAuthenticationToken(f.login(), "test", "ROLE_QUAN_TRI_VIEN_HE_THONG")); }
+            new TestingAuthenticationToken(f.login(), "test", "ROLE_ADMIN")); }
     CouncilCreateRequest request(Fixture f) {
         return new CouncilCreateRequest(null,"Workflow council",null,ReviewCouncilLevelEnum.KHOA,
                 f.departmentId(),f.roundId(),f.members());
@@ -163,7 +163,7 @@ class CouncilWorkflowPersistenceTest {
             int points=n < 6 ? 80 : 79;
             var content=json.readTree("{\"criteriaScores\":[{\"id\":\""+criterionId+"\",\"score\":"+points+"}],\"strengths\":\"Ưu\",\"weaknesses\":\"Hạn chế\",\"recommendations\":\"Kiến nghị\"}");
             for (String person:logins) {
-                SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(person,"test","ROLE_QUAN_TRI_VIEN_HE_THONG"));
+                SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(person,"test","ROLE_ADMIN"));
                 councils.scoreInnovation(created.id(),scoredIds.get(n),new CouncilScoreRequest(points,null,content));
             }
         }

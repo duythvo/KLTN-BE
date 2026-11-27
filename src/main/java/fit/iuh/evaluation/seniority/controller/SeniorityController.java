@@ -29,7 +29,7 @@ public class SeniorityController {
     SeniorityService seniorityService;
 
     @GetMapping("/{userId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG')")
     @Operation(summary = "Tính thâm niên công tác thực tế bằng thuật toán Interval Union")
     public ApiResponse<SeniorityCalculationResultDto> calculateSeniority(
             @PathVariable String userId,
@@ -42,7 +42,7 @@ public class SeniorityController {
     }
 
     @GetMapping("/{userId}/periods")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG', 'TV_HOI_DONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG', 'TV_HOI_DONG_TRUONG')")
     @Operation(summary = "Lấy danh sách các giai đoạn công tác và thời gian ngắt quãng của nhân sự")
     public ApiResponse<List<ServicePeriodDto>> getServicePeriods(@PathVariable String userId) {
         return ApiResponse.<List<ServicePeriodDto>>builder()
@@ -51,7 +51,7 @@ public class SeniorityController {
     }
 
     @PostMapping("/periods")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Thêm giai đoạn công tác mới")
     public ApiResponse<ServicePeriodDto> addServicePeriod(@RequestBody ServicePeriodDto dto) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -61,7 +61,7 @@ public class SeniorityController {
     }
 
     @DeleteMapping("/periods/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Xóa giai đoạn công tác")
     public ApiResponse<String> deleteServicePeriod(@PathVariable String id) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -70,7 +70,7 @@ public class SeniorityController {
     }
 
     @PostMapping("/{userId}/seed")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Khởi tạo dữ liệu mẫu thâm niên công tác cho nhân sự")
     public ApiResponse<SeniorityCalculationResultDto> seedSeniority(@PathVariable String userId) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();

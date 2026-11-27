@@ -14,7 +14,5 @@ public interface DepartmentService {
 
     DepartmentResponse getDepartment(String departmentId);
 
-    DepartmentResponse setDepartmentHead(String departmentId, String userId);
-
     PageResponse<DepartmentResponse> getDepartments(String keyword, Pageable pageable);
 }

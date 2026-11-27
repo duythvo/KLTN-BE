@@ -41,7 +41,7 @@ public class MarkerDocumentService {
         var document = documents.findById(documentId).filter(d -> d.getFormTemplate().getId().equals(templateId))
                 .orElseThrow(() -> new AppException(ErrorCode.DOCUMENT_NOT_FOUND));
         var actor = SecurityContextHolder.getContext().getAuthentication();
-        boolean administrator = actor.getAuthorities().stream().anyMatch(a -> Set.of("ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_QUAN_TRI_VIEN_QLKH_HTQT").contains(a.getAuthority()));
+        boolean administrator = actor.getAuthorities().stream().anyMatch(a -> Set.of("ROLE_QUAN_TRI_VIEN_QLKH_HTQT").contains(a.getAuthority()));
         if (!administrator && !actor.getName().equals(document.getGeneratedBy())) throw new AppException(ErrorCode.UNAUTHORIZED);
         return savedInputOf(document);
     }

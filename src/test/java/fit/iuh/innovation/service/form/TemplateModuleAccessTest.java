@@ -26,7 +26,7 @@ class TemplateModuleAccessTest {
         assertTrue(TemplateModuleAccess.canManage("MAU_2"));
         assertFalse(TemplateModuleAccess.canManage("ees:MAU_07_DON_VI"));
 
-        as("ROLE_QUAN_TRI_VIEN_HE_THONG");
+        as("ROLE_ADMIN");
         assertTrue(TemplateModuleAccess.canManage("EES:MAU_01") && TemplateModuleAccess.canManage("MAU_1"));
     }
 

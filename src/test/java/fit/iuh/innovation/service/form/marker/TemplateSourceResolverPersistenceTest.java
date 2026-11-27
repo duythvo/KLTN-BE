@@ -36,7 +36,7 @@ class TemplateSourceResolverPersistenceTest {
     @Autowired EntityManager em; @Autowired TemplateSourceResolver resolver; @Autowired ObjectMapper json;
     User admin; Department department; InnovationRound round; Role adminRole,teacherRole;
     @BeforeEach void setup(){
-        adminRole=Role.builder().name("QUAN_TRI_VIEN_HE_THONG").build();em.persist(adminRole);
+        adminRole=Role.builder().name("ADMIN").build();em.persist(adminRole);
         teacherRole=Role.builder().name("GIANG_VIEN").build();em.persist(teacherRole);
         department=Department.builder().departmentName("Faculty").departmentCode("F1").build();em.persist(department);
         admin=user("admin","Admin",adminRole,department);
@@ -109,7 +109,7 @@ class TemplateSourceResolverPersistenceTest {
     }
 
     @Test void facultyCannotSelectAnotherFacultyAndMissingReferenceIsReported(){
-        var facultyRole=Role.builder().name("TRUONG_KHOA").build();em.persist(facultyRole);var head=user("head","Head",facultyRole,department);
+        var facultyRole=Role.builder().name("QUAN_TRI_VIEN_KHOA").build();em.persist(facultyRole);var head=user("head","Head",facultyRole,department);
         var other=Department.builder().departmentName("Other faculty").build();em.persist(other);
         var source=version("Source",json.writeValueAsString(List.of(Map.of("name","text","label","Text","type","text","confidence",1))));
         var idea=innovation("Only one",user("author","Author",teacherRole,department),true);

@@ -25,7 +25,7 @@ import java.util.*;
 
 /** Moves the isolated practice dataset forward in time; production scheduling stays unchanged. */
 @RestController @Profile("demo") @RequestMapping("/api/demo/workflow") @RequiredArgsConstructor
-@PreAuthorize("hasRole('QUAN_TRI_VIEN_HE_THONG')")
+@PreAuthorize("hasRole('ADMIN')")
 public class DemoWorkflowController {
     private static final String ROUND="1c57a821-5d17-5180-8520-5a6b8f57200f";
     private static final String SCHOOL="8aa65cf9-b049-5d5f-91c7-3063d55ffc88";

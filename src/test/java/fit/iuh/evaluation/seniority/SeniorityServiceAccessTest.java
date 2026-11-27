@@ -46,7 +46,7 @@ class SeniorityServiceAccessTest {
 
     @Test
     void unitHeadIsLimitedToOwnUnit() {
-        login("truongkhoa", "ROLE_TRUONG_KHOA");
+        login("truongkhoa", "ROLE_QUAN_TRI_VIEN_KHOA");
         assertNotNull(service.addServicePeriod(ServicePeriodDto.builder().userId("u-1").startDate("2020-01-01").build(), "truongkhoa"));
         assertThrows(AppException.class,
                 () -> service.addServicePeriod(ServicePeriodDto.builder().userId("u-2").startDate("2020-01-01").build(), "truongkhoa"));

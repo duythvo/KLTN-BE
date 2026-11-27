@@ -106,8 +106,8 @@ public class DashboardStatisticsService {
         var user=users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
                 .orElseThrow(()->new AppException(ErrorCode.USER_NOT_EXISTED));
         Set<String> roles=user.getRoles().stream().map(r->r.getName()).collect(Collectors.toSet());
-        boolean global=roles.contains(PredefinedRole.QUAN_TRI_VIEN_HE_THONG)||roles.contains(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
-        boolean faculty=roles.contains(PredefinedRole.TRUONG_KHOA)||roles.contains(PredefinedRole.QUAN_TRI_VIEN_KHOA);
+        boolean global=roles.contains(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
+        boolean faculty=roles.contains(PredefinedRole.QUAN_TRI_VIEN_KHOA);
         String selected=scope==null?(global?"GLOBAL":faculty?"FACULTY":"PERSONAL"):scope;
         String owner=null;
         switch(selected) {

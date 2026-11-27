@@ -42,7 +42,7 @@ class MarkerTemplateServiceTest {
     FormTemplate template;
 
     @BeforeEach void setup() {
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused", org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_QUAN_TRI_VIEN_HE_THONG")));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused", org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ADMIN")));
         when(templates.save(any())).thenAnswer(i -> { template = i.getArgument(0); if (template.getId() == null) template.setId("template-1"); return template; });
         when(templates.findForMarkerUpdate("template-1")).thenAnswer(i -> Optional.ofNullable(template));
         when(templates.existsById("template-1")).thenReturn(true);

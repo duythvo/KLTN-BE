@@ -48,11 +48,12 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
     DepartmentRepository departments;
 
     @Override
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     @Transactional
     @Caching(
             evict = {
-                    @CacheEvict(value = "users", allEntries = true)
+                    @CacheEvict(value = "users", allEntries = true),
+                    @CacheEvict(value = "departments", allEntries = true) // trưởng đơn vị đổi theo vai trò QTV khoa
             },
             put = {
                     @CachePut(value = "user", key = "'detail:' + #result.id")
@@ -68,7 +69,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         user.setPassword(passwordEncoder.encode(request.password()));
 
         HashSet<Role> roles = new HashSet<>();
-        var names = request.roles() == null ? java.util.List.of(PredefinedRole.USER_ROLE) : request.roles();
+        var names = request.roles() == null ? java.util.List.of(PredefinedRole.GIANG_VIEN) : request.roles();
         roles.addAll(roleRepository.findAllById(names));
         if (roles.isEmpty() || roles.size() != new HashSet<>(names).size()) throw new AppException(ErrorCode.ADMIN_INVALID_ROLE);
         if (StringUtils.hasText(request.departmentId())) user.setDepartment(departments.findById(request.departmentId())
@@ -77,6 +78,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         user.setRoles(roles);
 
         var saved = userRepository.save(user);
+        syncUnitAdmin(saved, false);
         audit.save(new AdminAuditEvent(SecurityContextHolder.getContext().getAuthentication().getName(), "ACCOUNT_CREATED", saved.getId()));
         return userMapper.toUserResponse(saved);
     }
@@ -133,6 +135,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
     @Caching(
             evict = {
                     @CacheEvict(value = "users", allEntries = true),
+                    @CacheEvict(value = "departments", allEntries = true),
                     @CacheEvict(value = "user", key = "'me:' + #result.personalId")
             },
             put = {
@@ -144,7 +147,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         User user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         var auth = SecurityContextHolder.getContext().getAuthentication();
         boolean admin = auth.getAuthorities().stream().anyMatch(a ->
-                a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_QUAN_TRI_VIEN_HE_THONG"));
+                a.getAuthority().equals("ROLE_ADMIN"));
         boolean staffFields = request.isManager() != null || request.isPartyMember() != null || request.isEvaluationSubject() != null
                 || request.partyCellId() != null || request.hireDate() != null;
         if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null || staffFields)) {
@@ -162,6 +165,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
             }
             user.setRoles(new HashSet<>(roles));
             if (!currentNames.equals(names)) user.setTokenVersion(user.getTokenVersion() + 1);
+            syncUnitAdmin(user, currentNames.contains(PredefinedRole.QUAN_TRI_VIEN_KHOA));
         }
         userMapper.updateUser(user, request);
         if (request.isManager() != null) user.setIsManager(request.isManager());
@@ -175,7 +179,25 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         return userMapper.toUserResponse(saved);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG')")
+    /**
+     * Mỗi khoa đúng 1 Quản trị viên khoa và người đó là trưởng đơn vị (departments.head_user_id — người ký / duyệt của khoa).
+     * Gán vai trò → đặt trưởng đơn vị; gỡ vai trò → bỏ trưởng đơn vị nếu đang là người này.
+     */
+    private void syncUnitAdmin(User user, boolean wasUnitAdmin) {
+        boolean isUnitAdmin = user.getRoles().stream().anyMatch(r -> PredefinedRole.QUAN_TRI_VIEN_KHOA.equals(r.getName()));
+        var dept = user.getDepartment();
+        if (isUnitAdmin) {
+            if (dept == null) throw new AppException(ErrorCode.UNIT_ADMIN_NEEDS_DEPARTMENT);
+            if (userRepository.unitAdminTakenByOther(dept.getId(), user.getPersonalId())) throw new AppException(ErrorCode.UNIT_ADMIN_EXISTED);
+            dept.setHeadUserId(user.getId());
+            departments.save(dept);
+        } else if (wasUnitAdmin && dept != null && user.getId().equals(dept.getHeadUserId())) {
+            dept.setHeadUserId(null);
+            departments.save(dept);
+        }
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN')")
     @Override
     @Caching(evict = {
             @CacheEvict(value = "users", allEntries = true),
@@ -195,8 +217,8 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
     }
 
     // Danh sách nhân sự chỉ cho vai trò quản lý / hội đồng (dùng ở picker thành viên); tài khoản thường không xem được.
-    @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA',"
-            + "'QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','TV_HOI_DONG','TV_HOI_DONG_TRUONG','BI_THU_CHI_BO','CHI_UY_VIEN')")
+    @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_KHOA',"
+            + "'QUAN_TRI_VIEN_QLKH_HTQT','CHU_TICH_HD_TRUONG','TV_HOI_DONG','TV_HOI_DONG_TRUONG','BI_THU_CHI_BO')")
     @Override
     @Transactional(readOnly = true) // mapper đọc roles (lazy) — open-in-view tắt nên phải có session
     @Cacheable(value = "users", key = "'list:' + (#keyword != null ? #keyword : '') + ':' + (#departmentId != null ? #departmentId : '') + ':' + (#roleName != null ? #roleName : '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")

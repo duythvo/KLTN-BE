@@ -320,7 +320,6 @@ public class InnovationServiceImpl implements InnovationService {
         User currentUser = getCurrentUser();
         boolean isAdmin = currentUser.getRoles() != null && currentUser.getRoles().stream()
                 .anyMatch(r -> PredefinedRole.ADMIN_ROLE.equals(r.getName())
-                        || PredefinedRole.QUAN_TRI_VIEN_HE_THONG.equals(r.getName())
                         || PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT.equals(r.getName()));
 
         boolean isAuthor = innovation.getUser() != null

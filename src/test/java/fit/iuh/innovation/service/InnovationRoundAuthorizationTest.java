@@ -27,7 +27,7 @@ class InnovationRoundAuthorizationTest {
                 assertThrows(AccessDeniedException.class, () -> controller.activateInnovationRound("round"));
             }
             verifyNoInteractions(service);
-            for (var role : new String[]{"ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"}) {
+            for (var role : new String[]{"ADMIN", "ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT"}) {
                 SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused", AuthorityUtils.createAuthorityList("ROLE_" + role)));
                 assertDoesNotThrow(() -> controller.activateInnovationRound("round"));
             }

@@ -60,7 +60,7 @@ class SignFlowServiceTest {
         when(versions.findById("v1")).thenReturn(Optional.of(version));
         var name = new MarkerFieldSchema("ho_ten", "Họ tên", "text", true, null, null, null, null, null, null, 1.0);
         when(resolver.fields(version)).thenReturn(List.of(name, signature("ky_nv", "CREATOR", null, 1),
-                signature("ky_tk", "UNIT_ROLE", "TRUONG_KHOA", 2), signature("ky_ht", "SCHOOL_ROLE", "CHU_TICH_HD_TRUONG", 2)));
+                signature("ky_tk", "UNIT_ROLE", "QUAN_TRI_VIEN_KHOA", 2), signature("ky_ht", "SCHOOL_ROLE", "CHU_TICH_HD_TRUONG", 2)));
         when(resolver.resolve(eq(version), anyMap(), any())).thenAnswer(i -> new TemplateSourceResolver.Resolved(
                 new LinkedHashMap<>(i.<Map<String, Object>>getArgument(1)), new SourceContext(null, null, "d1", null), List.of(), List.of()));
         when(requests.saveAndFlush(any())).thenAnswer(i -> { SignRequest r = i.getArgument(0); r.setId("r1");
@@ -132,7 +132,7 @@ class SignFlowServiceTest {
         var school = new MarkerFieldSchema("bgh", "Điểm BGH", "number", true, null, null, null, null, null, null, 1.0, null, null, null, null, null, null, 0.0, 20.0, "score", null, null, 2);
         var total = new MarkerFieldSchema("tong", "Tổng", "number", null, null, null, null, null, null, null, 1.0, null, null, null, null, null, null, null, null, null, null,
                 new MarkerFieldSchema.Compute("sum", List.of("dv", "bgh")), null);
-        when(resolver.fields(version)).thenReturn(List.of(unit, school, total, signature("ky_nv", "CREATOR", null, 1), signature("ky_tk", "UNIT_ROLE", "TRUONG_KHOA", 2)));
+        when(resolver.fields(version)).thenReturn(List.of(unit, school, total, signature("ky_nv", "CREATOR", null, 1), signature("ky_tk", "UNIT_ROLE", "QUAN_TRI_VIEN_KHOA", 2)));
         // người lập không điền (và không gửi được) cột của bước 2; ô tổng do server tính
         as(staff, () -> service.create(new SignFlowService.CreateRequest("t1", "Phiếu chấm", Map.of("dv", "18", "bgh", "20", "tong", "999"), null, null)));
         saved = captureSaved();

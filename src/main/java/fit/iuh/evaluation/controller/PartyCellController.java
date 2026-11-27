@@ -35,13 +35,13 @@ public class PartyCellController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ApiResponse<PartyCell> create(@RequestBody @Valid PartyCellRequest request) {
         return ApiResponse.<PartyCell>builder().result(save(new PartyCell(), request)).build();
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ApiResponse<PartyCell> update(@PathVariable String id, @RequestBody @Valid PartyCellRequest request) {
         PartyCell cell = partyCells.findById(id).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy Chi bộ."));
         return ApiResponse.<PartyCell>builder().result(save(cell, request)).build();

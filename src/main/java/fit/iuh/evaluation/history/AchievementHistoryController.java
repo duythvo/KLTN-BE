@@ -22,20 +22,20 @@ public class AchievementHistoryController {
 
     /** Lịch sử cá nhân của cán bộ trong đơn vị theo trạng thái (mặc định PENDING). */
     @GetMapping("/review")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TRUONG_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
     public ApiResponse<List<Item>> forReview(@RequestParam(required = false) String departmentId,
                                              @RequestParam(required = false) AchievementRecord.Status status) {
         return ApiResponse.<List<Item>>builder().result(history.personalForReview(departmentId, status)).build();
     }
 
     @PutMapping("/{id}/verify")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     public ApiResponse<Item> verify(@PathVariable String id) {
         return ApiResponse.<Item>builder().result(history.verify(id)).build();
     }
 
     @PutMapping("/{id}/reject")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     public ApiResponse<Item> reject(@PathVariable String id, @RequestBody Map<String, String> body) {
         return ApiResponse.<Item>builder().result(history.reject(id, body != null ? body.get("note") : null)).build();
     }

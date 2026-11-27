@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController @RequiredArgsConstructor
 @RequestMapping("/admin/users")
-@PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+@PreAuthorize("hasAnyRole('ADMIN')")
 public class AdminAccountController {
     private final AdminAccountService accounts;
     public record StatusRequest(@NotNull Boolean active) {}

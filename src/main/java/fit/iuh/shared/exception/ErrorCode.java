@@ -12,6 +12,8 @@ public enum ErrorCode {
     BACKUP_FAILED(4003, "Sao lưu thất bại. Kiểm tra cấu hình và nhật ký máy chủ", HttpStatus.SERVICE_UNAVAILABLE),
     BACKUP_NOT_FOUND(4004, "Bản sao lưu không tồn tại", HttpStatus.NOT_FOUND),
     BACKUP_BUSY(4005, "Đang có tác vụ sao lưu, vui lòng thử lại sau", HttpStatus.CONFLICT),
+    UNIT_ADMIN_EXISTED(4006, "Khoa đã có Quản trị viên khoa. Gỡ vai trò của người cũ trước khi gán người mới", HttpStatus.CONFLICT),
+    UNIT_ADMIN_NEEDS_DEPARTMENT(4007, "Quản trị viên khoa phải thuộc một khoa", HttpStatus.BAD_REQUEST),
 
     UNCATEGORIZED_EXCEPTION(9999, "Lỗi không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_KEY(1001, "Lỗi không xác định", HttpStatus.BAD_REQUEST),

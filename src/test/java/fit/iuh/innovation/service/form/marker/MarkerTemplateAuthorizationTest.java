@@ -27,7 +27,7 @@ class MarkerTemplateAuthorizationTest {
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("user", "unused", AuthorityUtils.createAuthorityList("ROLE_VIEN_CHUC")));
             assertThrows(AccessDeniedException.class, () -> controller.create(null, null, null));
             verifyNoInteractions(service);
-            SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused", AuthorityUtils.createAuthorityList("ROLE_QUAN_TRI_VIEN_HE_THONG")));
+            SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused", AuthorityUtils.createAuthorityList("ROLE_ADMIN")));
             assertDoesNotThrow(() -> controller.create(null, null, null));
             verify(service).create(null, null, null);
         } finally { SecurityContextHolder.clearContext(); }

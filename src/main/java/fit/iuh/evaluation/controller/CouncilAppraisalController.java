@@ -28,7 +28,7 @@ public class CouncilAppraisalController {
     fit.iuh.evaluation.service.SchoolReviewService schoolReview;
 
     // ── PHASE-15 ①: thẩm định từng khoa — cá nhân, mục IV Mẫu 01/02 ──
-    private static final String SCHOOL_ROLES = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')";
+    private static final String SCHOOL_ROLES = "hasAnyRole('ADMIN', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')";
 
     @GetMapping("/school-review/progress")
     @PreAuthorize(SCHOOL_ROLES)
@@ -98,7 +98,7 @@ public class CouncilAppraisalController {
     }
 
     @GetMapping("/appraisal-summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Lấy bảng tổng hợp thẩm định toàn trường & kiểm soát trần 20% CSTĐCS (Chức năng 4.1)")
     public ApiResponse<CouncilAppraisalSummaryDto> getAppraisalSummary(@RequestParam String periodId) {
         CouncilAppraisalSummaryDto summary = appraisalService.getAppraisalSummary(periodId);
@@ -108,7 +108,7 @@ public class CouncilAppraisalController {
     }
 
     @PostMapping("/review")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Thẩm định cuốn chiếu hồ sơ thi đua của đơn vị (Duyệt, Trả về, Chấp thuận đặc cách)")
     public ApiResponse<CouncilReviewResponseDto> reviewDossier(@Valid @RequestBody CouncilReviewRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -119,7 +119,7 @@ public class CouncilAppraisalController {
     }
 
     @PostMapping("/paper-ballot")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Nhập kết quả bỏ phiếu giấy của Hội đồng Thi đua cấp Trường (Paper Ballot Fallback)")
     public ApiResponse<List<PaperBallotResultDto>> recordPaperBallotResults(
             @RequestParam String periodId,
@@ -132,7 +132,7 @@ public class CouncilAppraisalController {
     }
 
     @GetMapping("/paper-ballot")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Lấy danh sách kết quả bỏ phiếu giấy của Hội đồng")
     public ApiResponse<List<PaperBallotResultDto>> getPaperBallotResults(@RequestParam String periodId) {
         List<PaperBallotResultDto> result = appraisalService.getPaperBallotResults(periodId);
@@ -149,7 +149,7 @@ public class CouncilAppraisalController {
     }
 
     @PostMapping("/decision")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')") // chế độ đơn giản: TC-HC ghi nhận QĐ
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'CHU_TICH_HD_TRUONG')") // chế độ đơn giản: TC-HC ghi nhận QĐ
     @Operation(summary = "PHASE-15 ④: Chủ tịch Hội đồng trường ký & ban hành quyết định (chữ ký Profile)")
     public ApiResponse<java.util.Map<String, Object>> issueDecision(@RequestBody fit.iuh.evaluation.service.SchoolReviewService.IssueRequest request) {
         return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.issue(request)).build();

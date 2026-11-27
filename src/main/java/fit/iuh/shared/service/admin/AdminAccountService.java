@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+@PreAuthorize("hasAnyRole('ADMIN')")
 public class AdminAccountService {
     private final UserRepository users;
     private final UserMapper mapper;

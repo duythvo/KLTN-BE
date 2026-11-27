@@ -28,16 +28,16 @@ class CouncilControllerAuthorizationContractTest {
 
     /** Các endpoint QUẢN LÝ (ghi) — phải giữ ít nhất một vai trò admin cấp. */
     private static final Map<String, String> MANAGE_ENDPOINTS = Map.of(
-            "createDepartmentCouncil", "TRUONG_KHOA",
+            "createDepartmentCouncil", "QUAN_TRI_VIEN_KHOA",
             "createSchoolCouncil", "QUAN_TRI_VIEN_QLKH_HTQT",
-            "updateCouncil", "QUAN_TRI_VIEN_HE_THONG",
-            "addMember", "QUAN_TRI_VIEN_HE_THONG",
-            "removeMember", "QUAN_TRI_VIEN_HE_THONG",
-            "assignInnovations", "QUAN_TRI_VIEN_HE_THONG",
-            "removeInnovationAssignment", "QUAN_TRI_VIEN_HE_THONG",
-            "completeCouncil", "QUAN_TRI_VIEN_HE_THONG",
-            "decideInnovation", "QUAN_TRI_VIEN_HE_THONG",
-            "deleteCouncil", "QUAN_TRI_VIEN_HE_THONG"
+            "updateCouncil", "ADMIN",
+            "addMember", "ADMIN",
+            "removeMember", "ADMIN",
+            "assignInnovations", "ADMIN",
+            "removeInnovationAssignment", "ADMIN",
+            "completeCouncil", "ADMIN",
+            "decideInnovation", "ADMIN",
+            "deleteCouncil", "ADMIN"
     );
 
     /** Endpoint dành cho thành viên hội đồng (đọc + chấm điểm) — phải có vai trò TV_HOI_DONG. */

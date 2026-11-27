@@ -25,7 +25,7 @@ public class DepartmentController {
     DepartmentService departmentService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasRole('ADMIN')") // quản lý khoa: chỉ ADMIN
     public ApiResponse<DepartmentResponse> createDepartment(@RequestBody @Valid DepartmentRequest request) {
         return ApiResponse.<DepartmentResponse>builder()
                 .result(departmentService.createDepartment(request))
@@ -52,7 +52,7 @@ public class DepartmentController {
     }
 
     @PutMapping("/{departmentId}")
-    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
+    @PreAuthorize("hasRole('ADMIN')") // quản lý khoa: chỉ ADMIN
     public ApiResponse<DepartmentResponse> updateDepartment(@PathVariable String departmentId,
                                                             @RequestBody @Valid DepartmentRequest request) {
         return ApiResponse.<DepartmentResponse>builder()
@@ -60,18 +60,10 @@ public class DepartmentController {
                 .build();
     }
 
-    /** Gán trưởng đơn vị — chỉ quản trị / Phòng TC-HC (trưởng khoa không tự gán mình). Body: {"userId": "..."}; rỗng = bỏ. */
-    @PutMapping("/{departmentId}/head")
-    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','ADMIN_TCHC')")
-    public ApiResponse<DepartmentResponse> setDepartmentHead(@PathVariable String departmentId,
-                                                             @RequestBody java.util.Map<String, String> body) {
-        return ApiResponse.<DepartmentResponse>builder()
-                .result(departmentService.setDepartmentHead(departmentId, body == null ? null : body.get("userId")))
-                .build();
-    }
+    // Trưởng đơn vị không gán riêng nữa: là người giữ vai trò Quản trị viên khoa (admin gán ở quản lý người dùng).
 
     @DeleteMapping("/{departmentId}")
-    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_HE_THONG','QUAN_TRI_VIEN_KHOA')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<String> deleteDepartment(@PathVariable String departmentId) {
         departmentService.deleteDepartment(departmentId);
         return ApiResponse.<String>builder().result("Department has been deleted").build();

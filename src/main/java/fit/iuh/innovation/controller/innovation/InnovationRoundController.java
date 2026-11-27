@@ -43,7 +43,7 @@ public class InnovationRoundController {
     }
 
     @PostMapping
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<InnovationRoundCreationResponse> createInnovationRound(@RequestBody InnovationRoundCreationRequest request){
         return ApiResponse.<InnovationRoundCreationResponse>builder()
                 .result(innovationRoundService.createInnovationRound(request))
@@ -58,7 +58,7 @@ public class InnovationRoundController {
     }
 
     @PutMapping("/{id}")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     ApiResponse<InnovationRoundCreationResponse> updateInnovationRound(
             @PathVariable String id,
             @RequestBody InnovationRoundCreationRequest request) {
@@ -68,14 +68,14 @@ public class InnovationRoundController {
     }
 
     @PatchMapping("/{id}/activate")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<InnovationRoundCreationResponse> activateInnovationRound(@PathVariable String id) {
         return ApiResponse.<InnovationRoundCreationResponse>builder()
                 .result(innovationRoundService.activateInnovationRound(id)).build();
     }
 
     @DeleteMapping("/{id}")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     ApiResponse<Void> deleteInnovationRound(@PathVariable String id) {
         innovationRoundService.deleteInnovationRound(id);
         return ApiResponse.<Void>builder().message("Đã xóa đợt sáng kiến thành công").build();

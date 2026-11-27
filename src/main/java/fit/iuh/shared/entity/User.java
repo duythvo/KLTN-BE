@@ -103,7 +103,9 @@ public class User {
     /** Vai trò cấp trường (TC-HC, Hội đồng TĐKT trường): không kê khai đánh giá, trừ khi kiêm Giảng viên (quyết định 2026-11-23). */
     public static final Set<String> SCHOOL_ONLY_ROLES = Set.of("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG", "HOI_DONG_THI_DUA_TRUONG");
     public static final String LECTURER_ROLE = "GIANG_VIEN";
-    /** Bí thư chi bộ: tạm thời không kê khai (không ai nhận xét Mẫu 03 cho chính mình) — quyết định 2026-11-23, kể cả khi kiêm Giảng viên. */
+    /** Vai trò viên chức kê khai: giảng viên hoặc chuyên viên. */
+    public static final Set<String> STAFF_ROLES = Set.of(LECTURER_ROLE, "CHUYEN_VIEN");
+    /** Bí thư chi bộ: không kê khai, trừ khi admin cấp thêm GIANG_VIEN / CHUYEN_VIEN (quyết định 2026-11-27). */
     public static final String PARTY_SECRETARY_ROLE = "BI_THU_CHI_BO";
 
     /**
@@ -116,13 +118,12 @@ public class User {
 
     /**
      * Cán bộ phải kê khai và được tính vào số liệu đơn vị: thành viên đơn vị, trừ người chỉ giữ vai trò cấp trường
-     * (không kiêm Giảng viên) và trừ Bí thư chi bộ (đọc roles → gọi trong transaction hoặc với user đã nạp roles).
+     * và Bí thư chi bộ — trừ khi kiêm Giảng viên / Chuyên viên (đọc roles → gọi trong transaction hoặc với user đã nạp roles).
      */
     public boolean isEvaluatedStaff() {
         if (!isUnitMember()) return false;
         if (roles == null) return true;
-        if (roles.stream().anyMatch(r -> PARTY_SECRETARY_ROLE.equals(r.getName()))) return false;
-        boolean schoolOnly = roles.stream().anyMatch(r -> SCHOOL_ONLY_ROLES.contains(r.getName()));
-        return !schoolOnly || roles.stream().anyMatch(r -> LECTURER_ROLE.equals(r.getName()));
+        if (roles.stream().anyMatch(r -> STAFF_ROLES.contains(r.getName()))) return true;
+        return roles.stream().noneMatch(r -> PARTY_SECRETARY_ROLE.equals(r.getName()) || SCHOOL_ONLY_ROLES.contains(r.getName()));
     }
 }

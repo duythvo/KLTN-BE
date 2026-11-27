@@ -33,8 +33,8 @@ public class SecurityConfig {
     @Bean
     static org.springframework.security.access.hierarchicalroles.RoleHierarchy roleHierarchy() {
         return org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl.withDefaultRolePrefix()
-                .role("ADMIN").implies("QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC", "QUAN_TRI_VIEN_QLKH_HTQT", "QUAN_TRI_VIEN_KHOA",
-                        "TRUONG_KHOA", "BI_THU_CHI_BO", "TV_HOI_DONG", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG", "GIANG_VIEN", "USER")
+                .role("ADMIN").implies("GIANG_VIEN", "CHUYEN_VIEN", "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
+                        "ADMIN_TCHC", "BI_THU_CHI_BO", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG")
                 .build();
     }
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173}")
@@ -60,6 +60,16 @@ public class SecurityConfig {
                                         "/swagger-ui/**",
                                         "/v3/api-docs/**")
                                 .permitAll()
+                                // tách phân hệ: chỉ vai trò thuộc phân hệ mới gọi được API của phân hệ đó (nhiều vai trò thì vào nhiều phân hệ)
+                                .requestMatchers("/api/innovations/**", "/api/innovation-rounds/**", "/api/councils/**",
+                                        "/api/scoring-rule-sets/**", "/api/documents/**")
+                                .hasAnyRole(fit.iuh.shared.constant.PredefinedRole.INNOVATION_ROLES)
+                                // dùng chung: chuông thông báo, nút dữ liệu thử nghiệm, danh mục nguồn dữ liệu của trình soạn mẫu (QLKH cũng dùng)
+                                .requestMatchers("/api/ees/v1/notifications/**", "/api/ees/v1/dev/**",
+                                        "/api/ees/v1/form-templates/data-catalog")
+                                .authenticated()
+                                .requestMatchers("/api/ees/v1/**")
+                                .hasAnyRole(fit.iuh.shared.constant.PredefinedRole.EVALUATION_ROLES)
                                 .anyRequest()
                                 .authenticated()
                 )

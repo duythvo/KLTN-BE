@@ -35,6 +35,6 @@ class EesSchoolFieldCleanerTest {
     @Test
     void unitVariablesStay() {
         assertFalse(EesSchoolFieldCleaner.isSchool(field("i_1_dv", null), school));
-        assertFalse(EesSchoolFieldCleaner.isSchool(field("leaderSignature", new MarkerFieldSchema.Signer("UNIT_ROLE", "TRUONG_KHOA", 2)), school));
+        assertFalse(EesSchoolFieldCleaner.isSchool(field("leaderSignature", new MarkerFieldSchema.Signer("UNIT_ROLE", "QUAN_TRI_VIEN_KHOA", 2)), school));
     }
 }

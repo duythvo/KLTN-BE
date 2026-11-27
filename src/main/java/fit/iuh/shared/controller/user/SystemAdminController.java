@@ -16,7 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController @RequiredArgsConstructor @RequestMapping("/admin")
-@PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+@PreAuthorize("hasAnyRole('ADMIN')")
 public class SystemAdminController {
     private final SystemBackupService backups;
     private final AdminAuditRepository audit;

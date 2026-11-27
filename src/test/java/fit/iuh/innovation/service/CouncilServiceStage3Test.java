@@ -181,7 +181,7 @@ class CouncilServiceStage3Test {
     void updateCouncil_deniesTruongKhoaOfOtherDepartment() {
         Council council = council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA, dept("d1"));
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u6", "tk2", dept("d2"), PredefinedRole.TRUONG_KHOA));
+        loginAsUser(user("u6", "tk2", dept("d2"), PredefinedRole.QUAN_TRI_VIEN_KHOA));
 
         AppException ex = assertThrows(AppException.class,
                 () -> councilService.updateCouncil("c1",
@@ -208,7 +208,7 @@ class CouncilServiceStage3Test {
     void updateCouncil_allowsTruongKhoaOfSameDepartment() {
         Council council = council("c1", CouncilStatus.NEW, ReviewCouncilLevelEnum.KHOA, dept("d1"));
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u8", "tk1", dept("d1"), PredefinedRole.TRUONG_KHOA));
+        loginAsUser(user("u8", "tk1", dept("d1"), PredefinedRole.QUAN_TRI_VIEN_KHOA));
         when(councilRepository.save(any(Council.class))).thenAnswer(i -> i.getArgument(0));
         when(councilMapper.toCouncilResponse(any(Council.class))).thenAnswer(inv -> new fit.iuh.innovation.mapper.CouncilMapperImpl().toCouncilResponse(inv.getArgument(0)));
 
@@ -221,7 +221,7 @@ class CouncilServiceStage3Test {
     void completeCouncil_deniesTruongKhoaForSchoolCouncil() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.TRUONG, null);
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u9", "tk1", dept("d1"), PredefinedRole.TRUONG_KHOA));
+        loginAsUser(user("u9", "tk1", dept("d1"), PredefinedRole.QUAN_TRI_VIEN_KHOA));
 
         AppException ex = assertThrows(AppException.class, () -> councilService.completeCouncil("c1"));
 
@@ -233,7 +233,7 @@ class CouncilServiceStage3Test {
     void deleteCouncil_deniesOtherDepartmentTruongKhoa() {
         Council council = council("c1", CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA, dept("d1"));
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u10", "tk2", dept("d2"), PredefinedRole.TRUONG_KHOA));
+        loginAsUser(user("u10", "tk2", dept("d2"), PredefinedRole.QUAN_TRI_VIEN_KHOA));
 
         AppException ex = assertThrows(AppException.class, () -> councilService.deleteCouncil("c1"));
 
@@ -246,7 +246,7 @@ class CouncilServiceStage3Test {
     @Test
     void createDepartmentCouncil_deniesOtherDepartmentCreator() {
         when(departmentRepository.findById("d1")).thenReturn(Optional.of(dept("d1")));
-        loginAsUser(user("u11", "tk2", dept("d2"), PredefinedRole.TRUONG_KHOA));
+        loginAsUser(user("u11", "tk2", dept("d2"), PredefinedRole.QUAN_TRI_VIEN_KHOA));
 
         CouncilCreateRequest request = new CouncilCreateRequest(null, "Hội đồng mới", null,
                 ReviewCouncilLevelEnum.KHOA, "d1", "round-1",
@@ -264,7 +264,7 @@ class CouncilServiceStage3Test {
 
     @Test
     void createSchoolCouncil_deniesUserWithoutSchoolCouncilRole() {
-        loginAsUser(user("u12", "tk1", dept("d1"), PredefinedRole.TRUONG_KHOA));
+        loginAsUser(user("u12", "tk1", dept("d1"), PredefinedRole.QUAN_TRI_VIEN_KHOA));
 
         CouncilCreateRequest request = new CouncilCreateRequest(null, "Hội đồng trường", null,
                 ReviewCouncilLevelEnum.TRUONG, null, "round-1",
@@ -299,7 +299,7 @@ class CouncilServiceStage3Test {
     @Test
     void getCouncils_passesGlobalFlagForSystemAdmin() {
         when(userRepository.findByPersonalId("admin")).thenReturn(Optional.of(
-                user("u21", "admin", null, PredefinedRole.QUAN_TRI_VIEN_HE_THONG)));
+                user("u21", "admin", null, PredefinedRole.ADMIN_ROLE)));
         when(councilRepository.searchCouncils(any(), any(), any(), any(), any(), any(),
                 any(), any(), anyBoolean(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));

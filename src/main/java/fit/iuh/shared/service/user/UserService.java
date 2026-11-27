@@ -22,7 +22,7 @@ public interface UserService {
 
     void deleteUser(String id);
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA', 'TRUONG_KHOA') or isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA') or isAuthenticated()")
     PageResponse<UserResponse> getUsers(String keyword, String departmentId, String roleName, Pageable pageable);
 
     @PreAuthorize("isAuthenticated()")

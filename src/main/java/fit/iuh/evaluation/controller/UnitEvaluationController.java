@@ -30,7 +30,7 @@ public class UnitEvaluationController {
     UnitEvaluationService unitEvaluationService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Lấy hồ sơ đánh giá chất lượng đơn vị theo đợt và đơn vị")
     public ApiResponse<UnitEvaluationResponseDto> getUnitEvaluation(
             @RequestParam String periodId,
@@ -43,7 +43,7 @@ public class UnitEvaluationController {
     }
 
     @PostMapping("/draft")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Lưu bản nháp đánh giá đơn vị (Mẫu 06, 07, 08)")
     public ApiResponse<UnitEvaluationResponseDto> saveDraft(@RequestBody @Valid UnitEvaluationRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -53,7 +53,7 @@ public class UnitEvaluationController {
     }
 
     @PostMapping("/submit")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Trưởng đơn vị nộp chính thức đánh giá chất lượng đơn vị (kiểm tra hạn chót 20/7 và trần kỷ luật)")
     public ApiResponse<UnitEvaluationResponseDto> submitUnitEvaluation(@RequestBody @Valid UnitEvaluationRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -63,7 +63,7 @@ public class UnitEvaluationController {
     }
 
     @GetMapping("/precheck-summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'TRUONG_KHOA', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG')")
     @Operation(summary = "Xem tổng hợp sơ bộ điều kiện thi đua và kỷ luật của đơn vị")
     public ApiResponse<UnitPrecheckSummaryDto> getUnitPrecheckSummary(
             @RequestParam String periodId,
@@ -75,7 +75,7 @@ public class UnitEvaluationController {
     }
 
     @PostMapping("/{id}/appraise")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Ban TCHC / Ban Giám hiệu thẩm định và cho điểm đánh giá đơn vị")
     public ApiResponse<UnitEvaluationResponseDto> appraiseUnitEvaluation(
             @PathVariable String id,
@@ -90,7 +90,7 @@ public class UnitEvaluationController {
     }
 
     @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Trả về hồ sơ đánh giá đơn vị yêu cầu bổ sung/sửa đổi")
     public ApiResponse<UnitEvaluationResponseDto> returnUnitEvaluation(
             @PathVariable String id,
@@ -103,7 +103,7 @@ public class UnitEvaluationController {
     }
 
     @GetMapping("/by-period")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Lấy toàn bộ hồ sơ đánh giá đơn vị trong đợt")
     public ApiResponse<List<UnitEvaluationResponseDto>> getUnitEvaluationsByPeriod(@RequestParam String periodId) {
         return ApiResponse.<List<UnitEvaluationResponseDto>>builder()

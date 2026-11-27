@@ -38,7 +38,7 @@ import java.util.Map;
 @RequestMapping("/api/test-tools")
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.test-tools.enabled", havingValue = "true")
-@PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+@PreAuthorize("hasAnyRole('ADMIN')")
 public class TestToolsController {
     private static final long DAY = 24L * 3600 * 1000;
     private final InnovationRoundRepository rounds;

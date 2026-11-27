@@ -19,7 +19,7 @@ public class SubmittedDossierController {
     private final SubmittedDossierService service;
 
     @GetMapping("/units")
-    @PreAuthorize("hasAnyRole('TRUONG_KHOA', 'ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_KHOA', 'ADMIN', 'ADMIN_TCHC')")
     public ApiResponse<List<SubmittedDossierService.UnitItem>> units() {
         return ApiResponse.<List<SubmittedDossierService.UnitItem>>builder().result(service.units()).build();
     }

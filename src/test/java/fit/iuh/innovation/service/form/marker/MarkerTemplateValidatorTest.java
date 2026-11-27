@@ -82,7 +82,7 @@ class MarkerTemplateValidatorTest {
         var tooHigh = assertThrows(MarkerTemplateValidationException.class, () -> values.validate(List.of(score), Map.of("f", "21"), false));
         assertEquals(List.of("f: phải trong khoảng 0 – 20"), tooHigh.getIssues());
 
-        var signer = new MarkerFieldSchema.Signer("UNIT_ROLE", "TRUONG_KHOA", 2);
+        var signer = new MarkerFieldSchema.Signer("UNIT_ROLE", "QUAN_TRI_VIEN_KHOA", 2);
         assertEquals(signer, validator.normalize(List.of(field("signature", null, null, signer))).getFirst().signer());
         for (var bad : List.of(field("text", 0.0, null, null), field("number", 5.0, 1.0, null),
                 field("text", null, null, signer), field("signature", null, null, new MarkerFieldSchema.Signer("UNIT_ROLE", null, 1)),

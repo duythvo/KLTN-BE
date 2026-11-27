@@ -98,7 +98,7 @@ public class CouncilServiceImpl implements CouncilService {
 
         User creator = getCurrentUser();
         if (!hasAnyRole(creator, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT,
-                PredefinedRole.CHU_TICH_HD_TRUONG, PredefinedRole.QUAN_TRI_VIEN_HE_THONG, PredefinedRole.ADMIN_ROLE)) {
+                PredefinedRole.CHU_TICH_HD_TRUONG, PredefinedRole.ADMIN_ROLE)) {
             throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
         }
 
@@ -228,7 +228,7 @@ public class CouncilServiceImpl implements CouncilService {
     public PageResponse<CouncilResponse> getCouncils(String level, String departmentId, String roundId, String status, String keyword, Boolean active, Pageable pageable) {
         User currentUser = getCurrentUser();
         boolean viewerIsGlobal = isGlobalUser(currentUser);
-        String viewerDepartmentId = currentUser.getDepartment() != null && hasAnyRole(currentUser,PredefinedRole.TRUONG_KHOA,PredefinedRole.QUAN_TRI_VIEN_KHOA) ? currentUser.getDepartment().getId() : "";
+        String viewerDepartmentId = currentUser.getDepartment() != null && hasAnyRole(currentUser,PredefinedRole.QUAN_TRI_VIEN_KHOA) ? currentUser.getDepartment().getId() : "";
 
         Page<Council> page = councilRepository.searchCouncils(CouncilRepository.escapeLike(keyword), level, departmentId,
                 roundId, status, active, viewerIsGlobal ? null : currentUser.getId(),
@@ -976,7 +976,7 @@ public class CouncilServiceImpl implements CouncilService {
 
     /** Quản trị hệ thống / QLKH-HTQT: quyền toàn hệ thống, bỏ qua scope khoa. */
     private boolean isGlobalUser(User user) {
-        return hasAnyRole(user, PredefinedRole.ADMIN_ROLE, PredefinedRole.QUAN_TRI_VIEN_HE_THONG, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
+        return hasAnyRole(user, PredefinedRole.ADMIN_ROLE, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
     }
 
     private boolean sameDepartment(Council council, User user) {
@@ -994,7 +994,7 @@ public class CouncilServiceImpl implements CouncilService {
         if (councilMemberRepository.existsByCouncil_IdAndUser_Id(council.getId(), currentUser.getId())) {
             return;
         }
-        if (sameDepartment(council, currentUser) && hasAnyRole(currentUser, PredefinedRole.QUAN_TRI_VIEN_KHOA, PredefinedRole.TRUONG_KHOA)) {
+        if (sameDepartment(council, currentUser) && hasAnyRole(currentUser, PredefinedRole.QUAN_TRI_VIEN_KHOA)) {
             return;
         }
         throw new AppException(ErrorCode.COUNCIL_ACCESS_DENIED);
@@ -1004,7 +1004,7 @@ public class CouncilServiceImpl implements CouncilService {
      * Chống IDOR - quyền QUẢN LÝ (ghi) hội đồng:
      *   - Global: cho qua;
      *   - Cấp Trường: chỉ Chủ tịch HĐ Trường (+ global);
-     *   - Cấp Khoa: TRUONG_KHOA / QUAN_TRI_VIEN_KHOA và phải cùng khoa với HĐ.
+     *   - Cấp Khoa: QUAN_TRI_VIEN_KHOA và phải cùng khoa với HĐ.
      */
     private void assertCanManage(Council council) {
         User currentUser = getCurrentUser();
@@ -1017,7 +1017,7 @@ public class CouncilServiceImpl implements CouncilService {
             }
             throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
         }
-        if (!hasAnyRole(currentUser, PredefinedRole.TRUONG_KHOA, PredefinedRole.QUAN_TRI_VIEN_KHOA)) {
+        if (!hasAnyRole(currentUser, PredefinedRole.QUAN_TRI_VIEN_KHOA)) {
             throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
         }
         if (sameDepartment(council, currentUser)) {

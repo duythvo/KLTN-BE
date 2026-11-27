@@ -30,11 +30,11 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class EvaluationAccessPolicy {
 
-    public static final Set<String> SCHOOL = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC");
+    public static final Set<String> SCHOOL = Set.of("ROLE_ADMIN", "ROLE_ADMIN_TCHC");
     public static final Set<String> COUNCIL = Set.of("ROLE_TV_HOI_DONG_TRUONG", "ROLE_CHU_TICH_HD_TRUONG", "ROLE_HOI_DONG_THI_DUA_TRUONG");
-    public static final Set<String> UNIT = Set.of("ROLE_TRUONG_KHOA", "ROLE_QUAN_TRI_VIEN_KHOA");
-    public static final Set<String> UNIT_APPROVERS = Set.of("ROLE_TRUONG_KHOA");
-    public static final Set<String> PARTY = Set.of("ROLE_BI_THU_CHI_BO", "ROLE_CHI_UY_VIEN");
+    public static final Set<String> UNIT = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
+    public static final Set<String> UNIT_APPROVERS = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
+    public static final Set<String> PARTY = Set.of("ROLE_BI_THU_CHI_BO");
 
     private final PartyCellRepository partyCells;
     private final fit.iuh.shared.repository.user.UserRepository users;
@@ -83,12 +83,12 @@ public class EvaluationAccessPolicy {
      */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public java.util.List<String> approvalGaps() {
-        java.util.List<User> all = users.findAll().stream().filter(u -> !u.isDisabled()).toList();
+        java.util.List<User> all = users.findActiveWithRoles();
         java.util.List<User> staff = all.stream().filter(u -> u.getDepartment() != null && u.isEvaluatedStaff()).toList();
         java.util.List<String> gaps = new java.util.ArrayList<>();
         Set<String> withApprover = new HashSet<>();
         for (User u : all)
-            if (u.getDepartment() != null && (isUnitHead(u) || hasRole(u, "TRUONG_KHOA")))
+            if (u.getDepartment() != null && (isUnitHead(u) || hasRole(u, "QUAN_TRI_VIEN_KHOA")))
                 withApprover.add(u.getDepartment().getId());
         staff.stream().map(User::getDepartment).filter(d -> !withApprover.contains(d.getId()))
                 .map(d -> d.getDepartmentName()).distinct()
@@ -102,7 +102,7 @@ public class EvaluationAccessPolicy {
             }
             String secretary = partyCells.findById(cell).map(PartyCell::getSecretaryId).orElse(null);
             boolean reviewer = all.stream().anyMatch(u -> !u.getId().equals(s.getId())
-                    && (hasRole(u, "BI_THU_CHI_BO") || hasRole(u, "CHI_UY_VIEN"))
+                    && hasRole(u, "BI_THU_CHI_BO")
                     && (cell.equals(u.getPartyCellId()) || u.getId().equals(secretary)));
             if (!reviewer) gaps.add("Chi bộ của " + s.getFullName() + " chưa có bí thư / chi ủy viên (khác người này) để nhận xét Mẫu 03.");
         }

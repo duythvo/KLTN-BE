@@ -81,7 +81,7 @@ class CouncilServiceStage1Test {
         lenient().when(innovationRoundRepository.findForCouncilCreation(anyString()))
                 .thenAnswer(inv -> innovationRoundRepository.findById(inv.getArgument(0)));
         currentUser = User.builder().id("u-admin").personalId("admin").fullName("Admin")
-                .roles(Set.of(Role.builder().name(PredefinedRole.QUAN_TRI_VIEN_HE_THONG).build()))
+                .roles(Set.of(Role.builder().name(PredefinedRole.ADMIN_ROLE).build()))
                 .build();
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", "pwd"));
         lenient().when(userRepository.findByPersonalId("admin")).thenReturn(Optional.of(currentUser));

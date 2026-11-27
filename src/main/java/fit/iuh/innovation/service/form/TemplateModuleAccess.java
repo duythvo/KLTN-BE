@@ -16,7 +16,7 @@ public final class TemplateModuleAccess {
     private TemplateModuleAccess() {}
 
     public static final String EES_PREFIX = "EES:";
-    static final Set<String> SUPER = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG");
+    static final Set<String> SUPER = Set.of("ROLE_ADMIN");
     static final String EES_ROLE = "ROLE_ADMIN_TCHC", INNOVATION_ROLE = "ROLE_QUAN_TRI_VIEN_QLKH_HTQT";
 
     public static boolean isEes(String templateType) {

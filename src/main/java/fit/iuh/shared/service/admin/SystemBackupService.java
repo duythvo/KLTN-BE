@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.*;
 
 @Service @RequiredArgsConstructor @Slf4j
-@PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG')")
+@PreAuthorize("hasAnyRole('ADMIN')")
 public class SystemBackupService {
     private final SystemBackupRepository backups;
     private final AdminAuditRepository audit;

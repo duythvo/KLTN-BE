@@ -348,7 +348,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     // ── PHASE-14: chữ ký biên bản & trưởng đơn vị ────────────────────────────
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
-    private static final Set<String> LEADER_ROLES = Set.of("TRUONG_KHOA");
+    private static final Set<String> LEADER_ROLES = Set.of("QUAN_TRI_VIEN_KHOA");
 
     /** Trường thông tin cuộc họp nhập ở giao diện (lưu trong collectiveReportJson). */
     private static String meetingField(EmulationDossier d, String key) {
@@ -372,7 +372,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         return u.getRoles() != null && u.getRoles().stream().anyMatch(r -> roles.contains(r.getName()));
     }
 
-    /** Trưởng đơn vị: người được đặt làm trưởng đơn vị; chưa đặt thì người có vai trò TRUONG_KHOA. */
+    /** Trưởng đơn vị: người được đặt làm trưởng đơn vị; chưa đặt thì người giữ vai trò QUAN_TRI_VIEN_KHOA (mỗi khoa 1 người). */
     private Optional<User> leaderOf(String departmentId) {
         Department dept = departmentRepository.findById(departmentId).orElse(null);
         if (dept != null && dept.getHeadUserId() != null) {

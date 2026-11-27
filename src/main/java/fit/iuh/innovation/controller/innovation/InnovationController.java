@@ -74,7 +74,7 @@ public class InnovationController {
     }
 
     @GetMapping("/department")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA')")
     public ApiResponse<PageResponse<InnovationResponse>> getDepartmentInnovations(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -91,7 +91,7 @@ public class InnovationController {
     }
 
     @GetMapping("/department/stage-counts")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','TRUONG_KHOA','QUAN_TRI_VIEN_HE_THONG')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA')")
     public ApiResponse<java.util.Map<String, Long>> departmentStageCounts(@RequestParam(required = false) String roundId) {
         return ApiResponse.<java.util.Map<String, Long>>builder()
                 .result(innovationService.getStageCounts(fit.iuh.innovation.service.innovation.InnovationListStage.Scope.FACULTY, null, roundId))
@@ -99,7 +99,7 @@ public class InnovationController {
     }
 
     @GetMapping("/all")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<PageResponse<InnovationResponse>> getAllInnovations(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -117,7 +117,7 @@ public class InnovationController {
     }
 
     @GetMapping("/all/stage-counts")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<java.util.Map<String, Long>> schoolStageCounts(@RequestParam(required = false) String departmentId,
             @RequestParam(required = false) String roundId) {
         return ApiResponse.<java.util.Map<String, Long>>builder()
@@ -126,7 +126,7 @@ public class InnovationController {
     }
 
     @GetMapping("/school-pending")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<PageResponse<InnovationResponse>> schoolPending(
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String roundId, @RequestParam(required = false) String departmentId,
@@ -136,7 +136,7 @@ public class InnovationController {
     }
 
     @PostMapping("/{innovationId}/school-decision")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_HE_THONG')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<InnovationResponse> schoolDecision(@PathVariable String innovationId,
             @RequestBody @Valid fit.iuh.innovation.dto.request.innovation.SchoolDecisionRequest request) {
         return ApiResponse.<InnovationResponse>builder().result(schoolDecisions.decide(innovationId, request)).build();

@@ -82,7 +82,7 @@ class CouncilServiceStage4Test {
         lenient().when(innovationRoundRepository.findForCouncilCreation(anyString()))
                 .thenAnswer(inv -> innovationRoundRepository.findById(inv.getArgument(0)));
         currentUser = User.builder().id("u-admin").personalId("admin").fullName("Admin")
-                .roles(Set.of(Role.builder().name(PredefinedRole.QUAN_TRI_VIEN_HE_THONG).build()))
+                .roles(Set.of(Role.builder().name(PredefinedRole.ADMIN_ROLE).build()))
                 .build();
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", "pwd"));
         lenient().when(userRepository.findByPersonalId("admin")).thenReturn(Optional.of(currentUser));
@@ -371,7 +371,7 @@ class CouncilServiceStage4Test {
                         new CouncilMemberCreateRequest("u3", CouncilRole.UY_VIEN)));
 
         when(councilRepository.saveAndFlush(any(Council.class))).thenAnswer(i -> i.getArgument(0));
-        User plainUser = councilUser("u3", d1, PredefinedRole.USER_ROLE);
+        User plainUser = councilUser("u3", d1, PredefinedRole.GIANG_VIEN);
         when(userRepository.findById("u3")).thenReturn(Optional.of(plainUser));
 
         councilService.createDepartmentCouncil(request);
@@ -380,7 +380,7 @@ class CouncilServiceStage4Test {
         verify(councilRepository).saveAndFlush(captor.capture());
         assertTrue(captor.getValue().getCouncilMembers().stream()
                 .anyMatch(m -> m.getUser() == plainUser && m.getRole() == CouncilRole.UY_VIEN));
-        assertEquals(Set.of(PredefinedRole.USER_ROLE),
+        assertEquals(Set.of(PredefinedRole.GIANG_VIEN),
                 plainUser.getRoles().stream().map(Role::getName).collect(java.util.stream.Collectors.toSet()),
                 "Global role của user không được thay đổi");
     }
@@ -411,8 +411,8 @@ class CouncilServiceStage4Test {
     void createSchoolCouncil_acceptsMembersWithoutSchoolCouncilRole() {
         when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(openRound()));
         when(userRepository.findById("u1")).thenReturn(Optional.of(councilUser("u1", null, PredefinedRole.TV_HOI_DONG)));
-        when(userRepository.findById("u2")).thenReturn(Optional.of(councilUser("u2", null, PredefinedRole.USER_ROLE)));
-        when(userRepository.findById("u3")).thenReturn(Optional.of(councilUser("u3", null, PredefinedRole.USER_ROLE)));
+        when(userRepository.findById("u2")).thenReturn(Optional.of(councilUser("u2", null, PredefinedRole.GIANG_VIEN)));
+        when(userRepository.findById("u3")).thenReturn(Optional.of(councilUser("u3", null, PredefinedRole.GIANG_VIEN)));
         when(councilRepository.saveAndFlush(any(Council.class))).thenAnswer(i -> i.getArgument(0));
 
         CouncilCreateRequest request = new CouncilCreateRequest(null, "HĐ Trường", null,
@@ -608,7 +608,7 @@ class CouncilServiceStage4Test {
         when(departmentRepository.findById("d1")).thenReturn(Optional.of(d1));
         when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(openRound()));
         for (String id : List.of("u1", "u2", "u3")) {
-            lenient().when(userRepository.findById(id)).thenReturn(Optional.of(councilUser(id, d1, PredefinedRole.USER_ROLE)));
+            lenient().when(userRepository.findById(id)).thenReturn(Optional.of(councilUser(id, d1, PredefinedRole.GIANG_VIEN)));
         }
         lenient().when(councilRepository.saveAndFlush(any(Council.class))).thenAnswer(i -> i.getArgument(0));
     }
@@ -731,7 +731,7 @@ class CouncilServiceStage4Test {
     @Test
     void createCouncil_rejectsDisabledUser() {
         stubEligibleCreate();
-        User locked = councilUser("u2", dept("d1"), PredefinedRole.USER_ROLE);
+        User locked = councilUser("u2", dept("d1"), PredefinedRole.GIANG_VIEN);
         locked.setDisabled(true);
         when(userRepository.findById("u2")).thenReturn(Optional.of(locked));
 

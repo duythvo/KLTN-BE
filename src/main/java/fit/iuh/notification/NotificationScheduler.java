@@ -348,10 +348,8 @@ public class NotificationScheduler {
     /** Trưởng đơn vị của mọi đơn vị (đã gán, hoặc người có vai trò trưởng khoa / trưởng đơn vị). */
     private Set<String> allUnitApprovers() {
         // roles nạp lười, bộ nhắc chạy ngoài giao dịch → lọc vai trò bằng truy vấn, không đọc u.getRoles()
-        Set<String> ids = new LinkedHashSet<>();
-        users.findAll().stream().filter(u -> !u.isDisabled() && u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId()))
-                .map(User::getId).forEach(ids::add);
-        ids.addAll(roleUsers("TRUONG_KHOA"));
+        Set<String> ids = new LinkedHashSet<>(users.findActiveUnitHeadIds());
+        ids.addAll(roleUsers("QUAN_TRI_VIEN_KHOA"));
         return ids;
     }
 
@@ -373,11 +371,9 @@ public class NotificationScheduler {
         Set<String> ids = new LinkedHashSet<>();
         staff.stream().filter(u -> u.getDepartment() != null && u.getId().equals(u.getDepartment().getHeadUserId()) && !u.isDisabled())
                 .map(User::getId).forEach(ids::add);
-        if (ids.isEmpty()) {
-            for (String role : List.of("TRUONG_KHOA"))
-                users.findByRoles_Name(role).stream().filter(u -> !u.isDisabled() && u.getDepartment() != null && deptId.equals(u.getDepartment().getId()))
-                        .map(User::getId).forEach(ids::add);
-        }
+        if (ids.isEmpty())
+            users.findAllByDepartment_IdAndRoles_Name(deptId, "QUAN_TRI_VIEN_KHOA").stream().filter(u -> !u.isDisabled())
+                    .map(User::getId).forEach(ids::add);
         return ids;
     }
 

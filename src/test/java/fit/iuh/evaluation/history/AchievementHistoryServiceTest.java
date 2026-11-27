@@ -160,7 +160,7 @@ class AchievementHistoryServiceTest {
     @Test
     @DisplayName("Trưởng khoa xác thực lịch sử của cán bộ trong khoa mình")
     void leaderVerifiesOwnUnitStaff() {
-        signIn(leader, "ROLE_TRUONG_KHOA");
+        signIn(leader, "ROLE_QUAN_TRI_VIEN_KHOA");
         when(records.findById("r1")).thenReturn(Optional.of(personal("r1", "u1", Status.PENDING)));
         when(users.findById("u1")).thenReturn(Optional.of(staff));
 
@@ -172,7 +172,7 @@ class AchievementHistoryServiceTest {
     @Test
     @DisplayName("Trưởng khoa khác đơn vị không được xác thực")
     void leaderOfOtherUnitCannotVerify() {
-        signIn(otherLeader, "ROLE_TRUONG_KHOA");
+        signIn(otherLeader, "ROLE_QUAN_TRI_VIEN_KHOA");
         when(records.findById("r1")).thenReturn(Optional.of(personal("r1", "u1", Status.PENDING)));
         when(users.findById("u1")).thenReturn(Optional.of(staff));
         assertThrows(AppException.class, () -> service.verify("r1"));
@@ -181,7 +181,7 @@ class AchievementHistoryServiceTest {
     @Test
     @DisplayName("Không tự xác thực lịch sử của chính mình")
     void cannotVerifyOwnRecord() {
-        signIn(leader, "ROLE_TRUONG_KHOA");
+        signIn(leader, "ROLE_QUAN_TRI_VIEN_KHOA");
         when(records.findById("r2")).thenReturn(Optional.of(personal("r2", "u2", Status.PENDING)));
         assertThrows(AppException.class, () -> service.verify("r2"));
     }
@@ -189,14 +189,14 @@ class AchievementHistoryServiceTest {
     @Test
     @DisplayName("Từ chối bắt buộc có lý do")
     void rejectRequiresNote() {
-        signIn(leader, "ROLE_TRUONG_KHOA");
+        signIn(leader, "ROLE_QUAN_TRI_VIEN_KHOA");
         assertThrows(AppException.class, () -> service.reject("r1", " "));
     }
 
     @Test
     @DisplayName("Danh sách chờ duyệt chỉ gồm cán bộ trong đơn vị của lãnh đạo, kèm tên")
     void reviewListScopedToLeaderUnit() {
-        signIn(leader, "ROLE_TRUONG_KHOA");
+        signIn(leader, "ROLE_QUAN_TRI_VIEN_KHOA");
         when(users.findByDepartment_Id("cntt")).thenReturn(List.of(staff, leader));
         when(records.findBySubjectTypeAndUserIdInAndStatusOrderByAcademicYearDesc(eq(SubjectType.PERSON), anyCollection(), eq(Status.PENDING)))
                 .thenReturn(List.of(personal("r1", "u1", Status.PENDING)));
@@ -225,7 +225,7 @@ class AchievementHistoryServiceTest {
     @Test
     @DisplayName("Danh hiệu cá nhân không nhập được cho tập thể")
     void unitCannotUsePersonalTitle() {
-        signIn(leader, "ROLE_TRUONG_KHOA");
+        signIn(leader, "ROLE_QUAN_TRI_VIEN_KHOA");
         assertThrows(AppException.class, () -> service.createUnit("cntt", item(Kind.TITLE, "2023-2024", AchievementCode.CHIEN_SI_THI_DUA_CO_SO, null)));
     }
 
@@ -237,7 +237,7 @@ class AchievementHistoryServiceTest {
                 .content("Tập thể Lao động tiên tiến").source(Source.SELF_DECLARED).status(Status.PENDING).build();
         when(records.findById("t1")).thenReturn(Optional.of(unit));
 
-        signIn(leader, "ROLE_TRUONG_KHOA");
+        signIn(leader, "ROLE_QUAN_TRI_VIEN_KHOA");
         assertThrows(AppException.class, () -> service.verify("t1"));
 
         User tchc = User.builder().id("u9").personalId("tchc").build();

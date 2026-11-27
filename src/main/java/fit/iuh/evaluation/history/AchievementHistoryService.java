@@ -37,11 +37,11 @@ import java.util.stream.Collectors;
 public class AchievementHistoryService {
     private static final Pattern YEAR = Pattern.compile("^(\\d{4})-(\\d{4})$");
 
-    static final Set<String> ADMIN_ROLES = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_HE_THONG", "ROLE_ADMIN_TCHC");
+    static final Set<String> ADMIN_ROLES = Set.of("ROLE_ADMIN", "ROLE_ADMIN_TCHC");
     /** Lãnh đạo đơn vị: duyệt lịch sử cá nhân của cán bộ trong đơn vị. */
-    static final Set<String> UNIT_LEADER_ROLES = Set.of("ROLE_TRUONG_KHOA");
+    static final Set<String> UNIT_LEADER_ROLES = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
     /** Được nhập lịch sử tập thể của đơn vị mình. */
-    static final Set<String> UNIT_EDITOR_ROLES = Set.of("ROLE_TRUONG_KHOA", "ROLE_QUAN_TRI_VIEN_KHOA");
+    static final Set<String> UNIT_EDITOR_ROLES = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
 
     private final AchievementRecordRepository records;
     private final UserRepository users;

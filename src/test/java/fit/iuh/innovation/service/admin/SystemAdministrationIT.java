@@ -58,7 +58,7 @@ class SystemAdministrationIT {
     void status(int expected, HttpResponse<byte[]> response) { assertEquals(expected, response.statusCode(), new String(response.body())); }
 
     @Test @Order(1) void seedAndAuthorize() throws Exception {
-        var admin = roles.save(Role.builder().name("QUAN_TRI_VIEN_HE_THONG").description("Admin IT").build());
+        var admin = roles.save(Role.builder().name("ADMIN").description("Admin IT").build());
         var lecturer = roles.save(Role.builder().name("GIANG_VIEN").description("Lecturer IT").build());
         roles.save(Role.builder().name("USER").description("Default").build());
         users.save(User.builder().personalId(adminLogin).fullName("Integration Admin").password(encoder.encode(PASSWORD)).roles(Set.of(admin)).build());
@@ -87,7 +87,7 @@ class SystemAdministrationIT {
         assertEquals("Integration Admin", users.findByPersonalId(adminLogin).orElseThrow().getFullName());
         status(403, call("PUT", "/admin/users/" + adminId + "/status", token, Map.of("active", false)));
         status(403, call("PUT", "/admin/users/" + adminId + "/password", token, Map.of("password", "Changed@12345")));
-        status(403, call("PUT", "/users/" + accountId, token, Map.of("roles", List.of("QUAN_TRI_VIEN_HE_THONG"))));
+        status(403, call("PUT", "/users/" + accountId, token, Map.of("roles", List.of("ADMIN"))));
         assertEquals("GIANG_VIEN", users.findByPersonalId(accountLogin).orElseThrow().getRoles().iterator().next().getName());
         status(400, call("PUT", "/users/" + accountId, adminToken, Map.of("roles", List.of("UNKNOWN"))));
         status(400, call("POST", "/users", adminToken, Map.of("personalId", accountLogin, "password", PASSWORD, "fullName", "Duplicate")));

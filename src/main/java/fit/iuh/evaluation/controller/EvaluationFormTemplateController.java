@@ -40,7 +40,7 @@ public class EvaluationFormTemplateController {
 
     static final String DIR = "templates/evaluation/forms";
     static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final String ADMINS = "hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')";
+    private static final String ADMINS = "hasAnyRole('ADMIN', 'ADMIN_TCHC')";
     private static final Pattern TAG = Pattern.compile("\\{[#/%^]?([A-Za-z0-9_]+)}");
 
     /** Mẫu cấu hình được: mã, tên, các biến mẫu mặc định dùng (hệ thống điền khi xuất). */

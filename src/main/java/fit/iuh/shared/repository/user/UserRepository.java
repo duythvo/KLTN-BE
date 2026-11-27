@@ -27,6 +27,24 @@ public interface UserRepository extends JpaRepository<User,String> {
 
     Optional<User> findByDepartment_IdAndRoles_Name(String departmentId, String roleName);
 
+    /** Mọi người có vai trò trong đơn vị. */
+    List<User> findAllByDepartment_IdAndRoles_Name(String departmentId, String roleName);
+
+    /** Khoa đã có người khác (không phải personalId) giữ vai trò Quản trị viên khoa — mỗi khoa chỉ 1 người. */
+    default boolean unitAdminTakenByOther(String departmentId, String personalId) {
+        return departmentId != null && findAllByDepartment_IdAndRoles_Name(departmentId, fit.iuh.shared.constant.PredefinedRole.QUAN_TRI_VIEN_KHOA)
+                .stream().anyMatch(u -> !u.getPersonalId().equals(personalId));
+    }
+
+    /** Id trưởng đơn vị đã gán (departments.head_user_id) còn hoạt động — không nạp cả bảng user. */
+    @Query("select u.id from User u where u.disabled = false and u.department.headUserId = u.id")
+    List<String> findActiveUnitHeadIds();
+
+    /** Tài khoản đang hoạt động kèm vai trò và đơn vị trong một truy vấn (tránh nạp vai trò từng người). */
+    @EntityGraph(attributePaths = {"roles", "department"})
+    @Query("select u from User u where u.disabled = false")
+    List<User> findActiveWithRoles();
+
     List<User> findByRoles_Name(String roleName);
 
         @Query(value = """

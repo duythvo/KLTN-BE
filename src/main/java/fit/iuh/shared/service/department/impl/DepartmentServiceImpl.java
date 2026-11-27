@@ -25,9 +25,6 @@ import org.springframework.data.domain.Pageable;
 public class DepartmentServiceImpl implements DepartmentService {
     DepartmentRepository departmentRepository;
     fit.iuh.shared.repository.user.UserRepository userRepository;
-    @lombok.experimental.NonFinal
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -55,36 +52,6 @@ public class DepartmentServiceImpl implements DepartmentService {
         department.setDepartmentName(request.departmentName());
         department.setDepartmentCode(request.departmentCode());
 
-        return toResponse(departmentRepository.save(department));
-    }
-
-    /** Gán / bỏ trưởng đơn vị (userId null hoặc rỗng = bỏ). Trưởng đơn vị phải thuộc chính đơn vị đó. */
-    @Override
-    @Transactional
-    @CacheEvict(value = "departments", allEntries = true)
-    public DepartmentResponse setDepartmentHead(String departmentId, String userId) {
-        Department department = departmentRepository.findById(departmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
-        if (userId == null || userId.isBlank()) {
-            department.setHeadUserId(null);
-        } else {
-            User head = userRepository.findById(userId)
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-            if (head.getDepartment() == null || !departmentId.equals(head.getDepartment().getId())) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Trưởng đơn vị phải là cán bộ thuộc chính đơn vị này.");
-            }
-            if (head.isDisabled()) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Tài khoản đã bị khóa, không thể gán làm trưởng đơn vị.");
-            }
-            boolean changed = !head.getId().equals(department.getHeadUserId());
-            department.setHeadUserId(head.getId());
-            if (changed && eventPublisher != null) {
-                eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(java.util.List.of(head.getId()),
-                        "UNIT_HEAD_ASSIGNED", "Bạn được gán làm trưởng đơn vị: " + department.getDepartmentName(),
-                        "Bạn duyệt hồ sơ tự đánh giá của cán bộ trong đơn vị và chủ trì bình xét thi đua của đơn vị.",
-                        "/unit/staff-evaluations", null));
-            }
-        }
         return toResponse(departmentRepository.save(department));
     }
 

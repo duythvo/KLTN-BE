@@ -49,7 +49,7 @@ public class EesDefaultTemplateSeeder implements ApplicationRunner {
         if ("false".equalsIgnoreCase(mode)) { log.info("EES default templates: disabled"); return; }
         var context = SecurityContextHolder.getContext();
         var previous = context.getAuthentication();
-        context.setAuthentication(new UsernamePasswordAuthenticationToken(SYSTEM, null, AuthorityUtils.createAuthorityList("ROLE_QUAN_TRI_VIEN_HE_THONG")));
+        context.setAuthentication(new UsernamePasswordAuthenticationToken(SYSTEM, null, AuthorityUtils.createAuthorityList("ROLE_ADMIN")));
         int created = 0, kept = 0, failed = 0;
         try {
             for (var slot : catalog.catalog().slots()) {

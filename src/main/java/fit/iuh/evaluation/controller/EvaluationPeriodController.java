@@ -69,7 +69,7 @@ public class EvaluationPeriodController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Tạo mới đợt đánh giá thi đua")
     public ApiResponse<PeriodResponseDto> createPeriod(@RequestBody @Valid CreatePeriodRequest request) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -119,7 +119,7 @@ public class EvaluationPeriodController {
     }
 
     @RequestMapping(value = "/{periodId}/status", method = {RequestMethod.PATCH, RequestMethod.PUT})
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Cập nhật trạng thái đợt đánh giá")
     public ApiResponse<PeriodResponseDto> updateStatus(
             @PathVariable String periodId,
@@ -131,7 +131,7 @@ public class EvaluationPeriodController {
     }
 
     @PostMapping("/{periodId}/end-stage-early")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Kết thúc sớm một giai đoạn trong đợt đánh giá hoặc chuyển nhanh giai đoạn (cho phép phục vụ kiểm thử và nghiệp vụ thực tế)")
     public ApiResponse<PeriodResponseDto> endStageEarly(
             @PathVariable String periodId,
@@ -146,14 +146,14 @@ public class EvaluationPeriodController {
     }
 
     @GetMapping("/readiness")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Cảnh báo trước khi phát hành: đơn vị chưa có trưởng đơn vị, Đảng viên quản lý chưa có người nhận xét chi bộ")
     public ApiResponse<java.util.List<String>> readiness() {
         return ApiResponse.<java.util.List<String>>builder().result(accessPolicy.approvalGaps()).build();
     }
 
     @PutMapping("/{periodId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_HE_THONG', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
     @Operation(summary = "Cập nhật thông tin và các mốc thời hạn của đợt đánh giá")
     public ApiResponse<PeriodResponseDto> updatePeriod(
             @PathVariable String periodId,
