@@ -114,9 +114,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         }
 
         // Phase được persist qua cascade của round (hoặc của decision) — không saveAll riêng.
-        if (InnovationSchedule.shouldActivateToday(innovationRound, InnovationSchedule.today())) {
-            innovationRound.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
-        }
+        // đợt luôn bắt đầu ở trạng thái Nháp: ADMIN / QLKH bấm "Kích hoạt" mới chuyển sang Đang hoạt động
         InnovationRound savedRound = innovationRoundRepository.save(innovationRound);
         if (savedRound.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE) formTemplates.activateRoundTemplates(savedRound.getId(), false);
         return innovationRoundMapper.toInnovationRoundCreationResponse(savedRound);
@@ -280,9 +278,6 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             }
         }
 
-        if (InnovationSchedule.shouldActivateToday(round, InnovationSchedule.today())) {
-            round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
-        }
         round = innovationRoundRepository.save(round);
         if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE) formTemplates.activateRoundTemplates(round.getId(), false);
         return innovationRoundMapper.toInnovationRoundCreationResponse(round);
@@ -376,32 +371,6 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         formTemplates.activateRoundTemplates(round.getId(), true);
         round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
         return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.save(round));
-    }
-
-    @Override
-    @Transactional
-    @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true, condition = "#result > 0")
-    public int activateDueInnovationRounds() {
-        var day = InnovationSchedule.today();
-        var today = Date.from(day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
-        var nextDay = Date.from(day.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
-        int activated = 0;
-        for (var round : innovationRoundRepository.findStartingOnDate(InnovationRoundStatus.DRAFT, today, nextDay)) {
-            if (!InnovationSchedule.shouldActivateToday(round, day)) {
-                log.warn("Skipping automatic activation of round {}: invalid schedule", round.getId());
-                continue;
-            }
-            try {
-                formTemplates.activateRoundTemplates(round.getId(), true);
-            } catch (AppException e) {
-                log.warn("Skipping automatic activation of round {}: {}", round.getId(), e.getMessage());
-                continue;
-            }
-            // Another request may have activated, cancelled or rescheduled it after the read.
-            activated += innovationRoundRepository.activateDraftIfDue(round.getId(), nextDay, today);
-        }
-        if (activated > 0) log.info("Automatically activated {} innovation rounds", activated);
-        return activated;
     }
 
     /**

@@ -119,11 +119,11 @@ class InnovationRoundWorkflowFixesTest {
     }
 
     @Test
-    void roundTemplatesChangeOnlyWhileTheRoundIsDraftOrActive() {
+    void roundTemplatesChangeOnlyWhileTheRoundIsDraft() { // đợt đang hoạt động giữ nguyên mẫu đã kích hoạt
         assertDoesNotThrow(() -> TemplateRoundGuard.requireEditable(null));
         for (var status : InnovationRoundStatus.values()) {
             var round = InnovationRound.builder().innovationRoundStatus(status).build();
-            if (status == InnovationRoundStatus.DRAFT || status == InnovationRoundStatus.ACTIVE)
+            if (status == InnovationRoundStatus.DRAFT)
                 assertDoesNotThrow(() -> TemplateRoundGuard.requireEditable(round));
             else assertThrows(MarkerTemplateValidationException.class, () -> TemplateRoundGuard.requireEditable(round));
         }

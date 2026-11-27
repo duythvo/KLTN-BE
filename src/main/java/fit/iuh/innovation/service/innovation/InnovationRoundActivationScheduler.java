@@ -6,16 +6,15 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+/** Việc hằng ngày của đợt (công bố, kết thúc). Đợt không tự kích hoạt theo ngày: ADMIN / QLKH bấm "Kích hoạt". */
 @Component
 @RequiredArgsConstructor
 public class InnovationRoundActivationScheduler {
-    private final InnovationRoundService roundService;
     private final InnovationRoundLifecycleService lifecycle;
 
     @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Ho_Chi_Minh")
     @EventListener(ApplicationReadyEvent.class)
     public void activateDueRounds() {
-        roundService.activateDueInnovationRounds();
         lifecycle.runDaily();
     }
 }
