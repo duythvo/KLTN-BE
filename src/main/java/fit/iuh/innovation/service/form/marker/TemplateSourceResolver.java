@@ -98,6 +98,10 @@ public class TemplateSourceResolver {
             if(isSystem(field)) { requireSystem().validate(field); continue; }
             if(field.columns()!=null&&field.columns().stream().anyMatch(TemplateSourceResolver::isSystem))
                 throw fail("Cột lấy dữ liệu hệ thống chỉ dùng trong bảng lấy danh sách hệ thống: "+field.name());
+            boolean authorTable=field.source()!=null&&"authors".equals(field.source().kind());
+            if(field.source()!=null&&"author".equals(field.source().kind()))throw fail("Thuộc tính tác giả chỉ dùng cho cột của bảng lấy danh sách tác giả: "+field.name());
+            if(field.columns()!=null)for(var child:field.columns())if(child.source()!=null&&"author".equals(child.source().kind())&&!authorTable)
+                throw fail("Cột lấy thuộc tính tác giả chỉ dùng trong bảng lấy danh sách tác giả: "+field.name());
             checkReference(root,field,roundId,schemas,new HashSet<>());
             if(field.columns()!=null)for(var child:field.columns())checkReference(root,child,roundId,schemas,new HashSet<>());
         }
@@ -199,6 +203,8 @@ public class TemplateSourceResolver {
             String effectiveRound = source.roundId() == null ? roundId : source.roundId();
             datasets.put(field.name(), innovations(user, effectiveRound, dept, source));
         }
+        var authorSets = new LinkedHashMap<String,List<Author>>();
+        for (var field : fields) if (field.source() != null && "authors".equals(field.source().kind())) authorSets.put(field.name(), authors(current, user));
         var all = new LinkedHashMap<String,Innovation>();
         if (current != null) all.put(current.getId(), current);
         datasets.values().forEach(rows -> rows.forEach(i -> all.put(i.getId(), i)));
@@ -206,8 +212,35 @@ public class TemplateSourceResolver {
         Map<String,Object> values = new LinkedHashMap<>();
         if (input != null) values.putAll(input);
         for (var field : fields) {
+            var people = authorSets.get(field.name());
             var list = datasets.get(field.name());
-            if (list != null) {
+            if (people != null) {
+                // một dòng một tác giả (chính trước, rồi đồng tác giả); ô có dữ liệu thì khóa, ô thiếu dữ liệu để người nộp nhập
+                List<Map<String,Object>> rows = new ArrayList<>();
+                var previous = values.get(field.name()) instanceof List<?> l ? l : List.of();
+                var ids = ctx.rowBindings() == null ? List.<String>of() : ctx.rowBindings().getOrDefault(field.name(), List.of());
+                Map<String,Map<String,Object>> manual = new HashMap<>();
+                for (int n=0; n<Math.min(ids.size(), previous.size()); n++) if (previous.get(n) instanceof Map<?,?> m) manual.put(ids.get(n), copy(m));
+                for (int n=0; n<people.size(); n++) {
+                    var author = people.get(n);
+                    var row = manual.getOrDefault(author.id(), new LinkedHashMap<>());
+                    for (var column : field.columns()) {
+                        if (column.source() == null || !"author".equals(column.source().kind())) continue;
+                        String path = field.name()+"."+n+"."+column.name();
+                        Object value = author.value(column.source().key(), n+1);
+                        if (value != null && !(value instanceof String str && str.isBlank())) {
+                            row.put(column.name(), Set.of("text","textarea").contains(column.type()) ? String.valueOf(value) : value);
+                            session.locked.add(path);
+                        } else if (Boolean.TRUE.equals(column.required()) && MarkerValueValidator.empty(row.get(column.name()))) {
+                            session.issues.add(new Issue(path, "Nhập "+column.label()+" của "+author.fullName(), true));
+                        }
+                    }
+                    rows.add(row);
+                }
+                values.put(field.name(), rows);
+                session.bindings.put(field.name(), people.stream().map(Author::id).toList());
+                session.locked.add(field.name()+".$rows");
+            } else if (list != null) {
                 List<Map<String,Object>> rows = new ArrayList<>();
                 var previous = values.get(field.name()) instanceof List<?> l ? l : List.of();
                 var ids = ctx.rowBindings() == null ? List.<String>of() : ctx.rowBindings().getOrDefault(field.name(), List.of());
@@ -239,6 +272,32 @@ public class TemplateSourceResolver {
             }
         }
         return new Resolved(values, new SourceContext(current == null ? null : current.getId(), roundId, dept, session.bindings), session.issues, session.locked);
+    }
+    /** One author of an innovation (main author first, then co-authors in the order they were added). */
+    record Author(String id, String role, String fullName, String departmentName, String email, String phoneNumber, String personalId, String contactInfo) {
+        Object value(String key, int sequence) {
+            return switch (key) {
+                case "sequence" -> sequence; case "fullName" -> fullName; case "role" -> role; case "departmentName" -> departmentName;
+                case "email" -> email; case "phoneNumber" -> phoneNumber; case "personalId" -> personalId; case "contactInfo" -> contactInfo;
+                default -> null;
+            };
+        }
+    }
+    /** Authors of the innovation; without an innovation (template preview) the signed-in user is the main author. */
+    static List<Author> authors(Innovation innovation, User actor) {
+        List<Author> out = new ArrayList<>();
+        User main = innovation == null ? actor : innovation.getUser();
+        if (main != null) out.add(new Author("user:" + main.getId(), "Tác giả chính", main.getFullName(),
+                main.getDepartment() == null ? null : main.getDepartment().getDepartmentName(), main.getEmail(), main.getPhoneNumber(), main.getPersonalId(), null));
+        if (innovation != null && innovation.getCoInnovation() != null)
+            innovation.getCoInnovation().stream().sorted(Comparator.comparing(CoInnovation::getId, Comparator.nullsLast(String::compareTo))).forEach(c -> {
+                User u = c.getUser();
+                String dept = c.getCoInnovatorDepartmentName() != null && !c.getCoInnovatorDepartmentName().isBlank() ? c.getCoInnovatorDepartmentName()
+                        : u != null && u.getDepartment() != null ? u.getDepartment().getDepartmentName() : null;
+                out.add(new Author("co:" + c.getId(), "Đồng tác giả", u != null && u.getFullName() != null ? u.getFullName() : c.getCoInnovatorFullName(),
+                        dept, u == null ? null : u.getEmail(), u == null ? null : u.getPhoneNumber(), u == null ? null : u.getPersonalId(), c.getContactInfo()));
+            });
+        return out;
     }
     @SuppressWarnings("unchecked") private static Map<String,Object> copy(Map<?,?> raw) { return new LinkedHashMap<>((Map<String,Object>)raw); }
     private final class Session {

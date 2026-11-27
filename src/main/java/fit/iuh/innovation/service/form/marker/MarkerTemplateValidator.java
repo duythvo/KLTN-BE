@@ -134,10 +134,13 @@ public class MarkerTemplateValidator {
             "user_data", Set.of("fullName", "email", "phoneNumber", "departmentName", "personalId"),
             "innovation_data", Set.of("innovationName"));
 
+    /** Columns of a table filled from the innovation's authors (kind "authors"); mirrors KLTN-FE SourceConfiguration. */
+    public static final Set<String> AUTHOR_KEYS = Set.of("sequence", "fullName", "role", "departmentName", "email", "phoneNumber", "personalId", "contactInfo");
+
     private void validateSource(MarkerFieldSchema f) {
         if (f.source() != null) {
             var source = f.source();
-            if (f.smartType() != null || source.kind() == null || !Set.of("innovation", "user", "reference", "score", "innovations", "system").contains(source.kind()))
+            if (f.smartType() != null || source.kind() == null || !Set.of("innovation", "user", "reference", "score", "innovations", "system", "authors", "author").contains(source.kind()))
                 fail("Nguồn dữ liệu không hợp lệ: " + f.name());
             if ("system".equals(source.kind())) {
                 // the catalog (SystemSourceProvider.validate) checks the key, the output shape and the parameters
@@ -145,6 +148,11 @@ public class MarkerTemplateValidator {
                 if (source.params() != null && (source.params().size() > 20 || source.params().entrySet().stream().anyMatch(e ->
                         e.getKey() == null || !e.getKey().matches("[A-Za-z_][A-Za-z0-9_]{0,63}") || e.getValue() == null || e.getValue().length() > 200)))
                     fail("Tham số dữ liệu hệ thống không hợp lệ: " + f.name());
+            } else if ("authors".equals(source.kind())) {
+                if (!Set.of("table", "repeat").contains(f.type())) fail("Danh sách tác giả cần bảng hoặc nhóm lặp.");
+            } else if ("author".equals(source.kind())) {
+                if (Set.of("table", "repeat").contains(f.type())) fail("Thuộc tính tác giả dùng cho cột của bảng tác giả.");
+                if (source.key() == null || !AUTHOR_KEYS.contains(source.key())) fail("Thuộc tính tác giả không hợp lệ.");
             } else if ("innovations".equals(source.kind())) {
                 if (!Set.of("table", "repeat").contains(f.type())) fail("Danh sách sáng kiến cần bảng hoặc nhóm lặp.");
                 if (source.statuses() != null && (source.statuses().isEmpty() || source.statuses().stream().anyMatch(s -> {
