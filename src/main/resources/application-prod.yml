@@ -98,9 +98,9 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
   test-tools:
-    enabled: false    # Always off in production
+    enabled: ${APP_TEST_TOOLS_ENABLED:false}    # off by default; server is test-only for now (2026-11-27)
   bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
-  seed-test-data: false    # Never in production
+  seed-test-data: ${SEED_TEST_DATA:false}    # off by default; set to reseed test accounts (R__Seed_test_data)
   seed-demo-users: false   # Never in production
   ees:
     seed-default-templates: ${EES_SEED_DEFAULT_TEMPLATES:auto}
