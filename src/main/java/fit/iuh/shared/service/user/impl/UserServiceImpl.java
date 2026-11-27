@@ -60,6 +60,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
             }
     )
     public UserResponse createUser(UserCreationRequest request) {
+        if (request.roles() != null && request.roles().contains(PredefinedRole.ADMIN_ROLE)) throw adminRoleNotGrantable();
         if (userRepository.existsByPersonalId(request.personalId()) ||
                 (StringUtils.hasText(request.email()) && userRepository.existsByEmail(request.email()))) {
             throw new AppException(ErrorCode.USER_EXISTED);
@@ -160,6 +161,8 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
             var roles = roleRepository.findAllById(request.roles());
             if (roles.size() != names.size()) throw new AppException(ErrorCode.ADMIN_INVALID_ROLE);
             var currentNames = user.getRoles().stream().map(Role::getName).collect(java.util.stream.Collectors.toSet());
+            // vai trò ADMIN không cấp / gỡ qua giao diện: chỉ giữ nguyên trạng thái hiện có của tài khoản
+            if (names.contains(PredefinedRole.ADMIN_ROLE) != currentNames.contains(PredefinedRole.ADMIN_ROLE)) throw adminRoleNotGrantable();
             if (user.getPersonalId().equals(auth.getName()) && !currentNames.equals(names)) {
                 throw new AppException(ErrorCode.ADMIN_SELF_MODIFICATION);
             }
@@ -177,6 +180,10 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         var saved = userRepository.save(user);
         audit.save(new AdminAuditEvent(auth.getName(), request.roles() == null ? "ACCOUNT_UPDATED" : "ACCOUNT_ROLES_UPDATED", userId));
         return userMapper.toUserResponse(saved);
+    }
+
+    private static AppException adminRoleNotGrantable() {
+        return new AppException(ErrorCode.ADMIN_INVALID_ROLE, "Không được cấp hoặc gỡ vai trò Quản trị viên hệ thống (ADMIN).");
     }
 
     /**
