@@ -202,10 +202,10 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         for (EvaluationPeriod p : periodRepository.findByStatus(PeriodStatus.OPEN)) {
             if (p.getUnitDeadline() == null || p.getUnitDeadline().after(now)) continue;
             // GĐ4 Công bố (có hạn công bố): Hội đồng trường duyệt khoa; hết hạn thì chốt các khoa còn lại rồi kết thúc đợt
-            if (p.getEndDate() != null && schoolCouncil != null) {
-                if (p.getEndDate().after(now)) { schoolCouncil.remind(p); continue; }
-                schoolCouncil.closeExpired(p);
-            }
+            // đợt thiếu hạn công bố (dữ liệu trước GĐ4 đã dọn ở V2_58): không tự kết thúc — TC-HC kết thúc bằng tay
+            if (p.getEndDate() == null) { log.warn("Đợt {} không có hạn công bố — không tự kết thúc.", p.getAcademicYear()); continue; }
+            if (p.getEndDate().after(now)) { if (schoolCouncil != null) schoolCouncil.remind(p); continue; }
+            if (schoolCouncil != null) schoolCouncil.closeExpired(p);
             p.setStatus(PeriodStatus.ARCHIVED);
             periodRepository.save(p);
             log.info("Đợt {} hết hạn → kết thúc.", p.getAcademicYear());
