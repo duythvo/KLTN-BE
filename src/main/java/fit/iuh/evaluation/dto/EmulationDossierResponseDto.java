@@ -58,6 +58,10 @@ public class EmulationDossierResponseDto {
     java.util.Map<String, String> archivedFiles;
     /** Tài liệu đã chốt dữ liệu lúc Ký nộp (file tạo khi mở lần đầu): mã tài liệu như archivedFiles. */
     java.util.List<String> snapshotKeys;
+    /** Chỉ có trong kết quả nộp / chốt: tài liệu chưa có mẫu V3 (trang tự lưu file). */
+    java.util.List<String> snapshotSkipped;
+    /** Chỉ có trong kết quả nộp / chốt: tài liệu không chốt được, kèm lý do và người xử lý. */
+    java.util.List<fit.iuh.evaluation.archive.DossierSnapshotService.Failure> snapshotFailed;
     java.util.Map<String, java.util.Map<String, Object>> extraValues;
 
     // Dữ liệu số hóa Báo cáo thành tích tập thể (Mẫu 04/05) & Lịch sử thi đua

@@ -173,6 +173,11 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.SupplementService supplementService;
+    /** Chọn mẫu / tính "Dữ liệu hệ thống" như lúc khoa chốt bộ hồ sơ — kiểm tra sớm khi nộp (field injection như trên). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    fit.iuh.evaluation.template.EesDocumentRenderer documentRenderer;
 
     private static final com.fasterxml.jackson.databind.ObjectMapper EXTRA_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -749,6 +754,29 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         }
         if (submitting && supplementService != null && eval.getPeriod() != null)
             supplementService.requireComplete(eval.getPeriod().getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.PERSON, eval.getId());
+        if (submitting) requirePreparable(eval);
+    }
+
+    /**
+     * Kiểm tra sớm (2026-11-28): thử chuẩn bị Mẫu 01 (và Mẫu 6 khi đăng ký CSTĐCS) đúng như lúc khoa chốt bộ hồ sơ — chọn mẫu
+     * đợt ghim, tính "Dữ liệu hệ thống" của người này. Lỗi thì chặn nộp, kèm lý do và người xử lý, khi còn hạn để sửa.
+     * Thiếu dữ liệu nguồn không phải lỗi (biến để trống như lúc chốt).
+     */
+    private void requirePreparable(PersonalEvaluation eval) {
+        if (documentRenderer == null || eval.getPeriod() == null || eval.getId() == null) return;
+        var ctx = new fit.iuh.innovation.dto.request.form.SourceContext(null, null, null, null, eval.getPeriod().getId(), null, eval.getId(), null);
+        boolean cstdcs = eval.getRegisteredTitlesJson() != null && isCstdcsTitle(eval.getRegisteredTitlesJson());
+        for (String code : cstdcs ? List.of("MAU_01", "MAU_06_CSTDCS") : List.of("MAU_01")) {
+            try {
+                var target = documentRenderer.form(code, ctx);
+                if (target != null) documentRenderer.resolve(target.version(), java.util.Map.of(), ctx);
+            } catch (RuntimeException e) {
+                String form = code.equals("MAU_01") ? "Mẫu 01" : "Mẫu 6";
+                String reason = e.getMessage() == null || e.getMessage().isBlank() ? "lỗi không xác định" : e.getMessage();
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa nộp được: hệ thống chưa chuẩn bị được " + form + " của bạn ("
+                        + reason + "). Liên hệ Phòng TC-HC hoặc Quản trị hệ thống để kiểm tra mẫu biểu / tài khoản.");
+            }
+        }
     }
 
     private static boolean isCstdcsTitle(String title) {

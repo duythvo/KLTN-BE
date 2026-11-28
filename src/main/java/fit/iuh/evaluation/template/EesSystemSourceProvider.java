@@ -69,6 +69,26 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
         catalog.validate(field);
     }
 
+    /**
+     * Chốt bộ hồ sơ (trong {@link fit.iuh.evaluation.archive.SnapshotMemo}): nạp một lượt dữ liệu theo người của cả khoa — tài khoản, phiếu (vào bộ nhớ của
+     * transaction, findById sau đó không hỏi lại DB), kỷ luật, lịch sử thi đua. Cách tính từng biến không đổi.
+     */
+    public void preload(String periodId, String departmentId) {
+        if (!fit.iuh.evaluation.archive.SnapshotMemo.active() || periodId == null || departmentId == null) return;
+        List<String> ids = users.findByDepartment_Id(departmentId).stream().map(User::getId).toList();
+        fit.iuh.evaluation.archive.SnapshotMemo.put(List.of("staff", departmentId), ids.size());
+        if (ids.isEmpty()) return;
+        evaluations.findByPeriodIdAndUserIdIn(periodId, ids);
+        Map<String, List<DisciplineRecord>> disc = new HashMap<>();
+        for (var d : disciplines.findByPeriodIdAndUserIdIn(periodId, ids)) disc.computeIfAbsent(d.getUserId(), k -> new ArrayList<>()).add(d);
+        Map<String, List<AchievementRecord>> hist = new HashMap<>();
+        for (var r : history.findByUserIdInOrderByAcademicYearDescCreatedAtAsc(ids)) hist.computeIfAbsent(r.getUserId(), k -> new ArrayList<>()).add(r);
+        for (String id : ids) {
+            fit.iuh.evaluation.archive.SnapshotMemo.put(List.of("discipline", periodId, id), disc.getOrDefault(id, List.of()));
+            fit.iuh.evaluation.archive.SnapshotMemo.put(List.of("historyUser", id), hist.getOrDefault(id, List.of()));
+        }
+    }
+
     /** Ngữ cảnh đã suy ra cho một lần điền. */
     record Ctx(User actor, User subject, EvaluationPeriod period, PersonalEvaluation evaluation, String departmentId,
                EmulationDossier dossier, Map<String, String> issues) {}
@@ -109,8 +129,10 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
         User subject = subjectId == null ? actor : users.findById(subjectId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         if (evaluation == null && period != null) evaluation = evaluations.findByPeriodIdAndUserId(period.getId(), subject.getId()).orElse(null);
         String departmentId = first(c.departmentId(), dossier == null ? null : dossier.getDepartmentId(), EvaluationAccessPolicy.departmentOf(subject));
-        if (dossier == null && period != null && departmentId != null)
-            dossier = dossiers.findByPeriodIdAndDepartmentId(period.getId(), departmentId).orElse(null);
+        if (dossier == null && period != null && departmentId != null) {
+            String pid = period.getId(), did = departmentId;
+            dossier = fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("dossier", pid, did), () -> dossiers.findByPeriodIdAndDepartmentId(pid, did).orElse(null));
+        }
 
         boolean wide = access.isSchool() || access.isCouncilMember();
         if (!Objects.equals(subject.getId(), actor.getId()) && !wide
@@ -144,25 +166,28 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
             case "unitName" -> department(c).getDepartmentName();
             case "unitLeaderFullName" -> leader(c).map(User::getFullName).orElse(null);
             case "unitLeaderStoredSignature" -> leader(c).map(User::getSignatureUrl).orElse(null);
-            case "unitStaffCount" -> String.valueOf(users.findByDepartment_Id(department(c).getId()).size());
+            case "unitStaffCount" -> String.valueOf(fit.iuh.evaluation.archive.SnapshotMemo.<Integer>get(List.of("staff", department(c).getId()),
+                    () -> users.findByDepartment_Id(department(c).getId()).size()));
             case "selfRating" -> rating(evaluation(c).getSelfRating());
             case "unitRating" -> rating(evaluation(c).getUnitRating());
             case "schoolRatingText" -> rating(evaluation(c).getSchoolRating());
             case "finalRating" -> finalRating(evaluation(c));
-            case "unitAppraisalRating" -> rating(unitEvaluations.findByPeriodIdAndDepartmentId(period(c).getId(), department(c).getId())
-                    .map(UnitEvaluation::getAppraisalRating).orElse(null));
-            case "disciplineLevel" -> DISCIPLINE.get(disciplines.findByPeriodIdAndUserIdIn(period(c).getId(), List.of(c.subject().getId())).stream()
+            case "unitAppraisalRating" -> rating(fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("unitAppraisal", period(c).getId(), department(c).getId()),
+                    () -> unitEvaluations.findByPeriodIdAndDepartmentId(period(c).getId(), department(c).getId())
+                    .map(UnitEvaluation::getAppraisalRating).orElse(null)));
+            case "disciplineLevel" -> DISCIPLINE.get(fit.iuh.evaluation.archive.SnapshotMemo.<List<DisciplineRecord>>get(List.of("discipline", period(c).getId(), c.subject().getId()),
+                            () -> disciplines.findByPeriodIdAndUserIdIn(period(c).getId(), List.of(c.subject().getId()))).stream()
                     .map(DisciplineRecord::getDisciplineLevel).filter(Objects::nonNull).max(Comparator.comparingInt(d -> d.getLevel()))
                     .map(Enum::name).orElse("NONE"));
-            case "awardCount" -> String.valueOf(awardees(c, p).size());
-            case "awardList" -> rows(awardees(c, p).stream().map(a -> {
+            case "awardCount" -> String.valueOf(awardeesOnce(c, p).size());
+            case "awardList" -> rows(awardeesOnce(c, p).stream().map(a -> {
                 Map<String, Object> r = new LinkedHashMap<>();
                 r.put("fullName", a.fullName()); r.put("personalId", a.personalId()); r.put("departmentName", a.departmentName());
                 r.put("title", String.join(", ", a.titles().stream().map(TITLE::get).toList())); r.put("finalRating", a.finalRating());
                 return r;
             }).toList(), field);
-            case "collectiveTitle" -> collectives(c, p.get("stage"), true).stream().findFirst().map(r -> (String) r.get("title")).orElse(null);
-            case "collectiveList" -> rows(collectives(c, p.get("stage"), false), field);
+            case "collectiveTitle" -> collectivesOnce(c, p.get("stage"), true).stream().findFirst().map(r -> (String) r.get("title")).orElse(null);
+            case "collectiveList" -> rows(collectivesOnce(c, p.get("stage"), false), field);
             case "decisionNumber" -> decision(c).getDecisionNumber();
             case "decisionDate" -> decision(c).getSignDate() == null ? null : DMY.format(decision(c).getSignDate().toInstant().atZone(VN));
             case "decisionSignerName" -> decision(c).getSignerName();
@@ -208,7 +233,20 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
     }
 
     private EmulationDecision decision(Ctx c) {
-        return decisions.findByPeriodId(period(c).getId()).orElseThrow(() -> new Missing("Đợt chưa có quyết định khen thưởng."));
+        String pid = period(c).getId();
+        EmulationDecision d = fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("decision", pid), () -> decisions.findByPeriodId(pid).orElse(null));
+        if (d == null) throw new Missing("Đợt chưa có quyết định khen thưởng.");
+        return d;
+    }
+
+    // lần chốt bộ hồ sơ: danh sách chung của khoa / trường chỉ tính một lần (cùng người chốt, cùng đợt)
+    private List<Awardee> awardeesOnce(Ctx c, Map<String, String> p) {
+        return fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("awardees", period(c).getId(), Objects.toString(c.departmentId(), ""), new TreeMap<>(p)), () -> awardees(c, p));
+    }
+
+    private List<Map<String, Object>> collectivesOnce(Ctx c, String stage, boolean one) {
+        return fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("collectives", period(c).getId(), Objects.toString(c.departmentId(), ""), Objects.toString(stage, ""), one),
+                () -> collectives(c, stage, one));
     }
 
     // ------------------------------------------------------------------ danh hiệu theo mốc
@@ -336,8 +374,10 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
 
     private List<AchievementRecord> history(Ctx c, String subject, String kind) {
         var rows = "UNIT".equals(subject)
-                ? history.findBySubjectTypeAndDepartmentIdOrderByAcademicYearDescCreatedAtAsc(AchievementRecord.SubjectType.UNIT, department(c).getId())
-                : history.findByUserIdOrderByAcademicYearDescCreatedAtAsc(c.subject().getId()).stream()
+                ? fit.iuh.evaluation.archive.SnapshotMemo.<List<AchievementRecord>>get(List.of("historyUnit", department(c).getId()),
+                    () -> history.findBySubjectTypeAndDepartmentIdOrderByAcademicYearDescCreatedAtAsc(AchievementRecord.SubjectType.UNIT, department(c).getId()))
+                : fit.iuh.evaluation.archive.SnapshotMemo.<List<AchievementRecord>>get(List.of("historyUser", c.subject().getId()),
+                    () -> history.findByUserIdOrderByAcademicYearDescCreatedAtAsc(c.subject().getId())).stream()
                     .filter(r -> r.getSubjectType() == AchievementRecord.SubjectType.PERSON).toList();
         return rows.stream().filter(r -> r.getStatus() == AchievementRecord.Status.VERIFIED && r.getKind() != null && r.getKind().name().equals(kind)).toList();
     }

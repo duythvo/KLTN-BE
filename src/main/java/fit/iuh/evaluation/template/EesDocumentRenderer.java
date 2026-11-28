@@ -54,12 +54,14 @@ public class EesDocumentRenderer {
 
     /** Mẫu V3 đang gắn chung cho chức năng; null nếu chưa gắn. */
     public String boundV3(String code) {
-        try (var in = storage.loadAsResource(DIR + "/" + code + ".v3.json").getInputStream()) {
-            Object id = JSON.readValue(in.readAllBytes(), Map.class).get("templateId");
-            return id == null ? null : id.toString();
-        } catch (Exception notBound) {
-            return null;
-        }
+        return fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("boundV3", code), () -> { // lần chốt bộ hồ sơ: đọc kho file một lần
+            try (var in = storage.loadAsResource(DIR + "/" + code + ".v3.json").getInputStream()) {
+                Object id = JSON.readValue(in.readAllBytes(), Map.class).get("templateId");
+                return id == null ? null : id.toString();
+            } catch (Exception notBound) {
+                return null;
+            }
+        });
     }
 
     public TemplateVersion latestV3(String templateId) {

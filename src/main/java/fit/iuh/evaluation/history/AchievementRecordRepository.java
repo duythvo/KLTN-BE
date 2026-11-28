@@ -9,6 +9,9 @@ public interface AchievementRecordRepository extends JpaRepository<AchievementRe
 
     List<AchievementRecord> findByUserIdOrderByAcademicYearDescCreatedAtAsc(String userId);
 
+    /** Cả khoa một lượt (chốt bộ hồ sơ). */
+    List<AchievementRecord> findByUserIdInOrderByAcademicYearDescCreatedAtAsc(java.util.Collection<String> userIds);
+
     List<AchievementRecord> findBySubjectTypeAndDepartmentIdOrderByAcademicYearDescCreatedAtAsc(
             AchievementRecord.SubjectType subjectType, String departmentId);
 

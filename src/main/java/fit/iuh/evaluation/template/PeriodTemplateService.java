@@ -111,7 +111,9 @@ public class PeriodTemplateService {
     public Optional<PeriodTemplate> resolve(String code, SourceContext context) {
         String periodId = periodOf(context);
         if (periodId == null) return Optional.empty();
-        return repository.findByPeriodIdAndFormCode(periodId, code).filter(t -> versions.existsById(t.getVersionId()));
+        // lần chốt bộ hồ sơ: mỗi chức năng chỉ hỏi một lần
+        return fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("pin", periodId, code),
+                () -> repository.findByPeriodIdAndFormCode(periodId, code).filter(t -> versions.existsById(t.getVersionId())));
     }
 
     private String periodOf(SourceContext c) {

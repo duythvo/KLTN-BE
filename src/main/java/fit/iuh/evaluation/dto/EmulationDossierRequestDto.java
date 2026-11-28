@@ -46,6 +46,8 @@ public class EmulationDossierRequestDto {
     String scannedProposalUrl;
     /** Chữ ký Trưởng đơn vị chọn khi nộp (Profile hoặc ký mới, data URL); trống = chữ ký Profile. */
     String leaderSignature;
+    /** Dữ liệu chốt bộ hồ sơ gửi kèm lúc nộp (2026-11-28): server chốt ngay sau khi nộp, cùng request — không còn bước chốt riêng trên trình duyệt. */
+    fit.iuh.evaluation.archive.DossierSnapshotService.Request snapshot;
     String scannedIndividualMinutesUrl;
     String scannedQualityMinutesUrl;
     String scannedMinutesUrl;

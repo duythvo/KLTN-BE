@@ -58,9 +58,20 @@ public class EmulationDossierController {
     @Operation(summary = "Trưởng đơn vị nộp chính thức hồ sơ thi đua (kiểm soát trần 15% CSTĐCS, khóa bi quan, scan chữ ký)")
     public ApiResponse<EmulationDossierResponseDto> submitDossier(@RequestBody @Valid EmulationDossierRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<EmulationDossierResponseDto>builder()
-                .result(emulationDossierService.submitDossier(request, actorPersonalId))
-                .build();
+        // nộp (transaction riêng, đã commit) rồi chốt bộ hồ sơ ngay trong request này; chốt lỗi không làm hỏng việc nộp
+        EmulationDossierResponseDto submitted = emulationDossierService.submitDossier(request, actorPersonalId);
+        if (request.getSnapshot() != null && submitted.getId() != null) {
+            try {
+                var chot = snapshots.snapshot(submitted.getId(), request.getSnapshot());
+                submitted.setSnapshotKeys(chot.keys());
+                submitted.setSnapshotSkipped(chot.skipped());
+                submitted.setSnapshotFailed(chot.failed());
+            } catch (RuntimeException e) {
+                submitted.setSnapshotFailed(java.util.List.of(new fit.iuh.evaluation.archive.DossierSnapshotService.Failure("*", "Bộ hồ sơ",
+                        (e.getMessage() == null ? "Chưa chốt được bộ hồ sơ" : e.getMessage()) + " Đã nộp — bấm “Chốt bộ hồ sơ” để chốt lại.")));
+            }
+        }
+        return ApiResponse.<EmulationDossierResponseDto>builder().result(submitted).build();
     }
 
     @PostMapping("/{id}/approve")
@@ -120,7 +131,7 @@ public class EmulationDossierController {
     }
 
     @PostMapping("/{id}/snapshot")
-    @PreAuthorize("hasRole('QUAN_TRI_VIEN_KHOA')")
+    @PreAuthorize("hasAnyRole('QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC')") // TC-HC chốt bù sau khi đã xử lý nguyên nhân lỗi
     @Operation(summary = "Chốt dữ liệu bộ hồ sơ đã nộp (Mẫu 07, từng người 01/03/6, mẫu bổ sung) — file tạo khi mở lần đầu; chỉ thêm mã còn thiếu")
     public ApiResponse<fit.iuh.evaluation.archive.DossierSnapshotService.Result> snapshot(@PathVariable String id,
             @RequestBody fit.iuh.evaluation.archive.DossierSnapshotService.Request request) {

@@ -34,6 +34,11 @@ import java.util.stream.Stream;
 @Slf4j
 public class FormTemplateServiceImpl implements FormTemplateService {
 
+    /** Kiểm tra mẫu đánh giá viên chức đang được dùng (bảng của phân hệ Đánh giá); null trong test cũ. */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     FormTemplateRepository formTemplateRepository;
     InnovationRoundRepository innovationRoundRepository;
     TemplateVersionRepository templateVersionRepository;
@@ -178,6 +183,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         FormTemplate template = findTemplateOrThrow(templateId);
         fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
         fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
+        requireNotUsedByEvaluation(template.getId());
 
         List<GeneratedDocument> genDocs = generatedDocumentRepository.findByFormTemplateId(template.getId());
         // deleting would also delete the Mẫu files of submitted innovations
@@ -210,6 +216,23 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     }
 
     // ── Private helpers ────────────────────────────────────────────────────────
+
+    /**
+     * Mẫu đợt đánh giá đã ghim hoặc bộ hồ sơ đã chốt đang dùng (2026-11-28): xóa sẽ làm hồ sơ không tạo được file — chặn.
+     * Mẫu sáng kiến không có trong hai bảng này nên không bị ảnh hưởng.
+     */
+    private void requireNotUsedByEvaluation(String templateId) {
+        if (jdbc == null) return;
+        List<String> periods = jdbc.queryForList("select distinct p.name from ees_period_templates t join ees_evaluation_periods p on p.id = t.period_id"
+                + " where t.form_template_id = ?", String.class, templateId);
+        if (!periods.isEmpty())
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Mẫu đang được đợt đánh giá dùng ("
+                    + String.join(", ", periods) + ") — không xóa được; muốn đổi mẫu thì tạo phiên bản mới.");
+        Integer frozen = jdbc.queryForObject("select count(*) from ees_dossier_snapshot where template_id = ?", Integer.class, templateId);
+        if (frozen != null && frozen > 0)
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Mẫu đã dùng cho bộ hồ sơ đã nộp (" + frozen
+                    + " tài liệu) — không xóa được.");
+    }
 
     private void deleteQuietly(String key) {
         if (key == null) return;

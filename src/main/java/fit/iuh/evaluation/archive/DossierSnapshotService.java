@@ -48,6 +48,7 @@ public class DossierSnapshotService {
     private final MarkerDocumentService documents;
     private final EvaluationFileStorage files;
     private final org.springframework.transaction.PlatformTransactionManager transactionManager;
+    private final fit.iuh.evaluation.template.EesSystemSourceProvider systemSources;
 
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
@@ -61,16 +62,47 @@ public class DossierSnapshotService {
     /** assets: id → data URL ảnh chữ ký (mỗi ảnh gửi một lần). */
     public record Request(List<Item> items, Map<String, String> assets) {}
 
-    /** keys: mọi mã đã chốt của hồ sơ; skipped: mã chưa có mẫu V3 (trang tự điền như trước). */
-    public record Result(List<String> keys, List<String> skipped) {}
+    /** Một tài liệu không chốt được: mã, tên tài liệu, lý do kèm người cần xử lý. */
+    public record Failure(String archiveKey, String document, String message) {}
+
+    /** keys: mọi mã đã chốt của hồ sơ; skipped: mã chưa có mẫu V3 (trang tự lưu file như trước); failed: tài liệu lỗi (các tài liệu khác vẫn chốt). */
+    public record Result(List<String> keys, List<String> skipped, List<Failure> failed) {}
 
     public record Document(byte[] bytes, String fileName) {}
 
+    private record Pass(int saved, List<String> skipped, List<Failure> failed) {}
+
     // ------------------------------------------------------------------ chốt dữ liệu
 
-    @Transactional
+    /**
+     * Chốt độc lập từng tài liệu: tài liệu lỗi được bỏ qua kèm lý do, các tài liệu khác vẫn chốt; lỗi chung (hồ sơ chưa nộp,
+     * sai quyền) thì báo lỗi cả request. Lỗi của một tài liệu có thể làm transaction không commit được (lỗi đi qua lớp
+     * {@code @Transactional} đọc dữ liệu) — lượt có lỗi bị bỏ, chốt lại phần còn lại ở lượt sau; bình thường chỉ một lượt.
+     */
     public Result snapshot(String dossierId, Request request) {
         long started = System.currentTimeMillis();
+        var tx = new TransactionTemplate(transactionManager);
+        Map<String, Failure> failed = new LinkedHashMap<>();
+        for (int round = 1; ; round++) {
+            Pass pass = tx.execute(status -> {
+                Pass p = freeze(dossierId, request, failed.keySet());
+                if (!p.failed().isEmpty()) status.setRollbackOnly();
+                return p;
+            });
+            if (pass.failed().isEmpty()) {
+                log.info("Chốt bộ hồ sơ {}: {} tài liệu, bỏ qua {}, lỗi {} ({} lượt, {} ms).", dossierId, pass.saved(),
+                        pass.skipped().size(), failed.size(), round, System.currentTimeMillis() - started);
+                List<String> keys = new TransactionTemplate(transactionManager).execute(s -> snapshots.findKeysByDossierId(dossierId));
+                return new Result(keys, pass.skipped(), List.copyOf(failed.values()));
+            }
+            pass.failed().forEach(f -> failed.put(f.archiveKey(), f));
+            // dữ liệu đổi ngay giữa các lượt (rất hiếm): không lặp mãi
+            if (round >= 3) throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa chốt được bộ hồ sơ — thử lại sau ít phút.");
+        }
+    }
+
+    /** Một lượt chốt trong transaction của người gọi; exclude: tài liệu đã lỗi ở lượt trước. */
+    private Pass freeze(String dossierId, Request request, Set<String> exclude) {
         EmulationDossier d = dossiers.findById(dossierId).orElseThrow(() -> new AppException(ErrorCode.EMULATION_DOSSIER_NOT_FOUND));
         access.requireDepartment(d.getDepartmentId());
         if (!FINAL.contains(d.getStatus())) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ chưa nộp.");
@@ -78,36 +110,76 @@ public class DossierSnapshotService {
         done.addAll(EmulationDossierServiceImpl.archivedFiles(d).keySet()); // hồ sơ đã lưu file kiểu cũ
         Map<String, String> assets = request == null || request.assets() == null ? Map.of() : request.assets();
         List<String> skipped = new ArrayList<>();
+        List<Failure> failures = new ArrayList<>();
         int saved = 0;
-        for (Item item : request == null || request.items() == null ? List.<Item>of() : request.items()) {
-            if (item == null || item.archiveKey() == null || !EmulationDossierServiceImpl.isDocKey(item.archiveKey()))
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Mã tài liệu không hợp lệ: " + (item == null ? null : item.archiveKey()));
-            if (!done.add(item.archiveKey())) continue;
-            SourceContext context = item.context();
-            Map<String, Object> values = withAssets(item.values() == null ? Map.of() : item.values(), assets);
-            EesDocumentRenderer.Target target;
-            if ("SUPPLEMENT".equals(item.kind())) {
-                target = renderer.supplement(item.templateId(), context);
-            } else {
-                if (item.code() == null || item.code().isBlank()) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mã biểu mẫu: " + item.archiveKey());
-                target = renderer.form(item.code(), context);
-                if (target != null) values = renderer.formValues(values, target.version());
+        try (var memo = SnapshotMemo.open()) {
+            systemSources.preload(d.getPeriod().getId(), d.getDepartmentId());
+            for (Item item : request == null || request.items() == null ? List.<Item>of() : request.items()) {
+                if (item == null || item.archiveKey() == null || !EmulationDossierServiceImpl.isDocKey(item.archiveKey()))
+                    throw new AppException(ErrorCode.INVALID_REQUEST, "Mã tài liệu không hợp lệ: " + (item == null ? null : item.archiveKey()));
+                if (exclude.contains(item.archiveKey()) || !done.add(item.archiveKey())) continue;
+                try {
+                    if (freezeOne(dossierId, item, assets)) saved++;
+                    else skipped.add(item.archiveKey());
+                } catch (RuntimeException e) {
+                    failures.add(failure(item, e));
+                }
             }
-            if (target == null) { skipped.add(item.archiveKey()); continue; }
-            var resolved = renderer.resolve(target.version(), values, context);
-            try {
-                snapshots.save(DossierSnapshot.builder().dossierId(dossierId).archiveKey(item.archiveKey())
-                        .templateId(target.templateId()).versionId(target.version().getId())
-                        .valuesJson(JSON.writeValueAsString(storedSignatures(resolved.values())))
-                        .contextJson(resolved.context() == null ? null : JSON.writeValueAsString(resolved.context()))
-                        .fileName(fileName(item)).build());
-            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Không chốt được dữ liệu: " + item.archiveKey());
-            }
-            saved++;
         }
-        log.info("Chốt bộ hồ sơ {}: {} tài liệu, bỏ qua {} ({} ms).", dossierId, saved, skipped.size(), System.currentTimeMillis() - started);
-        return new Result(snapshots.findKeysByDossierId(dossierId), skipped);
+        return new Pass(saved, skipped, failures);
+    }
+
+    /** false = chức năng chưa có mẫu V3 (không chốt được, trang tự lưu file). */
+    private boolean freezeOne(String dossierId, Item item, Map<String, String> assets) {
+        SourceContext context = item.context();
+        Map<String, Object> values = withAssets(item.values() == null ? Map.of() : item.values(), assets);
+        EesDocumentRenderer.Target target;
+        if ("SUPPLEMENT".equals(item.kind())) {
+            target = renderer.supplement(item.templateId(), context);
+        } else {
+            if (item.code() == null || item.code().isBlank()) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mã biểu mẫu.");
+            target = renderer.form(item.code(), context);
+            if (target != null) values = renderer.formValues(values, target.version());
+        }
+        if (target == null) return false;
+        var resolved = renderer.resolve(target.version(), values, context);
+        try {
+            snapshots.save(DossierSnapshot.builder().dossierId(dossierId).archiveKey(item.archiveKey())
+                    .templateId(target.templateId()).versionId(target.version().getId())
+                    .valuesJson(JSON.writeValueAsString(storedSignatures(resolved.values())))
+                    .contextJson(resolved.context() == null ? null : JSON.writeValueAsString(resolved.context()))
+                    .fileName(fileName(item)).build());
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Dữ liệu không ghi được.");
+        }
+        return true;
+    }
+
+    /** Lý do kèm người xử lý — người nhận thông báo biết phải liên hệ ai. */
+    static Failure failure(Item item, RuntimeException e) {
+        String reason = e.getMessage() == null || e.getMessage().isBlank() ? "lỗi không xác định" : e.getMessage();
+        String hint;
+        if (e instanceof AppException a && a.getErrorCode() != null) {
+            hint = switch (a.getErrorCode()) {
+                case TEMPLATE_NOT_FOUND, TEMPLATE_VERSION_NOT_FOUND -> "Liên hệ Phòng TC-HC kiểm tra mẫu biểu của đợt (Cấu hình biểu mẫu).";
+                case UNAUTHORIZED -> "Người này có thể không còn thuộc đơn vị — liên hệ Quản trị hệ thống kiểm tra đơn vị của tài khoản.";
+                case USER_NOT_EXISTED, USER_NOT_FOUND -> "Liên hệ Quản trị hệ thống kiểm tra tài khoản.";
+                default -> "Liên hệ Quản trị hệ thống.";
+            };
+        } else {
+            hint = "Lỗi hệ thống — liên hệ quản trị kỹ thuật.";
+        }
+        log.warn("Không chốt được {}: {}", item.archiveKey(), reason);
+        return new Failure(item.archiveKey(), documentName(item), reason + ". " + hint);
+    }
+
+    /** "Mẫu 01 — 01_gv1.cntt.test" cho thông báo. */
+    static String documentName(Item item) {
+        String key = item.archiveKey();
+        String form = key.startsWith("MAU_0102:") ? "Mẫu 01" : key.startsWith("MAU_06:") ? "Mẫu 6" : key.startsWith("MAU_03:") ? "Mẫu 03"
+                : key.equals("MAU_07") ? "Mẫu 07" : key.startsWith("BS:") ? "Mẫu bổ sung" : key;
+        String file = item.fileName() == null ? "" : item.fileName().replaceAll("(?i)\\.(docx|xlsx)$", "");
+        return file.isBlank() ? form : form + " — " + file;
     }
 
     @Transactional(readOnly = true)

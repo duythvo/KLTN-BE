@@ -112,8 +112,10 @@ public class EvaluationAccessPolicy {
      */
     public boolean isCouncilMember() {
         if (schoolCouncils == null || SecurityContextHolder.getContext().getAuthentication() == null) return false;
-        return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
-                .map(u -> schoolCouncils.existsMember(u.getId())).orElse(false);
+        String name = SecurityContextHolder.getContext().getAuthentication().getName();
+        // lần chốt bộ hồ sơ: hỏi một lần cho cả lần chốt
+        return fit.iuh.evaluation.archive.SnapshotMemo.get(java.util.List.of("isCouncilMember", name), () -> users.findByPersonalId(name)
+                .map(u -> schoolCouncils.existsMember(u.getId())).orElse(false));
     }
 
     /** Có tên trong Hội đồng trường của đợt {@code periodId}: xem chi tiết đợt đó và hồ sơ các khoa của đợt (đang diễn ra hoặc đã qua). */
@@ -147,8 +149,8 @@ public class EvaluationAccessPolicy {
     public User currentUser() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null) throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHENTICATED);
-        return users.findByPersonalId(auth.getName()).or(() -> users.findById(auth.getName()))
-                .orElseThrow(() -> new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED));
+        return fit.iuh.evaluation.archive.SnapshotMemo.get(java.util.List.of("currentUser", auth.getName()), () -> users.findByPersonalId(auth.getName()).or(() -> users.findById(auth.getName()))
+                .orElseThrow(() -> new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED)));
     }
 
     /**
