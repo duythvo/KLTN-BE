@@ -76,6 +76,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     @lombok.experimental.NonFinal
     @jakarta.persistence.PersistenceContext
     jakarta.persistence.EntityManager em;
+    /** Bộ hồ sơ đã chốt (C2) — field injection: không đổi constructor dùng trong test. */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.evaluation.archive.DossierSnapshotRepository snapshotRepository;
 
     @Override
     @Transactional
@@ -823,6 +827,11 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED);
     private static final java.util.regex.Pattern DOC_KEY = java.util.regex.Pattern.compile("MAU_07|MAU_(0102|03|06):[A-Za-z0-9_-]{1,64}|BS:[A-Za-z0-9-]{1,64}:[A-Za-z0-9_-]{1,64}");
 
+    /** Mã tài liệu hợp lệ của bộ hồ sơ (MAU_07, MAU_0102/03/06:&lt;id&gt;, BS:&lt;mẫu&gt;:&lt;chủ&gt;). */
+    public static boolean isDocKey(String key) {
+        return key != null && DOC_KEY.matcher(key).matches();
+    }
+
     public static java.util.Map<String, String> archivedFiles(EmulationDossier d) {
         if (d.getArchivedFilesJson() == null || d.getArchivedFilesJson().isBlank()) return new java.util.LinkedHashMap<>();
         try {
@@ -902,6 +911,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .scannedMinutesUrl(d.getScannedMinutesUrl())
                 .scannedSummaryListUrl(d.getScannedSummaryListUrl())
                 .archivedFiles(archivedFiles(d))
+                .snapshotKeys(snapshotRepository == null || d.getId() == null ? java.util.List.of() : snapshotRepository.findKeysByDossierId(d.getId()))
                 .extraValues(extraValues(d))
                 .collectiveReportJson(d.getCollectiveReportJson())
                 .councilNote(d.getCouncilNote())

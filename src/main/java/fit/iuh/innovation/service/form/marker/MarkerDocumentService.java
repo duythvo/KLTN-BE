@@ -62,16 +62,32 @@ public class MarkerDocumentService {
 
     /** Fills the compiled template of a version; nothing is stored. */
     private Rendered render(String templateId,String versionId,Map<String,Object> values,String missingPolicy,fit.iuh.innovation.dto.request.form.SourceContext context,boolean strict){
-        if(versionId==null||versionId.isBlank())throw new MarkerTemplateValidationException("Cần chọn phiên bản template để tạo tài liệu.");
-        if(missingPolicy!=null&&!Set.of("blank","error").contains(missingPolicy))throw new MarkerTemplateValidationException("Chính sách dữ liệu thiếu phải là blank hoặc error.");
-        var version=versions.findById(versionId).filter(v->v.getFormTemplate().getId().equals(templateId)).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
-        TemplateEngines.requireV3(version);
+        return render(templateId,versionId,values,missingPolicy,context,strict,true);
+    }
+    /** compiled.docx của một phiên bản (không đổi sau khi lưu) — giữ trong RAM để không tải lại / tính hash cho mỗi lần điền. */
+    private static final int COMPILED_CACHE_SIZE = 20;
+    private final Map<String,byte[]> compiledCache = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(32, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String,byte[]> e) { return size() > COMPILED_CACHE_SIZE; }
+    });
+    private byte[] compiled(fit.iuh.innovation.entity.TemplateVersion version) {
+        byte[] hit = compiledCache.get(version.getId());
+        if (hit != null) return hit;
         byte[] compiled;
         try(var in=storage.loadAsResource(version.getCompiledFilePath()).getInputStream()){compiled=in.readAllBytes();}
         catch(IOException e){throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);}
         if(!sha(compiled).equals(version.getCompiledSha256()))throw new MarkerTemplateValidationException("File biên dịch không khớp hash của phiên bản đã lưu.");
+        compiledCache.put(version.getId(), compiled);
+        return compiled;
+    }
+    /** resolveSources=false: giá trị đã chốt sẵn (bộ hồ sơ đã nộp) — không lấy lại "Dữ liệu hệ thống" theo dữ liệu hiện tại. */
+    private Rendered render(String templateId,String versionId,Map<String,Object> values,String missingPolicy,fit.iuh.innovation.dto.request.form.SourceContext context,boolean strict,boolean resolveSources){
+        if(versionId==null||versionId.isBlank())throw new MarkerTemplateValidationException("Cần chọn phiên bản template để tạo tài liệu.");
+        if(missingPolicy!=null&&!Set.of("blank","error").contains(missingPolicy))throw new MarkerTemplateValidationException("Chính sách dữ liệu thiếu phải là blank hoặc error.");
+        var version=versions.findById(versionId).filter(v->v.getFormTemplate().getId().equals(templateId)).orElseThrow(()->new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));
+        TemplateEngines.requireV3(version);
+        byte[] compiled=compiled(version);
         var fields=Arrays.asList(mapper.readValue(version.getFieldsV2Json(),MarkerFieldSchema[].class));
-        var resolved=sourceResolver==null || !sourceResolver.dynamic(fields) ? null : sourceResolver.resolve(version,values,context);
+        var resolved=!resolveSources || sourceResolver==null || !sourceResolver.dynamic(fields) ? null : sourceResolver.resolve(version,values,context);
         if(resolved!=null) {
             if(strict && resolved.warnings().stream().anyMatch(TemplateSourceResolver.Issue::required)) throw new MarkerTemplateValidationException(
                     resolved.warnings().stream().filter(TemplateSourceResolver.Issue::required).map(w->w.path()+": "+w.message()).toList());
@@ -82,6 +98,12 @@ public class MarkerDocumentService {
         values=computed.values();
         byte[] output=sdtFill.fill(compiled,fields,attachments.resolve(fields,values),"error".equals(missingPolicy),true);
         return new Rendered(version,output,values,context);
+    }
+
+    /** Điền từ giá trị đã chốt (bộ hồ sơ đã nộp): không lấy lại dữ liệu nguồn, trường tính toán vẫn tính lại như lúc chốt. */
+    @Transactional(readOnly = true)
+    public byte[] previewFrozen(String templateId,String versionId,Map<String,Object> values){
+        return render(templateId,versionId,values,"blank",null,false,false).output();
     }
 
     /** "Xem trước": the filled document as it would be generated, without saving a generated document. */

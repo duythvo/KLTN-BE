@@ -97,6 +97,29 @@ public class EvaluationFileStorage {
         }
     }
 
+    /** File Word do hệ thống tạo cho bộ hồ sơ đã nộp (cùng thư mục / dạng khoá với bản scan hồ sơ của đơn vị). */
+    public String storeDossierDocument(byte[] bytes, String periodId, String departmentId, String fileName) {
+        if (periodId == null || !periodId.matches("[A-Za-z0-9_-]{1,64}") || departmentId == null || !departmentId.matches("[A-Za-z0-9_-]{1,64}")) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá hoặc đơn vị không hợp lệ.");
+        }
+        String base = fileName == null ? "" : fileName.replace('\\', '/');
+        base = base.substring(base.lastIndexOf('/') + 1);
+        int dot = base.lastIndexOf('.');
+        String ext = dot >= 0 ? base.substring(dot + 1).toLowerCase(Locale.ROOT) : "docx";
+        if (!ext.matches("docx|xlsx")) ext = "docx";
+        String stem = (dot >= 0 ? base.substring(0, dot) : base).replaceAll("[^\\p{L}\\p{N}._-]+", "_");
+        if (stem.isBlank()) stem = "ho_so";
+        if (stem.length() > 80) stem = stem.substring(0, 80);
+        try {
+            return storage.store(new java.io.ByteArrayInputStream(bytes), "evaluations/" + periodId + "/dossier-scans/" + departmentId,
+                    UUID.randomUUID() + "_" + stem + "." + ext);
+        } catch (AppException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new AppException(ErrorCode.MINIO_UPLOAD_FAILED);
+        }
+    }
+
     /** Object key do hệ thống cấp cho bản scan hồ sơ của đúng đơn vị này. */
     public static boolean isDossierScanKey(String key, String departmentId) {
         return key != null && departmentId != null && !key.contains("..")

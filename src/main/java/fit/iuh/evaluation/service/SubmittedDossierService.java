@@ -29,6 +29,8 @@ public class SubmittedDossierService {
     private final PersonalEvaluationRepository evaluations;
     private final DepartmentRepository departments;
     private final EvaluationAccessPolicy access;
+    /** Bộ hồ sơ đã chốt (C2): tài liệu chưa có file vẫn tải được qua "doc:&lt;hồ sơ&gt;/&lt;mã&gt;". */
+    private final fit.iuh.evaluation.archive.DossierSnapshotRepository snapshots;
 
     /** Đã ký nộp; RETURNED = Hội đồng trường từ chối (GĐ4 Công bố, không nộp lại) — bộ hồ sơ vẫn là hồ sơ đã nộp. */
     private static final Set<EmulationDossierStatus> SUBMITTED = EnumSet.of(EmulationDossierStatus.SUBMITTED,
@@ -81,7 +83,12 @@ public class SubmittedDossierService {
         if (d == null) return Map.of();
         var all = fit.iuh.evaluation.service.impl.EmulationDossierServiceImpl.archivedFiles(d);
         Map<String, String> out = new java.util.LinkedHashMap<>();
-        for (String k : List.of("MAU_0102", "MAU_03", "MAU_06")) if (all.containsKey(k + ":" + evaluationId)) out.put(k, all.get(k + ":" + evaluationId));
+        var chot = new java.util.HashSet<>(snapshots.findKeysByDossierId(d.getId()));
+        for (String k : List.of("MAU_0102", "MAU_03", "MAU_06")) {
+            String doc = k + ":" + evaluationId;
+            if (all.containsKey(doc)) out.put(k, all.get(doc));
+            else if (chot.contains(doc)) out.put(k, "doc:" + d.getId() + "/" + doc); // tải qua /emulation-dossiers/{id}/documents
+        }
         return out;
     }
 }

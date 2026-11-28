@@ -28,6 +28,7 @@ public class EmulationDossierController {
     EmulationDossierService emulationDossierService;
     fit.iuh.evaluation.storage.EvaluationFileStorage fileStorage;
     fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
+    fit.iuh.evaluation.archive.DossierSnapshotService snapshots;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMemberOf(#periodId)")
@@ -116,6 +117,30 @@ public class EmulationDossierController {
         String actor = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<java.util.Map<String, Object>>builder()
                 .result(emulationDossierService.applyLeaderComment(r.periodId(), r.departmentId(), r.evaluationIds(), r.comment(), r.extraValues(), actor)).build();
+    }
+
+    @PostMapping("/{id}/snapshot")
+    @PreAuthorize("hasRole('QUAN_TRI_VIEN_KHOA')")
+    @Operation(summary = "Chốt dữ liệu bộ hồ sơ đã nộp (Mẫu 07, từng người 01/03/6, mẫu bổ sung) — file tạo khi mở lần đầu; chỉ thêm mã còn thiếu")
+    public ApiResponse<fit.iuh.evaluation.archive.DossierSnapshotService.Result> snapshot(@PathVariable String id,
+            @RequestBody fit.iuh.evaluation.archive.DossierSnapshotService.Request request) {
+        return ApiResponse.<fit.iuh.evaluation.archive.DossierSnapshotService.Result>builder().result(snapshots.snapshot(id, request)).build();
+    }
+
+    @GetMapping("/{id}/documents")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "File một tài liệu của bộ hồ sơ đã chốt (tạo từ dữ liệu đã chốt nếu chưa có); 404 nếu tài liệu chưa chốt")
+    public org.springframework.http.ResponseEntity<byte[]> document(@PathVariable String id, @RequestParam String key) {
+        var doc = snapshots.document(id, key);
+        if (doc == null) return org.springframework.http.ResponseEntity.notFound().build();
+        String lower = doc.fileName().toLowerCase();
+        var type = lower.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(type))
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
+                        .filename(doc.fileName(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .body(doc.bytes());
     }
 
     @PostMapping("/{id}/archived-files")
