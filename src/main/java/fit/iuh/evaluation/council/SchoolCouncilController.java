@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-/** GĐ4 Công bố: Hội đồng trường duyệt hồ sơ các khoa. */
+/** GĐ3 Công bố: Hội đồng trường duyệt hồ sơ các khoa. */
 @RestController
 @RequestMapping("/api/ees/v1/school-council")
 @RequiredArgsConstructor

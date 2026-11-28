@@ -28,13 +28,13 @@ public class SecurityConfig {
 
     /**
      * ADMIN bao gồm mọi vai trò: một tài khoản admin dùng được toàn bộ hai phân hệ mà không phải gắn từng vai trò.
-     * Áp dụng cho mọi kiểm tra theo token; thao tác gắn với đơn vị / chi bộ cụ thể vẫn kiểm tra theo người dùng trong DB.
+     * Áp dụng cho mọi kiểm tra theo token; thao tác gắn với đơn vị cụ thể vẫn kiểm tra theo người dùng trong DB.
      */
     @Bean
     static org.springframework.security.access.hierarchicalroles.RoleHierarchy roleHierarchy() {
         return org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl.withDefaultRolePrefix()
                 .role("ADMIN").implies("GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
-                        "ADMIN_TCHC", "BI_THU_CHI_BO")
+                        "ADMIN_TCHC")
                 .build();
     }
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173}")

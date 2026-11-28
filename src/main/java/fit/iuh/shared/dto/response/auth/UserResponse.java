@@ -24,7 +24,6 @@ public class UserResponse {
     Boolean isActive;
     Boolean isManager;
     Boolean isPartyMember;
-    String partyCellId;
     Boolean isEvaluationSubject;
     String signatureUrl;
     java.time.LocalDate hireDate;

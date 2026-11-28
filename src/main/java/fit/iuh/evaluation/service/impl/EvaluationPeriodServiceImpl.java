@@ -43,7 +43,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.PeriodTemplateService periodTemplates;
-    /** GĐ4 Công bố: Hội đồng trường duyệt khoa (field injection để không đổi constructor dùng trong test). */
+    /** GĐ3 Công bố: Hội đồng trường duyệt khoa (field injection để không đổi constructor dùng trong test). */
     @lombok.experimental.NonFinal
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
@@ -93,13 +93,13 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         }
 
         Date start = startOfDay(request.getStartDate()),
-                personal = endOfDay(request.getPersonalDeadline()), review = endOfDay(request.getReviewDeadline()),
+                personal = endOfDay(request.getPersonalDeadline()),
                 unit = endOfDay(request.getUnitDeadline()), publish = endOfDay(request.getEndDate());
         Date rating = NO_RATING_PHASE ? ratingBefore(start) : endOfDay(request.getRatingDeadline());
-        validateMilestones(rating, start, personal, review, unit);
+        validateMilestones(rating, start, personal, unit);
         validatePublishDeadline(unit, publish);
-        if (NO_RATING_PHASE) requireNotPast(start, personal, review, unit, publish);
-        else requireNotPast(rating, start, personal, review, unit, publish);
+        if (NO_RATING_PHASE) requireNotPast(start, personal, unit, publish);
+        else requireNotPast(rating, start, personal, unit, publish);
         requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
 
         EvaluationPeriod period = EvaluationPeriod.builder()
@@ -110,7 +110,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .guidanceDocDate(request.getGuidanceDocDate())
                 .startDate(start)
                 .personalDeadline(personal)
-                .reviewDeadline(review)
                 .unitDeadline(unit)
                 .endDate(publish)
                 .phasesJson(phasesJson(request.getPhases()))
@@ -163,12 +162,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                     ? "Đợt đang chuẩn bị sẽ tự mở vào ngày bắt đầu."
                     : "Chỉ phát hành được đợt nháp. Đợt tự mở vào ngày bắt đầu và kết thúc khi ban hành quyết định khen thưởng.");
         }
-        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
-                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline());
+        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline());
         validatePublishDeadline(period.getUnitDeadline(), period.getEndDate());
         Date now = new Date();
         for (Date d : new Date[]{NO_RATING_PHASE ? period.getPersonalDeadline() : period.getRatingDeadline(), period.getPersonalDeadline(),
-                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline()})
+                period.getUnitDeadline()})
             if (!d.after(now)) throw new AppException(ErrorCode.INVALID_REQUEST, "Có mốc đã qua — sửa mốc trước khi phát hành.");
         requireNotPast(period.getStartDate());
         requireNoOtherActive(period);
@@ -201,8 +199,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (!fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) return;
         for (EvaluationPeriod p : periodRepository.findByStatus(PeriodStatus.OPEN)) {
             if (p.getUnitDeadline() == null || p.getUnitDeadline().after(now)) continue;
-            // GĐ4 Công bố (có hạn công bố): Hội đồng trường duyệt khoa; hết hạn thì chốt các khoa còn lại rồi kết thúc đợt
-            // đợt thiếu hạn công bố (dữ liệu trước GĐ4 đã dọn ở V2_58): không tự kết thúc — TC-HC kết thúc bằng tay
+            // GĐ3 Công bố (có hạn công bố): Hội đồng trường duyệt khoa; hết hạn thì chốt các khoa còn lại rồi kết thúc đợt
+            // đợt thiếu hạn công bố (dữ liệu trước GĐ3 đã dọn ở V2_58): không tự kết thúc — TC-HC kết thúc bằng tay
             if (p.getEndDate() == null) { log.warn("Đợt {} không có hạn công bố — không tự kết thúc.", p.getAcademicYear()); continue; }
             if (p.getEndDate().after(now)) { if (schoolCouncil != null) schoolCouncil.remind(p); continue; }
             if (schoolCouncil != null) schoolCouncil.closeExpired(p);
@@ -259,14 +257,15 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         }
     }
 
-    private static final java.util.Set<String> STAGES = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_PARTY_REVIEW",
-            "STAGE_3_UNIT_MEETING", "STAGE_4_COUNCIL_APPRAISAL", "STAGE_5_DECISION_ARCHIVE");
+    /** 2026-11-28: ba giai đoạn — kê khai, bình xét thi đua, Hội đồng trường duyệt & công bố; STAGE_DONE = đợt đã kết thúc. */
+    private static final java.util.Set<String> STAGES = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_UNIT_MEETING",
+            "STAGE_3_SCHOOL_PUBLISH", "STAGE_DONE");
 
     private static final long DAY = 24L * 3600 * 1000;
 
     /**
      * Điều phối giai đoạn (kết thúc sớm / mở lại / nhảy giai đoạn). Mỗi thao tác dời các mốc hạn sao cho
-     * thứ tự personalDeadline &lt; reviewDeadline &lt; unitDeadline &lt; endDate luôn đúng — các mốc hạn quyết định
+     * thứ tự personalDeadline &lt; unitDeadline &lt; endDate luôn đúng — các mốc hạn quyết định
      * khóa / mở thao tác (xem {@link DossierWindowPolicy}); activeStage chỉ để hiển thị.
      */
     @Override
@@ -293,12 +292,9 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 // Mở lại GĐ 1: gia hạn hạn nộp cá nhân 7 ngày tính từ bây giờ
                 moveToStage(period, "STAGE_1_INDIVIDUAL", now, now + 7 * DAY);
                 notifyStaff(period, "Gia hạn kê khai hồ sơ tự đánh giá: " + period.getName(), null);
-            } else if ("STAGE_2_PARTY_REVIEW".equalsIgnoreCase(stage) || "REOPEN_STAGE_2".equalsIgnoreCase(stage)) {
-                // Mở lại GĐ 2: gia hạn hạn duyệt hồ sơ 5 ngày (mở lại danh sách bình xét)
-                moveToStage(period, "STAGE_2_PARTY_REVIEW", now, now + 5 * DAY);
-            } else if ("STAGE_3_UNIT_MEETING".equalsIgnoreCase(stage) || "REOPEN_STAGE_3".equalsIgnoreCase(stage)) {
-                // Mở lại GĐ 3: gia hạn hạn nộp đơn vị 7 ngày
-                moveToStage(period, "STAGE_3_UNIT_MEETING", now, now + 7 * DAY);
+            } else if ("STAGE_2_UNIT_MEETING".equalsIgnoreCase(stage) || "REOPEN_STAGE_2".equalsIgnoreCase(stage)) {
+                // Mở lại GĐ 2: gia hạn hạn nộp đơn vị 7 ngày
+                moveToStage(period, "STAGE_2_UNIT_MEETING", now, now + 7 * DAY);
             }
         } else if ("FAST_FORWARD".equalsIgnoreCase(action) && targetStage != null && !targetStage.isBlank()) {
             moveToStage(period, targetStage, now, now + 7 * DAY);
@@ -307,17 +303,16 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             String current = stage.startsWith("STAGE_") || "CLOSE_PERIOD".equals(stage) ? stage
                     : (period.getActiveStage() != null ? period.getActiveStage() : "STAGE_1_INDIVIDUAL");
             switch (current) {
-                case "STAGE_1_INDIVIDUAL" -> moveToStage(period, "STAGE_2_PARTY_REVIEW", now, now + 5 * DAY);       // chốt hạn cá nhân
-                case "STAGE_2_PARTY_REVIEW" -> moveToStage(period, "STAGE_3_UNIT_MEETING", now, now + 7 * DAY);     // chốt danh sách bình xét
-                case "STAGE_3_UNIT_MEETING" -> moveToStage(period, "STAGE_4_COUNCIL_APPRAISAL", now, now + 10 * DAY); // chốt hạn đơn vị → GĐ4 Công bố
-                case "STAGE_4_COUNCIL_APPRAISAL" -> {
-                    // kết thúc sớm GĐ4: hạn công bố = bây giờ, chốt các khoa còn lại (Trường từ chối nếu chưa đủ phiếu), kết thúc đợt
+                case "STAGE_1_INDIVIDUAL" -> moveToStage(period, "STAGE_2_UNIT_MEETING", now, now + 7 * DAY);       // chốt hạn cá nhân = chốt DS bình xét
+                case "STAGE_2_UNIT_MEETING" -> moveToStage(period, "STAGE_3_SCHOOL_PUBLISH", now, now + 10 * DAY);  // chốt hạn đơn vị → GĐ3 HĐ trường duyệt & công bố
+                case "STAGE_3_SCHOOL_PUBLISH" -> {
+                    // kết thúc sớm GĐ3: hạn công bố = bây giờ, chốt các khoa còn lại (Trường từ chối nếu chưa đủ phiếu), kết thúc đợt
                     period.setEndDate(new Date(now));
                     if (schoolCouncil != null) schoolCouncil.closeExpired(period);
                     period.setStatus(PeriodStatus.ARCHIVED);
-                    period.setActiveStage("STAGE_5_DECISION_ARCHIVE");
+                    period.setActiveStage("STAGE_DONE");
                 }
-                default -> moveToStage(period, "STAGE_5_DECISION_ARCHIVE", now, now);                             // chốt toàn bộ đợt
+                default -> moveToStage(period, "STAGE_DONE", now, now);                             // chốt toàn bộ đợt
             }
         }
 
@@ -334,18 +329,14 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
      * giai đoạn đích = {@code stageEnd}, các mốc sau được đẩy lùi khi cần để giữ thứ tự.
      */
     static void moveToStage(EvaluationPeriod p, String target, long now, long stageEnd) {
-        // Mốc theo thứ tự: personal(0) < review(1) < unit(2) < end(3); giai đoạn i+1 kết thúc tại mốc i.
+        // Mốc theo thứ tự: personal(0) < unit(1) < end(2); giai đoạn i+1 kết thúc tại mốc i.
         int idx = switch (target) {
             case "STAGE_1_INDIVIDUAL" -> 0;
-            case "STAGE_2_PARTY_REVIEW" -> 1;
-            case "STAGE_3_UNIT_MEETING" -> 2;
-            case "STAGE_4_COUNCIL_APPRAISAL" -> 3;
-            default -> 4;
+            case "STAGE_2_UNIT_MEETING" -> 1;
+            case "STAGE_3_SCHOOL_PUBLISH" -> 2;
+            default -> 3;
         };
-        long[] m = {
-                time(p.getPersonalDeadline()), time(DossierWindowPolicy.reviewDeadline(p)),
-                time(p.getUnitDeadline()), time(p.getEndDate())
-        };
+        long[] m = {time(p.getPersonalDeadline()), time(p.getUnitDeadline()), time(p.getEndDate())};
         for (int i = 0; i < m.length; i++) {
             if (i < idx) {
                 // đã chốt: giữ mốc thật nếu đã qua, nếu chưa qua thì chốt ngay bây giờ
@@ -358,9 +349,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             }
         }
         p.setPersonalDeadline(new Date(m[0]));
-        p.setReviewDeadline(new Date(m[1]));
-        p.setUnitDeadline(new Date(m[2]));
-        p.setEndDate(new Date(m[3]));
+        p.setUnitDeadline(new Date(m[1]));
+        p.setEndDate(new Date(m[2]));
         if (p.getStartDate() != null && p.getStartDate().getTime() >= m[0]) {
             p.setStartDate(new Date(Math.min(now, m[0]) - DAY));
         }
@@ -368,8 +358,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (p.getRatingDeadline() != null && p.getStartDate() != null && !p.getRatingDeadline().before(p.getStartDate())) {
             p.setRatingDeadline(new Date(p.getStartDate().getTime() - 3600_000L));
         }
-        p.setActiveStage(idx == 4 ? "STAGE_5_DECISION_ARCHIVE" : target);
-        p.setStatus(idx == 4 ? PeriodStatus.CLOSED : PeriodStatus.OPEN);
+        p.setActiveStage(idx == 3 ? "STAGE_DONE" : target);
+        p.setStatus(idx == 3 ? PeriodStatus.CLOSED : PeriodStatus.OPEN);
     }
 
     private static long time(Date d) {
@@ -385,8 +375,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             if (request.getStatus() != null) changeStatus(period, request.getStatus());
             throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Đợt đã phát hành — không sửa được.");
         }
-        Date[] oldDates = {period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
-                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline()};
+        Date[] oldDates = {period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline()};
         if (changed(request.getAcademicYear(), period.getAcademicYear())) {
             String year = normalizeAcademicYear(request.getAcademicYear());
             if (periodRepository.existsByAcademicYearAndIdNot(year, period.getId()))
@@ -399,18 +388,16 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         requireGuidance(period.getGuidanceDocNumber(), period.getGuidanceDocDate());
 
         Date[] requested = {endOfDay(request.getRatingDeadline()), startOfDay(request.getStartDate()), endOfDay(request.getPersonalDeadline()),
-                endOfDay(request.getReviewDeadline()), endOfDay(request.getUnitDeadline())};
+                endOfDay(request.getUnitDeadline())};
         if (requested[0] != null && !NO_RATING_PHASE) period.setRatingDeadline(requested[0]);
         if (requested[1] != null) period.setStartDate(requested[1]);
         if (NO_RATING_PHASE) { requested[0] = null; period.setRatingDeadline(ratingBefore(period.getStartDate())); }
         if (request.getPhases() != null) period.setPhasesJson(phasesJson(request.getPhases()));
         if (requested[2] != null) period.setPersonalDeadline(requested[2]);
-        if (requested[3] != null) period.setReviewDeadline(requested[3]);
-        if (requested[4] != null) period.setUnitDeadline(requested[4]);
+        if (requested[3] != null) period.setUnitDeadline(requested[3]);
         Date oldPublish = period.getEndDate(), publish = endOfDay(request.getEndDate());
         if (publish != null) period.setEndDate(publish);
-        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(),
-                DossierWindowPolicy.reviewDeadline(period), period.getUnitDeadline());
+        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline());
         validatePublishDeadline(period.getUnitDeadline(), period.getEndDate());
         if (!sameTime(publish, oldPublish)) requireNotPast(publish);
         // mốc nhập mới không được trước hôm nay; mốc giữ nguyên thì bỏ qua
@@ -452,42 +439,38 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     }
 
     /**
-     * Mốc đợt: đủ 5 mốc, theo ngày và khác ngày nhau: hạn nạp điểm &lt; bắt đầu &lt; hạn cá nhân &lt; hạn duyệt &lt; hạn đơn vị.
+     * Mốc đợt: đủ 4 mốc, theo ngày và khác ngày nhau: hạn nạp điểm &lt; bắt đầu &lt; hạn cá nhân &lt; hạn đơn vị.
      * Không có ngày kết thúc (đợt kết thúc khi ban hành quyết định khen thưởng); không giới hạn theo năm học.
      */
-    static void validateMilestones(Date rating, Date start, Date personal, Date review, Date unit) {
+    static void validateMilestones(Date rating, Date start, Date personal, Date unit) {
         java.util.List<String> missing = new java.util.ArrayList<>();
         if (rating == null) missing.add("hạn nạp điểm tháng");
         if (start == null) missing.add("ngày bắt đầu");
         if (personal == null) missing.add("hạn nộp hồ sơ cá nhân");
-        if (review == null) missing.add("hạn duyệt hồ sơ");
         if (unit == null) missing.add("hạn nộp hồ sơ đơn vị");
         if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mốc: " + String.join(", ", missing) + ".");
-        String[] labels = {"Hạn nạp điểm tháng", "Ngày bắt đầu", "Hạn nộp hồ sơ cá nhân", "Hạn duyệt hồ sơ", "Hạn nộp hồ sơ đơn vị"};
-        Date[] dates = {rating, start, personal, review, unit};
+        String[] labels = {"Hạn nạp điểm tháng", "Ngày bắt đầu", "Hạn nộp hồ sơ cá nhân", "Hạn nộp hồ sơ đơn vị"};
+        Date[] dates = {rating, start, personal, unit};
         for (int i = 1; i < dates.length; i++)
             if (!day(dates[i]).isAfter(day(dates[i - 1])))
                 throw new AppException(ErrorCode.INVALID_REQUEST, labels[i] + " phải sau ngày " + labels[i - 1].toLowerCase() + " (không trùng ngày).");
     }
 
 
-    /** GĐ4 Công bố: hạn công bố bắt buộc, sau ngày hạn nộp hồ sơ đơn vị (không trùng ngày). */
+    /** GĐ3 Công bố: hạn công bố bắt buộc, sau ngày hạn nộp hồ sơ đơn vị (không trùng ngày). */
     static void validatePublishDeadline(Date unit, Date publish) {
         if (publish == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mốc: hạn công bố.");
         if (unit != null && !day(publish).isAfter(day(unit)))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn công bố phải sau ngày hạn nộp hồ sơ đơn vị (không trùng ngày).");
     }
 
-    /** Bắt đầu &lt; Hạn cá nhân &lt; Hạn duyệt hồ sơ &lt; Hạn đơn vị ≤ Kết thúc. */
-    static void validateMilestoneOrder(Date start, Date personal, Date review, Date unit, Date end) {
+    /** Bắt đầu &lt; Hạn cá nhân &lt; Hạn đơn vị ≤ Kết thúc. */
+    static void validateMilestoneOrder(Date start, Date personal, Date unit, Date end) {
         if (start != null && personal != null && !personal.after(start)) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nộp hồ sơ cá nhân phải sau ngày bắt đầu");
         }
-        if (personal != null && review != null && !review.after(personal)) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn duyệt hồ sơ phải sau hạn nộp hồ sơ cá nhân");
-        }
-        if (review != null && unit != null && !unit.after(review)) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nộp hồ sơ đơn vị phải sau hạn duyệt hồ sơ (cần thời gian họp bình xét)");
+        if (personal != null && unit != null && !unit.after(personal)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Hạn nộp hồ sơ đơn vị phải sau hạn nộp hồ sơ cá nhân (cần thời gian họp bình xét)");
         }
         if (unit != null && end != null && end.before(unit)) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Ngày kết thúc phải sau hạn nộp hồ sơ đơn vị");
@@ -502,17 +485,14 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         String stage = p.getStatus() == PeriodStatus.DRAFT ? null : p.getStatus() == PeriodStatus.PREPARING ? "STAGE_0_PREPARING" : "";
         if (stage != null && stage.isBlank()) {
             Date now = new Date();
-            Date review = DossierWindowPolicy.reviewDeadline(p);
             if (p.getStatus() == PeriodStatus.CLOSED || p.getStatus() == PeriodStatus.ARCHIVED) {
-                stage = "STAGE_5_DECISION_ARCHIVE";
+                stage = "STAGE_DONE";
             } else if (p.getPersonalDeadline() != null && now.before(p.getPersonalDeadline())) {
                 stage = "STAGE_1_INDIVIDUAL";
-            } else if (review != null && now.before(review)) {
-                stage = "STAGE_2_PARTY_REVIEW";
             } else if (p.getUnitDeadline() != null && now.before(p.getUnitDeadline())) {
-                stage = "STAGE_3_UNIT_MEETING";
+                stage = "STAGE_2_UNIT_MEETING";
             } else {
-                stage = "STAGE_4_COUNCIL_APPRAISAL";
+                stage = "STAGE_3_SCHOOL_PUBLISH";
             }
         }
 
@@ -525,7 +505,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .guidanceDocDate(p.getGuidanceDocDate())
                 .startDate(p.getStartDate())
                 .personalDeadline(p.getPersonalDeadline())
-                .reviewDeadline(DossierWindowPolicy.reviewDeadline(p))
                 .unitDeadline(p.getUnitDeadline())
                 .phases(phases(p.getPhasesJson()))
                 .endDate(p.getEndDate())
@@ -545,8 +524,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         return start == null ? null : new Date(start.getTime() - 1000);
     }
 
-    private static final java.util.Set<String> PHASE_KEYS = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_PARTY_REVIEW", "STAGE_3_UNIT_MEETING",
-            "STAGE_4_COUNCIL_APPRAISAL");
+    private static final java.util.Set<String> PHASE_KEYS = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_UNIT_MEETING", "STAGE_3_SCHOOL_PUBLISH");
     private static final com.fasterxml.jackson.databind.ObjectMapper PHASE_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     /** Chỉ giữ 3 loại giai đoạn hợp lệ, tên bắt buộc (≤ 255), mô tả ≤ 2000; rỗng → null (dùng tên mặc định). */

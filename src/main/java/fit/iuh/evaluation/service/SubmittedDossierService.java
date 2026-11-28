@@ -30,7 +30,7 @@ public class SubmittedDossierService {
     private final DepartmentRepository departments;
     private final EvaluationAccessPolicy access;
 
-    /** Đã ký nộp; RETURNED = Hội đồng trường từ chối (GĐ4 Công bố, không nộp lại) — bộ hồ sơ vẫn là hồ sơ đã nộp. */
+    /** Đã ký nộp; RETURNED = Hội đồng trường từ chối (GĐ3 Công bố, không nộp lại) — bộ hồ sơ vẫn là hồ sơ đã nộp. */
     private static final Set<EmulationDossierStatus> SUBMITTED = EnumSet.of(EmulationDossierStatus.SUBMITTED,
             EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION, EmulationDossierStatus.COUNCIL_APPROVED, EmulationDossierStatus.RETURNED);
     private static final Set<PersonalEvaluationStatus> NOT_SUBMITTED = EnumSet.of(PersonalEvaluationStatus.DRAFT, PersonalEvaluationStatus.RETURNED);
@@ -40,7 +40,7 @@ public class SubmittedDossierService {
 
     public record PersonalItem(String evaluationId, String periodId, String periodName, String academicYear,
                                String periodStatus, String status, Date submittedAt,
-                               /** File đã lưu lúc đơn vị nộp: MAU_0102, MAU_03 (nhận xét chi bộ, chỉ Đảng viên quản lý), MAU_06 -> object key (trống nếu đơn vị chưa nộp / chưa lưu). */
+                               /** File đã lưu lúc đơn vị nộp: MAU_0102, MAU_06 -> object key (trống nếu đơn vị chưa nộp / chưa lưu). */
                                Map<String, String> files) {}
 
     @Transactional(readOnly = true)
@@ -67,21 +67,21 @@ public class SubmittedDossierService {
         var me = access.currentUser();
         String dept = EvaluationAccessPolicy.departmentOf(me);
         return evaluations.findByUserIdOrderByCreatedAtDesc(me.getId()).stream()
-                // chỉ hồ sơ đã vào danh sách bình xét (không lưu hồ sơ chưa được chi bộ nhận xét / bị loại khi chốt danh sách)
+                // chỉ hồ sơ đã vào danh sách bình xét (không lưu hồ sơ bị loại khi chốt danh sách)
                 .filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation())
                 .map(e -> new PersonalItem(e.getId(), e.getPeriod().getId(), e.getPeriod().getName(), e.getPeriod().getAcademicYear(),
                         String.valueOf(e.getPeriod().getStatus()), e.getStatus().name(), e.getSubmittedAt(), myFiles(e.getPeriod().getId(), dept, e.getId())))
                 .toList();
     }
 
-    /** Hồ sơ của chính mình trong bộ hồ sơ đơn vị đã lưu (không gồm nhận xét chi bộ Mẫu 03). */
+    /** Hồ sơ của chính mình trong bộ hồ sơ đơn vị đã lưu. */
     private Map<String, String> myFiles(String periodId, String dept, String evaluationId) {
         if (dept == null) return Map.of();
         var d = dossiers.findByPeriodIdAndDepartmentId(periodId, dept).filter(x -> SUBMITTED.contains(x.getStatus())).orElse(null);
         if (d == null) return Map.of();
         var all = fit.iuh.evaluation.service.impl.EmulationDossierServiceImpl.archivedFiles(d);
         Map<String, String> out = new java.util.LinkedHashMap<>();
-        for (String k : List.of("MAU_0102", "MAU_03", "MAU_06")) if (all.containsKey(k + ":" + evaluationId)) out.put(k, all.get(k + ":" + evaluationId));
+        for (String k : List.of("MAU_0102", "MAU_06")) if (all.containsKey(k + ":" + evaluationId)) out.put(k, all.get(k + ":" + evaluationId));
         return out;
     }
 }

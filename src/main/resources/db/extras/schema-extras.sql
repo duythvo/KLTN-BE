@@ -44,8 +44,7 @@ BEGIN
         ('ees_paper_ballot_results', 'period_id', 'ees_paper_ballot_results_period_id_fkey', 'ees_evaluation_periods(id) ON DELETE CASCADE'),
         ('ees_paper_ballot_results', 'user_id', 'ees_paper_ballot_results_user_id_fkey', 'users(user_id) ON DELETE SET NULL'),
         ('ees_vote_candidates', 'session_id', 'ees_vote_candidates_session_id_fkey', 'ees_vote_sessions(id) ON DELETE CASCADE'),
-        ('ees_vote_participations', 'session_id', 'ees_vote_participations_session_id_fkey', 'ees_vote_sessions(id) ON DELETE CASCADE'),
-        ('users', 'party_cell_id', 'fk_users_party_cell', 'ees_party_cells(id) ON DELETE SET NULL')
+        ('ees_vote_participations', 'session_id', 'ees_vote_participations_session_id_fkey', 'ees_vote_sessions(id) ON DELETE CASCADE')
     ) AS t(tbl, col, name, target)
     LOOP
         IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = fk.name) THEN CONTINUE; END IF;

@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import fit.iuh.evaluation.event.NotifyEvent;
 import fit.iuh.evaluation.policy.EvaluationAccessPolicy;
 import fit.iuh.evaluation.repository.EmulationDossierRepository;
-import fit.iuh.evaluation.repository.PartyCellRepository;
 import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
 import fit.iuh.innovation.dto.request.form.SourceContext;
 import fit.iuh.innovation.entity.TemplateVersion;
@@ -56,7 +55,6 @@ public class SignFlowService {
     private final UserRepository users;
     private final DepartmentRepository departments;
     private final EmulationDossierRepository dossiers;
-    private final PartyCellRepository partyCells;
     private final ApplicationEventPublisher events;
 
     public record Candidate(String id, String name, String departmentName) {}
@@ -152,11 +150,6 @@ public class SignFlowService {
             case "MEETING_SECRETARY" -> ctx == null || ctx.dossierId() == null ? List.of()
                     : dossiers.findById(ctx.dossierId()).map(d -> d.getMeetingSecretaryId()).flatMap(id -> id == null ? Optional.empty() : users.findById(id))
                         .map(List::of).orElse(List.of());
-            case "PARTY_SECRETARY" -> {
-                User subject = ctx == null || ctx.userId() == null ? creator : users.findById(ctx.userId()).orElse(creator);
-                yield subject.getPartyCellId() == null ? List.of() : partyCells.findById(subject.getPartyCellId())
-                        .map(c -> c.getSecretaryId()).flatMap(id -> id == null ? Optional.empty() : users.findById(id)).map(List::of).orElse(List.of());
-            }
             case "UNIT_ROLE" -> {
                 if (departmentId == null) yield List.of();
                 // trưởng đơn vị đã gán (departments.head_user_id) là người ký của vai trò Trưởng khoa / Trưởng đơn vị
@@ -389,7 +382,6 @@ public class SignFlowService {
             case "CREATOR" -> "người lập";
             case "SUBJECT" -> "người được đánh giá";
             case "MEETING_SECRETARY" -> "thư ký cuộc họp — chọn hồ sơ thi đua đã có thư ký";
-            case "PARTY_SECRETARY" -> "bí thư chi bộ — người được đánh giá chưa thuộc chi bộ có bí thư";
             case "UNIT_ROLE" -> "vai trò " + s.role() + " trong đơn vị";
             case "SCHOOL_ROLE" -> "vai trò " + s.role();
             default -> s.kind();

@@ -12,10 +12,9 @@ public class EndStageEarlyRequestDto {
 
     /**
      * Giai đoạn cần kết thúc sớm:
-     * - STAGE_1_INDIVIDUAL (Cá nhân tự đánh giá)
-     * - STAGE_2_PARTY_REVIEW (Chi bộ nhận xét)
-     * - STAGE_3_UNIT_MEETING (Đơn vị họp & Tờ trình)
-     * - STAGE_4_COUNCIL_APPRAISAL (Hội đồng trường)
+     * - STAGE_1_INDIVIDUAL (Cá nhân kê khai)
+     * - STAGE_2_UNIT_MEETING (Bình xét thi đua)
+     * - STAGE_3_SCHOOL_PUBLISH (Hội đồng trường duyệt & công bố)
      */
     String stage;
 

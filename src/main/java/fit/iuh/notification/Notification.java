@@ -30,7 +30,7 @@ public class Notification {
         MONTHLY_RATING_PUBLISHED,
         /** Lô điểm tháng do Thư ký nạp bị TC-HC trả lại. */
         MONTHLY_RATING_BATCH_REJECTED,
-        /** Nhắc chi bộ / trưởng đơn vị trước hạn duyệt hồ sơ (chốt danh sách bình xét). */
+        /** Nhắc trưởng đơn vị trước mốc (chốt danh sách bình xét). */
         REMINDER_REVIEW_DEADLINE,
         /** Đợt đánh giá được mở / mở lại hoặc gia hạn kê khai. */
         PERIOD_OPENED,
@@ -38,8 +38,6 @@ public class Notification {
         MONTHLY_RATING_BATCH_SUBMITTED,
         /** Hồ sơ của cán bộ được nộp hộ. */
         DOSSIER_PROXY_SUBMITTED,
-        /** Chi bộ đã nhận xét hồ sơ (Mẫu 03). */
-        PARTY_REVIEWED,
         /** Có hồ sơ mới nộp / nộp lại chờ duyệt (tổng hợp hằng ngày, nộp lại thì báo ngay). */
         DOSSIER_PENDING_REVIEW,
         /** Lịch sử thi đua được xác thực hoặc bị từ chối. */

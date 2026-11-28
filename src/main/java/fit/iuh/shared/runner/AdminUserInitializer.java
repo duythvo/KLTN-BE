@@ -61,7 +61,6 @@ public class AdminUserInitializer implements CommandLineRunner {
                 {PredefinedRole.QUAN_TRI_VIEN_KHOA, "Quản trị viên khoa"},
                 // TV_HOI_DONG / TV_HOI_DONG_TRUONG / CHU_TICH_HD_TRUONG: không còn là vai trò tài khoản (2026-11-27)
                 {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"},
-                {"BI_THU_CHI_BO", "Bí thư Chi bộ"},
                 {"ADMIN_TCHC", "Quản trị viên Ban TCHC"}
         };
 

@@ -34,7 +34,6 @@ public class EvaluationDashboardService {
     private final PersonalEvaluationRepository evaluations;
     private final UnitEvaluationRepository unitEvaluations;
     private final EmulationDossierRepository dossiers;
-    private final fit.iuh.evaluation.repository.PartyCellReviewRepository partyReviews;
     private final SchoolReviewService schoolReview;
     private final org.springframework.transaction.support.TransactionTemplate tx;
 
@@ -67,9 +66,6 @@ public class EvaluationDashboardService {
 
     /** Trần CSTĐCS toàn trường (chỉ trang toàn trường): ldtt LĐTT được công nhận, ceiling = 20%, groupA khoa đề nghị; ready = hết hồ sơ chờ thẩm định. */
     public record Quota(boolean ready, int ldtt, int ceiling, int groupA) {}
-
-    /** Chi bộ: Đảng viên quản lý cần nhận xét (Mẫu 03) trong các chi bộ mình phụ trách. */
-    public record PartyRow(String evaluationId, String fullName, String personalId, String departmentName, boolean submitted, boolean reviewed) {}
 
     private static final Set<PersonalEvaluationStatus> NOT_SUBMITTED =
             EnumSet.of(PersonalEvaluationStatus.DRAFT, PersonalEvaluationStatus.RETURNED);
@@ -157,7 +153,7 @@ public class EvaluationDashboardService {
                 String cat = e == null ? "NOT_STARTED"
                         : e.getStatus() == PersonalEvaluationStatus.DRAFT ? "DRAFT"
                         : e.getStatus() == PersonalEvaluationStatus.RETURNED ? "RETURNED"
-                        : e.getStatus() == PersonalEvaluationStatus.SUBMITTED || e.getStatus() == PersonalEvaluationStatus.PARTY_REVIEWED ? "WAITING"
+                        : e.getStatus() == PersonalEvaluationStatus.SUBMITTED ? "WAITING"
                         : null;
                 if (cat != null) list.add(new Person(u.getId(), u.getFullName(), u.getPersonalId(), cat,
                         e == null ? null : e.getId(), e == null ? null : e.getReturnReason()));
@@ -183,24 +179,6 @@ public class EvaluationDashboardService {
 
     private static String name(Enum<?> e) {
         return e == null ? null : e.name();
-    }
-
-    @Transactional(readOnly = true)
-    public List<PartyRow> party(String periodId) {
-        Set<String> cells = access.partyCellsOf(access.currentUser());
-        if (cells.isEmpty()) throw new AppException(ErrorCode.UNAUTHORIZED, "Bạn không phụ trách chi bộ nào.");
-        List<PersonalEvaluation> need = evaluations.findByPeriodIdAndPartyCellIdIn(periodId, cells).stream()
-                .filter(EvaluationAccessPolicy::needsPartyReview).toList();
-        Set<String> reviewed = partyReviews.findByEvaluation_IdIn(need.stream().map(PersonalEvaluation::getId).toList()).stream()
-                .map(r -> r.getEvaluation().getId()).collect(Collectors.toSet());
-        Map<String, User> byId = users.findAllById(need.stream().map(PersonalEvaluation::getUserId).toList()).stream()
-                .collect(Collectors.toMap(User::getId, Function.identity()));
-        return need.stream().filter(e -> byId.get(e.getUserId()) == null || byId.get(e.getUserId()).isEvaluatedStaff()).map(e -> {
-            User u = byId.get(e.getUserId());
-            boolean submitted = !NOT_SUBMITTED.contains(e.getStatus());
-            return new PartyRow(e.getId(), u == null ? e.getUserId() : u.getFullName(), u == null ? null : u.getPersonalId(),
-                    u == null || u.getDepartment() == null ? null : u.getDepartment().getDepartmentName(), submitted, reviewed.contains(e.getId()));
-        }).sorted(Comparator.comparing(PartyRow::reviewed).thenComparing(PartyRow::fullName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
     }
 
     /** Danh hiệu đăng ký hiển thị: danh hiệu cao nhất — đăng ký CSTĐCS (hồ sơ lưu kèm LĐTT) chỉ tính là CSTĐCS. */

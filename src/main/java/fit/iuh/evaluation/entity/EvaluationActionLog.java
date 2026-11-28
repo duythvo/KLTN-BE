@@ -23,8 +23,6 @@ public class EvaluationActionLog {
         SUBMITTED,
         /** Nộp lại sau khi bị trả về. */
         RESUBMITTED,
-        /** Chi bộ gửi / cập nhật nhận xét (Mẫu 03). */
-        PARTY_REVIEWED,
         /** Duyệt vào danh sách bình xét (trưởng đơn vị tự duyệt hồ sơ của mình cũng ghi ở đây). */
         APPROVED,
         /** Trả về để sửa, kèm lý do. */

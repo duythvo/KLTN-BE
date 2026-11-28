@@ -28,16 +28,13 @@ public class CreatePeriodRequest {
     @NotNull(message = "Hạn chót cá nhân (Mẫu 02) không được để trống")
     Date personalDeadline;
 
-    @NotNull(message = "Hạn duyệt hồ sơ (chi bộ nhận xét & đơn vị duyệt) không được để trống")
-    Date reviewDeadline;
-
     @NotNull(message = "Hạn chót cấp đơn vị (Mẫu 07) không được để trống")
     Date unitDeadline;
 
-    /** GĐ4 Công bố: hạn Hội đồng trường bỏ phiếu duyệt khoa (bắt buộc, sau hạn đơn vị); hết hạn thì đợt kết thúc. */
+    /** GĐ3 Hội đồng trường duyệt & công bố: hạn Hội đồng trường bỏ phiếu duyệt khoa (bắt buộc, sau hạn đơn vị); hết hạn thì đợt kết thúc. */
     Date endDate;
 
-    /** Thẻ giai đoạn: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING; tên, mô tả. */
+    /** Thẻ giai đoạn: key STAGE_1_INDIVIDUAL | STAGE_2_UNIT_MEETING | STAGE_3_SCHOOL_PUBLISH; tên, mô tả. */
     java.util.List<java.util.Map<String, String>> phases;
 
     /** Biểu mẫu của đợt: mã chức năng → id mẫu V3; chức năng không chọn dùng mẫu đang gắn chung. */

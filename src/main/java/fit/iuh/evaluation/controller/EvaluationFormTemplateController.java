@@ -51,9 +51,6 @@ public class EvaluationFormTemplateController {
                     "departmentName", "politicalIdeology", "ethicsLifestyle", "workStyle", "disciplineSense", "taskPerformance",
                     "serviceAttitude", "unitOperationResult", "leadershipCapacity", "solidarityCapacity", "strengths", "weaknesses",
                     "remedies", "selfRating", "signDay", "signMonth", "signYear", "signatureImage", "collectiveOpinion", "leaderComment", "leaderSignature", "leaderName", "leaderSignDay", "leaderSignMonth", "leaderSignYear", "schoolComment", "schoolRatingText", "schoolSignature", "schoolSignerName", "schoolSignDay", "schoolSignMonth", "schoolSignYear")),
-            new FormTemplate("MAU_03", "Mẫu 03 — Nhận xét của cấp ủy chi bộ", List.of("partyCellDisplay", "partyCellProperName",
-                    "fullName", "position", "departmentName", "politicalIdeology", "ethicsLifestyle", "disciplineAwareness", "workStyle", "dutyAssessment", "leadershipAssessment",
-                    "weaknesses", "signDay", "signMonth", "signYear", "secretarySignature", "secretaryName")),
             new FormTemplate("MAU_06_CSTDCS", "Mẫu 6 — Báo cáo thành tích đề nghị CSTĐCS", List.of("departmentName", "fullName",
                     "birthDate", "gender", "ethnicity", "homeTown", "residence", "position", "educationLevel", "degree", "duties",
                     "results", "initiatives", "name", "coauthor", "summary", "scope", "prevYear", "prevRating", "prevDecision",
@@ -141,7 +138,7 @@ public class EvaluationFormTemplateController {
 
     @GetMapping("/supplements")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Mẫu bổ sung của đợt cho một hồ sơ: ownerType PERSON (hồ sơ cá nhân) | PARTY (chi bộ nhận xét) | UNIT (hồ sơ đơn vị)")
+    @Operation(summary = "Mẫu bổ sung của đợt cho một hồ sơ: ownerType PERSON (hồ sơ cá nhân) | UNIT (hồ sơ đơn vị)")
     public ApiResponse<List<fit.iuh.evaluation.template.SupplementService.Item>> supplementItems(@RequestParam String periodId,
             @RequestParam fit.iuh.evaluation.template.SupplementValue.OwnerType ownerType, @RequestParam String ownerId) {
         return ApiResponse.<List<fit.iuh.evaluation.template.SupplementService.Item>>builder().result(supplements.items(periodId, ownerType, ownerId)).build();
@@ -158,7 +155,7 @@ public class EvaluationFormTemplateController {
 
     @GetMapping("/supplements/dossier/{dossierId}")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Mẫu bổ sung trong bộ hồ sơ đơn vị: của đơn vị, từng người và chi bộ nhận xét")
+    @Operation(summary = "Mẫu bổ sung trong bộ hồ sơ đơn vị: của đơn vị và từng người")
     public ApiResponse<fit.iuh.evaluation.template.SupplementService.DossierItems> supplementsOfDossier(@PathVariable String dossierId) {
         return ApiResponse.<fit.iuh.evaluation.template.SupplementService.DossierItems>builder().result(supplements.byDossier(dossierId)).build();
     }

@@ -6,7 +6,7 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.Instant;
 
-/** Giá trị một Mẫu bổ sung của một hồ sơ (cá nhân / chi bộ nhận xét / đơn vị). */
+/** Giá trị một Mẫu bổ sung của một hồ sơ (cá nhân / đơn vị). */
 @Getter
 @Setter
 @Builder
@@ -16,7 +16,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "ees_supplement_values")
 public class SupplementValue {
-    public enum OwnerType { PERSON, PARTY, UNIT }
+    public enum OwnerType { PERSON, UNIT }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
