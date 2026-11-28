@@ -37,8 +37,11 @@ public interface VotingService {
     VotingResultsSummaryDto getResultsSummary(String sessionId, String actorId);
 
 
-    /** "Hoàn thành & tiếp tục" sau họp: chép chữ ký Trưởng đơn vị vào Mẫu 6 của người được bầu CSTĐCS (chưa có chữ ký → báo + chặn). */
-    String completeMeeting(String periodId, String departmentId, String actorId);
+    /**
+     * "Hoàn thành & tiếp tục" sau họp: ghi chữ ký Trưởng đơn vị vào Mẫu 6 của người được bầu CSTĐCS — chữ ký ký tại chỗ
+     * ({@code signature}), không gửi thì dùng chữ ký Profile; không có cả hai → chặn.
+     */
+    String completeMeeting(String periodId, String departmentId, String signature, String actorId);
     /** Bằng tỷ lệ ở suất cuối (không bật vòng 3, hoặc vòng 3 vẫn bằng): Trưởng khoa chọn đủ số người (bắt buộc lý do). */
     VoteSessionResponseDto pickTiedCstdcs(String periodId, String departmentId, java.util.Collection<String> evaluationIds, String reason, String actorId);
 

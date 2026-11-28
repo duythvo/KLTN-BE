@@ -1133,7 +1133,7 @@ public class VotingServiceImpl implements VotingService {
 
     @Override
     @Transactional
-    public String completeMeeting(String periodId, String departmentId, String actorId) {
+    public String completeMeeting(String periodId, String departmentId, String signature, String actorId) {
         access.requireMeetingOperator(periodId, departmentId);
         if (!meetingFinished(periodId, departmentId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cuộc họp chưa kết thúc.");
         var dept = departmentRepository.findById(departmentId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đơn vị."));
@@ -1145,18 +1145,16 @@ public class VotingServiceImpl implements VotingService {
                         .filter(c -> Boolean.TRUE.equals(c.getIsPassed())).map(VoteCandidate::getEvaluationId).collect(Collectors.toSet()))
                 .orElse(Set.of());
         if (elected.isEmpty()) return "Không có ai được bầu CSTĐCS — không cần chữ ký Trưởng đơn vị trên Mẫu 6.";
-        if (leader.getSignatureUrl() == null || leader.getSignatureUrl().isBlank()) {
-            if (eventPublisher != null) eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(leader.getId()),
-                    "MINUTES_SIGN_REQUESTED", "Cần thêm chữ ký vào Profile",
-                    "Báo cáo thành tích CSTĐCS (Mẫu 6) của đơn vị cần chữ ký Trưởng đơn vị. Thêm chữ ký vào Profile rồi bấm \"Hoàn thành & tiếp tục\".",
-                    "/profile", "LEADER_SIGNATURE_NEEDED:" + periodId + ":" + departmentId));
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Trưởng đơn vị " + leader.getFullName()
-                    + " chưa có chữ ký trong Profile — cần thêm chữ ký để ký Mẫu 6 của người được bầu CSTĐCS (đã gửi thông báo).");
-        }
+        // ký tại chỗ (2026-11-28); không gửi chữ ký thì dùng chữ ký Profile như trước
+        boolean signedHere = signature != null && !signature.isBlank();
+        if (signedHere) fit.iuh.shared.util.SignatureImages.requireValid(signature);
+        String sig = signedHere ? signature : leader.getSignatureUrl();
+        if (sig == null || sig.isBlank())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Cần chữ ký Trưởng đơn vị để ký Mẫu 6 của người được bầu CSTĐCS — ký tại chỗ hoặc thêm chữ ký vào Profile.");
         List<PersonalEvaluation> evals = evaluationRepository.findAllById(elected);
         for (PersonalEvaluation e : evals) {
             // bản sao riêng: đổi chữ ký Profile sau này không đổi hồ sơ đã ký
-            e.setLeaderSignatureUrl(leader.getSignatureUrl());
+            e.setLeaderSignatureUrl(sig);
             e.setLeaderSignerName(leader.getFullName());
         }
         evaluationRepository.saveAll(evals);

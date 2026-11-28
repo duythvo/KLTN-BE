@@ -118,14 +118,15 @@ public class VoteSessionController {
                 .build();
     }
 
-    public record CompleteMeetingRequest(String periodId, String departmentId) {}
+    /** signature: chữ ký Trưởng đơn vị ký tại chỗ (data URL); trống thì dùng chữ ký Profile. */
+    public record CompleteMeetingRequest(String periodId, String departmentId, String signature) {}
 
     @PostMapping("/unit-sessions/complete")
     @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service
     @Operation(summary = "Hoàn thành họp: ký Mẫu 6 (chữ ký Trưởng đơn vị) cho người được bầu CSTĐCS")
     public ApiResponse<String> complete(@RequestBody CompleteMeetingRequest r) {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<String>builder().result(votingService.completeMeeting(r.periodId(), r.departmentId(), actorId)).build();
+        return ApiResponse.<String>builder().result(votingService.completeMeeting(r.periodId(), r.departmentId(), r.signature(), actorId)).build();
     }
 
     public record UnitScheduleRequest(@jakarta.validation.constraints.NotBlank String periodId,
