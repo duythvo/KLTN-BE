@@ -53,10 +53,6 @@ public class EvaluationPeriod {
     @Column(name = "personal_deadline", nullable = false)
     Date personalDeadline; // Mốc 10/7
 
-    /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt hồ sơ = chốt danh sách bình xét (null ở đợt cũ → dùng unitDeadline). */
-    @Column(name = "review_deadline")
-    Date reviewDeadline;
-
     @Column(name = "unit_deadline", nullable = false)
     Date unitDeadline; // Mốc 20/7 16h00
 
@@ -73,7 +69,7 @@ public class EvaluationPeriod {
     String phasesJson;
 
     @Column(name = "active_stage")
-    String activeStage; // STAGE_1_INDIVIDUAL, STAGE_2_PARTY_REVIEW, STAGE_3_UNIT_MEETING, STAGE_4_COUNCIL_APPRAISAL, STAGE_5_DECISION_ARCHIVE
+    String activeStage; // STAGE_1_INDIVIDUAL, STAGE_2_UNIT_MEETING, STAGE_3_SCHOOL_PUBLISH, STAGE_DONE
 
     @CreatedDate
     @Column(name = "created_at", updatable = false)

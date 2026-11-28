@@ -21,7 +21,7 @@ public class UnitPrecheckSummaryDto {
     Integer submittedStaffCount;
     /** Hồ sơ đã được trưởng đơn vị duyệt — danh sách bình xét thi đua cá nhân. */
     Integer approvedStaffCount;
-    /** Hồ sơ đã nộp nhưng chưa duyệt (chờ chi bộ / chờ trưởng đơn vị) — bị loại khi chốt danh sách. */
+    /** Hồ sơ đã nộp nhưng chưa duyệt (chờ trưởng đơn vị) — bị loại khi chốt danh sách. */
     Integer pendingApprovalCount;
     /** Hồ sơ đang bị trả về chờ cán bộ nộp lại. */
     Integer returnedCount;

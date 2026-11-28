@@ -5,9 +5,7 @@ import fit.iuh.evaluation.entity.PersonalEvaluation;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import fit.iuh.evaluation.policy.DossierWindowPolicy;
-import fit.iuh.evaluation.policy.EvaluationAccessPolicy;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
-import fit.iuh.evaluation.repository.PartyCellRepository;
 import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.repository.user.UserRepository;
@@ -43,23 +41,14 @@ public class NotificationScheduler {
     private final UserRepository users;
     private final NotificationService notifications;
     private final List<Integer> reminderDays;
-    /** Chi bộ (bí thư phụ trách); null trong test cũ → chỉ dùng vai trò BI_THU_CHI_BO. */
-    private final PartyCellRepository partyCells;
 
     public NotificationScheduler(EvaluationPeriodRepository periods, PersonalEvaluationRepository evaluations,
-                                 UserRepository users, NotificationService notifications, List<Integer> reminderDays) {
-        this(periods, evaluations, users, notifications, null, reminderDays);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    public NotificationScheduler(EvaluationPeriodRepository periods, PersonalEvaluationRepository evaluations,
-                                 UserRepository users, NotificationService notifications, PartyCellRepository partyCells,
+                                 UserRepository users, NotificationService notifications,
                                  @Value("${ees.notification.reminder-days:3,1}") List<Integer> reminderDays) {
         this.periods = periods;
         this.evaluations = evaluations;
         this.users = users;
         this.notifications = notifications;
-        this.partyCells = partyCells;
         this.reminderDays = reminderDays.stream().filter(d -> d >= 0).sorted().toList();
     }
 
@@ -69,7 +58,7 @@ public class NotificationScheduler {
             int sent = remindPersonalDeadlines(LocalDate.now(VN));
             log.info("Nhắc hạn nộp hồ sơ: đã gửi {} thông báo.", sent);
             int review = remindReviewDeadlines(LocalDate.now(VN));
-            log.info("Nhắc hạn duyệt hồ sơ (chi bộ, trưởng đơn vị): đã gửi {} thông báo.", review);
+            log.info("Nhắc hạn duyệt hồ sơ (trưởng đơn vị): đã gửi {} thông báo.", review);
             int digest = digestNewSubmissions(LocalDate.now(VN));
             log.info("Tổng hợp hồ sơ mới nộp: đã gửi {} thông báo.", digest);
             log.info("Nhắc họp bình xét trước hạn nộp đơn vị: {}.", remindUnitMeetings(LocalDate.now(VN)));
@@ -111,12 +100,10 @@ public class NotificationScheduler {
         return total;
     }
 
-    static final String UNIT_REVIEW_LINK = "/unit/staff-evaluations";
-    static final String PARTY_REVIEW_LINK = "/party/evaluation-reviews";
+    static final String UNIT_REVIEW_LINK = "/evaluation/dashboard"; // 2026-11-28: bỏ trang Duyệt hồ sơ viên chức
 
     /**
-     * Nhắc người duyệt trước hạn duyệt hồ sơ (chốt danh sách bình xét): hồ sơ chưa duyệt khi chốt sẽ không vào danh sách,
-     * nên nhắc bí thư chi bộ (hồ sơ quản lý là Đảng viên chờ nhận xét) và trưởng đơn vị (hồ sơ chờ duyệt).
+     * Nhắc trưởng đơn vị trước mốc chốt danh sách bình xét (= hạn nộp cá nhân): hồ sơ chưa duyệt khi chốt sẽ không vào danh sách.
      * Trưởng đơn vị = departments.head_user_id; đơn vị chưa gán thì nhắc người có vai trò trưởng khoa / trưởng đơn vị.
      */
     public int remindReviewDeadlines(LocalDate today) {
@@ -137,26 +124,14 @@ public class NotificationScheduler {
                     .stream().collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
             List<NotificationService.Message> messages = new ArrayList<>();
 
-            // 1. Chi bộ: quản lý là Đảng viên đã nộp, chưa có nhận xét
-            Map<String, Long> partyPending = awaiting.stream()
-                    .filter(e -> e.getStatus() == PersonalEvaluationStatus.SUBMITTED && EvaluationAccessPolicy.needsPartyReview(e)
-                            && e.getPartyCellId() != null)
-                    .collect(Collectors.groupingBy(PersonalEvaluation::getPartyCellId, Collectors.counting()));
-            partyPending.forEach((cellId, count) -> partyReviewers(cellId).forEach(userId -> messages.add(new NotificationService.Message(
-                    userId, "Nhắc hạn nhận xét chi bộ — " + when,
-                    "Còn " + count + " hồ sơ viên chức quản lý là Đảng viên chờ chi bộ nhận xét (Mẫu 03). Hạn duyệt hồ sơ "
-                            + period.getName() + " là " + DATE.format(deadline) + "; hồ sơ chưa xong sẽ không vào danh sách bình xét.",
-                    Notification.Type.REMINDER_REVIEW_DEADLINE, PARTY_REVIEW_LINK,
-                    "REMIND_REVIEW:" + period.getId() + ":PARTY:" + cellId + ":" + userId + ":D" + milestone))));
-
-            // 2. Trưởng đơn vị: hồ sơ chờ duyệt theo đơn vị của cán bộ
+            // Trưởng đơn vị: hồ sơ chờ duyệt theo đơn vị của cán bộ
             Map<String, Long> unitPending = awaiting.stream()
                     .map(e -> owners.get(e.getUserId()))
                     .filter(u -> u != null && u.getDepartment() != null)
                     .collect(Collectors.groupingBy(u -> u.getDepartment().getId(), Collectors.counting()));
             unitPending.forEach((deptId, count) -> unitApprovers(deptId).forEach(userId -> messages.add(new NotificationService.Message(
                     userId, "Nhắc hạn duyệt hồ sơ tự đánh giá — " + when,
-                    "Đơn vị còn " + count + " hồ sơ chưa duyệt. Hạn duyệt hồ sơ " + period.getName() + " là " + DATE.format(deadline)
+                    "Đơn vị còn " + count + " hồ sơ chưa duyệt. Hạn chốt danh sách bình xét " + period.getName() + " là " + DATE.format(deadline)
                             + "; hồ sơ chưa duyệt khi chốt danh sách sẽ không vào danh sách bình xét.",
                     Notification.Type.REMINDER_REVIEW_DEADLINE, UNIT_REVIEW_LINK,
                     "REMIND_REVIEW:" + period.getId() + ":UNIT:" + deptId + ":" + userId + ":D" + milestone))));
@@ -183,15 +158,6 @@ public class NotificationScheduler {
                     .stream().collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
             List<NotificationService.Message> messages = new ArrayList<>();
             String day = DATE.format(today);
-            fresh.stream()
-                    .filter(e -> e.getStatus() == PersonalEvaluationStatus.SUBMITTED && EvaluationAccessPolicy.needsPartyReview(e)
-                            && e.getPartyCellId() != null)
-                    .collect(Collectors.groupingBy(PersonalEvaluation::getPartyCellId, Collectors.counting()))
-                    .forEach((cellId, count) -> partyReviewers(cellId).forEach(userId -> messages.add(new NotificationService.Message(
-                            userId, "Có " + count + " hồ sơ mới chờ chi bộ nhận xét",
-                            count + " viên chức quản lý là Đảng viên đã nộp hồ sơ trong 24 giờ qua (" + period.getName() + ").",
-                            Notification.Type.DOSSIER_PENDING_REVIEW, PARTY_REVIEW_LINK,
-                            "DIGEST:" + period.getId() + ":PARTY:" + cellId + ":" + userId + ":" + day))));
             fresh.stream().map(e -> owners.get(e.getUserId()))
                     .filter(u -> u != null && u.getDepartment() != null)
                     .collect(Collectors.groupingBy(u -> u.getDepartment().getId(), Collectors.counting()))
@@ -259,35 +225,26 @@ public class NotificationScheduler {
 
     /**
      * Hết hạn giai đoạn trước → báo người phụ trách giai đoạn đang chạy (một lần, gom vào lượt chạy 8:00 hằng ngày):
-     * hết hạn nộp cá nhân → chi bộ + trưởng đơn vị; hết hạn duyệt → thư ký + trưởng đơn vị; hết hạn đơn vị → TC-HC + Hội đồng Trường.
+     * hết hạn nộp cá nhân → trưởng đơn vị (bình xét); hết hạn đơn vị → TC-HC + Hội đồng Trường (duyệt & công bố).
      */
     public int notifyStageStarted(java.util.Date now) {
         int total = 0;
         for (EvaluationPeriod period : periods.findByStatus(PeriodStatus.OPEN)) {
-            java.util.Date personal = period.getPersonalDeadline(), review = DossierWindowPolicy.reviewDeadline(period), unit = period.getUnitDeadline();
+            java.util.Date personal = period.getPersonalDeadline(), unit = period.getUnitDeadline();
             String stage, title, content, link;
             Set<String> to;
             if (unit != null && !now.before(unit)) {
                 stage = "S4"; link = "/council/appraisal-dashboard";
-                title = "Bắt đầu thẩm định cấp Trường — " + period.getName();
-                content = "Đã hết hạn nộp hồ sơ đơn vị. Hội đồng Trường thẩm định hồ sơ thi đua các đơn vị.";
+                title = "Bắt đầu Hội đồng trường duyệt & công bố — " + period.getName();
+                content = "Đã hết hạn nộp hồ sơ đơn vị. Hội đồng Trường bỏ phiếu duyệt hồ sơ thi đua các đơn vị.";
                 to = roleUsers("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG");
-            } else if (review != null && !now.before(review)) {
+            } else if (personal != null && !now.before(personal)) {
                 stage = "S3"; link = "/unit/quality-evaluation";
                 title = "Bắt đầu bình xét thi đua đơn vị — " + period.getName();
-                content = "Đã chốt danh sách bình xét. Đơn vị tổ chức họp bình xét và nộp hồ sơ thi đua trước hạn "
+                content = "Đã hết hạn nộp hồ sơ cá nhân, danh sách bình xét đã chốt. Đơn vị tổ chức bình xét và nộp hồ sơ thi đua trước hạn "
                         + DossierWindowPolicy.format(unit) + ".";
                 to = roleUsers("QUAN_TRI_VIEN_KHOA");
                 to.addAll(allUnitApprovers());
-            } else if (personal != null && !now.before(personal)) {
-                stage = "S2"; link = UNIT_REVIEW_LINK;
-                title = "Bắt đầu nhận xét, duyệt hồ sơ — " + period.getName();
-                content = "Đã hết hạn nộp hồ sơ cá nhân. Chi bộ nhận xét, trưởng đơn vị duyệt hồ sơ trước hạn "
-                        + DossierWindowPolicy.format(review) + ".";
-                to = allUnitApprovers();
-                to.addAll(roleUsers("BI_THU_CHI_BO"));
-                if (partyCells != null) partyCells.findAll().stream().map(fit.iuh.evaluation.entity.PartyCell::getSecretaryId)
-                        .filter(Objects::nonNull).forEach(to::add);
             } else continue;
             String key = "STAGE:" + period.getId() + ":" + stage + ":";
             total += notifications.send(to.stream().map(userId -> new NotificationService.Message(userId, title, content,
@@ -350,18 +307,6 @@ public class NotificationScheduler {
         // roles nạp lười, bộ nhắc chạy ngoài giao dịch → lọc vai trò bằng truy vấn, không đọc u.getRoles()
         Set<String> ids = new LinkedHashSet<>(users.findActiveUnitHeadIds());
         ids.addAll(roleUsers("QUAN_TRI_VIEN_KHOA"));
-        return ids;
-    }
-
-    /** Bí thư phụ trách chi bộ (ees_party_cells.secretary_id) và người có vai trò bí thư sinh hoạt ở chi bộ đó. */
-    Set<String> partyReviewers(String cellId) {
-        Set<String> ids = new LinkedHashSet<>();
-        if (partyCells != null) {
-            partyCells.findById(cellId).map(fit.iuh.evaluation.entity.PartyCell::getSecretaryId).filter(Objects::nonNull).ifPresent(ids::add);
-        }
-        users.findByRoles_Name("BI_THU_CHI_BO").stream()
-                .filter(u -> !u.isDisabled() && cellId.equals(u.getPartyCellId()))
-                .map(User::getId).forEach(ids::add);
         return ids;
     }
 

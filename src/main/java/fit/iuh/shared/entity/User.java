@@ -85,9 +85,6 @@ public class User {
     @Builder.Default
     Boolean isHazardousJob = false;
 
-    @Column(name = "party_cell_id")
-    String partyCellId;
-
     @Column(name = "hire_date")
     LocalDate hireDate;
 
@@ -105,8 +102,6 @@ public class User {
     public static final String LECTURER_ROLE = "GIANG_VIEN";
     /** Vai trò viên chức kê khai: giảng viên (2026-11-27: bỏ chuyên viên / Mẫu 02 — phạm vi chỉ giảng viên). */
     public static final Set<String> STAFF_ROLES = Set.of(LECTURER_ROLE);
-    /** Bí thư chi bộ: không kê khai, trừ khi admin cấp thêm GIANG_VIEN (quyết định 2026-11-27). */
-    public static final String PARTY_SECRETARY_ROLE = "BI_THU_CHI_BO";
 
     /**
      * Thành viên của đơn vị (có điểm tháng, dự họp): tài khoản đang hoạt động và không bị tắt "thuộc diện đánh giá"
@@ -118,12 +113,12 @@ public class User {
 
     /**
      * Cán bộ phải kê khai và được tính vào số liệu đơn vị: thành viên đơn vị, trừ người chỉ giữ vai trò cấp trường
-     * và Bí thư chi bộ — trừ khi kiêm Giảng viên (đọc roles → gọi trong transaction hoặc với user đã nạp roles).
+     * — trừ khi kiêm Giảng viên (đọc roles → gọi trong transaction hoặc với user đã nạp roles).
      */
     public boolean isEvaluatedStaff() {
         if (!isUnitMember()) return false;
         if (roles == null) return true;
         if (roles.stream().anyMatch(r -> STAFF_ROLES.contains(r.getName()))) return true;
-        return roles.stream().noneMatch(r -> PARTY_SECRETARY_ROLE.equals(r.getName()) || SCHOOL_ONLY_ROLES.contains(r.getName()));
+        return roles.stream().noneMatch(r -> SCHOOL_ONLY_ROLES.contains(r.getName()));
     }
 }

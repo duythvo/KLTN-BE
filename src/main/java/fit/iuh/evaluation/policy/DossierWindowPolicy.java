@@ -11,13 +11,12 @@ import java.util.Date;
  * Nguồn duy nhất cho quy tắc "ai được làm gì, đến khi nào" với hồ sơ tự đánh giá cá nhân.
  *
  * <pre>
- *  GĐ1 Kê khai        | GĐ2 Chi bộ nhận xét + Trưởng ĐV duyệt | GĐ3 Họp bình xét (bỏ phiếu)
- *  start ── personalDeadline ──────────── reviewDeadline ──────────── unitDeadline
+ *  GĐ1 Kê khai (trưởng ĐV trả về / nộp lại) | GĐ2 Bình xét thi đua (bỏ phiếu) | GĐ3 HĐ trường duyệt & công bố
+ *  start ──────────── personalDeadline ──────────── unitDeadline ──────────── endDate
  * </pre>
  * <ul>
- *   <li>Hồ sơ nháp: sửa / nộp đến hạn cá nhân.</li>
- *   <li>Hồ sơ bị trả về: sửa / nộp lại đến hạn duyệt (nộp đúng hạn trước đó, không bị phạt vì yêu cầu sửa).</li>
- *   <li>Chi bộ nhận xét, trưởng đơn vị duyệt / trả về: đến hạn duyệt. Sau mốc này danh sách bình xét bị chốt.</li>
+ *   <li>Hồ sơ nháp / bị trả về: sửa / nộp (lại) đến hạn cá nhân.</li>
+ *   <li>Trưởng đơn vị duyệt / trả về: đến hạn cá nhân. Sau mốc này danh sách bình xét bị chốt (2026-11-28: bỏ mốc hạn duyệt).</li>
  * </ul>
  * Không phụ thuộc thời gian máy người dùng: backend tính và trả cờ {@code editable} cho frontend.
  */
@@ -26,22 +25,21 @@ public final class DossierWindowPolicy {
     private DossierWindowPolicy() {
     }
 
-    /** Hạn duyệt hồ sơ; đợt cũ chưa có mốc thì dùng hạn đơn vị. */
+    /** Mốc chốt danh sách bình xét = hạn nộp hồ sơ cá nhân (giai đoạn bình xét bắt đầu từ đây). */
     public static Date reviewDeadline(EvaluationPeriod period) {
-        if (period == null) return null;
-        return period.getReviewDeadline() != null ? period.getReviewDeadline() : period.getUnitDeadline();
+        return period == null ? null : period.getPersonalDeadline();
     }
 
     public static boolean isPersonalWindowOpen(EvaluationPeriod period, Date now) {
         return isOpen(period) && before(now, period.getPersonalDeadline());
     }
 
-    /** Còn trong thời gian chi bộ nhận xét / đơn vị duyệt / trả về (danh sách chưa chốt). */
+    /** Còn trong thời gian đơn vị duyệt / trả về (danh sách chưa chốt). */
     public static boolean isReviewWindowOpen(EvaluationPeriod period, Date now) {
         return isOpen(period) && before(now, reviewDeadline(period));
     }
 
-    /** Danh sách bình xét đã chốt (qua hạn duyệt) — được phép họp, bỏ phiếu. */
+    /** Danh sách bình xét đã chốt (qua hạn cá nhân) — được phép họp, bỏ phiếu. */
     public static boolean isListFrozen(EvaluationPeriod period, Date now) {
         Date d = reviewDeadline(period);
         return d == null || !now.before(d); // đợt không có mốc: không chặn họp
@@ -60,7 +58,7 @@ public final class DossierWindowPolicy {
         PersonalEvaluationStatus st = status != null ? status : PersonalEvaluationStatus.DRAFT;
         if (st == PersonalEvaluationStatus.RETURNED) {
             return before(now, reviewDeadline(period)) ? null
-                    : "Đã quá hạn nộp lại hồ sơ bị trả về (" + format(reviewDeadline(period)) + "), danh sách bình xét đã chốt.";
+                    : "Đã hết hạn nộp hồ sơ cá nhân (" + format(reviewDeadline(period)) + "), danh sách bình xét đã chốt.";
         }
         if (st == PersonalEvaluationStatus.DRAFT) {
             return before(now, period.getPersonalDeadline()) ? null
@@ -69,12 +67,12 @@ public final class DossierWindowPolicy {
         return "Hồ sơ đã nộp, không thể chỉnh sửa.";
     }
 
-    /** Lý do không được nhận xét / duyệt / trả về; null nếu được phép. */
+    /** Lý do không được duyệt / trả về; null nếu được phép. */
     public static String reviewLockReason(EvaluationPeriod period, Date now) {
         if (period == null) return "Không tìm thấy đợt đánh giá.";
         if (period.getStatus() != PeriodStatus.OPEN) return "Đợt đánh giá hiện không ở trạng thái mở.";
         if (!before(now, reviewDeadline(period))) {
-            return "Đã qua hạn duyệt hồ sơ (" + format(reviewDeadline(period)) + "), danh sách bình xét đã chốt.";
+            return "Đã qua hạn nộp hồ sơ cá nhân (" + format(reviewDeadline(period)) + "), danh sách bình xét đã chốt.";
         }
         return null;
     }

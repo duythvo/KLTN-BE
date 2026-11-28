@@ -7,7 +7,7 @@ import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** Hội đồng trường của một đợt (GĐ4 Công bố): TC-HC lập, thành viên chốt khi tạo. */
+/** Hội đồng trường của một đợt (GĐ3 Công bố): TC-HC lập, thành viên chốt khi tạo. */
 @Entity
 @Table(name = "ees_school_councils")
 @Getter

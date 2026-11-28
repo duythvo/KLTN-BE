@@ -150,7 +150,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         boolean admin = auth.getAuthorities().stream().anyMatch(a ->
                 a.getAuthority().equals("ROLE_ADMIN"));
         boolean staffFields = request.isManager() != null || request.isPartyMember() != null || request.isEvaluationSubject() != null
-                || request.partyCellId() != null || request.hireDate() != null;
+                || request.hireDate() != null;
         if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null || staffFields)) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
@@ -173,7 +173,6 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         userMapper.updateUser(user, request);
         if (request.isManager() != null) user.setIsManager(request.isManager());
         if (request.isPartyMember() != null) user.setIsPartyMember(request.isPartyMember());
-        if (request.partyCellId() != null) user.setPartyCellId(request.partyCellId().isBlank() ? null : request.partyCellId());
         if (request.hireDate() != null) user.setHireDate(request.hireDate());
         if (request.isEvaluationSubject() != null) user.setIsEvaluationSubject(request.isEvaluationSubject());
 
@@ -225,7 +224,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
 
     // Danh sách nhân sự chỉ cho vai trò quản lý / hội đồng (dùng ở picker thành viên); tài khoản thường không xem được.
     @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_KHOA',"
-            + "'QUAN_TRI_VIEN_QLKH_HTQT','BI_THU_CHI_BO')")
+            + "'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Override
     @Transactional(readOnly = true) // mapper đọc roles (lazy) — open-in-view tắt nên phải có session
     @Cacheable(value = "users", key = "'list:' + (#keyword != null ? #keyword : '') + ':' + (#departmentId != null ? #departmentId : '') + ':' + (#roleName != null ? #roleName : '') + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")

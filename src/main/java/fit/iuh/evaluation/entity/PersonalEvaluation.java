@@ -95,9 +95,6 @@ public class PersonalEvaluation {
     @Builder.Default
     Boolean isPartyMember = false;
 
-    @Column(name = "party_cell_id")
-    String partyCellId;
-
     @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_url", columnDefinition = "text")
     String signatureUrl;
@@ -166,7 +163,7 @@ public class PersonalEvaluation {
     @Column(name = "approved_by")
     String approvedBy;
 
-    /** Khóa lạc quan: hai thao tác đồng thời trên cùng hồ sơ (duyệt / trả về / nhận xét chi bộ / nộp lại) không ghi đè nhau. */
+    /** Khóa lạc quan: hai thao tác đồng thời trên cùng hồ sơ (duyệt / trả về / nộp lại) không ghi đè nhau. */
     @Version
     @Column(name = "version", columnDefinition = "bigint default 0 not null")
     @Builder.Default

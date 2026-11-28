@@ -42,7 +42,7 @@ import java.time.ZoneId;
 import java.util.*;
 
 /**
- * GĐ4 Công bố (2026-11-27): TC-HC lập Hội đồng trường (chốt thành viên, không sửa), mỗi khoa đã nộp hồ sơ là một phiên bỏ phiếu kín
+ * GĐ3 Công bố (2026-11-27): TC-HC lập Hội đồng trường (chốt thành viên, không sửa), mỗi khoa đã nộp hồ sơ là một phiên bỏ phiếu kín
  * (Đồng ý / Không đồng ý). Duyệt khi Đồng ý ≥ 50% số phiếu đã bỏ; 0 phiếu = từ chối.
  * Đủ mọi thành viên bỏ phiếu cho một khoa → chốt khoa đó ngay (ngày quyết định = hôm đó); còn thiếu → chốt khi hết hạn công bố
  * (ngày quyết định = ngày hết hạn). Khoa không có phiên (chưa lập hội đồng) cũng bị từ chối khi hết hạn.
@@ -82,7 +82,7 @@ public class SchoolCouncilService {
 
     public record CreateRequest(String name, List<String> memberIds) {}
 
-    /** Đang trong GĐ4: đợt mở, đã qua hạn nộp đơn vị, chưa tới hạn công bố. */
+    /** Đang trong GĐ3: đợt mở, đã qua hạn nộp đơn vị, chưa tới hạn công bố. */
     static boolean publishPhaseOpen(EvaluationPeriod p, Date now) {
         return p.getStatus() == PeriodStatus.OPEN && p.getEndDate() != null && p.getUnitDeadline() != null
                 && !p.getUnitDeadline().after(now) && p.getEndDate().after(now);
@@ -264,7 +264,7 @@ public class SchoolCouncilService {
             if (PENDING.contains(d.getStatus())) dossierService.applySchoolDecision(d.getId(), false, day, SYSTEM);
     }
 
-    /** Tác vụ định kỳ trong GĐ4: báo TC-HC lập hội đồng (một lần); nhắc thành viên còn khoa chưa bỏ phiếu (mỗi ngày một lần). */
+    /** Tác vụ định kỳ trong GĐ3: báo TC-HC lập hội đồng (một lần); nhắc thành viên còn khoa chưa bỏ phiếu (mỗi ngày một lần). */
     @Transactional(readOnly = true)
     public void remind(EvaluationPeriod period) {
         SchoolCouncil council = councils.findByPeriodId(period.getId()).orElse(null);
@@ -323,7 +323,7 @@ public class SchoolCouncilService {
 
     /**
      * Lịch sử tham gia Hội đồng trường của người đang đăng nhập: mỗi đợt mình là thành viên — tên hội đồng, số khoa,
-     * kết quả, mình đã bỏ phiếu bao nhiêu khoa (phiếu kín: không lưu mình chọn gì). Còn hay hết GĐ4 đều xem được.
+     * kết quả, mình đã bỏ phiếu bao nhiêu khoa (phiếu kín: không lưu mình chọn gì). Còn hay hết GĐ3 đều xem được.
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> myHistory() {

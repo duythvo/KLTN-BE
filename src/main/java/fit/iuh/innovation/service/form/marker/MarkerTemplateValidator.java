@@ -127,7 +127,7 @@ public class MarkerTemplateValidator {
         done.add(f.name());
     }
 
-    public static final Set<String> SIGNER_KINDS = Set.of("CREATOR", "SUBJECT", "MEETING_SECRETARY", "PARTY_SECRETARY", "UNIT_ROLE", "SCHOOL_ROLE", "PICK");
+    public static final Set<String> SIGNER_KINDS = Set.of("CREATOR", "SUBJECT", "MEETING_SECRETARY", "UNIT_ROLE", "SCHOOL_ROLE", "PICK");
 
     /** Attributes the form can prefill from; mirrors KLTN-FE features/templateEditorV3/sources.ts. */
     static final Map<String, Set<String>> SOURCE_KEYS = Map.of(

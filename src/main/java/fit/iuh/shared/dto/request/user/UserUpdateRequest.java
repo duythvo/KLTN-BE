@@ -9,10 +9,9 @@ public record UserUpdateRequest(
 
         List<String> roles,
 
-        // admin only (evaluation module): null = unchanged; partyCellId "" = no party cell
+        // admin only (evaluation module): null = unchanged
         Boolean isManager,
         Boolean isPartyMember,
-        String partyCellId,
         Boolean isEvaluationSubject,
         java.time.LocalDate hireDate
 ) {

@@ -32,7 +32,7 @@ public class NotificationEventListener {
     private final NotificationService notifications;
     private final EvaluationPeriodRepository periods;
     private final UserRepository users;
-    /** Tìm người duyệt (chi bộ / trưởng đơn vị) — dùng chung logic với nhắc hạn. Field injection để không đổi constructor. */
+    /** Tìm người duyệt (trưởng đơn vị) — dùng chung logic với nhắc hạn. Field injection để không đổi constructor. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private NotificationScheduler recipients;
 
@@ -96,7 +96,6 @@ public class NotificationEventListener {
             case ROLE -> users.findByRoles_Name(e.audienceKey()).stream()
                     .filter(u -> !u.isDisabled()).map(u -> u.getId()).forEach(to::add);
             case UNIT_APPROVERS -> { if (recipients != null && e.audienceKey() != null) to.addAll(recipients.unitApprovers(e.audienceKey())); }
-            case PARTY_REVIEWERS -> { if (recipients != null && e.audienceKey() != null) to.addAll(recipients.partyReviewers(e.audienceKey())); }
         }
         Notification.Type type = Notification.Type.valueOf(e.type());
         int sent = notifications.send(to.stream().filter(java.util.Objects::nonNull)

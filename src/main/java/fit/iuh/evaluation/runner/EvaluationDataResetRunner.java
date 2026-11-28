@@ -2,9 +2,7 @@ package fit.iuh.evaluation.runner;
 
 import fit.iuh.evaluation.engine.enums.DisciplineSeverity;
 import fit.iuh.evaluation.entity.DisciplineRecord;
-import fit.iuh.evaluation.entity.PartyCell;
 import fit.iuh.evaluation.repository.DisciplineRecordRepository;
-import fit.iuh.evaluation.repository.PartyCellRepository;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.Role;
 import fit.iuh.shared.entity.User;
@@ -36,7 +34,6 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
-    private final PartyCellRepository partyCellRepository;
     private final DisciplineRecordRepository disciplineRecordRepository;
     private final AdminUserInitializer adminUserInitializer;
     private final fit.iuh.evaluation.history.AchievementRecordRepository achievementRecordRepository;
@@ -69,12 +66,6 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
             ).getResultList();
 
             log.info("==> Found {} existing EES tables: {}", existingEesTables.size(), existingEesTables);
-
-            try {
-                entityManager.createNativeQuery("UPDATE users SET party_cell_id = NULL").executeUpdate();
-            } catch (Exception e) {
-                log.warn("Could not nullify party_cell_id: {}", e.getMessage());
-            }
 
             if (!existingEesTables.isEmpty()) {
                 String truncateSql = "TRUNCATE TABLE " + String.join(", ", existingEesTables) + " CASCADE";
@@ -190,7 +181,6 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
         String[][] roles = {
                 {"GIANG_VIEN", "Giảng viên"},
                 {"CHUYEN_VIEN", "Chuyên viên"},
-                {"BI_THU_CHI_BO", "Bí thư Chi bộ"},
                 {"QUAN_TRI_VIEN_KHOA", "Quản trị viên khoa"},
                 {"ADMIN_TCHC", "Quản trị viên Ban TCHC"},
                 {"TV_HOI_DONG_TRUONG", "Thành viên hội đồng trường"},
@@ -203,50 +193,32 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
             }
         }
 
-        // 2. Party Cell
-        PartyCell partyCell = partyCellRepository.findByCode("CB_CNTT").orElseGet(() ->
-                partyCellRepository.save(PartyCell.builder()
-                        .code("CB_CNTT")
-                        .name("Chi bộ Khoa Công nghệ Thông tin")
-                        .description("Chi bộ Đảng bộ Khoa CNTT - Trường ĐH Công nghiệp TP.HCM")
-                        .build())
-        );
-
         // 3. Demo Users
         // gv_normal
         createOrUpdateUser("gv_normal", "Password123!", "ThS. Nguyễn Văn Thường (GV)",
                 "gv_normal@iuh.edu.vn", "0901000001", cntt,
-                getRoles("GIANG_VIEN"), false, false, null, encoder);
+                getRoles("GIANG_VIEN"), false, false, encoder);
 
         // gv_dangvien
         createOrUpdateUser("gv_dangvien", "Password123!", "TS. Trần Thị Đảng Viên (ĐV)",
                 "gv_dangvien@iuh.edu.vn", "0901000002", cntt,
-                getRoles("GIANG_VIEN"), false, true, partyCell.getId(), encoder);
-
-        // bithu_chibo
-        User bithu = createOrUpdateUser("bithu_chibo", "Password123!", "Đ/c Lê Văn Bí Thư (Chi bộ)",
-                "bithu_chibo@iuh.edu.vn", "0901000003", cntt,
-                getRoles("BI_THU_CHI_BO"), false, true, partyCell.getId(), encoder);
-
-        // Update secretary on PartyCell
-        partyCell.setSecretaryId(bithu.getId());
-        partyCellRepository.save(partyCell);
+                getRoles("GIANG_VIEN"), false, true, encoder);
 
         // truongkhoa_cntt
         createOrUpdateUser("truongkhoa_cntt", "Password123!", "PGS.TS. Phạm Văn Trưởng Khoa",
                 "truongkhoa_cntt@iuh.edu.vn", "0901000004", cntt,
                 userRepository.unitAdminTakenByOther(cntt.getId(), "truongkhoa_cntt") // mỗi khoa 1 QTV khoa
-                        ? getRoles("GIANG_VIEN") : getRoles("QUAN_TRI_VIEN_KHOA", "GIANG_VIEN"), true, true, partyCell.getId(), encoder);
+                        ? getRoles("GIANG_VIEN") : getRoles("QUAN_TRI_VIEN_KHOA", "GIANG_VIEN"), true, true, encoder);
 
         // thuky_cntt
         createOrUpdateUser("thuky_cntt", "Password123!", "ThS. Hoàng Thị Thư Ký",
                 "thuky_cntt@iuh.edu.vn", "0901000005", cntt,
-                getRoles("THU_KY", "GIANG_VIEN"), false, false, null, encoder);
+                getRoles("THU_KY", "GIANG_VIEN"), false, false, encoder);
 
         // hoidong_truong
         createOrUpdateUser("hoidong_truong", "Password123!", "GS.TS. Hội Đồng Trường",
                 "hoidong_truong@iuh.edu.vn", "0901000006", cntt,
-                getRoles("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "ADMIN"), true, true, partyCell.getId(), encoder);
+                getRoles("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "ADMIN"), true, true, encoder);
 
         seedEmulationHistory(cntt);
 
@@ -313,7 +285,7 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
 
     private User createOrUpdateUser(String personalId, String password, String fullName, String email,
                                     String phone, Department dept, Set<Role> roles,
-                                    boolean isManager, boolean isPartyMember, String partyCellId,
+                                    boolean isManager, boolean isPartyMember,
                                     PasswordEncoder encoder) {
         User user = userRepository.findByPersonalId(personalId).orElseGet(() -> User.builder()
                 .personalId(personalId)
@@ -327,7 +299,6 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
         user.setRoles(roles);
         user.setIsManager(isManager);
         user.setIsPartyMember(isPartyMember);
-        user.setPartyCellId(partyCellId);
         user.setHireDate(LocalDate.of(2020, 9, 1));
         user.setDisabled(false);
 

@@ -66,7 +66,7 @@ public record MarkerFieldSchema(
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Signature(Double widthPt, String align) {}
     /**
-     * kind: CREATOR (người lập), SUBJECT (người được đánh giá), MEETING_SECRETARY (thư ký họp), PARTY_SECRETARY (bí thư chi bộ),
+     * kind: CREATOR (người lập), SUBJECT (người được đánh giá), MEETING_SECRETARY (thư ký họp),
      * UNIT_ROLE (role trong đơn vị của văn bản), SCHOOL_ROLE (role cấp trường), PICK (người gửi chọn).
      * Cùng step = ký song song.
      */

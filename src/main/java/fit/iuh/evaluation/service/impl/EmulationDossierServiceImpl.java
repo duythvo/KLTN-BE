@@ -152,7 +152,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         if (period.getStatus() != PeriodStatus.OPEN) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá hiện không ở trạng thái mở");
         }
-        // GĐ4 Công bố: Hội đồng trường từ chối là kết thúc — không nộp lại
+        // GĐ3 Công bố: Hội đồng trường từ chối là kết thúc — không nộp lại
         if (dossierRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
                 .map(x -> x.getStatus() == EmulationDossierStatus.RETURNED).orElse(false))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã bị Hội đồng trường từ chối — không nộp lại được.");
@@ -249,8 +249,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         EmulationDossier saved = dossierRepository.save(dossier);
         markUnitReviewed(period, dept);
         setUnitEvaluationStatus(period.getId(), dept.getId(), fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.SUBMITTED, actorPersonalId);
-        // lịch sử thi đua ghi khi Hội đồng trường chốt khoa (GĐ4 Công bố) — xem applySchoolDecision;
-        // đợt tạo trước khi có GĐ4 (không có hạn công bố): khoa ký nộp là hoàn tất như cũ
+        // lịch sử thi đua ghi khi Hội đồng trường chốt khoa (GĐ3 Công bố) — xem applySchoolDecision;
+        // đợt tạo trước khi có GĐ3 (không có hạn công bố): khoa ký nộp là hoàn tất như cũ
         if (period.getEndDate() == null) recordUnitHistory(saved, period, dept, "Trưởng đơn vị — " + dept.getDepartmentName(),
                 " (đơn vị đã duyệt)", fit.iuh.evaluation.history.AchievementRecord.Status.VERIFIED, java.time.LocalDate.now(), saved.getSubmittedBy());
         else if (eventPublisher != null) {
@@ -555,7 +555,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     static final String SCHOOL_AUTHORITY = "Trường ĐHCN TPHCM";
 
     /**
-     * GĐ4 Công bố: Hội đồng trường chốt một khoa. Duyệt → hồ sơ "Trường đã duyệt", viên chức FINAL_APPROVED, lịch sử đã xác thực;
+     * GĐ3 Công bố: Hội đồng trường chốt một khoa. Duyệt → hồ sơ "Trường đã duyệt", viên chức FINAL_APPROVED, lịch sử đã xác thực;
      * từ chối → hồ sơ trả về (không nộp lại), lịch sử ghi "Trường từ chối" (REJECTED, không tính danh hiệu).
      * Lịch sử theo kết quả của khoa: xếp loại cá nhân, LĐTT / CSTĐCS đề nghị, xếp loại và danh hiệu tập thể; số văn bản = số tờ trình.
      */

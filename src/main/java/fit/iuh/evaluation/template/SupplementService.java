@@ -24,7 +24,7 @@ import java.util.*;
 
 /**
  * Mẫu bổ sung (deploy_v6): mẫu V3 loại EES:BO_SUNG được TC-HC gắn vào đợt, đối tượng của mẫu quyết định ai điền và ở đâu —
- * Viên chức (trang kê khai, giai đoạn 1), Chi bộ (trang nhận xét, giai đoạn 2), Đơn vị (trang hồ sơ đơn vị, giai đoạn 3).
+ * Viên chức (trang kê khai, giai đoạn 1), Đơn vị (trang hồ sơ đơn vị, giai đoạn 2).
  * Ô nhập tự sinh từ biến của mẫu; nộp hồ sơ / nhận xét / hồ sơ đơn vị thì mẫu bổ sung bắt buộc phải điền hợp lệ.
  */
 @Service
@@ -37,7 +37,7 @@ public class SupplementService {
 
     public record Item(String templateId, String versionId, String name, String audience, List<MarkerFieldSchema> fields,
                        Map<String, Object> values, boolean complete) {}
-    public record DossierItems(List<Item> unit, Map<String, List<Item>> persons, Map<String, List<Item>> party) {}
+    public record DossierItems(List<Item> unit, Map<String, List<Item>> persons) {}
 
     private final PeriodTemplateRepository pinned;
     private final TemplateVersionRepository versions;
@@ -52,7 +52,6 @@ public class SupplementService {
     public static SupplementValue.OwnerType ownerOf(String audience) {
         String a = audience == null ? "" : audience.toLowerCase(Locale.ROOT);
         if (a.startsWith("viên chức")) return SupplementValue.OwnerType.PERSON;
-        if (a.startsWith("chi bộ")) return SupplementValue.OwnerType.PARTY;
         if (a.startsWith("đơn vị")) return SupplementValue.OwnerType.UNIT;
         return null;
     }
@@ -101,7 +100,7 @@ public class SupplementService {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa điền đủ mẫu bổ sung: " + String.join(", ", missing) + ".");
     }
 
-    /** Bộ hồ sơ đơn vị: mẫu bổ sung của đơn vị, của từng người (viên chức) và nhận xét chi bộ theo hồ sơ cá nhân. */
+    /** Bộ hồ sơ đơn vị: mẫu bổ sung của đơn vị và của từng người (viên chức). */
     @Transactional(readOnly = true)
     public DossierItems byDossier(String dossierId) {
         EmulationDossier d = dossiers.findById(dossierId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy hồ sơ đơn vị."));
@@ -109,12 +108,9 @@ public class SupplementService {
         String periodId = d.getPeriod().getId();
         List<String> userIds = users.findByDepartment_Id(d.getDepartmentId()).stream().map(u -> u.getId()).toList();
         List<PersonalEvaluation> evs = evaluations.findByPeriodIdAndUserIdIn(periodId, userIds);
-        Map<String, List<Item>> persons = new LinkedHashMap<>(), party = new LinkedHashMap<>();
-        for (PersonalEvaluation e : evs) {
-            persons.put(e.getId(), build(periodId, SupplementValue.OwnerType.PERSON, e.getId()));
-            party.put(e.getId(), build(periodId, SupplementValue.OwnerType.PARTY, e.getId()));
-        }
-        return new DossierItems(build(periodId, SupplementValue.OwnerType.UNIT, dossierId), persons, party);
+        Map<String, List<Item>> persons = new LinkedHashMap<>();
+        for (PersonalEvaluation e : evs) persons.put(e.getId(), build(periodId, SupplementValue.OwnerType.PERSON, e.getId()));
+        return new DossierItems(build(periodId, SupplementValue.OwnerType.UNIT, dossierId), persons);
     }
 
     // ── nội bộ ──
@@ -183,11 +179,6 @@ public class SupplementService {
                 access.requireDepartment(d.getDepartmentId());
                 if (d.getStatus() != EmulationDossierStatus.DRAFT && d.getStatus() != EmulationDossierStatus.RETURNED)
                     throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đơn vị đã nộp — không sửa mẫu bổ sung được.");
-            }
-            case PARTY -> {
-                PersonalEvaluation e = evaluation(ownerId);
-                String block = access.partyReviewBlock(actor, e);
-                if (block != null) throw new AppException(ErrorCode.INVALID_REQUEST, block);
             }
             case PERSON -> {
                 PersonalEvaluation e = evaluation(ownerId);

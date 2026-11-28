@@ -61,8 +61,6 @@ public class EesInputFieldService {
             // Mẫu 6: "ethnicity" là ô Dân tộc, tôn giáo (FE nhập 2 ô, ghép khi điền)
             "MAU_06_CSTDCS", List.of("birthDate", "gender", "ethnicity", "homeTown", "residence", "position", "educationLevel",
                     "degree", "duties", "results"),
-            "MAU_03", List.of("politicalIdeology", "ethicsLifestyle", "disciplineAwareness", "workStyle", "dutyAssessment",
-                    "leadershipAssessment", "weaknesses"),
             // mẫu đơn vị (giai đoạn bình xét): ô Trưởng khoa nhập; Mẫu 07 ii2 = chọn mức II.2, ii3 = số nhiệm vụ khác (điểm do hệ thống tính)
             "MAU_1_TO_TRINH", List.of("proposalNumber"),
             "MAU_4_TAP_THE_LDTT", COLLECTIVE_BINDS,

@@ -61,7 +61,6 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
     private final UnitEvaluationRepository unitEvaluations;
     private final EmulationDecisionRepository decisions;
     private final DisciplineRecordRepository disciplines;
-    private final PartyCellRepository partyCells;
     private final AchievementRecordRepository history;
     private final SchoolReviewService schoolReview;
 
@@ -141,7 +140,6 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
             case "phoneNumber" -> c.subject().getPhoneNumber();
             case "departmentName" -> c.subject().getDepartment() == null ? null : c.subject().getDepartment().getDepartmentName();
             case "hireDate" -> c.subject().getHireDate() == null ? null : DMY.format(c.subject().getHireDate());
-            case "partyCellName" -> c.subject().getPartyCellId() == null ? null : partyCells.findById(c.subject().getPartyCellId()).map(PartyCell::getName).orElse(null);
             case "userSignature" -> c.subject().getSignatureUrl();
             case "unitName" -> department(c).getDepartmentName();
             case "unitLeaderFullName" -> leader(c).map(User::getFullName).orElse(null);

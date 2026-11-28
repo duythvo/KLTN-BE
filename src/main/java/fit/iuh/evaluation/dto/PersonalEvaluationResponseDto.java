@@ -40,7 +40,6 @@ public class PersonalEvaluationResponseDto {
 
     Boolean isManager;
     Boolean isPartyMember;
-    String partyCellId;
     String returnReason;
     AnnualEvaluationRating unitRating;
     String unitRatingNote;
@@ -62,7 +61,6 @@ public class PersonalEvaluationResponseDto {
     Date createdAt;
     Date updatedAt;
 
-    PartyCellReviewResponseDto partyCellReview;
 
     // Điều kiện bình xét thi đua & Kỷ luật (Phục vụ UI/UX & Data Integrity)
     Integer workingMonths;
@@ -100,7 +98,7 @@ public class PersonalEvaluationResponseDto {
     Date approvedAt;
     /** Trưởng đơn vị có thể bấm Duyệt hồ sơ này ngay bây giờ không. */
     Boolean approvable;
-    /** Lý do chưa duyệt được (chờ chi bộ nhận xét, đã chốt danh sách...). */
+    /** Lý do chưa duyệt được (đã chốt danh sách...). */
     String approveBlockReason;
     /** Còn được trả về không (chưa chốt danh sách và hồ sơ đang ở trạng thái đã nộp / đã duyệt). */
     Boolean returnable;

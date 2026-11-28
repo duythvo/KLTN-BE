@@ -25,10 +25,6 @@
    "label": "Phiếu đánh giá cá nhân (Mẫu 01/02)"
   },
   {
-   "id": "chi_bo",
-   "label": "Chi bộ nhận xét (Mẫu 03)"
-  },
-  {
    "id": "cstdcs",
    "label": "Báo cáo CSTĐCS (Mẫu 6)"
   },
@@ -61,67 +57,61 @@
   {
    "code": "MAU_01",
    "name": "Mẫu 01 — Phiếu đánh giá, xếp loại viên chức",
-   "stage": "GĐ1 · Cá nhân tự đánh giá",
+   "stage": "GĐ1 · Cá nhân kê khai",
    "audience": "Viên chức / Người lao động"
   },
   {
    "code": "MAU_02",
    "name": "Mẫu 02 — Phiếu đánh giá người lao động",
-   "stage": "GĐ1 · Cá nhân tự đánh giá",
+   "stage": "GĐ1 · Cá nhân kê khai",
    "audience": "Viên chức / Người lao động"
-  },
-  {
-   "code": "MAU_03",
-   "name": "Mẫu 03 — Nhận xét của cấp ủy chi bộ",
-   "stage": "GĐ2 · Chi bộ nhận xét",
-   "audience": "Chi bộ (Bí thư, chi ủy)"
   },
   {
    "code": "MAU_06_CSTDCS",
    "name": "Mẫu 6 — Báo cáo thành tích đề nghị CSTĐCS",
-   "stage": "GĐ1 · Cá nhân tự đánh giá",
+   "stage": "GĐ1 · Cá nhân kê khai",
    "audience": "Viên chức / Người lao động"
   },
   {
    "code": "MAU_1_TO_TRINH",
    "name": "Mẫu 1 — Tờ trình đề nghị khen thưởng (đơn vị)",
-   "stage": "GĐ3 · Đơn vị họp bình xét",
+   "stage": "GĐ2 · Bình xét thi đua",
    "audience": "Đơn vị (Trưởng đơn vị, thư ký)"
   },
   {
    "code": "MAU_2_BIEN_BAN",
    "name": "Mẫu 2 — Biên bản họp thi đua đơn vị",
-   "stage": "GĐ3 · Đơn vị họp bình xét",
+   "stage": "GĐ2 · Bình xét thi đua",
    "audience": "Đơn vị (Trưởng đơn vị, thư ký)"
   },
   {
    "code": "MAU_4_TAP_THE_LDTT",
    "name": "Mẫu 4 — Báo cáo thành tích Tập thể Lao động tiên tiến",
-   "stage": "GĐ3 · Đơn vị họp bình xét",
+   "stage": "GĐ2 · Bình xét thi đua",
    "audience": "Đơn vị (Trưởng đơn vị, thư ký)"
   },
   {
    "code": "MAU_5_TAP_THE_LDXS",
    "name": "Mẫu 5 — Báo cáo thành tích Tập thể Lao động xuất sắc",
-   "stage": "GĐ3 · Đơn vị họp bình xét",
+   "stage": "GĐ2 · Bình xét thi đua",
    "audience": "Đơn vị (Trưởng đơn vị, thư ký)"
   },
   {
    "code": "MAU_07_DON_VI",
    "name": "Mẫu 07 — Phiếu đánh giá, xếp loại chất lượng đơn vị",
-   "stage": "GĐ3 · Đơn vị họp bình xét",
+   "stage": "GĐ2 · Bình xét thi đua",
    "audience": "Đơn vị (Trưởng đơn vị, thư ký)"
   },
   {
    "code": "QD_KHEN_THUONG",
    "name": "Quyết định công nhận danh hiệu thi đua (kèm danh sách)",
-   "stage": "GĐ5 · Quyết định, lưu trữ",
+   "stage": "Sau GĐ3 · Quyết định, lưu trữ",
    "audience": "Nhà trường (TC-HC, Hội đồng, Hiệu trưởng)"
   },
   {
    "code": "BIEN_BAN_HD_TRUONG",
    "name": "Biên bản họp Hội đồng Thi đua – Khen thưởng trường",
-   "stage": "GĐ4 · Hội đồng trường thẩm định",
+   "stage": "GĐ3 · Hội đồng trường duyệt & công bố",
    "audience": "Nhà trường (TC-HC, Hội đồng, Hiệu trưởng)"
   }
  ],
@@ -244,7 +234,6 @@
    "slots": [
     "MAU_01",
     "MAU_02",
-    "MAU_03",
     "MAU_06_CSTDCS"
    ],
    "code": "ho_ten"
@@ -282,7 +271,6 @@
    "slots": [
     "MAU_01",
     "MAU_02",
-    "MAU_03",
     "MAU_06_CSTDCS",
     "MAU_1_TO_TRINH",
     "MAU_2_BIEN_BAN",
@@ -299,14 +287,6 @@
    "type": "text",
    "server": true,
    "code": "ngay_vao_lam"
-  },
-  {
-   "key": "partyCellName",
-   "label": "Chi bộ sinh hoạt",
-   "group": "nguoi",
-   "type": "text",
-   "server": true,
-   "code": "cbsh"
   },
   {
    "key": "userSignature",
@@ -826,7 +806,6 @@
    "slots": [
     "MAU_01",
     "MAU_02",
-    "MAU_03",
     "MAU_06_CSTDCS"
    ],
    "code": "chuc_vu"
@@ -838,8 +817,7 @@
    "type": "textarea",
    "slots": [
     "MAU_01",
-    "MAU_02",
-    "MAU_03"
+    "MAU_02"
    ],
    "code": "cttt"
   },
@@ -850,8 +828,7 @@
    "type": "textarea",
    "slots": [
     "MAU_01",
-    "MAU_02",
-    "MAU_03"
+    "MAU_02"
    ],
    "code": "ddls"
   },
@@ -862,8 +839,7 @@
    "type": "textarea",
    "slots": [
     "MAU_01",
-    "MAU_02",
-    "MAU_03"
+    "MAU_02"
    ],
    "code": "tplllv"
   },
@@ -948,8 +924,7 @@
    "type": "textarea",
    "slots": [
     "MAU_01",
-    "MAU_02",
-    "MAU_03"
+    "MAU_02"
    ],
    "code": "kdhc"
   },
@@ -972,7 +947,6 @@
    "slots": [
     "MAU_01",
     "MAU_02",
-    "MAU_03",
     "MAU_06_CSTDCS",
     "MAU_1_TO_TRINH",
     "MAU_2_BIEN_BAN",
@@ -992,7 +966,6 @@
    "slots": [
     "MAU_01",
     "MAU_02",
-    "MAU_03",
     "MAU_06_CSTDCS",
     "MAU_1_TO_TRINH",
     "MAU_2_BIEN_BAN",
@@ -1012,7 +985,6 @@
    "slots": [
     "MAU_01",
     "MAU_02",
-    "MAU_03",
     "MAU_06_CSTDCS",
     "MAU_1_TO_TRINH",
     "MAU_2_BIEN_BAN",
@@ -1192,62 +1164,11 @@
    "code": "nam_ky_nt"
   },
   {
-   "key": "partyCellDisplay",
-   "label": "Chi bộ (dòng tiêu đề)",
-   "group": "chi_bo",
-   "type": "text",
-   "slots": [
-    "MAU_03"
-   ],
-   "code": "chi_bo_dtd"
-  },
-  {
-   "key": "partyCellProperName",
-   "label": "Tên chi bộ",
-   "group": "chi_bo",
-   "type": "text",
-   "slots": [
-    "MAU_03"
-   ],
-   "code": "ten_chi_bo"
-  },
-  {
-   "key": "disciplineAwareness",
-   "label": "Ý thức tổ chức kỷ luật (chi bộ)",
-   "group": "chi_bo",
-   "type": "textarea",
-   "slots": [
-    "MAU_03"
-   ],
-   "code": "yttckl_cb"
-  },
-  {
-   "key": "dutyAssessment",
-   "label": "Thực hiện chức trách, nhiệm vụ",
-   "group": "chi_bo",
-   "type": "textarea",
-   "slots": [
-    "MAU_03"
-   ],
-   "code": "thctnv"
-  },
-  {
-   "key": "leadershipAssessment",
-   "label": "Năng lực lãnh đạo, quản lý, đoàn kết",
-   "group": "chi_bo",
-   "type": "textarea",
-   "slots": [
-    "MAU_03"
-   ],
-   "code": "nlldqldk"
-  },
-  {
    "key": "secretarySignature",
    "label": "Chữ ký thư ký",
    "group": "chu_ky",
    "type": "signature",
    "slots": [
-    "MAU_03",
     "MAU_2_BIEN_BAN"
    ],
    "code": "ck_thu_ky"
@@ -1258,7 +1179,6 @@
    "group": "chu_ky",
    "type": "text",
    "slots": [
-    "MAU_03",
     "MAU_2_BIEN_BAN"
    ],
    "code": "ho_ten_thu_ky"

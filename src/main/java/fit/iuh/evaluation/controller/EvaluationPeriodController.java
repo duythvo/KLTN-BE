@@ -52,14 +52,6 @@ public class EvaluationPeriodController {
                 .build();
     }
 
-    @GetMapping("/{periodId}/party-statistics")
-    @Operation(summary = "Tổng quan Chi bộ: Đảng viên quản lý cần nhận xét (Mẫu 03) và đã nhận xét chưa")
-    public ApiResponse<List<fit.iuh.evaluation.service.EvaluationDashboardService.PartyRow>> partyStatistics(@PathVariable String periodId) {
-        return ApiResponse.<List<fit.iuh.evaluation.service.EvaluationDashboardService.PartyRow>>builder()
-                .result(dashboardService.party(periodId))
-                .build();
-    }
-
     @GetMapping("/{periodId}/my-journey")
     @Operation(summary = "Hồ sơ của tôi: kết quả các vòng bỏ phiếu, hồ sơ khoa lên trường, Hội đồng trường, quyết định")
     public ApiResponse<fit.iuh.evaluation.service.WorkflowProgressService.Journey> myJourney(@PathVariable String periodId) {
@@ -109,7 +101,6 @@ public class EvaluationPeriodController {
                         .name(period.getName())
                         .startDate(period.getStartDate())
                         .personalDeadline(period.getPersonalDeadline())
-                        .reviewDeadline(fit.iuh.evaluation.policy.DossierWindowPolicy.reviewDeadline(period))
                         .unitDeadline(period.getUnitDeadline())
                         .endDate(period.getEndDate())
                         .status(period.getStatus())
@@ -147,7 +138,7 @@ public class EvaluationPeriodController {
 
     @GetMapping("/readiness")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Cảnh báo trước khi phát hành: đơn vị chưa có trưởng đơn vị, Đảng viên quản lý chưa có người nhận xét chi bộ")
+    @Operation(summary = "Cảnh báo trước khi phát hành: đơn vị chưa có trưởng đơn vị")
     public ApiResponse<java.util.List<String>> readiness() {
         return ApiResponse.<java.util.List<String>>builder().result(accessPolicy.approvalGaps()).build();
     }

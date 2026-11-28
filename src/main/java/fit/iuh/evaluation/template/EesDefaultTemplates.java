@@ -38,7 +38,6 @@ public class EesDefaultTemplates {
     static final Map<String, List<Removal>> GUIDANCE = Map.of(
             "MAU_1_TO_TRINH", List.of(new Removal(RemovalKind.PARAGRAPH, "Ghi chú:"), new Removal(RemovalKind.PARAGRAPH, "- 01 Tờ trình chung"),
                     new Removal(RemovalKind.PARAGRAPH, "- Các Báo cáo thành tích được kẹp")),
-            "MAU_03", List.of(new Removal(RemovalKind.TO_END, "Tham khảo nội dung để nhận xét")),
             "MAU_4_TAP_THE_LDTT", List.of(new Removal(RemovalKind.INLINE, "(Ghi đầy đủ bằng chữ in thường, không viết tắt)")),
             "MAU_5_TAP_THE_LDXS", List.of(new Removal(RemovalKind.INLINE, "(Ghi đầy đủ bằng chữ in thường, không viết tắt)")),
             "MAU_06_CSTDCS", List.of(new Removal(RemovalKind.PARAGRAPH, "Báo cáo thành tích trong năm học mà viên chức được đề nghị"),
@@ -53,7 +52,6 @@ public class EesDefaultTemplates {
     static final String SIGN_NOTE = "(Ký, ghi rõ họ tên)";
     static final Map<String, List<SignatureLayout.Block>> SIGNATURES = Map.ofEntries(
             Map.entry("MAU_01", personal()), Map.entry("MAU_02", personal()),
-            Map.entry("MAU_03", List.of(block("T/M CHI ỦY", "{secretaryName}", signer(null, List.of("T/M CHI ỦY", "BÍ THƯ"), null, "secretarySignature", "secretaryName")))),
             Map.entry("MAU_06_CSTDCS", List.of(block("TRƯỞNG ĐƠN VỊ", "{fullName}",
                     signer(null, List.of("TRƯỞNG ĐƠN VỊ"), SIGN_NOTE, "unitLeaderSignature", "unitLeaderFullName"),
                     signer(null, List.of("NGƯỜI BÁO CÁO THÀNH TÍCH"), SIGN_NOTE, "signatureImage", "fullName")))),

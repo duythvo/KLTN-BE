@@ -1,7 +1,5 @@
 package fit.iuh.evaluation.controller;
 
-import fit.iuh.evaluation.dto.PartyCellReviewRequestDto;
-import fit.iuh.evaluation.dto.PartyCellReviewResponseDto;
 import fit.iuh.evaluation.dto.PersonalEvaluationRequestDto;
 import fit.iuh.evaluation.dto.PersonalEvaluationResponseDto;
 import fit.iuh.evaluation.service.PersonalEvaluationService;
@@ -34,7 +32,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @SecurityRequirement(name = "bearer-key")
-@Tag(name = "EES - Personal Evaluations (Module 1)", description = "Kê khai & Tự đánh giá cá nhân (Mẫu 02, Mẫu 06, Nhập hộ, Chi bộ)")
+@Tag(name = "EES - Personal Evaluations (Module 1)", description = "Kê khai & Tự đánh giá cá nhân (Mẫu 01, Mẫu 6, Nhập hộ)")
 public class PersonalEvaluationController {
 
     PersonalEvaluationService evaluationService;
@@ -76,19 +74,9 @@ public class PersonalEvaluationController {
                 .build();
     }
 
-    @PostMapping("/party-review")
-    @PreAuthorize("hasAnyRole('ADMIN', 'BI_THU_CHI_BO')")
-    @Operation(summary = "Cấp ủy Chi bộ gửi nhận xét đối với cán bộ quản lý là Đảng viên")
-    public ApiResponse<PartyCellReviewResponseDto> submitPartyCellReview(@RequestBody @Valid PartyCellReviewRequestDto request) {
-        String reviewerPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<PartyCellReviewResponseDto>builder()
-                .result(evaluationService.submitPartyCellReview(request, reviewerPersonalId))
-                .build();
-    }
-
     @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA', 'BI_THU_CHI_BO')")
-    @Operation(summary = "Trả về hồ sơ yêu cầu cán bộ chỉnh sửa lại (phạm vi toàn trường / đơn vị / chi bộ; trưởng đơn vị tự trả về hồ sơ của mình)")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
+    @Operation(summary = "Trả về hồ sơ yêu cầu cán bộ chỉnh sửa lại (phạm vi toàn trường / đơn vị; trưởng đơn vị tự trả về hồ sơ của mình)")
     public ApiResponse<PersonalEvaluationResponseDto> returnEvaluation(
             @PathVariable String id,
             @RequestParam String reason) {
@@ -100,7 +88,7 @@ public class PersonalEvaluationController {
 
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Trưởng đơn vị duyệt hồ sơ — hồ sơ vào danh sách bình xét thi đua cá nhân (Đảng viên cần nhận xét chi bộ trước)")
+    @Operation(summary = "Trưởng đơn vị duyệt hồ sơ — hồ sơ vào danh sách bình xét thi đua cá nhân")
     public ApiResponse<PersonalEvaluationResponseDto> approveEvaluation(@PathVariable String id) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<PersonalEvaluationResponseDto>builder()
@@ -126,18 +114,6 @@ public class PersonalEvaluationController {
             @RequestParam String periodId) {
         return ApiResponse.<List<PersonalEvaluationResponseDto>>builder()
                 .result(evaluationService.getEvaluationsByDepartment(periodId, departmentId,
-                        SecurityContextHolder.getContext().getAuthentication().getName()))
-                .build();
-    }
-
-    @GetMapping("/party-cell/{partyCellId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'BI_THU_CHI_BO')")
-    @Operation(summary = "Danh sách viên chức quản lý là Đảng viên thuộc chi bộ của người đăng nhập (toàn trường: chọn chi bộ hoặc ALL)")
-    public ApiResponse<List<PersonalEvaluationResponseDto>> getEvaluationsForPartyCell(
-            @PathVariable String partyCellId,
-            @RequestParam String periodId) {
-        return ApiResponse.<List<PersonalEvaluationResponseDto>>builder()
-                .result(evaluationService.getEvaluationsForPartyCell(periodId, partyCellId,
                         SecurityContextHolder.getContext().getAuthentication().getName()))
                 .build();
     }

@@ -13,8 +13,6 @@ public interface PersonalEvaluationRepository extends JpaRepository<PersonalEval
     Optional<PersonalEvaluation> findByPeriodIdAndUserId(String periodId, String userId);
     List<PersonalEvaluation> findByPeriodId(String periodId);
     List<PersonalEvaluation> findByUserIdOrderByCreatedAtDesc(String userId);
-    List<PersonalEvaluation> findByPeriodIdAndPartyCellId(String periodId, String partyCellId);
-    List<PersonalEvaluation> findByPeriodIdAndPartyCellIdIn(String periodId, java.util.Collection<String> partyCellIds);
     List<PersonalEvaluation> findByPeriodIdAndUserIdIn(String periodId, List<String> userIds);
     List<PersonalEvaluation> findByPeriodIdAndStatus(String periodId, PersonalEvaluationStatus status);
     boolean existsByPeriodIdAndUserId(String periodId, String userId);

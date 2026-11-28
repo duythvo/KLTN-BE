@@ -7,7 +7,6 @@ import fit.iuh.evaluation.entity.enums.UnitEvaluationStatus;
 import fit.iuh.evaluation.policy.EvaluationAccessPolicy;
 import fit.iuh.evaluation.repository.EmulationDecisionRepository;
 import fit.iuh.evaluation.repository.EmulationDossierRepository;
-import fit.iuh.evaluation.repository.PartyCellReviewRepository;
 import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
 import fit.iuh.evaluation.repository.UnitEvaluationRepository;
 import fit.iuh.evaluation.voting.entity.enums.VoteSessionStatus;
@@ -40,12 +39,11 @@ public class WorkflowProgressService {
             EnumSet.of(PersonalEvaluationStatus.DRAFT, PersonalEvaluationStatus.RETURNED);
     /** Đã nộp nhưng đơn vị chưa duyệt. */
     private static final Set<PersonalEvaluationStatus> WAITING_UNIT =
-            EnumSet.of(PersonalEvaluationStatus.SUBMITTED, PersonalEvaluationStatus.PARTY_REVIEWED);
+            EnumSet.of(PersonalEvaluationStatus.SUBMITTED);
 
     private final EvaluationAccessPolicy access;
     private final UserRepository users;
     private final PersonalEvaluationRepository evaluations;
-    private final PartyCellReviewRepository partyReviews;
     private final UnitEvaluationRepository unitEvaluations;
     private final EmulationDossierRepository dossiers;
     private final EmulationDecisionRepository decisions;
@@ -62,8 +60,6 @@ public class WorkflowProgressService {
         // GĐ1: đã nộp phiếu tự đánh giá
         out.put("task_1_2", check("task_1_2", () -> evaluations.findByPeriodIdAndUserId(periodId, me.getId())
                 .filter(e -> !NOT_SUBMITTED.contains(e.getStatus())).isPresent()));
-        // GĐ2: chi bộ đã nhận xét mọi Đảng viên quản lý cần nhận xét (Mẫu 03)
-        out.put("task_2_1", check("task_2_1", () -> partyDone(periodId, me)));
         // GĐ2: đơn vị đã duyệt hết phiếu đã nộp
         out.put("task_2_2", check("task_2_2", () -> unitReviewDone(periodId, dept)));
         // GĐ3: họp & bỏ phiếu đơn vị xong (người bỏ phiếu QR cũng xong khi cuộc họp kết thúc)
@@ -76,7 +72,7 @@ public class WorkflowProgressService {
                         || (u.getProposedRating() != null && u.getCriteriaScoresJson() != null && !u.getCriteriaScoresJson().isBlank())).isPresent()));
         out.put("task_3_3", dept != null && check("task_3_3", () -> dossiers.findByPeriodIdAndDepartmentId(periodId, dept)
                 .filter(d -> d.getStatus() != EmulationDossierStatus.DRAFT).isPresent()));
-        // GĐ4: mọi hồ sơ đơn vị đã thông qua (hoặc đã ban hành QĐ); họp Hội đồng trường xong
+        // GĐ3: mọi hồ sơ đơn vị đã thông qua (hoặc đã ban hành QĐ); họp Hội đồng trường xong
         out.put("task_4_1", decided || check("task_4_1", () -> {
             var all = dossiers.findByPeriodId(periodId);
             return !all.isEmpty() && all.stream().allMatch(d -> d.getStatus() == EmulationDossierStatus.COUNCIL_APPROVED);
@@ -116,18 +112,6 @@ public class WorkflowProgressService {
                 ev != null && Boolean.TRUE.equals(ev.getSchoolReviewed()),
                 decision == null ? null : decision.getDecisionNumber(),
                 decision == null ? null : decision.getSignDate());
-    }
-
-    private boolean partyDone(String periodId, User me) {
-        Set<String> cells = access.partyCellsOf(me);
-        if (cells.isEmpty()) return false;
-        List<PersonalEvaluation> need = evaluations.findByPeriodIdAndPartyCellIdIn(periodId, cells).stream()
-                .filter(e -> !NOT_SUBMITTED.contains(e.getStatus()))
-                .filter(EvaluationAccessPolicy::needsPartyReview).toList();
-        if (need.isEmpty()) return false; // chưa có hồ sơ nào để nhận xét → chưa tính là xong
-        Set<String> reviewed = partyReviews.findByEvaluation_IdIn(need.stream().map(PersonalEvaluation::getId).toList()).stream()
-                .map(r -> r.getEvaluation().getId()).collect(Collectors.toSet());
-        return need.stream().allMatch(e -> reviewed.contains(e.getId()));
     }
 
     private boolean unitReviewDone(String periodId, String dept) {

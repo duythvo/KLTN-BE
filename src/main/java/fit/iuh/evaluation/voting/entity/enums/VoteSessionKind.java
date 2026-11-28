@@ -12,7 +12,7 @@ public enum VoteSessionKind {
     SCHOOL_CSTDCS,
     /** Bầu lại giữa những người bằng tỷ lệ ở suất cuối của vòng Hội đồng trường. */
     SCHOOL_CSTDCS_TIE,
-    /** GĐ4 Công bố: Hội đồng trường duyệt một khoa (mỗi khoa một phiên, department_id = khoa) — chỉ SchoolCouncilService xử lý. */
+    /** GĐ3 Công bố: Hội đồng trường duyệt một khoa (mỗi khoa một phiên, department_id = khoa) — chỉ SchoolCouncilService xử lý. */
     SCHOOL_UNIT;
 
     public boolean school() { return this == SCHOOL_CSTDCS || this == SCHOOL_CSTDCS_TIE || this == SCHOOL_UNIT; }

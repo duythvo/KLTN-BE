@@ -84,7 +84,7 @@ public class EvaluationDevController {
     }
 
     // giảng viên đang kê khai bấm "Tạo dữ liệu khoa" để có hồ sơ của những người còn lại
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO','GIANG_VIEN')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','GIANG_VIEN')")
     @PostMapping("/seed-declarations")
     @Operation(summary = "Tạo dữ liệu khoa: từng viên chức còn lại kê khai & nộp qua đúng luồng như tự nhập (chạy dưới tài khoản của họ)")
     public ApiResponse<String> seedDeclarations(@RequestParam(defaultValue = "CNTT") String departmentCodes,
@@ -92,7 +92,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(devService.seedDeclarations(departmentCodes, periodId)).build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA')")
     @PostMapping("/seed-department-evaluations")
     @Operation(summary = "Tự động sinh và nộp hồ sơ kê khai cho toàn bộ viên chức trong Khoa (gồm 9 LĐTT, 3 ứng viên CSTĐCS có sáng kiến Mẫu 06)")
     public ApiResponse<String> seedDepartmentEvaluations(
@@ -103,18 +103,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO')")
-    @PostMapping("/seed-party-reviews")
-    @Operation(summary = "Tự động hoàn thành nhận xét Chi bộ Đảng (Mẫu 03) cho tất cả Đảng viên")
-    public ApiResponse<String> seedPartyReviews(
-            @RequestParam(required = false, defaultValue = "CB_CNTT") String partyCellCode,
-            @RequestParam(required = false) String periodId
-    ) {
-        String msg = devService.seedPartyReviews(partyCellCode, periodId);
-        return ApiResponse.<String>builder().result(msg).build();
-    }
-
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA')")
     @PostMapping("/seed-unit-voting")
     @Operation(summary = "Tự động điền dữ liệu cuộc họp đơn vị và kết quả bỏ phiếu kín CSTĐCS trong trần 15%")
     public ApiResponse<String> seedUnitVoting(
@@ -144,7 +133,7 @@ public class EvaluationDevController {
         return ApiResponse.<String>builder().result(msg).build();
     }
 
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','BI_THU_CHI_BO')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA')")
     @GetMapping("/department-summary")
     @Operation(summary = "Xem tóm tắt số liệu hồ sơ đã nộp của đơn vị")
     public ApiResponse<Map<String, Object>> getDepartmentSummary(
