@@ -166,6 +166,8 @@ public class EvaluationFormTemplateController {
     @PostMapping("/supplements/{templateId}/render")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Điền mẫu bổ sung (phiên bản đợt đã ghim theo ngữ cảnh; không có thì bản mới nhất)")
+    // version.getFormTemplate() là proxy LAZY: cần session (open-in-view tắt ở prod)
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<byte[]> renderSupplement(@PathVariable String templateId, @RequestBody RenderRequest request) {
         var context = request == null ? null : request.context();
         var pin = periodTemplates.resolve(fit.iuh.evaluation.template.SupplementService.CODE_PREFIX + templateId, context).orElse(null);
@@ -257,6 +259,8 @@ public class EvaluationFormTemplateController {
 
     @PutMapping("/{code}/v3")
     @PreAuthorize(ADMINS)
+    // version.getFormTemplate() là proxy LAZY: cần session (open-in-view tắt ở prod)
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     @Operation(summary = "Gắn mẫu V3 cho biểu mẫu (kiểm tra tên / kiểu trường với danh mục biến)")
     public ApiResponse<V3Check> bindV3(@PathVariable String code, @RequestBody BindRequest request) throws Exception {
         FormTemplate t = template(code);
