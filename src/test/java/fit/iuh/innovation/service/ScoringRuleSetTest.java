@@ -49,4 +49,12 @@ class ScoringRuleSetTest {
         var snapshot=service.forRound(new InnovationDecisionRequest(null,null,null,null,null,null,95,"library"));
         assertEquals(95,snapshot.getPassingScore());assertEquals(3,snapshot.getScoringCriteria().size());
     }
+    @Test void roundCopyCarriesTheDecisionPdfAndReselectingASourceReplacesIt() throws Exception {
+        var source=library();source.setDecisionFilePath("decisions/a/142.pdf");source.setDecisionFileName("142.pdf");
+        var snapshot=service.forRound(null);
+        assertEquals("decisions/a/142.pdf",snapshot.getDecisionFilePath());assertEquals("142.pdf",snapshot.getDecisionFileName());
+        snapshot.setId("round-decision");snapshot.setDecisionFilePath("decisions/b/own.pdf");snapshot.setDecisionFileName("own.pdf");
+        service.configure(snapshot,new InnovationDecisionRequest(null,null,null,null,null,null,80,"library"));
+        assertEquals("own.pdf",snapshot.getDecisionFileName(),"same source keeps the round's own upload");
+    }
 }

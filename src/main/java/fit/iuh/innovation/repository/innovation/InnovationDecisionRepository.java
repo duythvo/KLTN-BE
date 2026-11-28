@@ -12,6 +12,7 @@ public interface InnovationDecisionRepository extends JpaRepository<InnovationDe
     java.util.List<InnovationDecision> findByLibraryTemplateTrueOrderByCreatedAtDesc();
     java.util.Optional<InnovationDecision> findFirstByLibraryTemplateTrueAndDefaultRuleTrueAndArchivedFalse();
     boolean existsBySourceDecisionId(String id);
+    boolean existsByDecisionFilePathAndIdNot(String path, String id);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("SELECT d FROM InnovationDecision d WHERE d.libraryTemplate=true ORDER BY d.id")
     java.util.List<InnovationDecision> lockLibrary();

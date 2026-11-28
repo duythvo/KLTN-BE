@@ -24,7 +24,7 @@ public class ScoringRuleSetService implements CommandLineRunner {
     private final ObjectMapper json;
 
     public record RuleSet(String id,String decisionNumber,String title,Date issuedDate,String contentGuide,int passingScore,
-                          boolean defaultRule,boolean archived,boolean used,List<ScoringCriteriaResponse> scoringCriteria) {}
+                          boolean defaultRule,boolean archived,boolean used,List<ScoringCriteriaResponse> scoringCriteria,String decisionFileName) {}
     private AppException invalid(String message){return new AppException(ErrorCode.INVALID_KEY,message);}
     @Override @Transactional
     public void run(String... args) throws Exception {
@@ -50,7 +50,7 @@ public class ScoringRuleSetService implements CommandLineRunner {
     private InnovationDecision defaultEntity(){return decisions.findFirstByLibraryTemplateTrueAndDefaultRuleTrueAndArchivedFalse().orElseThrow(()->invalid("Chưa có bộ quy tắc mặc định."));}
     private InnovationDecision library(String id){return decisions.findById(id).filter(InnovationDecision::isLibraryTemplate).orElseThrow(()->invalid("Không tìm thấy bộ quy tắc."));}
     private boolean used(InnovationDecision d){return !d.getInnovationRounds().isEmpty()||decisions.existsBySourceDecisionId(d.getId());}
-    private RuleSet view(InnovationDecision d){return new RuleSet(d.getId(),d.getDecisionNumber(),d.getTitle(),d.getIssuedDate(),d.getContentGuide(),d.getPassingScore(),d.isDefaultRule(),d.isArchived(),used(d),ordered(d).stream().map(mapper::toResponse).toList());}
+    private RuleSet view(InnovationDecision d){return new RuleSet(d.getId(),d.getDecisionNumber(),d.getTitle(),d.getIssuedDate(),d.getContentGuide(),d.getPassingScore(),d.isDefaultRule(),d.isArchived(),used(d),ordered(d).stream().map(mapper::toResponse).toList(),d.getDecisionFileName());}
     public static List<ScoringCriteria> ordered(InnovationDecision d){return d==null?List.of():d.getScoringCriteria().stream().sorted(Comparator.comparing(ScoringCriteria::getSortOrder,Comparator.nullsLast(Integer::compareTo)).thenComparing(ScoringCriteria::getName)).toList();}
     @Transactional
     public RuleSet create(InnovationDecisionRequest request){
@@ -86,6 +86,7 @@ public class ScoringRuleSetService implements CommandLineRunner {
         decisions.lockLibrary();
         InnovationDecision source=request.sourceDecisionId()==null||request.sourceDecisionId().isBlank()?null:library(request.sourceDecisionId());
         if(source!=null&&source.isArchived()&&!Objects.equals(target.getSourceDecisionId(),source.getId())) throw invalid("Bộ nguồn đã ngừng sử dụng. Vui lòng chọn bộ khác.");
+        if(source!=null&&(target.getId()==null||!Objects.equals(target.getSourceDecisionId(),source.getId()))&&!target.isLibraryTemplate()){target.setDecisionFilePath(source.getDecisionFilePath());target.setDecisionFileName(source.getDecisionFileName());}
         if(source!=null&&target.getId()==null){target.setTitle(source.getTitle());target.setDecisionNumber(source.getDecisionNumber());target.setIssuedDate(source.getIssuedDate());target.setContentGuide(source.getContentGuide());}
         if(request.title()!=null)target.setTitle(request.title().trim());
         if(request.decisionNumber()!=null)target.setDecisionNumber(request.decisionNumber().trim());

@@ -11,9 +11,10 @@ public record InnovationDecisionResponse (
         String contentGuide,
         List<ScoringCriteriaResponse> scoringCriteria,
         Integer passingScore,
-        String sourceDecisionId
+        String sourceDecisionId,
+        String decisionFileName
 ) {
     public InnovationDecisionResponse(String id,String number,String title,Date date,String guide,List<ScoringCriteriaResponse> criteria) {
-        this(id,number,title,date,guide,criteria,80,null);
+        this(id,number,title,date,guide,criteria,80,null,null);
     }
 }

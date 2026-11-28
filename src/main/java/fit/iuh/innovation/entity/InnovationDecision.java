@@ -55,6 +55,13 @@ public class InnovationDecision {
     boolean archived = false;
     String sourceDecisionId;
 
+    /** File PDF quyết định đã ký (khóa trong FileStorageService); bản sao của đợt dùng chung file với quyết định nguồn. */
+    @Column(name = "decision_file_path", length = 512)
+    String decisionFilePath;
+
+    @Column(name = "decision_file_name")
+    String decisionFileName;
+
     @com.fasterxml.jackson.annotation.JsonIgnore
     @Builder.Default
     @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
