@@ -183,14 +183,11 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         dossier.setUnitTitleProposed("TITLE_LDXS_TT");
         dossier.setProposalNumber("28/TTr-CNTT");
         dossier.setProposalDate(new Date());
-        dossier.setMeetingMinutesNumber("15/BB-CNTT");
         dossier.setMeetingDate(new Date());
 
         // File scan mô phỏng
         dossier.setScannedCollectiveReportUrl("https://storage.iuh.edu.vn/dossiers/2026-2027/Bao_cao_thanh_tich_tap_the_CNTT_signed.pdf");
         dossier.setScannedProposalUrl("https://storage.iuh.edu.vn/dossiers/2026-2027/To_trinh_thi_dua_CNTT_signed.pdf");
-        dossier.setScannedMinutesUrl("https://storage.iuh.edu.vn/dossiers/2026-2027/Bien_ban_hop_khoa_CNTT_signed.pdf");
-        dossier.setScannedQualityMinutesUrl("https://storage.iuh.edu.vn/dossiers/2026-2027/Bien_ban_bo_phieu_xep_loai_signed.pdf");
         dossier.setScannedSummaryListUrl("https://storage.iuh.edu.vn/dossiers/2026-2027/Danh_sach_trich_ngang_khen_thuong_CNTT.xlsx");
 
         EmulationDossier savedDossier = emulationDossierRepository.save(dossier);

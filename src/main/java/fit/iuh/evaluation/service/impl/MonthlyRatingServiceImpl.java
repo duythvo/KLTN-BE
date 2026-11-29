@@ -744,40 +744,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         }).toList();
     }
 
-    @Override
-    @Transactional
-    public MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId) {
-        return saveRating(request, actorId, false);
-    }
-
-    @Override
-    @Transactional
-    public MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId, boolean allowAfterFreeze) {
-        EvaluationPeriod period = periodRepository.findById(request.getPeriodId())
-                .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
-        requireRatingsWritable(period, true, allowAfterFreeze);
-
-        User user = userRepository.findById(request.getUserId())
-                .or(() -> userRepository.findByPersonalId(request.getUserId()))
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + request.getUserId() + "] không tồn tại trong hệ thống IUH"));
-
-        if (monthlyRatingRepository.findByUserIdAndPeriodIdAndMonthAndYear(user.getId(), period.getId(), request.getMonth(), request.getYear()).isPresent())
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Điểm tháng đã ban hành — không sửa được nữa.");
-        MonthlyRating rating = monthlyRatingRepository
-                .findByUserIdAndPeriodIdAndMonthAndYear(user.getId(), period.getId(), request.getMonth(), request.getYear())
-                .orElseGet(() -> MonthlyRating.builder()
-                        .userId(user.getId())
-                        .period(period)
-                        .month(request.getMonth())
-                        .year(request.getYear())
-                        .createdBy(actorId)
-                        .build());
-
-        rating.setRating(request.getRating());
-        rating.setNote(request.getNote());
-        return toDto(monthlyRatingRepository.save(rating), user, period.getId());
-    }
-
     private static MonthlyRatingResponseDto toDto(MonthlyRating r, User u, String periodId) {
         return MonthlyRatingResponseDto.builder()
                 .id(r.getId())

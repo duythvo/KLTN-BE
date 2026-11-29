@@ -126,9 +126,6 @@ public class VotingServiceImpl implements VotingService {
         }
         User unitVoter = session.getDepartmentId() == null ? null : userRepository.findByPersonalId(voterId).orElse(null);
         if (unitRound(session)) requireMeetingOpen(session.getPeriodId(), session.getDepartmentId());
-        if (unitRound(session) && session.getJoinCode() != null
-                && (request.getJoinCode() == null || !session.getJoinCode().equalsIgnoreCase(request.getJoinCode().trim())))
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Mã phòng bỏ phiếu không đúng — quét mã QR đang chiếu tại cuộc họp.");
         if (session.getDepartmentId() != null && (unitVoter == null || unitVoter.isDisabled() || unitVoter.getDepartment() == null
                 || !session.getDepartmentId().equals(unitVoter.getDepartment().getId()))) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ viên chức của đơn vị mới được bỏ phiếu.");
@@ -318,7 +315,6 @@ public class VotingServiceImpl implements VotingService {
                 .kind(session.getKind())
                 .attendeeCount(session.getAttendeeCount())
                 .mode(session.getMode())
-                .joinCode(unitRound(session) && session.getStatus() == VoteSessionStatus.OPENED && safeCanOperate(session) ? session.getJoinCode() : null)
                 .createdAt(session.getCreatedAt())
                 .openedAt(session.getOpenedAt())
                 .closedAt(session.getClosedAt())
@@ -912,10 +908,6 @@ public class VotingServiceImpl implements VotingService {
         }
         evaluationRepository.saveAll(evals);
         return "Đã ký Mẫu 6 (chữ ký Trưởng đơn vị " + leader.getFullName() + ") cho " + evals.size() + " người được bầu CSTĐCS.";
-    }
-
-    private boolean safeCanOperate(VoteSession s) {
-        try { return access.canOperateMeeting(s.getPeriodId(), s.getDepartmentId()); } catch (Exception e) { return false; }
     }
 
     // ── Bình xét online (2026-11-25): Trưởng khoa đặt lịch 3 vòng, hệ thống tự mở / đóng ─────────────

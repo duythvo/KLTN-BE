@@ -165,98 +165,6 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     }
 
     @Override
-    @Transactional
-    public UnitEvaluationResponseDto submitUnitEvaluation(UnitEvaluationRequestDto request, String actorPersonalId) {
-        access.requireDepartment(request.getDepartmentId());
-        EvaluationPeriod period = getPeriodById(request.getPeriodId());
-        Department dept = getDepartmentById(request.getDepartmentId());
-
-        // Kiểm tra hạn chót nộp cấp Đơn vị (20/7 16h00)
-        if (period.getStatus() != PeriodStatus.OPEN) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá hiện không ở trạng thái mở");
-        }
-        if (period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline())) {
-            throw new AppException(ErrorCode.PERIOD_DEADLINE_EXCEEDED, "Đã quá hạn chót nộp hồ sơ đánh giá cấp đơn vị (20/7 16h00)");
-        }
-        requirePersonalVotingDone(period, dept);
-
-        // Lấy bản ghi với khóa bi quan chống tranh chấp
-        UnitEvaluation eval = unitEvaluationRepository
-                .findByPeriodIdAndDepartmentIdWithLock(period.getId(), dept.getId())
-                .orElseGet(() -> UnitEvaluation.builder()
-                        .period(period)
-                        .departmentId(dept.getId())
-                        .createdBy(actorPersonalId)
-                        .build());
-
-        updateFields(eval, request);
-        if (eval.getProposedRating() == null) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn mức xếp loại đơn vị đề xuất.");
-        }
-        var precheck = getUnitPrecheckSummary(period.getId(), dept.getId());
-        eval.setCriteriaScoresJson(validatedCriteria(eval.getCriteriaScoresJson(),
-                new CriteriaII1(precheck.getCriteriaII1Level(), precheck.getCriteriaII1Score(), precheck.getCriteriaII1Reason()),
-                mau07Asked(period.getId())));
-        applyDisciplineRatingCap(eval, period, dept);
-
-        // Kiểm tra vi phạm trần xếp loại do kỷ luật
-        if (Boolean.TRUE.equals(eval.getIsRatingCapped()) && eval.getRatingCap() != null) {
-            if (isRatingHigherThanCap(eval.getProposedRating(), eval.getRatingCap())) {
-                throw new AppException(ErrorCode.RATING_CAP_VIOLATED, eval.getCapReason());
-            }
-        }
-
-        eval.setStatus(UnitEvaluationStatus.SUBMITTED);
-        eval.setSubmittedAt(new Date());
-        eval.setSubmittedBy(actorPersonalId);
-        eval.setUpdatedBy(actorPersonalId);
-
-        UnitEvaluation saved = unitEvaluationRepository.saveAndFlush(eval);
-        formValues.saveUnitCriteria(saved, actorPersonalId);
-
-
-        return toResponseDto(saved, dept, period);
-    }
-
-    @Override
-    @Transactional
-    public UnitEvaluationResponseDto appraiseUnitEvaluation(
-            String id,
-            Double appraisalScore,
-            AnnualEvaluationRating appraisalRating,
-            String appraisalComment,
-            String actorPersonalId
-    ) {
-        UnitEvaluation eval = unitEvaluationRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.UNIT_EVALUATION_NOT_FOUND));
-
-        eval.setAppraisalScore(appraisalScore);
-        eval.setAppraisalRating(appraisalRating);
-        eval.setAppraisalComment(appraisalComment);
-        eval.setStatus(UnitEvaluationStatus.APPRAISED);
-        eval.setUpdatedBy(actorPersonalId);
-
-        UnitEvaluation saved = unitEvaluationRepository.save(eval);
-        Department dept = getDepartmentById(saved.getDepartmentId());
-        return toResponseDto(saved, dept, saved.getPeriod());
-    }
-
-    @Override
-    @Transactional
-    public UnitEvaluationResponseDto returnUnitEvaluation(String id, String reason, String actorPersonalId) {
-        UnitEvaluation eval = unitEvaluationRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.UNIT_EVALUATION_NOT_FOUND));
-
-        eval.setStatus(UnitEvaluationStatus.RETURNED);
-        eval.setAppraisalComment("TRẢ VỀ: " + reason);
-        eval.setUpdatedBy(actorPersonalId);
-
-        UnitEvaluation saved = unitEvaluationRepository.save(eval);
-        Department dept = getDepartmentById(saved.getDepartmentId());
-        return toResponseDto(saved, dept, saved.getPeriod());
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public UnitPrecheckSummaryDto getUnitPrecheckSummary(String periodId, String departmentId) {
         access.requireDepartment(departmentId);
@@ -429,17 +337,6 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         c.put("ii1Level", ii1.level());
         c.put("ii1Score", ii1.score());
         return JsonUtils.toJson(c);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<UnitEvaluationResponseDto> getUnitEvaluationsByPeriod(String periodId) {
-        EvaluationPeriod period = getPeriodById(periodId);
-        List<UnitEvaluation> list = unitEvaluationRepository.findByPeriodId(period.getId());
-        return list.stream().map(e -> {
-            Department dept = departmentRepository.findById(e.getDepartmentId()).orElse(null);
-            return toResponseDto(e, dept, period);
-        }).toList();
     }
 
     // ── Helper logic ─────────────────────────────────────────────────────────

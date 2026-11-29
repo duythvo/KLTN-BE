@@ -83,41 +83,6 @@ public class EmulationDossierController {
         return ApiResponse.<EmulationDossierResponseDto>builder().result(submitted).build();
     }
 
-    @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Hội đồng cấp Trường phê duyệt gói hồ sơ thi đua của đơn vị")
-    public ApiResponse<EmulationDossierResponseDto> approveDossier(
-            @PathVariable String id,
-            @RequestParam(required = false) String councilNote
-    ) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<EmulationDossierResponseDto>builder()
-                .result(emulationDossierService.approveDossier(id, councilNote, actorPersonalId))
-                .build();
-    }
-
-    @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Hội đồng cấp Trường trả về hồ sơ thi đua yêu cầu đơn vị chỉnh sửa")
-    public ApiResponse<EmulationDossierResponseDto> returnDossier(
-            @PathVariable String id,
-            @RequestParam String reason
-    ) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<EmulationDossierResponseDto>builder()
-                .result(emulationDossierService.returnDossier(id, reason, actorPersonalId))
-                .build();
-    }
-
-    @GetMapping("/by-period")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Lấy toàn bộ hồ sơ thi đua của các đơn vị trong đợt")
-    public ApiResponse<List<EmulationDossierResponseDto>> getDossiersByPeriod(@RequestParam String periodId) {
-        return ApiResponse.<List<EmulationDossierResponseDto>>builder()
-                .result(emulationDossierService.getDossiersByPeriod(periodId))
-                .build();
-    }
-
     @GetMapping("/leader-comments")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMemberOf(#periodId)")
     @Operation(summary = "Nhận xét của lãnh đạo (Mẫu 01/02 III) và ý kiến tập thể của từng người")

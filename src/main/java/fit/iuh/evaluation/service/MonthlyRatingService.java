@@ -24,10 +24,6 @@ public interface MonthlyRatingService {
     List<MonthlyRatingResponseDto> getRatingsByPeriodAndUser(String periodId, String userId);
     List<MonthlyRatingResponseDto> getRatingsByPeriod(String periodId);
 
-    /** TC-HC sửa tay một điểm chính thức. */
-    MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId);
-    MonthlyRatingResponseDto saveRating(MonthlyRatingRequestDto request, String actorId, boolean allowAfterFreeze);
-
     // ---- Lô nạp điểm ----
     List<MonthlyRatingBatchDto> listBatches(String periodId);
     MonthlyRatingBatchDto getBatch(String batchId);

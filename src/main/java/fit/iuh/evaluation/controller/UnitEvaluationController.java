@@ -52,16 +52,6 @@ public class UnitEvaluationController {
                 .build();
     }
 
-    @PostMapping("/submit")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Trưởng đơn vị nộp chính thức đánh giá chất lượng đơn vị (kiểm tra hạn chót 20/7 và trần kỷ luật)")
-    public ApiResponse<UnitEvaluationResponseDto> submitUnitEvaluation(@RequestBody @Valid UnitEvaluationRequestDto request) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<UnitEvaluationResponseDto>builder()
-                .result(unitEvaluationService.submitUnitEvaluation(request, actorPersonalId))
-                .build();
-    }
-
     @GetMapping("/precheck-summary")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMemberOf(#periodId)")
     @Operation(summary = "Xem tổng hợp sơ bộ điều kiện thi đua và kỷ luật của đơn vị")
@@ -74,41 +64,5 @@ public class UnitEvaluationController {
                 .build();
     }
 
-    @PostMapping("/{id}/appraise")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Ban TCHC / Ban Giám hiệu thẩm định và cho điểm đánh giá đơn vị")
-    public ApiResponse<UnitEvaluationResponseDto> appraiseUnitEvaluation(
-            @PathVariable String id,
-            @RequestParam Double appraisalScore,
-            @RequestParam AnnualEvaluationRating appraisalRating,
-            @RequestParam(required = false) String appraisalComment
-    ) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<UnitEvaluationResponseDto>builder()
-                .result(unitEvaluationService.appraiseUnitEvaluation(id, appraisalScore, appraisalRating, appraisalComment, actorPersonalId))
-                .build();
-    }
-
-    @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Trả về hồ sơ đánh giá đơn vị yêu cầu bổ sung/sửa đổi")
-    public ApiResponse<UnitEvaluationResponseDto> returnUnitEvaluation(
-            @PathVariable String id,
-            @RequestParam String reason
-    ) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<UnitEvaluationResponseDto>builder()
-                .result(unitEvaluationService.returnUnitEvaluation(id, reason, actorPersonalId))
-                .build();
-    }
-
-    @GetMapping("/by-period")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Lấy toàn bộ hồ sơ đánh giá đơn vị trong đợt")
-    public ApiResponse<List<UnitEvaluationResponseDto>> getUnitEvaluationsByPeriod(@RequestParam String periodId) {
-        return ApiResponse.<List<UnitEvaluationResponseDto>>builder()
-                .result(unitEvaluationService.getUnitEvaluationsByPeriod(periodId))
-                .build();
-    }
 }
 

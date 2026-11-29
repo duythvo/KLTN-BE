@@ -29,8 +29,7 @@ public class EmulationDossierResponseDto {
     Date proposalDate;
     String unitTitleProposed;
 
-    // Biên bản 02
-    String meetingMinutesNumber;
+    // Họp bình xét đơn vị
     @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd", timezone = "Asia/Ho_Chi_Minh")
     Date meetingDate;
     Integer attendeeCount;
@@ -50,9 +49,6 @@ public class EmulationDossierResponseDto {
     // Bản scan (Bộ 5 file)
     String scannedCollectiveReportUrl;
     String scannedProposalUrl;
-    String scannedIndividualMinutesUrl;
-    String scannedQualityMinutesUrl;
-    String scannedMinutesUrl;
     String scannedSummaryListUrl;
     /** Bộ hồ sơ đã lưu lúc nộp: mã tài liệu (MAU_07, MAU_0102:<evaluationId>, MAU_06:…) -> object key. */
     java.util.Map<String, String> archivedFiles;

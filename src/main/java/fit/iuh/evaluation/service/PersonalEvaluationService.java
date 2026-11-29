@@ -13,13 +13,7 @@ public interface PersonalEvaluationService {
 
     /** Object key bản scan chữ ký nộp hộ, sau khi kiểm tra quyền xem (chủ hồ sơ, người nộp hộ, vai trò duyệt hồ sơ). */
     String getProxySignatureKey(String evaluationId, String actorPersonalId);
-    PersonalEvaluationResponseDto returnEvaluation(String evaluationId, String reason, String actorPersonalId);
 
-    /** Trưởng đơn vị duyệt hồ sơ: hồ sơ vào danh sách bình xét thi đua cá nhân (UNIT_APPROVED). */
-    PersonalEvaluationResponseDto approveEvaluation(String evaluationId, String actorPersonalId);
-
-    /** Duyệt hàng loạt; hồ sơ không duyệt được bị bỏ qua kèm lý do. */
-    fit.iuh.evaluation.dto.ApproveBatchResultDto approveEvaluations(List<String> evaluationIds, String actorPersonalId);
     List<PersonalEvaluationResponseDto> getEvaluationsByDepartment(String periodId, String departmentId, String actorPersonalId);
 }
 

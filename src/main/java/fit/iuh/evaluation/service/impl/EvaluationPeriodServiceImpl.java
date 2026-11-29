@@ -95,11 +95,10 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         Date start = startOfDay(request.getStartDate()),
                 personal = endOfDay(request.getPersonalDeadline()),
                 unit = endOfDay(request.getUnitDeadline()), publish = endOfDay(request.getEndDate());
-        Date rating = NO_RATING_PHASE ? ratingBefore(start) : endOfDay(request.getRatingDeadline());
+        Date rating = ratingBefore(start);
         validateMilestones(rating, start, personal, unit);
         validatePublishDeadline(unit, publish);
-        if (NO_RATING_PHASE) requireNotPast(start, personal, unit, publish);
-        else requireNotPast(rating, start, personal, unit, publish);
+        requireNotPast(start, personal, unit, publish);
         requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
 
         EvaluationPeriod period = EvaluationPeriod.builder()
@@ -165,7 +164,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline());
         validatePublishDeadline(period.getUnitDeadline(), period.getEndDate());
         Date now = new Date();
-        for (Date d : new Date[]{NO_RATING_PHASE ? period.getPersonalDeadline() : period.getRatingDeadline(), period.getPersonalDeadline(),
+        for (Date d : new Date[]{period.getPersonalDeadline(),
                 period.getUnitDeadline()})
             if (!d.after(now)) throw new AppException(ErrorCode.INVALID_REQUEST, "Có mốc đã qua — sửa mốc trước khi phát hành.");
         requireNotPast(period.getStartDate());
@@ -176,8 +175,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             period.setStatus(PeriodStatus.OPEN);
             notifyStaff(period, "Đã mở đợt đánh giá: " + period.getName(), "PERIOD_OPENED:" + period.getId());
         }
-        // nạp điểm tháng không còn là giai đoạn (khoa nạp bất cứ lúc nào, tự ban hành) — không nhắc thư ký nạp trước hạn
-        if (!NO_RATING_PHASE) notifySecretaries(period, "Nạp điểm xếp loại tháng: " + period.getName(), "RATING_IMPORT:" + period.getId());
     }
 
     /**
@@ -206,20 +203,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             p.setStatus(PeriodStatus.ARCHIVED);
             periodRepository.save(p);
             log.info("Đợt {} hết hạn → kết thúc.", p.getAcademicYear());
-        }
-    }
-
-    /** Thư ký các đơn vị (và quản trị khoa) được yêu cầu nạp điểm tháng trước hạn. */
-    private void notifySecretaries(EvaluationPeriod period, String title, String dedupKey) {
-        if (eventPublisher == null) return;
-        String deadline = period.getRatingDeadline() == null ? "" : " trước "
-                + new java.text.SimpleDateFormat("HH:mm dd/MM/yyyy").format(period.getRatingDeadline());
-        String y = period.getAcademicYear();
-        String content = "Nạp điểm xếp loại tháng T8/" + y.substring(0, 4) + " – T7/" + y.substring(5) + " của đơn vị" + deadline
-                + " để Phòng TC-HC duyệt.";
-        for (String role : List.of("QUAN_TRI_VIEN_KHOA")) {
-            eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
-                    role, "RATING_IMPORT_REQUESTED", title, content, "/evaluation/monthly-ratings", dedupKey));
         }
     }
 
@@ -388,9 +371,9 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
 
         Date[] requested = {endOfDay(request.getRatingDeadline()), startOfDay(request.getStartDate()), endOfDay(request.getPersonalDeadline()),
                 endOfDay(request.getUnitDeadline())};
-        if (requested[0] != null && !NO_RATING_PHASE) period.setRatingDeadline(requested[0]);
         if (requested[1] != null) period.setStartDate(requested[1]);
-        if (NO_RATING_PHASE) { requested[0] = null; period.setRatingDeadline(ratingBefore(period.getStartDate())); }
+        requested[0] = null; // hạn nạp điểm tự đặt: cuối ngày trước ngày bắt đầu
+        period.setRatingDeadline(ratingBefore(period.getStartDate()));
         if (request.getPhases() != null) period.setPhasesJson(phasesJson(request.getPhases()));
         if (requested[2] != null) period.setPersonalDeadline(requested[2]);
         if (requested[3] != null) period.setUnitDeadline(requested[3]);
@@ -513,12 +496,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .build();
     }
 
-    /**
-     * deploy_v6: nạp điểm tháng không còn là giai đoạn (khoa nạp trực tiếp, không theo hạn) — hạn nạp điểm tự đặt là cuối ngày
-     * trước ngày bắt đầu (cột vẫn bắt buộc, thứ tự mốc giữ nguyên). Bật lại mốc hạn nạp điểm: false.
-     */
-    static final boolean NO_RATING_PHASE = true; // không còn bước nạp điểm tháng riêng (deploy_v6)
-
+    /** deploy_v6: nạp điểm tháng không còn là giai đoạn — hạn nạp điểm tự đặt là cuối ngày trước ngày bắt đầu (cột vẫn bắt buộc). */
     private static Date ratingBefore(Date start) {
         return start == null ? null : new Date(start.getTime() - 1000);
     }

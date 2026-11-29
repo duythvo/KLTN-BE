@@ -268,49 +268,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                     "/evaluation/school-council", "DOSSIER_SUBMITTED:" + saved.getId() + ":" + saved.getSubmittedAt().getTime()));
         }
 
-
         return toResponseDto(saved, dept, period);
-    }
-
-    @Override
-    @Transactional
-    public EmulationDossierResponseDto approveDossier(String id, String councilNote, String actorPersonalId) {
-        EmulationDossier dossier = dossierRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.EMULATION_DOSSIER_NOT_FOUND));
-
-        dossier.setStatus(EmulationDossierStatus.COUNCIL_APPROVED);
-        dossier.setCouncilNote(councilNote);
-        dossier.setUpdatedBy(actorPersonalId);
-
-        EmulationDossier saved = dossierRepository.save(dossier);
-        Department dept = getDepartmentById(saved.getDepartmentId());
-        return toResponseDto(saved, dept, saved.getPeriod());
-    }
-
-    @Override
-    @Transactional
-    public EmulationDossierResponseDto returnDossier(String id, String reason, String actorPersonalId) {
-        EmulationDossier dossier = dossierRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.EMULATION_DOSSIER_NOT_FOUND));
-
-        dossier.setStatus(EmulationDossierStatus.RETURNED);
-        dossier.setCouncilNote("TRẢ VỀ HỒ SƠ: " + reason);
-        dossier.setUpdatedBy(actorPersonalId);
-
-        EmulationDossier saved = dossierRepository.save(dossier);
-        Department dept = getDepartmentById(saved.getDepartmentId());
-        return toResponseDto(saved, dept, saved.getPeriod());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<EmulationDossierResponseDto> getDossiersByPeriod(String periodId) {
-        EvaluationPeriod period = getPeriodById(periodId);
-        List<EmulationDossier> list = dossierRepository.findByPeriodId(period.getId());
-        return list.stream().map(d -> {
-            Department dept = departmentRepository.findById(d.getDepartmentId()).orElse(null);
-            return toResponseDto(d, dept, period);
-        }).toList();
     }
 
     // ── Helper Logic ─────────────────────────────────────────────────────────
@@ -345,7 +303,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setProposalNumber(req.getProposalNumber());
         dossier.setProposalDate(req.getProposalDate());
         dossier.setUnitTitleProposed(req.getUnitTitleProposed() != null ? req.getUnitTitleProposed() : "NONE");
-        dossier.setMeetingMinutesNumber(req.getMeetingMinutesNumber());
         dossier.setMeetingDate(req.getMeetingDate());
         dossier.setAttendeeCount(req.getAttendeeCount() != null ? req.getAttendeeCount() : 0);
         dossier.setAbsentCount(req.getAbsentCount() != null ? req.getAbsentCount() : 0);
@@ -355,9 +312,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setExceptionAttachmentUrl(scanKey(req.getExceptionAttachmentUrl(), dossier));
         dossier.setScannedCollectiveReportUrl(scanKey(req.getScannedCollectiveReportUrl(), dossier));
         dossier.setScannedProposalUrl(scanKey(req.getScannedProposalUrl(), dossier));
-        dossier.setScannedIndividualMinutesUrl(scanKey(req.getScannedIndividualMinutesUrl(), dossier));
-        dossier.setScannedQualityMinutesUrl(scanKey(req.getScannedQualityMinutesUrl(), dossier));
-        dossier.setScannedMinutesUrl(scanKey(req.getScannedMinutesUrl(), dossier));
         dossier.setScannedSummaryListUrl(scanKey(req.getScannedSummaryListUrl(), dossier));
         dossier.setCollectiveReportJson(req.getCollectiveReportJson());
     }
@@ -908,7 +862,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .proposalNumber(d.getProposalNumber())
                 .proposalDate(d.getProposalDate())
                 .unitTitleProposed(d.getUnitTitleProposed())
-                .meetingMinutesNumber(d.getMeetingMinutesNumber())
                 .meetingDate(d.getMeetingDate())
                 .attendeeCount(d.getAttendeeCount())
                 .absentCount(d.getAbsentCount())
@@ -921,9 +874,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .exceptionAttachmentUrl(d.getExceptionAttachmentUrl())
                 .scannedCollectiveReportUrl(d.getScannedCollectiveReportUrl())
                 .scannedProposalUrl(d.getScannedProposalUrl())
-                .scannedIndividualMinutesUrl(d.getScannedIndividualMinutesUrl())
-                .scannedQualityMinutesUrl(d.getScannedQualityMinutesUrl())
-                .scannedMinutesUrl(d.getScannedMinutesUrl())
                 .scannedSummaryListUrl(d.getScannedSummaryListUrl())
                 .archivedFiles(archivedFiles(d))
                 .snapshotKeys(snapshotRepository == null || d.getId() == null ? java.util.List.of() : snapshotRepository.findKeysByDossierId(d.getId()))

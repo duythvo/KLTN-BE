@@ -61,9 +61,7 @@ public class EmulationDossier {
     @Builder.Default
     String unitTitleProposed = "NONE";
 
-    // Biên bản 02
-    @Column(name = "meeting_minutes_number", length = 64)
-    String meetingMinutesNumber;
+    // Họp bình xét đơn vị
 
     @Temporal(TemporalType.DATE)
     @Column(name = "meeting_date")
@@ -112,14 +110,8 @@ public class EmulationDossier {
     @Column(name = "scanned_proposal_url", length = 512)
     String scannedProposalUrl;
 
-    @Column(name = "scanned_individual_minutes_url", length = 512)
-    String scannedIndividualMinutesUrl;
 
-    @Column(name = "scanned_quality_minutes_url", length = 512)
-    String scannedQualityMinutesUrl;
 
-    @Column(name = "scanned_minutes_url", length = 512)
-    String scannedMinutesUrl;
 
     @Column(name = "scanned_summary_list_url", length = 512)
     String scannedSummaryListUrl;

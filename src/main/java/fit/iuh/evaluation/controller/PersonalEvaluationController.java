@@ -74,38 +74,6 @@ public class PersonalEvaluationController {
                 .build();
     }
 
-    @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Trả về hồ sơ yêu cầu cán bộ chỉnh sửa lại (phạm vi toàn trường / đơn vị; trưởng đơn vị tự trả về hồ sơ của mình)")
-    public ApiResponse<PersonalEvaluationResponseDto> returnEvaluation(
-            @PathVariable String id,
-            @RequestParam String reason) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<PersonalEvaluationResponseDto>builder()
-                .result(evaluationService.returnEvaluation(id, reason, actorPersonalId))
-                .build();
-    }
-
-    @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Trưởng đơn vị duyệt hồ sơ — hồ sơ vào danh sách bình xét thi đua cá nhân")
-    public ApiResponse<PersonalEvaluationResponseDto> approveEvaluation(@PathVariable String id) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<PersonalEvaluationResponseDto>builder()
-                .result(evaluationService.approveEvaluation(id, actorPersonalId))
-                .build();
-    }
-
-    @PostMapping("/approve-batch")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Duyệt hàng loạt hồ sơ; hồ sơ không duyệt được bị bỏ qua kèm lý do")
-    public ApiResponse<fit.iuh.evaluation.dto.ApproveBatchResultDto> approveEvaluations(@RequestBody List<String> evaluationIds) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<fit.iuh.evaluation.dto.ApproveBatchResultDto>builder()
-                .result(evaluationService.approveEvaluations(evaluationIds, actorPersonalId))
-                .build();
-    }
-
     @GetMapping("/department/{departmentId}")
     @PreAuthorize("isAuthenticated()") // phạm vi kiểm ở service (đơn vị mình, toàn trường, hoặc thư ký cuộc họp của đơn vị)
     @Operation(summary = "Lấy danh sách hồ sơ tự đánh giá của toàn bộ cán bộ trong đơn vị")

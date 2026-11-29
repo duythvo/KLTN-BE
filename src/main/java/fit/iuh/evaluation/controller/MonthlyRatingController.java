@@ -74,16 +74,6 @@ public class MonthlyRatingController {
         return ApiResponse.<List<MonthlyRatingResponseDto>>builder().result(ratings).build();
     }
 
-    @PostMapping
-    @PreAuthorize(SCHOOL)
-    @Operation(summary = "TC-HC sửa tay một điểm tháng chính thức")
-    public ApiResponse<MonthlyRatingResponseDto> saveRating(@RequestBody @Valid MonthlyRatingRequestDto request,
-            @RequestParam(value = "allowAfterFreeze", defaultValue = "false") boolean allowAfterFreeze) {
-        return ApiResponse.<MonthlyRatingResponseDto>builder()
-                .result(monthlyRatingService.saveRating(request, actor(), allowAfterFreeze))
-                .build();
-    }
-
     @GetMapping("/template")
     @PreAuthorize(SCHOOL_OR_UNIT)
     @Operation(summary = "Tải file mẫu nhập điểm tháng, điền sẵn cán bộ của đơn vị (mẫu gốc trên MinIO: " + EvaluationFileStorage.MONTHLY_TEMPLATE_KEY + ")")

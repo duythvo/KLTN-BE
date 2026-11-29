@@ -16,20 +16,7 @@ public interface UnitEvaluationService {
 
     UnitEvaluationResponseDto saveDraft(UnitEvaluationRequestDto request, String actorPersonalId);
 
-    UnitEvaluationResponseDto submitUnitEvaluation(UnitEvaluationRequestDto request, String actorPersonalId);
-
-    UnitEvaluationResponseDto appraiseUnitEvaluation(
-            String id,
-            Double appraisalScore,
-            AnnualEvaluationRating appraisalRating,
-            String appraisalComment,
-            String actorPersonalId
-    );
-
-    UnitEvaluationResponseDto returnUnitEvaluation(String id, String reason, String actorPersonalId);
-
     UnitPrecheckSummaryDto getUnitPrecheckSummary(String periodId, String departmentId);
 
-    List<UnitEvaluationResponseDto> getUnitEvaluationsByPeriod(String periodId);
 }
 

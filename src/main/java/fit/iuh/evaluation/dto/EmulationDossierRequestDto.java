@@ -27,8 +27,7 @@ public class EmulationDossierRequestDto {
     Date proposalDate;
     String unitTitleProposed;
 
-    // Biên bản 02
-    String meetingMinutesNumber;
+    // Họp bình xét đơn vị
     Date meetingDate;
     Integer attendeeCount;
     Integer absentCount;
@@ -50,9 +49,6 @@ public class EmulationDossierRequestDto {
     fit.iuh.evaluation.archive.DossierSnapshotService.Request snapshot;
     /** 3 file tổng hợp do server điền và lưu lúc nộp (2026-11-29); có thì thay cho các URL scan ở trên. */
     List<fit.iuh.evaluation.archive.DossierSummaryRenderer.Doc> summaryDocs;
-    String scannedIndividualMinutesUrl;
-    String scannedQualityMinutesUrl;
-    String scannedMinutesUrl;
     String scannedSummaryListUrl;
 
     // Dữ liệu số hóa Báo cáo thành tích tập thể (Mẫu 04/05) & Lịch sử thi đua

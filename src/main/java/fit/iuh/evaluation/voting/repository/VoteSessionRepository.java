@@ -26,7 +26,5 @@ public interface VoteSessionRepository extends JpaRepository<VoteSession, String
     Optional<VoteSession> findFirstByPeriodIdAndDepartmentIdAndKindOrderByCreatedAtDesc(String periodId, String departmentId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind);
 
     List<VoteSession> findByStatus(VoteSessionStatus status);
-
-    Optional<VoteSession> findFirstByJoinCodeAndStatus(String joinCode, VoteSessionStatus status);
 }
 
