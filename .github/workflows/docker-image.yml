@@ -51,7 +51,7 @@ jobs:
           context: .
           push: true
           tags: |
-            duythvo/kltn:${{ github.ref_name == 'main' && 'latest' || 'phase17-ees-db-refactor' }}
+            duythvo/kltn:latest
             duythvo/kltn:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
