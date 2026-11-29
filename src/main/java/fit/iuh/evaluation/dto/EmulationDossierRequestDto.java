@@ -48,6 +48,8 @@ public class EmulationDossierRequestDto {
     String leaderSignature;
     /** Dữ liệu chốt bộ hồ sơ gửi kèm lúc nộp (2026-11-28): server chốt ngay sau khi nộp, cùng request — không còn bước chốt riêng trên trình duyệt. */
     fit.iuh.evaluation.archive.DossierSnapshotService.Request snapshot;
+    /** 3 file tổng hợp do server điền và lưu lúc nộp (2026-11-29); có thì thay cho các URL scan ở trên. */
+    List<fit.iuh.evaluation.archive.DossierSummaryRenderer.Doc> summaryDocs;
     String scannedIndividualMinutesUrl;
     String scannedQualityMinutesUrl;
     String scannedMinutesUrl;

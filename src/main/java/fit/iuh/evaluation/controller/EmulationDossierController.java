@@ -29,6 +29,7 @@ public class EmulationDossierController {
     fit.iuh.evaluation.storage.EvaluationFileStorage fileStorage;
     fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
     fit.iuh.evaluation.archive.DossierSnapshotService snapshots;
+    fit.iuh.evaluation.archive.DossierSummaryRenderer summaryRenderer;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA', 'ADMIN_TCHC') or @evaluationAccessPolicy.isCouncilMemberOf(#periodId)")
@@ -58,6 +59,14 @@ public class EmulationDossierController {
     @Operation(summary = "Trưởng đơn vị nộp chính thức hồ sơ thi đua (kiểm soát trần 15% CSTĐCS, khóa bi quan, scan chữ ký)")
     public ApiResponse<EmulationDossierResponseDto> submitDossier(@RequestBody @Valid EmulationDossierRequestDto request) {
         String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
+        // 3 file tổng hợp: server điền và lưu ngay (trước khi nộp — thiếu mẫu thì trang quay về cách cũ, chưa nộp gì)
+        if (request.getSummaryDocs() != null && !request.getSummaryDocs().isEmpty()) {
+            access.requireDepartment(request.getDepartmentId());
+            var keys = summaryRenderer.renderAndStore(request.getPeriodId(), request.getDepartmentId(), request.getSummaryDocs());
+            if (keys.containsKey("PROPOSAL")) request.setScannedProposalUrl(keys.get("PROPOSAL"));
+            if (keys.containsKey("SUMMARY")) request.setScannedSummaryListUrl(keys.get("SUMMARY"));
+            if (keys.containsKey("COLLECTIVE")) request.setScannedCollectiveReportUrl(keys.get("COLLECTIVE"));
+        }
         // nộp (transaction riêng, đã commit) rồi chốt bộ hồ sơ ngay trong request này; chốt lỗi không làm hỏng việc nộp
         EmulationDossierResponseDto submitted = emulationDossierService.submitDossier(request, actorPersonalId);
         if (request.getSnapshot() != null && submitted.getId() != null) {
