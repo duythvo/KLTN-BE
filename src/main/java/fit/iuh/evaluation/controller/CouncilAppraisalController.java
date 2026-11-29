@@ -24,7 +24,6 @@ import java.util.List;
 @Tag(name = "EES - Council Appraisal & Decision", description = "Hội đồng cấp Trường - Thẩm định toàn trường & Ban hành quyết định thi đua (Module 4)")
 public class CouncilAppraisalController {
 
-    CouncilAppraisalService appraisalService;
     fit.iuh.evaluation.service.SchoolReviewService schoolReview;
 
     // ── PHASE-15 ①: thẩm định từng khoa — cá nhân, mục IV Mẫu 01/02 ──
@@ -95,50 +94,6 @@ public class CouncilAppraisalController {
     @Operation(summary = "Đánh dấu Nhà trường đã xem hồ sơ của một cá nhân")
     public ApiResponse<java.util.Map<String, Object>> markReviewed(@RequestBody ReviewedRequest r) {
         return ApiResponse.<java.util.Map<String, Object>>builder().result(schoolReview.markReviewed(r.dossierId(), r.evaluationId(), r.reviewed())).build();
-    }
-
-    @GetMapping("/appraisal-summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Lấy bảng tổng hợp thẩm định toàn trường & kiểm soát trần 20% CSTĐCS (Chức năng 4.1)")
-    public ApiResponse<CouncilAppraisalSummaryDto> getAppraisalSummary(@RequestParam String periodId) {
-        CouncilAppraisalSummaryDto summary = appraisalService.getAppraisalSummary(periodId);
-        return ApiResponse.<CouncilAppraisalSummaryDto>builder()
-                .result(summary)
-                .build();
-    }
-
-    @PostMapping("/review")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Thẩm định cuốn chiếu hồ sơ thi đua của đơn vị (Duyệt, Trả về, Chấp thuận đặc cách)")
-    public ApiResponse<CouncilReviewResponseDto> reviewDossier(@Valid @RequestBody CouncilReviewRequestDto request) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        CouncilReviewResponseDto result = appraisalService.reviewDossier(request, actorPersonalId);
-        return ApiResponse.<CouncilReviewResponseDto>builder()
-                .result(result)
-                .build();
-    }
-
-    @PostMapping("/paper-ballot")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Nhập kết quả bỏ phiếu giấy của Hội đồng Thi đua cấp Trường (Paper Ballot Fallback)")
-    public ApiResponse<List<PaperBallotResultDto>> recordPaperBallotResults(
-            @RequestParam String periodId,
-            @RequestBody List<PaperBallotResultDto> items) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        List<PaperBallotResultDto> result = appraisalService.recordPaperBallotResults(periodId, items, actorPersonalId);
-        return ApiResponse.<List<PaperBallotResultDto>>builder()
-                .result(result)
-                .build();
-    }
-
-    @GetMapping("/paper-ballot")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC')")
-    @Operation(summary = "Lấy danh sách kết quả bỏ phiếu giấy của Hội đồng")
-    public ApiResponse<List<PaperBallotResultDto>> getPaperBallotResults(@RequestParam String periodId) {
-        List<PaperBallotResultDto> result = appraisalService.getPaperBallotResults(periodId);
-        return ApiResponse.<List<PaperBallotResultDto>>builder()
-                .result(result)
-                .build();
     }
 
     @GetMapping("/final-list")
