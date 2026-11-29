@@ -196,7 +196,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             notifyStaff(p, "Đã mở đợt đánh giá: " + p.getName(), "PERIOD_OPENED:" + p.getId());
             log.info("Đợt {} tới ngày bắt đầu → Đang mở.", p.getAcademicYear());
         }
-        if (!fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL) return;
         for (EvaluationPeriod p : periodRepository.findByStatus(PeriodStatus.OPEN)) {
             if (p.getUnitDeadline() == null || p.getUnitDeadline().after(now)) continue;
             // GĐ3 Công bố (có hạn công bố): Hội đồng trường duyệt khoa; hết hạn thì chốt các khoa còn lại rồi kết thúc đợt
@@ -518,7 +517,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
      * deploy_v6: nạp điểm tháng không còn là giai đoạn (khoa nạp trực tiếp, không theo hạn) — hạn nạp điểm tự đặt là cuối ngày
      * trước ngày bắt đầu (cột vẫn bắt buộc, thứ tự mốc giữ nguyên). Bật lại mốc hạn nạp điểm: false.
      */
-    static final boolean NO_RATING_PHASE = fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL;
+    static final boolean NO_RATING_PHASE = true; // không còn bước nạp điểm tháng riêng (deploy_v6)
 
     private static Date ratingBefore(Date start) {
         return start == null ? null : new Date(start.getTime() - 1000);

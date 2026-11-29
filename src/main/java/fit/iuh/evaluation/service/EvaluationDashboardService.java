@@ -34,7 +34,6 @@ public class EvaluationDashboardService {
     private final PersonalEvaluationRepository evaluations;
     private final UnitEvaluationRepository unitEvaluations;
     private final EmulationDossierRepository dossiers;
-    private final SchoolReviewService schoolReview;
     private final org.springframework.transaction.support.TransactionTemplate tx;
 
     /** Một đơn vị: số cán bộ phải kê khai, đã nộp, đơn vị đã duyệt, đã bình xét; trạng thái Mẫu 07 và hồ sơ thi đua. */
@@ -78,15 +77,7 @@ public class EvaluationDashboardService {
 
     /** Số liệu trong một transaction (isEvaluatedStaff đọc roles); trần CSTĐCS tính riêng để lỗi ở đó không làm hỏng số liệu. */
     public Statistics statistics(String periodId, String departmentId) {
-        Statistics base = tx.execute(st -> compute(periodId, departmentId));
-        boolean wholeSchool = access.isSchool() && (departmentId == null || departmentId.isBlank());
-        if (base == null || !wholeSchool) return base;
-        try {
-            var pool = schoolReview.pool(periodId);
-            return base.withQuota(new Quota(pool.ready(), pool.ldtt(), pool.ceiling(), pool.groupA()));
-        } catch (RuntimeException ignored) {
-            return base; // chưa có hồ sơ khoa nào → không có số liệu trần
-        }
+        return tx.execute(st -> compute(periodId, departmentId));
     }
 
     private Statistics compute(String periodId, String departmentId) {
@@ -175,7 +166,7 @@ public class EvaluationDashboardService {
             }).sorted(Comparator.comparing(SubmittedRow::fullName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
             var ue = unitEvaluations.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
             unitResult = new UnitResult(ue == null ? null : name(ue.getProposedRating()), ds == null ? null : ds.getUnitTitleProposed(),
-                    ue == null ? null : name(ue.getAppraisalRating()), ds == null ? null : ds.getSchoolCollectiveTitle(),
+                    ue == null ? null : name(ue.getAppraisalRating()), null,
                     ue == null ? null : ue.getStatus().name(), ds == null ? null : ds.getStatus().name());
         }
         return new Statistics(staff.size(), staff.size() - evs.size(), byStatus, ratings, titles, units, followUps, null, submittedList, unitResult);

@@ -7,7 +7,6 @@ import fit.iuh.evaluation.history.AchievementRecord;
 import fit.iuh.evaluation.history.AchievementRecordRepository;
 import fit.iuh.evaluation.policy.EvaluationAccessPolicy;
 import fit.iuh.evaluation.repository.*;
-import fit.iuh.evaluation.service.SchoolReviewService;
 import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
 import fit.iuh.innovation.dto.request.form.SourceContext;
 import fit.iuh.innovation.service.form.marker.SystemSourceProvider;
@@ -59,10 +58,8 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
     private final PersonalEvaluationRepository evaluations;
     private final EmulationDossierRepository dossiers;
     private final UnitEvaluationRepository unitEvaluations;
-    private final EmulationDecisionRepository decisions;
     private final DisciplineRecordRepository disciplines;
     private final AchievementRecordRepository history;
-    private final SchoolReviewService schoolReview;
 
     @Override
     public void validate(MarkerFieldSchema field) {
@@ -188,11 +185,6 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
             }).toList(), field);
             case "collectiveTitle" -> collectivesOnce(c, p.get("stage"), true).stream().findFirst().map(r -> (String) r.get("title")).orElse(null);
             case "collectiveList" -> rows(collectivesOnce(c, p.get("stage"), false), field);
-            case "decisionNumber" -> decision(c).getDecisionNumber();
-            case "decisionDate" -> decision(c).getSignDate() == null ? null : DMY.format(decision(c).getSignDate().toInstant().atZone(VN));
-            case "decisionSignerName" -> decision(c).getSignerName();
-            case "decisionSignerTitle" -> decision(c).getSignerTitle();
-            case "decisionSummary" -> decision(c).getSummary();
             case "history" -> rows(history(c, p.get("subject"), p.get("kind")).stream().map(r -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("year", r.getAcademicYear()); m.put("content", r.getContent()); m.put("decision", decisionText(r));
@@ -232,13 +224,6 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
         return head == null ? Optional.empty() : users.findById(head);
     }
 
-    private EmulationDecision decision(Ctx c) {
-        String pid = period(c).getId();
-        EmulationDecision d = fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("decision", pid), () -> decisions.findByPeriodId(pid).orElse(null));
-        if (d == null) throw new Missing("Đợt chưa có quyết định khen thưởng.");
-        return d;
-    }
-
     // lần chốt bộ hồ sơ: danh sách chung của khoa / trường chỉ tính một lần (cùng người chốt, cùng đợt)
     private List<Awardee> awardeesOnce(Ctx c, Map<String, String> p) {
         return fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("awardees", period(c).getId(), Objects.toString(c.departmentId(), ""), new TreeMap<>(p)), () -> awardees(c, p));
@@ -254,11 +239,11 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
     record Awardee(String userId, String fullName, String personalId, String departmentId, String departmentName, Set<String> titles, String finalRating) {}
 
     List<Awardee> awardees(Ctx c, Map<String, String> p) {
-        String stage = p.getOrDefault("stage", "DECISION"), title = p.getOrDefault("title", "ALL");
+        String stage = p.getOrDefault("stage", "UNIT"), title = p.getOrDefault("title", "ALL");
         boolean school = "SCHOOL".equals(p.get("scope"));
         String departmentId = school ? null : department(c).getId();
-        if (school && !"DECISION".equals(stage) && !(access.isSchool() || access.isCouncilMember()))
-            throw new Missing("Danh sách toàn trường chỉ xem được sau khi có quyết định.");
+        if (school && !(access.isSchool() || access.isCouncilMember()))
+            throw new Missing("Danh sách toàn trường chỉ dành cho Phòng TC-HC / Hội đồng trường.");
         String year = period(c).getAcademicYear();
         Map<String, String> deptNames = new HashMap<>();
         List<Awardee> out = new ArrayList<>();
@@ -281,48 +266,12 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
                 titles.forEach((userId, t) -> users.findById(userId).ifPresent(u -> out.add(awardee(u, t,
                         evaluations.findByPeriodIdAndUserId(c.period().getId(), userId).map(EesSystemSourceProvider::finalRating).orElse(null), deptNames))));
             }
-            case "SCHOOL" -> {
-                if (!decisions.existsByPeriodId(c.period().getId())) {
-                    if (!(access.isSchool() || access.isCouncilMember()))
-                        throw new Missing("Kết quả Hội đồng trường chỉ công bố khi có quyết định.");
-                    @SuppressWarnings("unchecked")
-                    var people = (List<Map<String, Object>>) schoolReview.finalList(c.period().getId()).get("people");
-                    for (var r : people) {
-                        if (departmentId != null && !departmentId.equals(r.get("departmentId"))) continue;
-                        Set<String> t = new LinkedHashSet<>();
-                        if (Boolean.TRUE.equals(r.get("isLdtt"))) t.add("TITLE_LDTT_CN");
-                        if (Boolean.TRUE.equals(r.get("isCstdcs"))) t.add("TITLE_CSTDCS");
-                        out.add(new Awardee((String) r.get("userId"), (String) r.get("fullName"), (String) r.get("personalId"),
-                                (String) r.get("departmentId"), (String) r.get("departmentName"), t, rating(r.get("finalRating"))));
-                    }
-                } else out.addAll(decided(c, departmentId, year, deptNames));
-            }
-            default -> {
-                if (!decisions.existsByPeriodId(c.period().getId())) throw new Missing("Đợt chưa có quyết định khen thưởng.");
-                out.addAll(decided(c, departmentId, year, deptNames));
-            }
+            default -> throw new Missing("Mốc dữ liệu không còn hỗ trợ: " + stage + ".");
         }
         return out.stream().filter(a -> "ALL".equals(title) ? !a.titles().isEmpty() : a.titles().contains(title))
                 .map(a -> "ALL".equals(title) ? a : new Awardee(a.userId(), a.fullName(), a.personalId(), a.departmentId(), a.departmentName(), Set.of(title), a.finalRating()))
                 .sorted(Comparator.comparing((Awardee a) -> Objects.toString(a.departmentName(), "")).thenComparing(a -> Objects.toString(a.fullName(), "")))
                 .toList();
-    }
-
-    /** Kết quả chính thức: dòng lịch sử hệ thống ghi khi Hiệu trưởng ký quyết định. */
-    private List<Awardee> decided(Ctx c, String departmentId, String year, Map<String, String> deptNames) {
-        var number = decision(c).getDecisionNumber();
-        Map<String, Set<String>> titles = new LinkedHashMap<>();
-        Map<String, String> ratings = new HashMap<>();
-        for (var r : history.findByAcademicYearAndSourceAndDecisionNumber(year, AchievementRecord.Source.SYSTEM, number)) {
-            if (r.getSubjectType() != AchievementRecord.SubjectType.PERSON || r.getUserId() == null) continue;
-            if (TITLE_OF_CODE.containsKey(r.getCode())) titles.computeIfAbsent(r.getUserId(), k -> new LinkedHashSet<>()).add(TITLE_OF_CODE.get(r.getCode()));
-            else if (r.getKind() == AchievementRecord.Kind.RATING) ratings.put(r.getUserId(), r.getContent());
-        }
-        List<Awardee> out = new ArrayList<>();
-        titles.forEach((userId, t) -> users.findById(userId).ifPresent(u -> {
-            if (departmentId == null || departmentId.equals(EvaluationAccessPolicy.departmentOf(u))) out.add(awardee(u, t, ratings.get(userId), deptNames));
-        }));
-        return out;
     }
 
     private static Awardee awardee(User u, Set<String> titles, String finalRating, Map<String, String> deptNames) {
@@ -335,29 +284,13 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
     private List<Map<String, Object>> collectives(Ctx c, String stage, boolean one) {
         String departmentId = one ? department(c).getId() : null;
         List<Map<String, Object>> out = new ArrayList<>();
-        switch (stage == null ? "DECISION" : stage) {
+        switch (stage == null ? "UNIT" : stage) {
             case "UNIT" -> {
                 var list = one ? dossiers.findByPeriodIdAndDepartmentId(period(c).getId(), departmentId).map(List::of).orElse(List.of())
                         : dossiers.findByPeriodId(period(c).getId());
                 for (var d : list) if (TITLE.containsKey(d.getUnitTitleProposed())) out.add(collective(d.getDepartmentId(), d.getUnitTitleProposed()));
             }
-            case "SCHOOL" -> {
-                if (!decisions.existsByPeriodId(period(c).getId())) {
-                    if (!(access.isSchool() || access.isCouncilMember()))
-                        throw new Missing("Kết quả Hội đồng trường chỉ công bố khi có quyết định.");
-                    @SuppressWarnings("unchecked")
-                    var list = (List<Map<String, Object>>) schoolReview.finalList(period(c).getId()).get("collectives");
-                    for (var r : list) if (TITLE.containsKey(String.valueOf(r.get("title"))) && (departmentId == null || departmentId.equals(r.get("departmentId"))))
-                        out.add(collective((String) r.get("departmentId"), (String) r.get("title")));
-                } else return collectives(c, "DECISION", one);
-            }
-            default -> {
-                var number = decision(c).getDecisionNumber();
-                for (var r : history.findByAcademicYearAndSourceAndDecisionNumber(period(c).getAcademicYear(), AchievementRecord.Source.SYSTEM, number))
-                    if (r.getSubjectType() == AchievementRecord.SubjectType.UNIT && TITLE_OF_CODE.containsKey(r.getCode())
-                            && (departmentId == null || departmentId.equals(r.getDepartmentId())))
-                        out.add(collective(r.getDepartmentId(), TITLE_OF_CODE.get(r.getCode())));
-            }
+            default -> throw new Missing("Mốc dữ liệu không còn hỗ trợ: " + stage + ".");
         }
         out.sort(Comparator.comparing(r -> Objects.toString(r.get("departmentName"), "")));
         return out;

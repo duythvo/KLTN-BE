@@ -147,9 +147,7 @@ public class SignFlowService {
         List<User> out = switch (signer.kind()) {
             case "CREATOR" -> List.of(creator);
             case "SUBJECT" -> ctx == null || ctx.userId() == null ? List.of(creator) : users.findById(ctx.userId()).map(List::of).orElse(List.of());
-            case "MEETING_SECRETARY" -> ctx == null || ctx.dossierId() == null ? List.of()
-                    : dossiers.findById(ctx.dossierId()).map(d -> d.getMeetingSecretaryId()).flatMap(id -> id == null ? Optional.empty() : users.findById(id))
-                        .map(List::of).orElse(List.of());
+            case "MEETING_SECRETARY" -> List.of(); // không còn thư ký cuộc họp (bình xét online)
             case "UNIT_ROLE" -> {
                 if (departmentId == null) yield List.of();
                 // trưởng đơn vị đã gán (departments.head_user_id) là người ký của vai trò Trưởng khoa / Trưởng đơn vị

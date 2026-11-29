@@ -5,7 +5,6 @@ import fit.iuh.evaluation.entity.enums.EmulationDossierStatus;
 import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import fit.iuh.evaluation.entity.enums.UnitEvaluationStatus;
 import fit.iuh.evaluation.policy.EvaluationAccessPolicy;
-import fit.iuh.evaluation.repository.EmulationDecisionRepository;
 import fit.iuh.evaluation.repository.EmulationDossierRepository;
 import fit.iuh.evaluation.repository.PersonalEvaluationRepository;
 import fit.iuh.evaluation.repository.UnitEvaluationRepository;
@@ -46,7 +45,6 @@ public class WorkflowProgressService {
     private final PersonalEvaluationRepository evaluations;
     private final UnitEvaluationRepository unitEvaluations;
     private final EmulationDossierRepository dossiers;
-    private final EmulationDecisionRepository decisions;
     private final VotingService voting;
     private final VoteCandidateRepository candidates;
     private final fit.iuh.shared.repository.department.DepartmentRepository departments;
@@ -54,7 +52,6 @@ public class WorkflowProgressService {
     public Map<String, Boolean> progress(String periodId) {
         User me = access.currentUser();
         String dept = EvaluationAccessPolicy.departmentOf(me);
-        boolean decided = check("task_5_1", () -> decisions.existsByPeriodId(periodId));
 
         Map<String, Boolean> out = new LinkedHashMap<>();
         // GĐ1: đã nộp phiếu tự đánh giá
@@ -72,13 +69,6 @@ public class WorkflowProgressService {
                         || (u.getProposedRating() != null && u.getCriteriaScoresJson() != null && !u.getCriteriaScoresJson().isBlank())).isPresent()));
         out.put("task_3_3", dept != null && check("task_3_3", () -> dossiers.findByPeriodIdAndDepartmentId(periodId, dept)
                 .filter(d -> d.getStatus() != EmulationDossierStatus.DRAFT).isPresent()));
-        // GĐ3: mọi hồ sơ đơn vị đã thông qua (hoặc đã ban hành QĐ); họp Hội đồng trường xong
-        out.put("task_4_1", decided || check("task_4_1", () -> {
-            var all = dossiers.findByPeriodId(periodId);
-            return !all.isEmpty() && all.stream().allMatch(d -> d.getStatus() == EmulationDossierStatus.COUNCIL_APPROVED);
-        }));
-        out.put("task_4_2", decided || check("task_4_2", () -> voting.schoolVoteFinished(periodId)));
-        out.put("task_5_1", decided);
         return out;
     }
 
@@ -88,8 +78,7 @@ public class WorkflowProgressService {
     /** Hồ sơ của mình sau bước bình xét: các vòng bỏ phiếu, hồ sơ khoa lên trường, Hội đồng trường xem, quyết định. */
     /** Biên bản họp đơn vị đang chờ chính mình (thư ký cuộc họp) điền và ký. */
 
-    public record Journey(List<VoteRound> rounds, String dossierStatus, java.util.Date dossierSubmittedAt,
-                          boolean schoolReviewed, String decisionNumber, java.util.Date decisionSignDate) {}
+    public record Journey(List<VoteRound> rounds, String dossierStatus, java.util.Date dossierSubmittedAt) {}
 
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Journey journey(String periodId) {
@@ -105,13 +94,9 @@ public class WorkflowProgressService {
                 .sorted(java.util.Comparator.comparing(VoteRound::closedAt, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
                 .toList();
         var dossier = dept == null ? null : dossiers.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
-        var decision = decisions.findByPeriodId(periodId).orElse(null);
         return new Journey(rounds,
                 dossier == null ? null : dossier.getStatus().name(),
-                dossier == null ? null : dossier.getSubmittedAt(),
-                ev != null && Boolean.TRUE.equals(ev.getSchoolReviewed()),
-                decision == null ? null : decision.getDecisionNumber(),
-                decision == null ? null : decision.getSignDate());
+                dossier == null ? null : dossier.getSubmittedAt());
     }
 
     private boolean unitReviewDone(String periodId, String dept) {

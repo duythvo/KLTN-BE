@@ -88,10 +88,8 @@ public class EesDefaultTemplates {
         return new SignatureLayout.Signer(date, titles, note, "{%" + signature + "}", "{" + name + "}");
     }
 
-    /** Dữ liệu khác mã biến của file gốc: danh sách LĐTT của Quyết định lấy từ danh sách hệ thống (trường duyệt, toàn trường). */
-    static final Map<String, FieldSource> SOURCE_OVERRIDES = Map.of(
-            "QD_KHEN_THUONG.ldtt", new FieldSource("system", "awardList", null, null, null, null, null, null, null,
-                    Map.of("title", "TITLE_LDTT_CN", "stage", "SCHOOL", "scope", "SCHOOL")));
+    /** Biến của file gốc cần nguồn dữ liệu khác mã biến (hiện không có). */
+    static final Map<String, FieldSource> SOURCE_OVERRIDES = Map.of();
 
     private final EesDataCatalog catalog;
     private final MarkerTemplateService templates;

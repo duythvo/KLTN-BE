@@ -146,11 +146,6 @@ public class PersonalEvaluation {
     @Column(name = "school_rating_note", columnDefinition = "text")
     String schoolRatingNote;
 
-    /** Nhà trường đã xem hồ sơ (Mẫu 01/02, Mẫu 6). */
-    @Column(name = "school_reviewed", nullable = false)
-    @Builder.Default
-    Boolean schoolReviewed = false;
-
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "submitted_at")
     Date submittedAt;

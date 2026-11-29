@@ -10,13 +10,7 @@ public interface VotingService {
     boolean meetingFinished(String periodId, String departmentId);
 
     // PHASE-15 ②: Hội đồng TĐKT trường
-    VoteSessionResponseDto startSchoolSession(String periodId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, int durationMinutes,
-                                             int attendeeCount, String actorId);
-    VoteSessionResponseDto recordPaperSchoolResult(String periodId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, int attendeeCount,
-                                                  java.util.Map<String, Integer> agreeByEvaluationId, String actorId);
-    VoteSessionResponseDto currentSchoolSession(String periodId, fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind, String actorId);
     /** Xong khi không có ứng viên / không còn suất, hoặc đã đóng vòng Hội đồng và không còn ai bằng phiếu. */
-    boolean schoolVoteFinished(String periodId);
 
     VoteSessionResponseDto createSession(CreateVoteSessionRequest request, String actorId);
 

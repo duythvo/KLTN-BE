@@ -420,14 +420,6 @@
       [
        "UNIT",
        "Đơn vị đề nghị (sau họp, bỏ phiếu đơn vị)"
-      ],
-      [
-       "SCHOOL",
-       "Trường duyệt (HĐ trường + phiếu bầu trường)"
-      ],
-      [
-       "DECISION",
-       "Đã có quyết định (Hiệu trưởng ký)"
       ]
      ]
     },
@@ -484,14 +476,6 @@
       [
        "UNIT",
        "Đơn vị đề nghị (sau họp, bỏ phiếu đơn vị)"
-      ],
-      [
-       "SCHOOL",
-       "Trường duyệt (HĐ trường + phiếu bầu trường)"
-      ],
-      [
-       "DECISION",
-       "Đã có quyết định (Hiệu trưởng ký)"
       ]
      ]
     },
@@ -564,14 +548,6 @@
       [
        "UNIT",
        "Đơn vị đề nghị"
-      ],
-      [
-       "SCHOOL",
-       "Trường duyệt"
-      ],
-      [
-       "DECISION",
-       "Đã có quyết định"
       ]
      ]
     }
@@ -588,16 +564,7 @@
     {
      "name": "stage",
      "label": "Lấy ở mốc",
-     "options": [
-      [
-       "SCHOOL",
-       "Trường duyệt"
-      ],
-      [
-       "DECISION",
-       "Đã có quyết định"
-      ]
-     ]
+     "options": []
     }
    ],
    "columns": [
@@ -621,49 +588,6 @@
     }
    ],
    "code": "ds_tap_the_dat_dh"
-  },
-  {
-   "key": "decisionNumber",
-   "label": "Số quyết định khen thưởng",
-   "group": "quyet_dinh",
-   "type": "text",
-   "server": true,
-   "slots": [
-    "QD_KHEN_THUONG"
-   ],
-   "code": "so_qd"
-  },
-  {
-   "key": "decisionDate",
-   "label": "Ngày ký quyết định",
-   "group": "quyet_dinh",
-   "type": "text",
-   "server": true,
-   "code": "ngay_ky_qd"
-  },
-  {
-   "key": "decisionSignerName",
-   "label": "Người ký quyết định",
-   "group": "quyet_dinh",
-   "type": "text",
-   "server": true,
-   "code": "nguoi_ky_qd"
-  },
-  {
-   "key": "decisionSignerTitle",
-   "label": "Chức danh người ký quyết định",
-   "group": "quyet_dinh",
-   "type": "text",
-   "server": true,
-   "code": "chuc_danh_ky_qd"
-  },
-  {
-   "key": "decisionSummary",
-   "label": "Trích yếu quyết định",
-   "group": "quyet_dinh",
-   "type": "textarea",
-   "server": true,
-   "code": "trich_yeu_qd"
   },
   {
    "key": "history",

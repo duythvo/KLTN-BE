@@ -23,10 +23,7 @@ public class PeriodTemplateService {
 
     /** Chức năng gắn được vào đợt; không còn cấp Trường thì bỏ QĐ khen thưởng và Biên bản HĐ trường. Bình xét online: không còn Biên bản họp đơn vị (Mẫu 2). */
     public static List<String> codes() {
-        List<String> all = List.of("MAU_01", "MAU_06_CSTDCS", "MAU_1_TO_TRINH",
-                "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI", "QD_KHEN_THUONG", "BIEN_BAN_HD_TRUONG");
-        return fit.iuh.evaluation.service.SchoolReviewService.NO_SCHOOL
-                ? all.stream().filter(c -> !c.equals("QD_KHEN_THUONG") && !c.equals("BIEN_BAN_HD_TRUONG")).toList() : all;
+        return List.of("MAU_01", "MAU_06_CSTDCS", "MAU_1_TO_TRINH", "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI");
     }
 
     public record Pinned(String code, String templateId, String versionId, String templateName, Integer versionNumber) {}

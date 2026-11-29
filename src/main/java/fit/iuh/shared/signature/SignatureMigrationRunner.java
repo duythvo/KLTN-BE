@@ -25,10 +25,7 @@ public class SignatureMigrationRunner {
             new String[]{"users", "user_id", "signature_url"},
             new String[]{"ees_personal_evaluations", "id", "signature_url"},
             new String[]{"ees_personal_evaluations", "id", "leader_signature_url"},
-            new String[]{"ees_party_cell_reviews", "id", "signature_url"},
             new String[]{"ees_emulation_dossiers", "id", "leader_signature"},
-            new String[]{"ees_emulation_dossiers", "id", "secretary_signature"},
-            new String[]{"ees_emulation_decisions", "id", "signature"},
             new String[]{"template_sign_steps", "sign_step_id", "signature_image"});
 
     @EventListener(ApplicationReadyEvent.class)

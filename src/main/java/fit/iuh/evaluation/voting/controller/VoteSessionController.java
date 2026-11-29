@@ -173,43 +173,6 @@ public class VoteSessionController {
 
     public record RerateRequest(fit.iuh.evaluation.engine.enums.AnnualEvaluationRating rating, String note) {}
 
-    public record StartSchoolVoteRequest(@jakarta.validation.constraints.NotBlank String periodId,
-                                         @jakarta.validation.constraints.NotNull fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
-                                         int durationMinutes, int attendeeCount) {}
-
-    public record SchoolPaperRequest(@jakarta.validation.constraints.NotBlank String periodId,
-                                     @jakarta.validation.constraints.NotNull fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind,
-                                     int attendeeCount, java.util.Map<String, Integer> agreeVotes) {}
-
-    private static final String SCHOOL_ROLES = "hasAnyRole('ADMIN', 'ADMIN_TCHC')";
-
-    @PostMapping("/school-sessions")
-    @PreAuthorize(SCHOOL_ROLES)
-    @Operation(summary = "PHASE-15: mở vòng bỏ phiếu Hội đồng trường (nhóm B)")
-    public ApiResponse<VoteSessionResponseDto> startSchoolSession(@RequestBody @Valid StartSchoolVoteRequest r) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.startSchoolSession(r.periodId(), r.kind(), r.durationMinutes(), r.attendeeCount(), actorId)).build();
-    }
-
-    @PostMapping("/school-sessions/paper")
-    @PreAuthorize(SCHOOL_ROLES)
-    @Operation(summary = "PHASE-15: nhập kết quả phiếu giấy của Hội đồng trường")
-    public ApiResponse<VoteSessionResponseDto> recordSchoolPaper(@RequestBody @Valid SchoolPaperRequest r) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.recordPaperSchoolResult(r.periodId(), r.kind(), r.attendeeCount(), r.agreeVotes(), actorId)).build();
-    }
-
-    @GetMapping("/school-sessions/current")
-    @PreAuthorize(SCHOOL_ROLES)
-    @Operation(summary = "PHASE-15: vòng Hội đồng trường gần nhất (null nếu chưa mở)")
-    public ApiResponse<VoteSessionResponseDto> currentSchoolSession(@RequestParam String periodId,
-                                                                    @RequestParam fit.iuh.evaluation.voting.entity.enums.VoteSessionKind kind) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder().result(votingService.currentSchoolSession(periodId, kind, actorId)).build();
-    }
-
     @GetMapping("/unit-sessions/current")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Phiên bỏ phiếu đơn vị gần nhất (null nếu chưa mở)")
