@@ -15,7 +15,8 @@ import java.time.Instant;
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @Entity
-@Table(name = "ees_period_templates")
+@Table(name = "ees_period_templates", uniqueConstraints =
+        @UniqueConstraint(name = "uk_period_template_code", columnNames = {"period_id", "form_code"}))
 public class PeriodTemplate {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -27,8 +28,8 @@ public class PeriodTemplate {
     @Column(name = "form_code", nullable = false, length = 64)
     String formCode;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "template_version_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_version_id")
     TemplateVersion version;
 
     @Column(name = "created_at", nullable = false)

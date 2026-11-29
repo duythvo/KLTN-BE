@@ -55,6 +55,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PersonalEvaluationServiceImpl implements PersonalEvaluationService {
 
+    fit.iuh.evaluation.template.EesMainFormValues formValues;
+
     PersonalEvaluationRepository evaluationRepository;
     EvaluationPeriodRepository periodRepository;
     UserRepository userRepository;
@@ -119,7 +121,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .createdBy(actorPersonalId)
                 .build();
 
-        PersonalEvaluation saved = evaluationRepository.save(draft);
+        PersonalEvaluation saved = evaluationRepository.saveAndFlush(draft);
+        formValues.savePersonalReport(saved, actorPersonalId);
         return toResponseDto(saved, user);
     }
 
@@ -153,7 +156,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         updateEvaluationFields(evaluation, request, actor, targetUser, false);
         evaluation.setUpdatedBy(actorPersonalId);
-        PersonalEvaluation saved = evaluationRepository.save(evaluation);
+        PersonalEvaluation saved = evaluationRepository.saveAndFlush(evaluation);
+        formValues.savePersonal(saved, actorPersonalId);
 
         return toResponseDtoFast(saved, targetUser);
     }
@@ -246,12 +250,12 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         evaluation.setReturnReason(null); // Xóa lý do trả về nếu nộp lại
         // Nộp lại sau khi bị trả về: phải được duyệt lại
         evaluation.setApprovedAt(null);
-        evaluation.setApprovedBy(null);
         evaluation.setUpdatedBy(actorPersonalId);
         boolean autoListed = AUTO_APPROVE;
         if (autoListed) markApproved(evaluation, actorPersonalId);
 
-        PersonalEvaluation saved = evaluationRepository.save(evaluation);
+        PersonalEvaluation saved = evaluationRepository.saveAndFlush(evaluation);
+        formValues.savePersonal(saved, actorPersonalId);
         logAction(saved, resubmit ? EvaluationActionLog.Action.RESUBMITTED : EvaluationActionLog.Action.SUBMITTED, actor,
                 isProxy ? "Nộp hộ cho " + targetUser.getFullName() : null);
         if (autoListed) logAction(saved, EvaluationActionLog.Action.APPROVED, actor, "Tự vào danh sách bình xét khi nộp");
@@ -359,7 +363,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         eval.setStatus(PersonalEvaluationStatus.RETURNED);
         eval.setReturnReason(reason);
         eval.setApprovedAt(null);
-        eval.setApprovedBy(null);
         eval.setUpdatedBy(actorPersonalId);
         PersonalEvaluation saved = evaluationRepository.save(eval);
         logAction(saved, EvaluationActionLog.Action.RETURNED, actor, reason);
@@ -440,7 +443,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     private static void markApproved(PersonalEvaluation e, String actorPersonalId) {
         e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED);
         e.setApprovedAt(new Date());
-        e.setApprovedBy(actorPersonalId);
         e.setUpdatedBy(actorPersonalId);
     }
 
@@ -553,7 +555,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .filter(e -> e.getStatus() != null && e.getStatus() != PersonalEvaluationStatus.DRAFT)
                 .toList();
         if (nonDrafts.isEmpty()) return List.of();
-
+        formValues.loadPersonal(nonDrafts);
 
         return nonDrafts.stream()
                 .map(e -> withActorFlags(toResponseDtoFast(e, userMap.get(e.getUserId())),
@@ -631,6 +633,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
      */
     private void updateEvaluationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request, User actor, User targetUser,
                                         boolean submitting) {
+        formValues.loadPersonal(eval);
         // 2026-11-27: chỉ còn Mẫu 01 (bỏ Mẫu 02 người lao động) — mọi giá trị gửi lên đều là Mẫu 01
         EvaluationFormType requestedForm = EvaluationFormType.MAU_01_VIEN_CHUC;
         AnnualEvaluationRating requestedRating = request.getSelfRating() != null
@@ -795,7 +798,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
     private String previousProfile(String userId) {
         try {
-            for (PersonalEvaluation e : evaluationRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
+            var previous = evaluationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+            formValues.loadPersonal(previous);
+            for (PersonalEvaluation e : previous) {
                 if (e.getCstdcsReportJson() == null || e.getCstdcsReportJson().isBlank()) continue;
                 com.fasterxml.jackson.databind.JsonNode old = objectMapper.readTree(e.getCstdcsReportJson());
                 var copy = objectMapper.createObjectNode();
@@ -872,6 +877,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     }
 
     private PersonalEvaluationResponseDto toResponseDto(PersonalEvaluation eval, User targetUser) {
+        formValues.loadPersonal(eval);
         PersonalEvaluationResponseDto dto = withWorkflowFlags(buildFull(eval, targetUser), eval);
         // khoa đã nộp: danh hiệu đơn vị đề nghị (không được bầu CSTĐCS → chỉ LĐTT)
         if (dossierRepository != null && eval.getPeriod() != null && targetUser != null && targetUser.getDepartment() != null) {

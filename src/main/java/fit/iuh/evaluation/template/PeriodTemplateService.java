@@ -50,7 +50,7 @@ public class PeriodTemplateService {
             var current = repository.findByPeriodIdAndFormCode(period.getId(), code).orElse(null);
             String templateId = want.get(code);
             if (templateId == null || templateId.isBlank()) {
-                if (current == null) missing.add(code);
+                if (current == null || current.getVersion() == null) missing.add(code);
                 continue;
             }
             var version = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
@@ -111,6 +111,7 @@ public class PeriodTemplateService {
         List<Pinned> out = new ArrayList<>();
         for (PeriodTemplate t : repository.findByPeriodId(periodId)) {
             var v = t.getVersion();
+            if (v == null) continue;
             out.add(new Pinned(t.getFormCode(), v.getFormTemplate().getId(), v.getId(),
                     v.getFormTemplate().getName(), v.getVersionNumber()));
         }

@@ -107,7 +107,8 @@ public class SupplementService {
         var personTemplates = templates(periodId, FormSubmission.OwnerType.PERSON);
         Map<String, List<FormSubmission>> submissionsByPerson = new LinkedHashMap<>();
         if (!evs.isEmpty() && !personTemplates.isEmpty()) {
-            var submissions = values.findByPersonalEvaluationIdIn(evs.stream().map(PersonalEvaluation::getId).toList());
+            var submissions = values.findByPersonalEvaluationIdInAndFormIdIn(evs.stream().map(PersonalEvaluation::getId).toList(),
+                    personTemplates.stream().map(Template::formId).toList());
             for (var submission : submissions) {
                 submissionsByPerson.computeIfAbsent(submission.getPersonalEvaluationId(), key -> new ArrayList<>()).add(submission);
             }
@@ -145,7 +146,9 @@ public class SupplementService {
     private List<Item> build(String periodId, FormSubmission.OwnerType type, String ownerId) {
         var forms = templates(periodId, type);
         if (forms.isEmpty()) return List.of();
-        var rows = type == FormSubmission.OwnerType.PERSON ? values.findByPersonalEvaluationId(ownerId) : values.findByDossierId(ownerId);
+        var formIds = forms.stream().map(Template::formId).toList();
+        var rows = type == FormSubmission.OwnerType.PERSON ? values.findByPersonalEvaluationIdAndFormIdIn(ownerId, formIds)
+                : values.findByDossierIdAndFormIdIn(ownerId, formIds);
         return build(forms, rows);
     }
 

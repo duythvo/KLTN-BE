@@ -32,6 +32,9 @@ public class FormSubmission {
     @Column(name = "dossier_id", length = 36)
     private String dossierId;
 
+    @Column(name = "unit_evaluation_id", length = 36)
+    private String unitEvaluationId;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "values_json", nullable = false, columnDefinition = "jsonb")
     private String valuesJson;

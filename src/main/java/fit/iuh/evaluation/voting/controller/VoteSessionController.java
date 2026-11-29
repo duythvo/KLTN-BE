@@ -25,26 +25,6 @@ import java.util.List;
 public class VoteSessionController {
 
     VotingService votingService;
-    org.springframework.core.env.Environment env;
-
-    @PostMapping("/sessions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Tạo mới phiên bỏ phiếu kín điện tử")
-    public ApiResponse<VoteSessionResponseDto> createSession(@RequestBody @Valid CreateVoteSessionRequest request) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.createSession(request, actorId))
-                .build();
-    }
-
-    @GetMapping("/sessions")
-    @Operation(summary = "Lấy danh sách các phiên bỏ phiếu")
-    public ApiResponse<List<VoteSessionResponseDto>> getSessions(@RequestParam(required = false) String periodId) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<List<VoteSessionResponseDto>>builder()
-                .result(votingService.getSessions(periodId, actorId))
-                .build();
-    }
 
     @GetMapping("/sessions/{id}")
     @Operation(summary = "Xem chi tiết phiên bỏ phiếu (kèm danh sách ứng viên và trạng thái của cử tri)")
@@ -52,16 +32,6 @@ public class VoteSessionController {
         String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
         return ApiResponse.<VoteSessionResponseDto>builder()
                 .result(votingService.getSessionDetail(id, actorId))
-                .build();
-    }
-
-    @PostMapping("/sessions/{id}/open")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Mở phiên bỏ phiếu để bắt đầu nhận phiếu")
-    public ApiResponse<VoteSessionResponseDto> openSession(@PathVariable String id) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.openSession(id, actorId))
                 .build();
     }
 
@@ -75,16 +45,6 @@ public class VoteSessionController {
                 .build();
     }
 
-    @PostMapping("/sessions/{id}/publish")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Công bố kết quả kiểm phiếu cho toàn thể Hội đồng / Đơn vị")
-    public ApiResponse<VoteSessionResponseDto> publishResults(@PathVariable String id) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.publishResults(id, actorId))
-                .build();
-    }
-
     @PostMapping("/sessions/{id}/vote")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Thực hiện bỏ phiếu kín ẩn danh (ADR-010)")
@@ -93,28 +53,6 @@ public class VoteSessionController {
         votingService.submitBallot(id, request, voterId);
         return ApiResponse.<String>builder()
                 .result("Bỏ phiếu thành công! Phiếu bầu của bạn đã được ghi nhận ẩn danh.")
-                .build();
-    }
-
-    @GetMapping("/sessions/{id}/results")
-    @Operation(summary = "Xem biên bản tổng hợp kết quả bầu cử")
-    public ApiResponse<VotingResultsSummaryDto> getResultsSummary(@PathVariable String id) {
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VotingResultsSummaryDto>builder()
-                .result(votingService.getResultsSummary(id, actorId))
-                .build();
-    }
-
-    @PostMapping("/sessions/{id}/simulate-votes")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_TCHC', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Mô phỏng bỏ phiếu tự động của các thành viên dự họp")
-    public ApiResponse<VoteSessionResponseDto> simulateVotes(@PathVariable String id) {
-        // công cụ kiểm thử: chỉ khi bật APP_TEST_TOOLS_ENABLED
-        if (!env.getProperty("app.test-tools.enabled", Boolean.class, false))
-            throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.UNAUTHORIZED, "Công cụ kiểm thử đang tắt.");
-        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
-        return ApiResponse.<VoteSessionResponseDto>builder()
-                .result(votingService.simulateCouncilVotes(id, actorId))
                 .build();
     }
 

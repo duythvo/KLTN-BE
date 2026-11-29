@@ -48,6 +48,8 @@ import java.util.stream.Collectors;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
+    fit.iuh.evaluation.template.EesMainFormValues formValues;
+
     fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
 
     UnitEvaluationRepository unitEvaluationRepository;
@@ -157,7 +159,8 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
 
         applyDisciplineRatingCap(eval, period, dept);
 
-        UnitEvaluation saved = unitEvaluationRepository.save(eval);
+        UnitEvaluation saved = unitEvaluationRepository.saveAndFlush(eval);
+        formValues.saveUnitCriteria(saved, actorPersonalId);
         return toResponseDto(saved, dept, period);
     }
 
@@ -208,7 +211,8 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         eval.setSubmittedBy(actorPersonalId);
         eval.setUpdatedBy(actorPersonalId);
 
-        UnitEvaluation saved = unitEvaluationRepository.save(eval);
+        UnitEvaluation saved = unitEvaluationRepository.saveAndFlush(eval);
+        formValues.saveUnitCriteria(saved, actorPersonalId);
 
 
         return toResponseDto(saved, dept, period);
@@ -513,6 +517,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     }
 
     private UnitEvaluationResponseDto toResponseDto(UnitEvaluation eval, Department dept, EvaluationPeriod period) {
+        formValues.loadUnit(eval);
         return UnitEvaluationResponseDto.builder()
                 .id(eval.getId())
                 .periodId(period != null ? period.getId() : null)

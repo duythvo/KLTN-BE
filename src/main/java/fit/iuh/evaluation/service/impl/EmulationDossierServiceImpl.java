@@ -39,6 +39,8 @@ import java.util.*;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class EmulationDossierServiceImpl implements EmulationDossierService {
 
+    fit.iuh.evaluation.template.EesMainFormValues formValues;
+
     fit.iuh.evaluation.policy.EvaluationAccessPolicy access;
 
     EmulationDossierRepository dossierRepository;
@@ -137,7 +139,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         // Danh sách đề cử do backend lập từ kết quả họp (PHASE-10 WP3) — không nhận từ giao diện
         rebuildNominations(dossier, period, dept);
 
-        EmulationDossier saved = dossierRepository.save(dossier);
+        EmulationDossier saved = dossierRepository.saveAndFlush(dossier);
+        formValues.saveDossier(saved, request.getExtraValues() != null, actorPersonalId);
         return toResponseDto(saved, dept, period);
     }
 
@@ -249,7 +252,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossier.setArchivedFilesJson(null); // nộp (lại): bộ hồ sơ lưu lại theo nội dung mới
         dossier.setUpdatedBy(actorPersonalId);
 
-        EmulationDossier saved = dossierRepository.save(dossier);
+        EmulationDossier saved = dossierRepository.saveAndFlush(dossier);
+        formValues.saveDossier(saved, request.getExtraValues() != null, actorPersonalId);
         markUnitReviewed(period, dept);
         setUnitEvaluationStatus(period.getId(), dept.getId(), fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.SUBMITTED, actorPersonalId);
         // lịch sử thi đua ghi khi Hội đồng trường chốt khoa (GĐ3 Công bố) — xem applySchoolDecision;
@@ -330,6 +334,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     }
 
     private void updateFields(EmulationDossier dossier, EmulationDossierRequestDto req) {
+        formValues.loadDossier(dossier);
         if (req.getExtraValues() != null) {
             try {
                 dossier.setExtraValuesJson(JSON.writeValueAsString(req.getExtraValues()));
@@ -431,7 +436,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         var unit = unitEvaluationRepository == null ? null : unitEvaluationRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId()).orElse(null);
         if (unit == null || unit.getProposedRating() == null)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa xong đánh giá đơn vị: chọn mức xếp loại đơn vị và lưu Mẫu 07.");
-        UnitEvaluationServiceImpl.validatedCriteria(unit.getCriteriaScoresJson(), new UnitEvaluationServiceImpl.CriteriaII1(null, null, null),
+        UnitEvaluationServiceImpl.validatedCriteria(formValues.unitCriteria(unit), new UnitEvaluationServiceImpl.CriteriaII1(null, null, null),
                 inputFieldService == null ? null : inputFieldService.requiredBinds("MAU_07_DON_VI", period.getId()));
         String cap = unitEvaluationService == null ? null : unitEvaluationService.ratingCapViolation(period.getId(), dept.getId(), unit.getProposedRating());
         if (cap != null) throw new AppException(ErrorCode.RATING_CAP_VIOLATED, cap);
@@ -533,7 +538,11 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             PersonalEvaluation e = allowed.get(id);
             if (e == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Có hồ sơ không thuộc danh sách được nhận xét của đơn vị.");
             e.setLeaderComment(text);
-            if (!extras.isEmpty()) e.setExtraValuesJson(mergeJson(e.getExtraValuesJson(), extras));
+            if (!extras.isEmpty()) {
+                formValues.loadPersonal(e);
+                e.setExtraValuesJson(mergeJson(e.getExtraValuesJson(), extras));
+                formValues.savePersonalExtras(e, actorPersonalId);
+            }
             targets.add(e);
         }
         personalEvaluationRepository.saveAll(targets);
@@ -870,6 +879,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     }
 
     private EmulationDossierResponseDto toResponseDto(EmulationDossier d, Department dept, EvaluationPeriod period) {
+        formValues.loadDossier(d);
         List<EmulationNominationDto> nomDtos = d.getNominations().stream().map(n -> {
             User u = n.getUserId() != null ? userRepository.findById(n.getUserId()).orElse(null) : null;
             return EmulationNominationDto.builder()

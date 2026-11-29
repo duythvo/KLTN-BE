@@ -37,6 +37,8 @@ import java.util.*;
 @Slf4j
 public class EvaluationDevServiceImpl implements EvaluationDevService {
 
+    fit.iuh.evaluation.template.EesMainFormValues formValues;
+
     EvaluationPeriodRepository periodRepository;
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
@@ -162,7 +164,8 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         unitEval.setWorkReportSummary("Khoa Công nghệ Thông tin hoàn thành 100% kế hoạch đào tạo, nghiên cứu khoa học và kiểm định chất lượng CTĐT theo chuẩn AUN-QA và ABET năm học " + period.getAcademicYear() + ".");
         unitEval.setCriteriaScoresJson("{\"t1\":20,\"t2\":30,\"t3\":20,\"t4\":15,\"t5\":15,\"t2VcScore\":25,\"t2NvScore\":5,\"t2OtherTaskCount\":2}");
         unitEval.setTotalSelfScore(100.0);
-        unitEvaluationRepository.save(unitEval);
+        unitEvaluationRepository.saveAndFlush(unitEval);
+        formValues.saveUnitCriteria(unitEval, "dev-seed");
 
         // 2. Cập nhật hoặc tạo mới EmulationDossier (Tờ trình, Biên bản, Bỏ phiếu kín)
         EmulationDossier dossier = emulationDossierRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
@@ -201,7 +204,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         if (!staffIds.isEmpty()) {
             List<PersonalEvaluation> awaiting = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), staffIds).stream()
                     .filter(e -> e.getStatus() != null && e.getStatus().isAwaitingApproval()).toList();
-            awaiting.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(new Date()); e.setApprovedBy("dev-seed"); });
+            awaiting.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(new Date()); });
             personalEvaluationRepository.saveAll(awaiting);
         }
         List<EmulationNomination> newNominations = new ArrayList<>();
@@ -362,6 +365,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                         .period(period)
                         .userId(user.getId())
                         .build());
+        formValues.loadPersonal(eval);
 
         eval.setFormType(EvaluationFormType.MAU_01_VIEN_CHUC);
         eval.setStatus(PersonalEvaluationStatus.SUBMITTED);
@@ -392,7 +396,9 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
             eval.setCstdcsReportJson(null);
         }
 
-        return personalEvaluationRepository.save(eval);
+        PersonalEvaluation saved = personalEvaluationRepository.saveAndFlush(eval);
+        formValues.savePersonal(saved, "dev-seed");
+        return saved;
     }
 
     private record StaffSeedConfig(

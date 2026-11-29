@@ -2,7 +2,6 @@ package fit.iuh.evaluation.voting.service.impl;
 
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.repository.EmulationDossierRepository;
-import fit.iuh.evaluation.repository.EmulationNominationRepository;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
 import fit.iuh.evaluation.voting.dto.*;
 import fit.iuh.evaluation.voting.entity.*;
@@ -47,7 +46,6 @@ public class VotingServiceImpl implements VotingService {
     BallotRepository ballotRepository;
     EvaluationPeriodRepository periodRepository;
     EmulationDossierRepository dossierRepository;
-    EmulationNominationRepository nominationRepository;
     DepartmentRepository departmentRepository;
     UserRepository userRepository;
     fit.iuh.evaluation.repository.PersonalEvaluationRepository evaluationRepository;
@@ -68,140 +66,11 @@ public class VotingServiceImpl implements VotingService {
     fit.iuh.evaluation.service.MeetingOutcome outcome;
 
     @Override
-    @Transactional
-    public VoteSessionResponseDto createSession(CreateVoteSessionRequest request, String actorId) {
-        EvaluationPeriod period = periodRepository.findById(request.getPeriodId())
-                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy đợt đánh giá: " + request.getPeriodId()));
-
-        Integer totalEligible = request.getTotalEligibleVoters();
-        if (totalEligible == null || totalEligible <= 0) {
-            // Mặc định quy mô Hội đồng cấp Trường là 15 thành viên theo quy chế IUH
-            totalEligible = 15;
-        }
-
-        BigDecimal passRatio = request.getPassingRatio() != null ? request.getPassingRatio() : new BigDecimal("84.00");
-
-        VoteSession session = VoteSession.builder()
-                .periodId(period.getId())
-                .title(request.getTitle())
-                .academicYear(request.getAcademicYear() != null ? request.getAcademicYear() : period.getAcademicYear())
-                .status(VoteSessionStatus.CREATED)
-                .totalEligibleVoters(totalEligible)
-                .totalParticipatedVoters(0)
-                .passingRatio(passRatio)
-                .createdBy(actorId)
-                .createdAt(new Date())
-                .note(request.getNote())
-                .build();
-
-        session = sessionRepository.save(session);
-
-        // Nạp ứng viên: Tìm các đề xuất CSTĐCS trong đợt
-        List<VoteCandidate> candidates = new ArrayList<>();
-        int orderIndex = 1;
-
-        if (request.getNominationIds() != null && !request.getNominationIds().isEmpty()) {
-            var nominations = nominationRepository.findAllById(request.getNominationIds());
-            for (var nom : nominations) {
-                User u = nom.getUserId() != null ? userRepository.findById(nom.getUserId()).orElse(null) : null;
-                String fullName = u != null ? u.getFullName() : "Cán bộ";
-                String personalId = u != null ? u.getPersonalId() : (nom.getUserId() != null ? nom.getUserId() : "CB" + orderIndex);
-                String deptId = nom.getDossier() != null ? nom.getDossier().getDepartmentId() : null;
-                String deptName = "";
-                if (deptId != null) {
-                    var dept = departmentRepository.findById(deptId).orElse(null);
-                    deptName = dept != null ? dept.getDepartmentName() : "";
-                }
-
-                candidates.add(VoteCandidate.builder()
-                        .session(session)
-                        .nominationId(nom.getId())
-                        .nomineeId(personalId)
-                        .nomineeName(fullName)
-                        .departmentId(deptId)
-                        .departmentName(deptName)
-                        .awardTitle(nom.getAwardTitle() != null ? nom.getAwardTitle() : "CHIEN_SI_THI_DUA_CO_SO")
-                        .orderIndex(orderIndex++)
-                        .build());
-            }
-        } else {
-            var dossiers = dossierRepository.findByPeriodId(period.getId());
-            for (var d : dossiers) {
-                String deptId = d.getDepartmentId();
-                String deptName = "";
-                if (deptId != null) {
-                    var dept = departmentRepository.findById(deptId).orElse(null);
-                    deptName = dept != null ? dept.getDepartmentName() : "";
-                }
-                var noms = nominationRepository.findByDossierId(d.getId());
-                for (var nom : noms) {
-                    if (("CHIEN_SI_THI_DUA_CO_SO".equalsIgnoreCase(nom.getAwardTitle()) || "TITLE_CSTDCS".equalsIgnoreCase(nom.getAwardTitle()))
-                            && Boolean.TRUE.equals(nom.getIsRecommended())) {
-                        User u = nom.getUserId() != null ? userRepository.findById(nom.getUserId()).orElse(null) : null;
-                        String fullName = u != null ? u.getFullName() : "Cán bộ";
-                        String personalId = u != null ? u.getPersonalId() : nom.getUserId();
-
-                        candidates.add(VoteCandidate.builder()
-                                .session(session)
-                                .nominationId(nom.getId())
-                                .nomineeId(personalId != null ? personalId : "CB" + orderIndex)
-                                .nomineeName(fullName)
-                                .departmentId(deptId)
-                                .departmentName(deptName)
-                                .awardTitle(nom.getAwardTitle())
-                                .orderIndex(orderIndex++)
-                                .build());
-                    }
-                }
-            }
-        }
-
-        candidateRepository.saveAll(candidates);
-        session.setCandidates(candidates);
-
-
-        return toResponseDto(session, actorId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<VoteSessionResponseDto> getSessions(String periodId, String actorId) {
-        List<VoteSession> sessions;
-        if (periodId != null && !periodId.trim().isEmpty()) {
-            sessions = sessionRepository.findByPeriodIdOrderByCreatedAtDesc(periodId);
-        } else {
-            sessions = sessionRepository.findAllByOrderByCreatedAtDesc();
-        }
-        sessions = sessions.stream().filter(s -> s.getDepartmentId() == null).toList();
-        return sessions.stream().map(s -> toResponseDto(s, actorId)).collect(Collectors.toList());
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public VoteSessionResponseDto getSessionDetail(String sessionId, String actorId) {
         VoteSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
         return toResponseDto(session, actorId);
-    }
-
-    @Override
-    @Transactional
-    public VoteSessionResponseDto openSession(String sessionId, String actorId) {
-        VoteSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
-        rejectSchoolUnit(session);
-        if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
-
-        if (session.getStatus() != VoteSessionStatus.CREATED) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Phiên bỏ phiếu chỉ có thể mở khi ở trạng thái CREATED. Trạng thái hiện tại: " + session.getStatus());
-        }
-
-        session.setStatus(VoteSessionStatus.OPENED);
-        session.setOpenedAt(new Date());
-        VoteSession saved = sessionRepository.save(session);
-
-
-        return toResponseDto(saved, actorId);
     }
 
     @Override
@@ -239,26 +108,6 @@ public class VotingServiceImpl implements VotingService {
             if (dossierRepository != null)
                 dossierRepository.findByPeriodIdAndDepartmentIdWithLock(saved.getPeriodId(), saved.getDepartmentId()).ifPresent(this::advance);
         }
-
-
-        return toResponseDto(saved, actorId);
-    }
-
-    @Override
-    @Transactional
-    public VoteSessionResponseDto publishResults(String sessionId, String actorId) {
-        VoteSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
-        rejectSchoolUnit(session);
-        if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
-
-        if (session.getStatus() != VoteSessionStatus.CLOSED && session.getStatus() != VoteSessionStatus.PUBLISHED) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Phiên bỏ phiếu phải được đóng (CLOSED) trước khi công bố kết quả.");
-        }
-
-        session.setStatus(VoteSessionStatus.PUBLISHED);
-        session.setPublishedAt(new Date());
-        VoteSession saved = sessionRepository.save(session);
 
 
         return toResponseDto(saved, actorId);
@@ -348,126 +197,6 @@ public class VotingServiceImpl implements VotingService {
         session.setTotalParticipatedVoters(session.getTotalParticipatedVoters() + 1);
         sessionRepository.save(session);
 
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public VotingResultsSummaryDto getResultsSummary(String sessionId, String actorId) {
-        VoteSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
-
-        List<VoteCandidate> candidates = candidateRepository.findBySessionIdOrderByOrderIndexAsc(sessionId);
-
-        List<VoteCandidateDto> passedList = new ArrayList<>();
-        List<VoteCandidateDto> failedList = new ArrayList<>();
-
-        User caller = userRepository.findByPersonalId(actorId).orElse(null);
-
-        for (VoteCandidate c : candidates) {
-            VoteCandidateDto dto = toCandidateDto(c, caller, session.getStatus());
-            if (Boolean.TRUE.equals(c.getIsPassed())) {
-                passedList.add(dto);
-            } else {
-                failedList.add(dto);
-            }
-        }
-
-        int totalEligible = session.getTotalEligibleVoters() != null ? session.getTotalEligibleVoters() : 15;
-        int totalParticipated = session.getTotalParticipatedVoters() != null ? session.getTotalParticipatedVoters() : 0;
-
-        BigDecimal participationRate = totalEligible > 0
-                ? BigDecimal.valueOf(totalParticipated * 100.0 / totalEligible).setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO;
-
-        return VotingResultsSummaryDto.builder()
-                .sessionId(session.getId())
-                .periodId(session.getPeriodId())
-                .sessionTitle(session.getTitle())
-                .academicYear(session.getAcademicYear())
-                .status(session.getStatus())
-                .totalEligibleVoters(totalEligible)
-                .totalParticipatedVoters(totalParticipated)
-                .voterParticipationRate(participationRate)
-                .passingRatioThreshold(session.getPassingRatio())
-                .closedAt(session.getClosedAt())
-                .totalCandidates(candidates.size())
-                .passedCandidatesCount(passedList.size())
-                .failedCandidatesCount(failedList.size())
-                .passedCandidates(passedList)
-                .failedCandidates(failedList)
-                .build();
-    }
-
-    @Override
-    @Transactional
-    public VoteSessionResponseDto simulateCouncilVotes(String sessionId, String actorId) {
-        VoteSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Không tìm thấy phiên bỏ phiếu: " + sessionId));
-        rejectSchoolUnit(session);
-        if (session.getDepartmentId() != null) access.requireDepartment(session.getDepartmentId());
-
-        if (session.getStatus() == VoteSessionStatus.CREATED) {
-            session.setStatus(VoteSessionStatus.OPENED);
-            session.setOpenedAt(new Date());
-            sessionRepository.save(session);
-        }
-
-        List<VoteCandidate> candidates = candidateRepository.findBySessionIdOrderByOrderIndexAsc(sessionId);
-        if (candidates.isEmpty()) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Phiên bỏ phiếu chưa có ứng viên.");
-        }
-
-        // Xóa phiếu bầu và điểm danh cũ của phiên nếu có (để làm mới mô phỏng)
-        ballotRepository.deleteBySessionId(sessionId);
-        participationRepository.deleteBySessionId(sessionId);
-
-        int totalVoters = session.getTotalEligibleVoters() != null ? session.getTotalEligibleVoters() : 15;
-
-        // Tạo danh sách 15 cử tri Hội đồng tham gia bỏ phiếu
-        List<VoteParticipation> parts = new ArrayList<>();
-        for (int i = 1; i <= totalVoters; i++) {
-            parts.add(VoteParticipation.builder()
-                    .sessionId(sessionId)
-                    .voterId(String.format("HDTV_%02d", i))
-                    .votedAt(new Date())
-                    .build());
-        }
-        participationRepository.saveAll(parts);
-        session.setTotalParticipatedVoters(totalVoters);
-
-        // Sinh 15 phiếu bầu ẩn danh cho từng ứng viên theo tỷ lệ thực tế
-        List<Ballot> ballots = new ArrayList<>();
-        for (int candIdx = 0; candIdx < candidates.size(); candIdx++) {
-            VoteCandidate cand = candidates.get(candIdx);
-            int agreeTarget;
-            if (candIdx == 0) agreeTarget = 14;      // 14/15 = 93.33% (ĐẠT CSTĐCS)
-            else if (candIdx == 1) agreeTarget = 13; // 13/15 = 86.67% (ĐẠT CSTĐCS)
-            else if (candIdx == 2) agreeTarget = 12; // 12/15 = 80.00% (KHÔNG ĐẠT vì < 84%)
-            else agreeTarget = 14;                   // 14/15 = 93.33% (ĐẠT CSTĐCS)
-
-            for (int v = 0; v < totalVoters; v++) {
-                VoteChoice choice = (v < agreeTarget) ? VoteChoice.AGREE : VoteChoice.DISAGREE;
-                ballots.add(Ballot.builder()
-                        .sessionId(sessionId)
-                        .candidateId(cand.getId())
-                        .nomineeId(cand.getNomineeId())
-                        .voteChoice(choice)
-                        .build());
-            }
-        }
-
-        Collections.shuffle(ballots);
-        ballotRepository.saveAll(ballots);
-
-        // Đóng hòm phiếu và kiểm phiếu tự động
-        session.setStatus(VoteSessionStatus.PUBLISHED);
-        session.setClosedAt(new Date());
-        session.setPublishedAt(new Date());
-        tallyVotesForSession(session);
-        VoteSession saved = sessionRepository.save(session);
-
-
-        return toResponseDto(saved, actorId);
     }
 
     /**

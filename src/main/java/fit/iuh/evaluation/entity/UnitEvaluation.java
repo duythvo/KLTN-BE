@@ -53,7 +53,7 @@ public class UnitEvaluation {
     String workReportSummary;
 
     // Mẫu 07: Phiếu tự chấm điểm
-    @Column(name = "criteria_scores_json", columnDefinition = "TEXT")
+    @Transient
     String criteriaScoresJson;
 
     @Column(name = "total_self_score")
@@ -81,7 +81,7 @@ public class UnitEvaluation {
     String capReason;
 
     // Mẫu 08: Biên bản họp đánh giá đơn vị
-    @Column(name = "meeting_minutes_summary", columnDefinition = "TEXT")
+    @Transient
     String meetingMinutesSummary;
 
     @Temporal(TemporalType.DATE)

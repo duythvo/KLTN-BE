@@ -129,11 +129,11 @@ public class EmulationDossier {
     String archivedFilesJson;
 
     /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}. */
-    @Column(name = "extra_values_json", columnDefinition = "text")
+    @Transient
     String extraValuesJson;
 
     // Dữ liệu số hóa Báo cáo thành tích tập thể & Lịch sử thi đua (Mẫu 04/05)
-    @Column(name = "collective_report_json", columnDefinition = "TEXT")
+    @Transient
     String collectiveReportJson;
 
     /** Lịch bỏ phiếu bình xét online do Trưởng khoa đặt (UnitVoteSchedule dạng JSON); null = chưa đặt. */

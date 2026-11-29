@@ -63,17 +63,16 @@ public class PersonalEvaluation {
     @Column(name = "registered_titles_json", columnDefinition = "jsonb")
     String registeredTitlesJson; // Mảng JSON: ["TITLE_LDTT_CN", "TITLE_CSTDCS"]
 
-    @Column(name = "strengths", columnDefinition = "text")
+    @Transient
     String strengths;
 
-    @Column(name = "weaknesses", columnDefinition = "text")
+    @Transient
     String weaknesses;
 
-    @Column(name = "remedies", columnDefinition = "text")
+    @Transient
     String remedies;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "criteria_scores_json", columnDefinition = "jsonb")
+    @Transient
     String criteriaScoresJson;
 
     @Column(name = "is_proxy")
@@ -110,12 +109,11 @@ public class PersonalEvaluation {
     @Column(name = "leader_signer_name")
     String leaderSignerName;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "cstdcs_report_json", columnDefinition = "jsonb")
+    @Transient
     String cstdcsReportJson;
 
     /** "Thông tin bổ sung": giá trị ô nhập tự sinh từ biến của mẫu V3 (tên biến → giá trị). */
-    @Column(name = "extra_values_json", columnDefinition = "text")
+    @Transient
     String extraValuesJson;
 
     @Column(name = "return_reason", columnDefinition = "text")
@@ -153,9 +151,6 @@ public class PersonalEvaluation {
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "approved_at")
     Date approvedAt;
-
-    @Column(name = "approved_by")
-    String approvedBy;
 
     /** Khóa lạc quan: hai thao tác đồng thời trên cùng hồ sơ (duyệt / trả về / nộp lại) không ghi đè nhau. */
     @Version

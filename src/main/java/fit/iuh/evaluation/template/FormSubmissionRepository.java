@@ -8,11 +8,11 @@ import java.util.Collection;
 import java.util.List;
 
 public interface FormSubmissionRepository extends JpaRepository<FormSubmission, String> {
-    List<FormSubmission> findByPersonalEvaluationId(String ownerId);
+    List<FormSubmission> findByPersonalEvaluationIdAndFormIdIn(String ownerId, Collection<String> formIds);
 
-    List<FormSubmission> findByPersonalEvaluationIdIn(Collection<String> ownerIds);
+    List<FormSubmission> findByPersonalEvaluationIdInAndFormIdIn(Collection<String> ownerIds, Collection<String> formIds);
 
-    List<FormSubmission> findByDossierId(String ownerId);
+    List<FormSubmission> findByDossierIdAndFormIdIn(String ownerId, Collection<String> formIds);
 
     boolean existsByFormId(String formId);
 

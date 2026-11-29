@@ -44,6 +44,7 @@ public class WorkflowProgressService {
     private final UserRepository users;
     private final PersonalEvaluationRepository evaluations;
     private final UnitEvaluationRepository unitEvaluations;
+    private final fit.iuh.evaluation.template.EesMainFormValues formValues;
     private final EmulationDossierRepository dossiers;
     private final VotingService voting;
     private final VoteCandidateRepository candidates;
@@ -66,7 +67,7 @@ public class WorkflowProgressService {
         // đánh giá tập thể: đã lưu mức xếp loại đơn vị và phiếu Mẫu 07 (không chờ ký hoàn tất)
         out.put("task_3_2", dept != null && check("task_3_2", () -> unitEvaluations.findByPeriodIdAndDepartmentId(periodId, dept)
                 .filter(u -> u.getStatus() != UnitEvaluationStatus.DRAFT
-                        || (u.getProposedRating() != null && u.getCriteriaScoresJson() != null && !u.getCriteriaScoresJson().isBlank())).isPresent()));
+                        || (u.getProposedRating() != null && formValues.hasUnitCriteria(u))).isPresent()));
         out.put("task_3_3", dept != null && check("task_3_3", () -> dossiers.findByPeriodIdAndDepartmentId(periodId, dept)
                 .filter(d -> d.getStatus() != EmulationDossierStatus.DRAFT).isPresent()));
         return out;
