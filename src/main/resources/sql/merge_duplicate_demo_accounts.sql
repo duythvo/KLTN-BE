@@ -101,10 +101,6 @@ UPDATE review_score rs SET council_member_id = cx.council_member_id
 FROM council_member cm JOIN acct_merge p ON cm.user_id = p.a
 JOIN council_member cx ON cx.user_id = p.m AND cx.council_id = cm.council_id
 WHERE rs.council_member_id = cm.council_member_id;
-UPDATE review_comment rc SET council_member_id = cx.council_member_id
-FROM council_member cm JOIN acct_merge p ON cm.user_id = p.a
-JOIN council_member cx ON cx.user_id = p.m AND cx.council_id = cm.council_id
-WHERE rc.council_member_id = cm.council_member_id;
 UPDATE reviews r SET council_member_id = cx.council_member_id
 FROM council_member cm JOIN acct_merge p ON cm.user_id = p.a
 JOIN council_member cx ON cx.user_id = p.m AND cx.council_id = cm.council_id

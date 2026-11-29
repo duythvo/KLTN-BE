@@ -17,25 +17,12 @@ public class DatabaseConstraintMigrator implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        try {
-            log.info("Updating template_field and form_field constraints to include IMAGE...");
-            jdbcTemplate.execute("ALTER TABLE template_field DROP CONSTRAINT IF EXISTS template_field_data_type_check");
-            jdbcTemplate.execute("ALTER TABLE template_field ADD CONSTRAINT template_field_data_type_check CHECK (data_type IN ('TEXT', 'NUMBER', 'DATE', 'TABLE', 'IMAGE'))");
-            
-            jdbcTemplate.execute("ALTER TABLE form_field DROP CONSTRAINT IF EXISTS form_field_field_type_check");
-            jdbcTemplate.execute("ALTER TABLE form_field ADD CONSTRAINT form_field_field_type_check CHECK (field_type IN ('TEXT', 'LONG_TEXT', 'TEXTAREA', 'NUMBER', 'DATE', 'CHECKBOX', 'RADIO', 'DROPDOWN', 'SELECT', 'FILE', 'TABLE', 'RICH_TEXT', 'IMAGE'))");
-            
-            log.info("Successfully updated template_field_data_type_check and form_field_field_type_check constraints.");
-        } catch (Exception e) {
-            log.warn("Could not alter constraints: {}", e.getMessage());
-        }
         applySchemaExtras();
     }
 
     /**
-     * Flyway does not run (Spring Boot 4 needs spring-boot-starter-flyway; enabling it would also replay the pending
-     * migrations on existing databases). Constraints, ON DELETE foreign keys and indexes that Hibernate does not create
-     * are applied here instead, idempotently, so a new database matches the existing ones.
+     * Constraints, ON DELETE foreign keys and indexes that Hibernate does not create are applied here, idempotently,
+     * so a database where Flyway is off (FLYWAY_ENABLED=false, demo profile) matches the migrated ones.
      */
     private void applySchemaExtras() {
         try {

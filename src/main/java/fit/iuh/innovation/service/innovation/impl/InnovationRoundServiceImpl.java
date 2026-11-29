@@ -19,7 +19,6 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.innovation.repository.council.CouncilInnovationRepository;
 import fit.iuh.innovation.repository.council.CouncilRepository;
-import fit.iuh.innovation.service.form.LegacyTemplateRows;
 import fit.iuh.innovation.repository.form.TemplateVersionRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.shared.service.storage.FileStorageService;
@@ -50,7 +49,6 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private final CouncilInnovationRepository councilInnovationRepository;
     private final InnovationRepository innovationRepository;
     private final TemplateVersionRepository templateVersionRepository;
-    private final LegacyTemplateRows legacyRows;
     private final FileStorageService fileStorageService;
     private final InnovationPhaseRepository innovationPhaseRepository;
     private final ScoringCriteriaMapper scoringCriteriaMapper;
@@ -154,7 +152,6 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             for (FormTemplate ft : new ArrayList<>(round.getFormTemplates())) {
                 List<TemplateVersion> versions = templateVersionRepository
                         .findByFormTemplateIdOrderByVersionNumberDesc(ft.getId());
-                legacyRows.deleteFor(ft.getId(), versions.stream().map(TemplateVersion::getId).toList());
                 for (TemplateVersion v : versions) {
                     if (v.getFileKey() != null) {
                         try {
