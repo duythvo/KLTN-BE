@@ -49,12 +49,6 @@ public class Attachment {
     @Column(name = "created_at", updatable = false)
     Date createdAt;
 
-    @Column(name = "update_by")
-    String updateBy;
-
-    @Column(name = "created_by")
-    String created_by;
-
     // Attachment
     @OneToOne
     @JoinColumn(name = "innovation_decision_id")

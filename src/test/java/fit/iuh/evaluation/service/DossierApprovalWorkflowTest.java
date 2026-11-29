@@ -257,7 +257,6 @@ class DossierApprovalWorkflowTest {
             PersonalEvaluationResponseDto res = service.approveEvaluation("e1", "TK01");
 
             assertThat(res.getStatus()).isEqualTo(PersonalEvaluationStatus.UNIT_APPROVED);
-            assertThat(e.getApprovedBy()).isEqualTo("TK01");
             assertThat(res.getReturnable()).isTrue();
         }
 

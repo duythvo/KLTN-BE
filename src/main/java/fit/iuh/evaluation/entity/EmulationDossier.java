@@ -144,25 +144,6 @@ public class EmulationDossier {
     @Column(name = "meeting_secretary_id", length = 36)
     String meetingSecretaryId;
 
-    @Column(name = "minutes_sign_requested", nullable = false)
-    @Builder.Default
-    Boolean minutesSignRequested = false;
-
-    /** Bản sao chữ ký lúc ký — đổi chữ ký Profile sau đó không ảnh hưởng hồ sơ. */
-    @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
-    @Column(name = "secretary_signature", columnDefinition = "TEXT")
-    String secretarySignature;
-
-    @Column(name = "secretary_signed_at")
-    Date secretarySignedAt;
-
-    /** Nội dung biên bản lúc ký; khác nội dung hiện tại thì chữ ký không còn hiệu lực. */
-    @Column(name = "secretary_signed_fingerprint", length = 512)
-    String secretarySignedFingerprint;
-
-    @Column(name = "secretary_reject_reason", columnDefinition = "TEXT")
-    String secretaryRejectReason;
-
     @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "leader_signature", columnDefinition = "TEXT")
     String leaderSignature;

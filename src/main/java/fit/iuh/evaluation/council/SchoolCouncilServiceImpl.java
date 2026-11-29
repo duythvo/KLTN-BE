@@ -234,7 +234,7 @@ public class SchoolCouncilServiceImpl implements SchoolCouncilService {
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Phiên duyệt khoa không có khoa."));
 
         participations.save(VoteParticipation.builder().sessionId(s.getId()).voterId(me.getPersonalId())
-                .voterName(me.getFullName()).votedAt(new Date()).build());
+                .votedAt(new Date()).build());
         ballots.save(Ballot.builder().sessionId(s.getId()).candidateId(c.getId()).nomineeId(c.getNomineeId())
                 .voteChoice(agree ? VoteChoice.AGREE : VoteChoice.DISAGREE).build());
         s.setTotalParticipatedVoters((int) participations.countBySessionId(s.getId()));

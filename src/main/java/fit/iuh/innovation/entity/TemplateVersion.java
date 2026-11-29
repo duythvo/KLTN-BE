@@ -84,10 +84,6 @@ public class TemplateVersion {
     @Builder.Default
     Boolean archived = false;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "migration_report_json", columnDefinition = "jsonb")
-    String migrationReportJson;
-
     @CreatedDate
     @Column(name = "created_at", updatable = false)
     Date createdAt;

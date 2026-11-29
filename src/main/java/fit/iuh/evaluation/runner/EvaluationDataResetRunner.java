@@ -234,7 +234,6 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
                         .effectiveFrom(LocalDate.of(2024, 11, 15))
                         .effectiveTo(LocalDate.of(2025, 11, 15))
                         .reason("Vi phạm quy chế quản lý hồ sơ và giờ giấc làm việc")
-                        .issuedBy("Hiệu trưởng Trường Đại học Công nghiệp TP.HCM")
                         .build());
                 log.info("==> Seeded test discipline record for user 00000001 (Khiển trách)");
             }

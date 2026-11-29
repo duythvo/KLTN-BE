@@ -58,10 +58,6 @@ public class EmulationDecision {
     @Column(name = "summary", columnDefinition = "text")
     String summary;
 
-    /** PHASE-15: người ký (CHU_TICH_HD_TRUONG) và chữ ký Profile lúc ký. */
-    @Column(name = "signer_id", length = 36)
-    String signerId;
-
     @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature", columnDefinition = "text")
     String signature;

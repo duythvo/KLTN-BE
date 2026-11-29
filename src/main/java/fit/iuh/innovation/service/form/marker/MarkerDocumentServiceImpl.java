@@ -127,7 +127,7 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
                     .sourceContextJson(rendered.context()==null?null:mapper.writeValueAsString(rendered.context()))
                     .inputValuesJson(mapper.writeValueAsString(rendered.values()==null?Map.of():rendered.values())).generatedBy(SecurityContextHolder.getContext().getAuthentication().getName())
                     .docxFilePath(key).generatedFileName(version.getFormTemplate().getName().replaceAll("[\\r\\n/\\\\]","_")+".docx")
-                    .originalTemplateName(version.getFormTemplate().getOriginalFileName()).fileSize((long)output.length).build();
+                    .build();
             return documents.saveAndFlush(generated);
         }catch(RuntimeException e){if(!synchronizedTransaction)cleanup(key);throw e;}
     }
