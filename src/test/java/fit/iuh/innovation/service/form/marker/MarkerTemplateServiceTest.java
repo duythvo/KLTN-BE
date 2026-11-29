@@ -37,7 +37,7 @@ class MarkerTemplateServiceTest {
     final FileStorageService storage = mock(FileStorageService.class);
     final List<TemplateVersion> saved = new ArrayList<>();
     final Map<String, byte[]> objects = new HashMap<>();
-    final MarkerTemplateService service = new MarkerTemplateService(templates, versions, mock(InnovationRoundRepository.class), storage,
+    final MarkerTemplateService service = new MarkerTemplateServiceImpl(templates, versions, mock(InnovationRoundRepository.class), storage,
             new StorageProperties(), new ObjectMapper(), new SdtTemplateValidator(new MarkerTemplateValidator(), new SdtInspector()));
     FormTemplate template;
 

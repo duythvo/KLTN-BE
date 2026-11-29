@@ -47,7 +47,7 @@ class ComplexTableScanTest {
         var field=new MarkerFieldSchema("ideas","Ideas","table",null,null,null,columns,null,null,null,1.0);
         var input=new ArrayList<Map<String,Object>>();
         for(int n=0;n<10;n++) {Map<String,Object> row=new LinkedHashMap<>();for(var c:again.columns())row.put(c.key(),c.gridStart()==1?"Author "+n+"\nCoauthor "+n:c.gridStart()==2?"Idea "+n:"Value "+n+" "+c.rowOffset());input.add(row);}
-        var inspector=new SdtInspector();var fill=new SdtFillService(new SdtTemplateValidator(new MarkerTemplateValidator(),inspector),new MarkerValueValidator(),inspector);
+        var inspector=new SdtInspector();var fill=new SdtFillServiceImpl(new SdtTemplateValidator(new MarkerTemplateValidator(),inspector),new MarkerValueValidator(),inspector);
         byte[] output=fill.fill(rescanned,List.of(field),Map.of("ideas",input),true,true);
         assertEquals(TableRescanTest.headerRows(source,2),TableRescanTest.headerRows(output,2));
         var xml=DocxXml.open(output).doc(DOCUMENT);assertEquals(52,TableClassifier.rows(TableClassifier.bodyTables(xml).getFirst()).size());

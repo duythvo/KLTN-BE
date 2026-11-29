@@ -68,7 +68,7 @@ class ScoreSheetTest {
                 new TableFieldTransformer.CellSpec(2, scoreColumn, "i2", "Kỷ luật"))).docx();
         var controls = new SdtInspector().inspect(out);
         assertEquals(Set.of("i1", "i2"), new HashSet<>(controls.stream().map(c -> c.key()).toList()));
-        var fill = new SdtFillService(new SdtTemplateValidator(new MarkerTemplateValidator(), new SdtInspector()), new MarkerValueValidator(), new SdtInspector());
+        var fill = new SdtFillServiceImpl(new SdtTemplateValidator(new MarkerTemplateValidator(), new SdtInspector()), new MarkerValueValidator(), new SdtInspector());
         String text = DocxXml.open(fill.fill(out, List.of(score("i1", 20), score("i2", 20)), Map.of("i1", "18", "i2", "19"), true, true))
                 .doc(DOCUMENT).getDocumentElement().getTextContent();
         assertTrue(text.contains("Đoàn kết") && text.contains("Tối đa") && text.contains("18") && text.contains("19"), text);

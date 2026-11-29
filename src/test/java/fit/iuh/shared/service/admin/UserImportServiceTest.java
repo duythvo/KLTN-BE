@@ -30,7 +30,7 @@ class UserImportServiceTest {
     UserRepository userRepository = mock(UserRepository.class);
     RoleRepository roles = mock(RoleRepository.class);
     DepartmentRepository departments = mock(DepartmentRepository.class);
-    UserImportService service = new UserImportService(users, userRepository, roles, departments);
+    UserImportService service = new UserImportServiceImpl(users, userRepository, roles, departments);
 
     @BeforeEach void setup() {
         when(roles.findAll()).thenReturn(List.of(Role.builder().name("ADMIN").build(),

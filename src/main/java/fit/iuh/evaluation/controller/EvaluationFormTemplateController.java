@@ -167,9 +167,9 @@ public class EvaluationFormTemplateController {
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<byte[]> renderSupplement(@PathVariable String templateId, @RequestBody RenderRequest request) {
         var context = request == null ? null : request.context();
-        var pin = periodTemplates.resolve(fit.iuh.evaluation.template.SupplementService.CODE_PREFIX + templateId, context).orElse(null);
+        var pin = periodTemplates.resolve(fit.iuh.evaluation.template.SupplementServiceImpl.CODE_PREFIX + templateId, context).orElse(null);
         var version = pin != null ? templateVersions.findById(pin.getVersionId()).orElseThrow() : latestV3(templateId);
-        if (!fit.iuh.evaluation.template.SupplementService.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
+        if (!fit.iuh.evaluation.template.SupplementServiceImpl.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Không phải mẫu bổ sung.");
         java.util.Map<String, Object> values = request == null || request.values() == null ? java.util.Map.of() : request.values();
         byte[] out = markerDocuments.preview(templateId, version.getId(), values, context);

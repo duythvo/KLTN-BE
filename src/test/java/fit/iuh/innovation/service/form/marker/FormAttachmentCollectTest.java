@@ -16,7 +16,7 @@ class FormAttachmentCollectTest {
     FormAttachmentService service() {
         var properties = new StorageProperties();
         properties.setPublicAppUrl("https://kltn.example");
-        return new FormAttachmentService(mock(FileStorageService.class), properties, "test-signing-key-test-signing-key");
+        return new FormAttachmentServiceImpl(mock(FileStorageService.class), properties, "test-signing-key-test-signing-key");
     }
 
     @Test void collectsSignedFilesFromFieldsAndTablesOnce() {

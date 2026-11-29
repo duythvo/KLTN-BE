@@ -7,6 +7,7 @@ import fit.iuh.innovation.entity.enums.*;
 import fit.iuh.innovation.repository.council.*;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.service.council.SchoolVotingService;
+import fit.iuh.innovation.service.council.SchoolVotingServiceImpl;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.repository.user.UserRepository;
@@ -27,7 +28,7 @@ class SchoolVotingTest {
     SchoolVoteRepository votes=mock(SchoolVoteRepository.class);
     UserRepository users=mock(UserRepository.class);
     AdminAuditRepository audit=mock(AdminAuditRepository.class);
-    SchoolVotingService service=new SchoolVotingService(councils,assignments,ideas,votes,users,audit);
+    SchoolVotingService service=new SchoolVotingServiceImpl(councils,assignments,ideas,votes,users,audit);
     Council council;
     Innovation idea;
     List<CouncilMember> members;

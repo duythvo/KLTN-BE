@@ -11,7 +11,7 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * Ban giám hiệu, người có thẩm quyền; Mẫu 07 cột BGH, ghi chú, ô xếp loại của Nhà trường. Chỉ bỏ BIẾN — nội dung chữ trong Word
  * giữ nguyên (ô biến được gỡ, chữ bên trong để lại). Mỗi mẫu thành phiên bản mới; phiên bản cũ (hồ sơ / đợt đã ghim) giữ nguyên.
  */
-@Service
+@Component
 @RequiredArgsConstructor
 public class EesSchoolFieldCleaner {
 

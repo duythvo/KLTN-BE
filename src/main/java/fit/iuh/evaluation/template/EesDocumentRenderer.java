@@ -9,7 +9,7 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 import java.util.*;
 
@@ -18,7 +18,7 @@ import java.util.*;
  * ({@code /form-templates/{code}/render}) và chốt bộ hồ sơ đã nộp.
  * Thứ tự chọn mẫu: mẫu đợt đã ghim (theo ngữ cảnh) → mẫu gắn chung của chức năng ({@code <code>.v3.json}), bản mới nhất.
  */
-@Service
+@Component
 @RequiredArgsConstructor
 public class EesDocumentRenderer {
     /** Thư mục cấu hình mẫu biểu (trùng {@code EvaluationFormTemplateController.DIR}). */
@@ -44,10 +44,10 @@ public class EesDocumentRenderer {
 
     /** Mẫu bổ sung: phiên bản đợt đã ghim, không có thì bản mới nhất. */
     public Target supplement(String templateId, SourceContext context) {
-        var pin = periodTemplates.resolve(SupplementService.CODE_PREFIX + templateId, context).orElse(null);
+        var pin = periodTemplates.resolve(SupplementServiceImpl.CODE_PREFIX + templateId, context).orElse(null);
         var version = pin != null ? versions.findById(pin.getVersionId()).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND))
                 : latestV3(templateId);
-        if (!SupplementService.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
+        if (!SupplementServiceImpl.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Không phải mẫu bổ sung.");
         return new Target(templateId, version);
     }

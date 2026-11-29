@@ -22,8 +22,8 @@ import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
 @Component
 public class FloatingFieldTransformer {
     static final String WPS = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
-    static final String WP = SdtFillService.WP;
-    static final String A = SdtFillService.A;
+    static final String WP = SdtFillServiceImpl.WP;
+    static final String A = SdtFillServiceImpl.A;
     private static final String XMLNS = "http://www.w3.org/2000/xmlns/";
     private static final Set<String> WRAPS = Set.of("Square", "Tight", "Through", "TopAndBottom", "None", "Behind");
 
@@ -61,7 +61,7 @@ public class FloatingFieldTransformer {
 
     private void float_(Document doc, Element sdt, FloatSpec spec) {
         declare(doc.getDocumentElement());
-        var ids = new SdtFillService.DrawingIds();
+        var ids = new SdtFillServiceImpl.DrawingIds();
         ids.scan(doc);
         long cx = emu(clamp(spec.widthPt(), 120, 20, 560)), cy = emu(clamp(spec.heightPt(), 22, 10, 560));
         String xml = "<w:r xmlns:w=\"" + W + "\" xmlns:mc=\"" + MC + "\" xmlns:wp=\"" + WP + "\" xmlns:a=\"" + A

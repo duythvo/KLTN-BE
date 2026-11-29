@@ -69,7 +69,7 @@ class SdtCrossCheckTest {
                 default -> values.put(f.name(), "Giá trị " + f.name());
             }
         }
-        var fill = new SdtFillService(validator, new MarkerValueValidator(), inspector);
+        var fill = new SdtFillServiceImpl(validator, new MarkerValueValidator(), inspector);
         byte[] out = fill.fill(compiled, normalized, values, true, true);
         Files.write(dir.resolve("filled.docx"), out);
         assertTrue(inspector.inspect(out).isEmpty());

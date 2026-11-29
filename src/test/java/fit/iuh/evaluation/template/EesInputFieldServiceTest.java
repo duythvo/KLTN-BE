@@ -18,26 +18,26 @@ class EesInputFieldServiceTest {
 
     @Test
     void unknownPlainVariableBecomesInput() {
-        assertTrue(EesInputFieldService.isInput(text("so_gio_nckh"), Set.of("fullname")));
+        assertTrue(EesInputFieldServiceImpl.isInput(text("so_gio_nckh"), Set.of("fullname")));
     }
 
     @Test
     void knownPageVariableIsNotInput() {
         // so tên không phân biệt hoa thường / "_" như khi điền mẫu
-        assertFalse(EesInputFieldService.isInput(text("full_Name"), Set.of(EesInputFieldService.norm("fullName"))));
+        assertFalse(EesInputFieldServiceImpl.isInput(text("full_Name"), Set.of(EesInputFieldServiceImpl.norm("fullName"))));
     }
 
     @Test
     void leaderAndSchoolPartsAreNeverInputs() {
-        assertFalse(EesInputFieldService.isInput(text("schoolCommentExtra"), Set.of()));
-        assertFalse(EesInputFieldService.isInput(text("leader_note"), Set.of()));
-        assertFalse(EesInputFieldService.isInput(text("bgh_score"), Set.of()));
+        assertFalse(EesInputFieldServiceImpl.isInput(text("schoolCommentExtra"), Set.of()));
+        assertFalse(EesInputFieldServiceImpl.isInput(text("leader_note"), Set.of()));
+        assertFalse(EesInputFieldServiceImpl.isInput(text("bgh_score"), Set.of()));
     }
 
     @Test
     void signatureFieldIsNotInput() {
         var sig = new MarkerFieldSchema("chu_ky", "Chữ ký", "signature", false, null, null, null, null, null, null, null, null,
                 null, null, null, null, null);
-        assertFalse(EesInputFieldService.isInput(sig, Set.of()));
+        assertFalse(EesInputFieldServiceImpl.isInput(sig, Set.of()));
     }
 }

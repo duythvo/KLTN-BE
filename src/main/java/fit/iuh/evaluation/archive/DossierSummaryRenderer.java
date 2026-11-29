@@ -11,7 +11,7 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
  * Lúc nộp hồ sơ đơn vị (2026-11-29): server tự điền và lưu 3 file tổng hợp (Tờ trình, Bảng tổng hợp Mẫu 3, Báo cáo tập thể)
  * từ dữ liệu trang gửi kèm request nộp — trình duyệt không còn tải file về rồi tải lên lại.
  */
-@Service
+@Component
 @RequiredArgsConstructor
 public class DossierSummaryRenderer {
     /** Trang nhận mã này thì quay về cách cũ (trình duyệt điền mẫu {tenBien} rồi tải lên). */

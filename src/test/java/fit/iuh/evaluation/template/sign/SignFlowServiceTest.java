@@ -35,7 +35,7 @@ class SignFlowServiceTest {
     final UserRepository users = mock(UserRepository.class);
     final DepartmentRepository departments = mock(DepartmentRepository.class);
     final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    final SignFlowService service = new SignFlowService(requests, versions, resolver, mock(MarkerDocumentService.class), new MarkerValueValidator(),
+    final SignFlowService service = new SignFlowServiceImpl(requests, versions, resolver, mock(MarkerDocumentService.class), new MarkerValueValidator(),
             access, users, departments, mock(EmulationDossierRepository.class), mock(PartyCellRepository.class), events);
 
     final Department dept = Department.builder().id("d1").departmentName("Khoa CNTT").headUserId("head").build();

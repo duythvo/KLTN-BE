@@ -57,7 +57,7 @@ class OoxmlRepairTest {
 
     @Test void generatedDocumentsOfOldTemplatesOpenInWord() throws Exception {
         var inspector = new SdtInspector();
-        var fill = new SdtFillService(new SdtTemplateValidator(new MarkerTemplateValidator(), inspector), new MarkerValueValidator(), inspector);
+        var fill = new SdtFillServiceImpl(new SdtTemplateValidator(new MarkerTemplateValidator(), inspector), new MarkerValueValidator(), inspector);
         byte[] template = SdtEngineTest.docx("<w:p>" + brokenFrame("chu_ky") + "</w:p>");
         var field = new MarkerFieldSchema("chu_ky", "Chữ ký", "signature", null, null, null, null, null, null, null, 1.0);
         byte[] out = fill.fill(template, List.of(field), Map.of("chu_ky", SdtFillServiceTest.png()), true, true);

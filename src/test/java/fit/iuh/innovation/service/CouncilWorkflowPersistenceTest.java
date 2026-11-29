@@ -9,6 +9,7 @@ import fit.iuh.innovation.repository.council.*;
 import fit.iuh.innovation.repository.innovation.*;
 import fit.iuh.innovation.service.council.impl.CouncilServiceImpl;
 import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionService;
+import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionServiceImpl;
 import fit.iuh.shared.constant.PredefinedRole;
 import fit.iuh.shared.entity.*;
 import fit.iuh.shared.entity.Role;
@@ -48,7 +49,7 @@ class CouncilWorkflowPersistenceTest {
     @EntityScan(basePackageClasses = {Innovation.class, User.class})
     @EnableJpaRepositories(basePackageClasses = {UserRepository.class,
             fit.iuh.shared.repository.department.DepartmentRepository.class, fit.iuh.innovation.repository.AdminAuditRepository.class})
-    @Import({CouncilServiceImpl.class, SchoolInnovationDecisionService.class, fit.iuh.innovation.service.council.SchoolVotingService.class})
+    @Import({CouncilServiceImpl.class, SchoolInnovationDecisionServiceImpl.class, fit.iuh.innovation.service.council.SchoolVotingServiceImpl.class})
     static class Config {
         @Bean CouncilMapper councilMapper() { return new CouncilMapperImpl(); }
         @Bean InnovationMapper innovationMapper() { return new InnovationMapperImpl(); }

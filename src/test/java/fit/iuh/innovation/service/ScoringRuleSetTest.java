@@ -5,6 +5,7 @@ import fit.iuh.innovation.dto.request.innovation.*;
 import fit.iuh.innovation.mapper.ScoringCriteriaMapper;
 import fit.iuh.innovation.repository.innovation.InnovationDecisionRepository;
 import fit.iuh.innovation.service.innovation.ScoringRuleSetService;
+import fit.iuh.innovation.service.innovation.ScoringRuleSetServiceImpl;
 import fit.iuh.shared.exception.AppException;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -15,7 +16,7 @@ import static org.mockito.Mockito.*;
 class ScoringRuleSetTest {
     final InnovationDecisionRepository repository=mock(InnovationDecisionRepository.class);
     final ObjectMapper json=new ObjectMapper();
-    final ScoringRuleSetService service=new ScoringRuleSetService(repository,mock(ScoringCriteriaMapper.class),json);
+    final ScoringRuleSetService service=new ScoringRuleSetServiceImpl(repository,mock(ScoringCriteriaMapper.class),json);
     InnovationDecision library() throws Exception {
         var source=InnovationDecision.builder().libraryTemplate(true).build();
         try(var input=getClass().getResourceAsStream("/scoring/default-142.json")) {
@@ -29,7 +30,7 @@ class ScoringRuleSetTest {
     @Test void canonicalRuleIsCopiedDeeplyAndLaterLibraryChangesCannotAlterRound() throws Exception {
         var source=library();var snapshot=service.forRound(null);
         assertEquals(80,snapshot.getPassingScore());assertEquals("library",snapshot.getSourceDecisionId());
-        assertEquals(List.of(30,30,40),ScoringRuleSetService.ordered(snapshot).stream().map(ScoringCriteria::getMaxScore).toList());
+        assertEquals(List.of(30,30,40),ScoringRuleSetServiceImpl.ordered(snapshot).stream().map(ScoringCriteria::getMaxScore).toList());
         assertTrue(snapshot.getScoringCriteria().stream().allMatch(c->"LEVEL".equals(c.getScoringMode())&&!c.getSubCriteria().isEmpty()));
         assertNotSame(source.getScoringCriteria().iterator().next(),snapshot.getScoringCriteria().iterator().next());
         source.setPassingScore(95);source.getScoringCriteria().clear();

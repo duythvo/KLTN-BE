@@ -18,7 +18,7 @@ class FloatingFieldTransformerTest {
     final FloatingFieldTransformer floating = new FloatingFieldTransformer();
     final SdtInspector inspector = new SdtInspector();
     final SdtTemplateValidator validator = new SdtTemplateValidator(new MarkerTemplateValidator(), inspector);
-    final SdtFillService fill = new SdtFillService(validator, new MarkerValueValidator(), inspector);
+    final SdtFillService fill = new SdtFillServiceImpl(validator, new MarkerValueValidator(), inspector);
 
     static String xml(byte[] docx) {
         return new String(raw(docx), StandardCharsets.UTF_8);
