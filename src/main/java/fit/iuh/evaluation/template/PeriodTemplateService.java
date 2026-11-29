@@ -3,6 +3,7 @@ package fit.iuh.evaluation.template;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.enums.PeriodStatus;
 import fit.iuh.innovation.dto.request.form.SourceContext;
+import fit.iuh.innovation.entity.TemplateVersion;
 import fit.iuh.innovation.repository.form.TemplateVersionRepository;
 import fit.iuh.innovation.service.form.TemplateModuleAccess;
 import fit.iuh.shared.exception.AppException;
@@ -29,6 +30,7 @@ public class PeriodTemplateService {
     public record Pinned(String code, String templateId, String versionId, String templateName, Integer versionNumber) {}
 
     private final PeriodTemplateRepository repository;
+    private final FormSubmissionRepository submissions;
     private final TemplateVersionRepository versions;
     private final fit.iuh.evaluation.repository.PersonalEvaluationRepository evaluations;
     private final fit.iuh.evaluation.repository.EmulationDossierRepository dossiers;
@@ -60,8 +62,7 @@ public class PeriodTemplateService {
                 throw new AppException(ErrorCode.INVALID_REQUEST, "Mẫu \"" + version.getFormTemplate().getName() + "\" là loại " + type
                         + ", không dùng cho " + code + ".");
             PeriodTemplate row = current != null ? current : PeriodTemplate.builder().periodId(period.getId()).formCode(code).build();
-            row.setTemplateId(templateId);
-            row.setVersionId(version.getId());
+            setVersion(row, version);
             repository.save(row);
         }
         if (!missing.isEmpty())
@@ -70,7 +71,10 @@ public class PeriodTemplateService {
         if (requested != null)
             repository.findByPeriodId(period.getId()).stream()
                     .filter(r -> r.getFormCode().startsWith(SupplementService.CODE_PREFIX) && !want.containsKey(r.getFormCode()))
-                    .forEach(repository::delete);
+                    .forEach(row -> {
+                        requireNoSubmissions(row);
+                        repository.delete(row);
+                    });
         // Mẫu bổ sung: khoá "BO_SUNG:<id mẫu>" → id mẫu (loại EES:BO_SUNG, đối tượng chọn khi tạo mẫu)
         for (var e : want.entrySet()) {
             if (!e.getKey().startsWith(SupplementService.CODE_PREFIX) || e.getValue() == null || e.getValue().isBlank()) continue;
@@ -84,20 +88,31 @@ public class PeriodTemplateService {
             String code = SupplementService.CODE_PREFIX + e.getValue();
             PeriodTemplate row = repository.findByPeriodIdAndFormCode(period.getId(), code)
                     .orElseGet(() -> PeriodTemplate.builder().periodId(period.getId()).formCode(code).build());
-            row.setTemplateId(e.getValue());
-            row.setVersionId(version.getId());
+            setVersion(row, version);
             repository.save(row);
         }
         return list(period.getId());
+    }
+
+    private void setVersion(PeriodTemplate row, TemplateVersion version) {
+        if (row.getVersion() != null && !row.getVersion().getId().equals(version.getId())) {
+            requireNoSubmissions(row);
+        }
+        row.setVersion(version);
+    }
+
+    private void requireNoSubmissions(PeriodTemplate row) {
+        if (submissions.existsByFormId(row.getId()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Biểu mẫu đã có dữ liệu — không thể gỡ hoặc đổi phiên bản.");
     }
 
     @Transactional(readOnly = true)
     public List<Pinned> list(String periodId) {
         List<Pinned> out = new ArrayList<>();
         for (PeriodTemplate t : repository.findByPeriodId(periodId)) {
-            var v = versions.findById(t.getVersionId()).orElse(null);
-            out.add(new Pinned(t.getFormCode(), t.getTemplateId(), t.getVersionId(),
-                    v == null ? "(mẫu đã bị xoá)" : v.getFormTemplate().getName(), v == null ? null : v.getVersionNumber()));
+            var v = t.getVersion();
+            out.add(new Pinned(t.getFormCode(), v.getFormTemplate().getId(), v.getId(),
+                    v.getFormTemplate().getName(), v.getVersionNumber()));
         }
         out.sort(Comparator.comparingInt(p -> codes().contains(p.code()) ? codes().indexOf(p.code()) : Integer.MAX_VALUE));
         return out;
@@ -105,12 +120,12 @@ public class PeriodTemplateService {
 
     /** Mẫu đợt ghim cho chức năng, theo ngữ cảnh điền mẫu (đợt, hoặc hồ sơ cá nhân / hồ sơ đơn vị thuộc đợt). */
     @Transactional(readOnly = true)
-    public Optional<PeriodTemplate> resolve(String code, SourceContext context) {
+    public Optional<TemplateVersion> resolve(String code, SourceContext context) {
         String periodId = periodOf(context);
         if (periodId == null) return Optional.empty();
         // lần chốt bộ hồ sơ: mỗi chức năng chỉ hỏi một lần
         return fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("pin", periodId, code),
-                () -> repository.findByPeriodIdAndFormCode(periodId, code).filter(t -> versions.existsById(t.getVersionId())));
+                () -> repository.findByPeriodIdAndFormCode(periodId, code).map(PeriodTemplate::getVersion));
     }
 
     private String periodOf(SourceContext c) {

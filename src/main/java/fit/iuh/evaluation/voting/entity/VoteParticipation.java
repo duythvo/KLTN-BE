@@ -27,9 +27,6 @@ public class VoteParticipation {
     @Column(name = "voter_id", nullable = false, length = 100)
     private String voterId;
 
-    @Column(name = "voter_name", length = 255)
-    private String voterName;
-
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "voted_at", nullable = false, updatable = false)
     @Builder.Default

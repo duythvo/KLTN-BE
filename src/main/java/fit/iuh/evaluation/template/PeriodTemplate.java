@@ -1,5 +1,6 @@
 package fit.iuh.evaluation.template;
 
+import fit.iuh.innovation.entity.TemplateVersion;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -26,11 +27,9 @@ public class PeriodTemplate {
     @Column(name = "form_code", nullable = false, length = 64)
     String formCode;
 
-    @Column(name = "form_template_id", nullable = false)
-    String templateId;
-
-    @Column(name = "template_version_id", nullable = false)
-    String versionId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "template_version_id", nullable = false)
+    TemplateVersion version;
 
     @Column(name = "created_at", nullable = false)
     @Builder.Default

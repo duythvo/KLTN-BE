@@ -302,13 +302,11 @@ public class VotingServiceImpl implements VotingService {
 
         // Thông tin cử tri để kiểm tra Recusal Rules
         User voter = userRepository.findByPersonalId(voterId).orElse(null);
-        String voterName = voter != null ? voter.getFullName() : voterId;
 
         // Lưu bản ghi điểm danh (VoteParticipation)
         VoteParticipation participation = VoteParticipation.builder()
                 .sessionId(sessionId)
                 .voterId(voterId)
-                .voterName(voterName)
                 .votedAt(new Date())
                 .build();
         participationRepository.save(participation);
@@ -431,7 +429,6 @@ public class VotingServiceImpl implements VotingService {
             parts.add(VoteParticipation.builder()
                     .sessionId(sessionId)
                     .voterId(String.format("HDTV_%02d", i))
-                    .voterName(String.format("Thành viên Hội đồng %02d", i))
                     .votedAt(new Date())
                     .build());
         }

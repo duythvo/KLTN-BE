@@ -28,8 +28,7 @@ import java.util.Date;
         },
         indexes = {
                 @Index(name = "idx_personal_eval_period_status", columnList = "period_id, status"),
-                @Index(name = "idx_personal_eval_user", columnList = "user_id"),
-                @Index(name = "idx_personal_eval_party_cell", columnList = "party_cell_id, status")
+                @Index(name = "idx_personal_eval_user", columnList = "user_id")
         }
 )
 @EntityListeners(AuditingEntityListener.class)

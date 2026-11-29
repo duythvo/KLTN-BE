@@ -201,7 +201,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             missingDocs.add("file Báo cáo thành tích tập thể (Mẫu 4 / 5)");
         if (!missingDocs.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ còn thiếu: " + String.join(", ", missingDocs) + ".");
         if (supplementService != null)
-            supplementService.requireComplete(period.getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.UNIT, dossier.getId());
+            supplementService.requireComplete(period.getId(), fit.iuh.evaluation.template.FormSubmission.OwnerType.UNIT, dossier.getId());
         // Mẫu đơn vị sinh theo mẫu của đợt: ô bắt buộc theo mẫu phải có (Mẫu 4 / 5 chỉ khi đề nghị danh hiệu tập thể đó).
         // Tờ trình đọc số tờ trình, Mẫu 4/5 đọc báo cáo tập thể; biến mới đọc "Thông tin bổ sung"; Mẫu 07 kiểm điểm ở bước đánh giá đơn vị.
         if (inputFieldService != null) {

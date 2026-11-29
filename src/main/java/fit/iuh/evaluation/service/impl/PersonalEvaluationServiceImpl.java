@@ -758,7 +758,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
             inputFieldService.requireValid(code, eval.getPeriod().getId(), extraValues(eval.getExtraValuesJson()));
         }
         if (submitting && supplementService != null && eval.getPeriod() != null)
-            supplementService.requireComplete(eval.getPeriod().getId(), fit.iuh.evaluation.template.SupplementValue.OwnerType.PERSON, eval.getId());
+            supplementService.requireComplete(eval.getPeriod().getId(), fit.iuh.evaluation.template.FormSubmission.OwnerType.PERSON, eval.getId());
         if (submitting) requirePreparable(eval);
     }
 

@@ -223,8 +223,12 @@ public class FormTemplateServiceImpl implements FormTemplateService {
      */
     private void requireNotUsedByEvaluation(String templateId) {
         if (jdbc == null) return;
-        List<String> periods = jdbc.queryForList("select distinct p.name from ees_period_templates t join ees_evaluation_periods p on p.id = t.period_id"
-                + " where t.form_template_id = ?", String.class, templateId);
+        List<String> periods = jdbc.queryForList("""
+                select distinct p.name from ees_period_templates t
+                join ees_evaluation_periods p on p.id = t.period_id
+                join template_version v on v.template_version_id = t.template_version_id
+                where v.form_template_id = ?
+                """, String.class, templateId);
         if (!periods.isEmpty())
             throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Mẫu đang được đợt đánh giá dùng ("
                     + String.join(", ", periods) + ") — không xóa được; muốn đổi mẫu thì tạo phiên bản mới.");

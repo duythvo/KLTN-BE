@@ -140,7 +140,7 @@ public class EvaluationFormTemplateController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Mẫu bổ sung của đợt cho một hồ sơ: ownerType PERSON (hồ sơ cá nhân) | UNIT (hồ sơ đơn vị)")
     public ApiResponse<List<fit.iuh.evaluation.template.SupplementService.Item>> supplementItems(@RequestParam String periodId,
-            @RequestParam fit.iuh.evaluation.template.SupplementValue.OwnerType ownerType, @RequestParam String ownerId) {
+            @RequestParam fit.iuh.evaluation.template.FormSubmission.OwnerType ownerType, @RequestParam String ownerId) {
         return ApiResponse.<List<fit.iuh.evaluation.template.SupplementService.Item>>builder().result(supplements.items(periodId, ownerType, ownerId)).build();
     }
 
@@ -148,7 +148,7 @@ public class EvaluationFormTemplateController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Lưu giá trị một mẫu bổ sung của hồ sơ")
     public ApiResponse<fit.iuh.evaluation.template.SupplementService.Item> saveSupplement(@PathVariable String templateId, @RequestParam String periodId,
-            @RequestParam fit.iuh.evaluation.template.SupplementValue.OwnerType ownerType, @RequestParam String ownerId,
+            @RequestParam fit.iuh.evaluation.template.FormSubmission.OwnerType ownerType, @RequestParam String ownerId,
             @RequestBody java.util.Map<String, Object> values) {
         return ApiResponse.<fit.iuh.evaluation.template.SupplementService.Item>builder().result(supplements.save(periodId, ownerType, ownerId, templateId, values)).build();
     }
@@ -168,7 +168,7 @@ public class EvaluationFormTemplateController {
     public ResponseEntity<byte[]> renderSupplement(@PathVariable String templateId, @RequestBody RenderRequest request) {
         var context = request == null ? null : request.context();
         var pin = periodTemplates.resolve(fit.iuh.evaluation.template.SupplementService.CODE_PREFIX + templateId, context).orElse(null);
-        var version = pin != null ? templateVersions.findById(pin.getVersionId()).orElseThrow() : latestV3(templateId);
+        var version = pin != null ? pin : latestV3(templateId);
         if (!fit.iuh.evaluation.template.SupplementService.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Không phải mẫu bổ sung.");
         java.util.Map<String, Object> values = request == null || request.values() == null ? java.util.Map.of() : request.values();
@@ -304,9 +304,9 @@ public class EvaluationFormTemplateController {
         template(code);
         // mẫu đợt đã ghim (theo đợt / hồ sơ trong ngữ cảnh) → đúng phiên bản đó; chưa ghim → mẫu gắn chung, bản mới nhất
         var pinned = periodTemplates.resolve(code, request == null ? null : request.context()).orElse(null);
-        String templateId = pinned != null ? pinned.getTemplateId() : boundV3(code);
+        String templateId = pinned != null ? pinned.getFormTemplate().getId() : boundV3(code);
         if (templateId == null) return ResponseEntity.notFound().build();
-        var version = pinned != null ? templateVersions.findById(pinned.getVersionId()).orElseThrow() : latestV3(templateId);
+        var version = pinned != null ? pinned : latestV3(templateId);
         java.util.Map<String, Object> values = request == null || request.values() == null ? java.util.Map.of() : request.values();
         byte[] out = markerDocuments.preview(templateId, version.getId(), withPageData(remap(values, fields(version)), values, version), request.context());
         return ResponseEntity.ok()

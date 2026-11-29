@@ -182,9 +182,8 @@ public class EesInputFieldService {
     /** Trường của mẫu V3 chức năng dùng trong đợt (mẫu đợt đã ghim, không có thì mẫu gắn chung); null nếu chưa có mẫu V3. */
     private List<MarkerFieldSchema> templateFields(String code, String periodId) {
         var pinned = periodTemplates.resolve(code, new SourceContext(null, null, null, null, periodId, null, null, null)).orElse(null);
-        String templateId = pinned != null ? pinned.getTemplateId() : defaults.boundId(code);
-        if (templateId == null) return null;
-        var version = pinned != null ? versions.findById(pinned.getVersionId()).orElse(null)
+        String templateId = pinned == null ? defaults.boundId(code) : null;
+        var version = pinned != null ? pinned : templateId == null ? null
                 : versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
         if (version == null || version.getFieldsV2Json() == null) return null;
         try {

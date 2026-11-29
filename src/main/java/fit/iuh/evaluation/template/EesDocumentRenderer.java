@@ -36,8 +36,7 @@ public class EesDocumentRenderer {
     /** Mẫu của chức năng (Mẫu 01, 03, 6, 07…); null khi chưa có mẫu V3 nào (trang tự điền mẫu {tenBien} trên trình duyệt). */
     public Target form(String code, SourceContext context) {
         var pinned = periodTemplates.resolve(code, context).orElse(null);
-        if (pinned != null) return new Target(pinned.getTemplateId(), versions.findById(pinned.getVersionId())
-                .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND)));
+        if (pinned != null) return new Target(pinned.getFormTemplate().getId(), pinned);
         String bound = boundV3(code);
         return bound == null ? null : new Target(bound, latestV3(bound));
     }
@@ -45,8 +44,7 @@ public class EesDocumentRenderer {
     /** Mẫu bổ sung: phiên bản đợt đã ghim, không có thì bản mới nhất. */
     public Target supplement(String templateId, SourceContext context) {
         var pin = periodTemplates.resolve(SupplementService.CODE_PREFIX + templateId, context).orElse(null);
-        var version = pin != null ? versions.findById(pin.getVersionId()).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND))
-                : latestV3(templateId);
+        var version = pin != null ? pin : latestV3(templateId);
         if (!SupplementService.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Không phải mẫu bổ sung.");
         return new Target(templateId, version);

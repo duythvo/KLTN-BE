@@ -35,14 +35,6 @@ WHERE r.user_id = p.a AND EXISTS (SELECT 1 FROM ees_monthly_ratings x WHERE x.us
 -- @@ Điểm tháng: chuyển phần còn lại sang tài khoản chính
 UPDATE ees_monthly_ratings r SET user_id = p.m FROM acct_merge p WHERE r.user_id = p.a;
 
--- @@ Lịch sử cá nhân: xóa bản trùng
-DELETE FROM ees_personal_history h USING acct_merge p
-WHERE h.user_id = p.a AND EXISTS (SELECT 1 FROM ees_personal_history x WHERE x.user_id = p.m
-      AND x.academic_year = h.academic_year AND x.kind = h.kind AND coalesce(x.content, '') = coalesce(h.content, ''));
-
--- @@ Lịch sử cá nhân: chuyển phần còn lại
-UPDATE ees_personal_history h SET user_id = p.m FROM acct_merge p WHERE h.user_id = p.a;
-
 -- @@ Lịch sử thi đua hợp nhất: xóa bản trùng
 DELETE FROM ees_achievement_history h USING acct_merge p
 WHERE h.user_id = p.a AND EXISTS (SELECT 1 FROM ees_achievement_history x WHERE x.user_id = p.m
@@ -63,9 +55,21 @@ WHERE b.candidate_id = vc.id AND vc.evaluation_id IN (SELECT id FROM drop_eval);
 -- @@ Ứng viên bỏ phiếu là hồ sơ trùng
 DELETE FROM ees_vote_candidates WHERE evaluation_id IN (SELECT id FROM drop_eval);
 
--- @@ Nhận xét chi bộ / CV của hồ sơ trùng
-DELETE FROM ees_party_cell_reviews WHERE evaluation_id IN (SELECT id FROM drop_eval);
-DELETE FROM ees_personal_cvs WHERE evaluation_id IN (SELECT id FROM drop_eval);
+-- @@ Chuyển giá trị mẫu còn thiếu sang hồ sơ của tài khoản chính
+WITH missing_submissions AS (
+    SELECT DISTINCT ON (s.form_id, main_eval.id) s.id, main_eval.id AS target_id
+    FROM ees_form_submissions s
+    JOIN ees_personal_evaluations duplicate_eval ON duplicate_eval.id = s.personal_evaluation_id
+    JOIN acct_merge p ON p.a = duplicate_eval.user_id
+    JOIN ees_personal_evaluations main_eval ON main_eval.user_id = p.m AND main_eval.period_id = duplicate_eval.period_id
+    WHERE NOT EXISTS (
+        SELECT 1 FROM ees_form_submissions existing
+        WHERE existing.form_id = s.form_id AND existing.personal_evaluation_id = main_eval.id
+    )
+    ORDER BY s.form_id, main_eval.id, s.updated_at DESC, s.id
+)
+UPDATE ees_form_submissions s SET personal_evaluation_id = m.target_id
+FROM missing_submissions m WHERE s.id = m.id;
 
 -- @@ Xóa hồ sơ trùng
 DELETE FROM ees_personal_evaluations WHERE id IN (SELECT id FROM drop_eval);

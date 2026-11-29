@@ -293,11 +293,10 @@ ON CONFLICT (user_id, period_id, month, year) DO UPDATE SET
 -- ------------------------------------------------------------------------------
 -- 11. BẢNG EES_DISCIPLINE_RECORDS (Insert Sequence: 11)
 -- ------------------------------------------------------------------------------
-INSERT INTO ees_discipline_records (id, user_id, department_id, decision_number, discipline_level, effective_from, effective_to, reason, issued_by) VALUES
+INSERT INTO ees_discipline_records (id, user_id, department_id, decision_number, discipline_level, effective_from, effective_to, reason) VALUES
 ('disc-2026-001', '164112cd-4809-4f52-ad59-d6ef1bdedcde', '5ae02ed8-5bec-49eb-934f-5a13f7c7eeba', 
  '105/QĐ-ĐHCN-TCHC', 'WARNING', '2026-10-15', '2027-10-14', 
- 'Vi phạm nghiêm trọng quy chế coi thi và chấm điểm học phần Tin học đại cương học kỳ 1 năm học 2026-2027', 
- 'Hiệu trưởng Trường ĐHCN TP.HCM')
+ 'Vi phạm nghiêm trọng quy chế coi thi và chấm điểm học phần Tin học đại cương học kỳ 1 năm học 2026-2027')
 ON CONFLICT (id) DO UPDATE SET 
     discipline_level = EXCLUDED.discipline_level,
     reason = EXCLUDED.reason;
