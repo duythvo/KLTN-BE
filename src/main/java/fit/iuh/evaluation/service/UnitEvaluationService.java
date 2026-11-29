@@ -30,6 +30,9 @@ public interface UnitEvaluationService {
 
     UnitPrecheckSummaryDto getUnitPrecheckSummary(String periodId, String departmentId);
 
+    /** Điền trần xếp loại do kỷ luật (không lưu trong DB) vào phiếu đơn vị. */
+    void fillRatingCap(fit.iuh.evaluation.entity.UnitEvaluation eval);
+
     List<UnitEvaluationResponseDto> getUnitEvaluationsByPeriod(String periodId);
 }
 

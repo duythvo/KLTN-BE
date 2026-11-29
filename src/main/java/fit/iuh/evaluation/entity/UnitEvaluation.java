@@ -56,46 +56,26 @@ public class UnitEvaluation {
     @Column(name = "criteria_scores_json", columnDefinition = "TEXT")
     String criteriaScoresJson;
 
-    @Column(name = "total_self_score")
-    @Builder.Default
-    Double totalSelfScore = 0.0;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "proposed_rating", nullable = false, length = 64)
     @Builder.Default
     AnnualEvaluationRating proposedRating = AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
 
-    // Ma trận kỷ luật "Worst-case Wins"
-    @Column(name = "max_discipline_severity", length = 32)
+    // Trần xếp loại do kỷ luật ("Worst-case wins"): tính lại từ hồ sơ kỷ luật mỗi lần đọc, không lưu
+    @Transient
     String maxDisciplineSeverity;
 
-    @Column(name = "is_rating_capped")
+    @Transient
     @Builder.Default
     Boolean isRatingCapped = false;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "rating_cap", length = 64)
+    @Transient
     AnnualEvaluationRating ratingCap;
 
-    @Column(name = "cap_reason", columnDefinition = "TEXT")
+    @Transient
     String capReason;
 
-    // Mẫu 08: Biên bản họp đánh giá đơn vị
-    @Column(name = "meeting_minutes_summary", columnDefinition = "TEXT")
-    String meetingMinutesSummary;
-
-    @Temporal(TemporalType.DATE)
-    @Column(name = "meeting_date")
-    Date meetingDate;
-
-    @Column(name = "attendee_count")
-    @Builder.Default
-    Integer attendeeCount = 0;
-
-    @Column(name = "total_staff_count")
-    @Builder.Default
-    Integer totalStaffCount = 0;
-
+    // Biên bản họp đánh giá đơn vị: tỉ lệ biểu quyết chất lượng
     @Column(name = "vote_ratio")
     @Builder.Default
     Double voteRatio = 0.0;

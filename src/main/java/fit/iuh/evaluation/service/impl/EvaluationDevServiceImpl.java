@@ -154,14 +154,10 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                         .build());
 
         unitEval.setStatus(UnitEvaluationStatus.DRAFT);
-        unitEval.setTotalStaffCount(10);
-        unitEval.setAttendeeCount(10);
         unitEval.setVoteRatio(100.0);
-        unitEval.setMeetingDate(new Date());
         unitEval.setProposedRating(AnnualEvaluationRating.HOAN_THANH_XUAT_SAC_NHIEM_VU);
         unitEval.setWorkReportSummary("Khoa Công nghệ Thông tin hoàn thành 100% kế hoạch đào tạo, nghiên cứu khoa học và kiểm định chất lượng CTĐT theo chuẩn AUN-QA và ABET năm học " + period.getAcademicYear() + ".");
         unitEval.setCriteriaScoresJson("{\"t1\":20,\"t2\":30,\"t3\":20,\"t4\":15,\"t5\":15,\"t2VcScore\":25,\"t2NvScore\":5,\"t2OtherTaskCount\":2}");
-        unitEval.setTotalSelfScore(100.0);
         unitEvaluationRepository.save(unitEval);
 
         // 2. Cập nhật hoặc tạo mới EmulationDossier (Tờ trình, Biên bản, Bỏ phiếu kín)

@@ -47,6 +47,11 @@ public class SchoolReviewServiceImpl implements SchoolReviewService {
      */
     public static final boolean NO_SCHOOL = true;
 
+    /** Trần xếp loại do kỷ luật (không lưu) — tiêm qua field để không đổi constructor. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private UnitEvaluationService unitEvaluationService;
+
     private final EmulationDossierRepository dossierRepository;
     private final EmulationDecisionRepository decisionRepository;
     private final PersonalEvaluationRepository evaluationRepository;
@@ -279,6 +284,7 @@ public class SchoolReviewServiceImpl implements SchoolReviewService {
     public Map<String, Object> getCollective(String dossierId) {
         EmulationDossier d = dossier(dossierId);
         var u = unit(d);
+        if (unitEvaluationService != null) unitEvaluationService.fillRatingCap(u); // trần kỷ luật tính khi đọc
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("editable", editable(d));
         out.put("unitCriteriaJson", u.getCriteriaScoresJson());
