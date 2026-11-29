@@ -1107,7 +1107,12 @@ public class VotingServiceImpl implements VotingService {
     @Transactional
     public VoteSessionResponseDto overCeilingCstdcs(String periodId, String departmentId, String evaluationId, boolean add, String reason, String actorId) {
         access.requireMeetingOperator(periodId, departmentId);
-        requireMeetingOpen(periodId, departmentId);
+        // không dùng requireMeetingOpen: vượt trần chỉ có sau khi họp xong (vòng 2 đóng); khóa ở mốc nộp hồ sơ đơn vị
+        var period = periodRepository.findById(periodId).orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy đợt đánh giá."));
+        if (period.getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá không còn mở.");
+        if (period.getUnitDeadline() != null && new Date().after(period.getUnitDeadline()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Đã quá hạn nộp hồ sơ đơn vị.");
         var dossier = dossierRepository.findByPeriodIdAndDepartmentId(periodId, departmentId).orElse(null);
         if (dossier != null && !editableDossier(dossier)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đơn vị đã nộp — không sửa đề nghị CSTĐCS.");
         VoteSession r2 = latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS)
