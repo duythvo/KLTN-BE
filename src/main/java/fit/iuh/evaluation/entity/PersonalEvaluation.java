@@ -160,9 +160,6 @@ public class PersonalEvaluation {
     @Column(name = "approved_at")
     Date approvedAt;
 
-    @Column(name = "approved_by")
-    String approvedBy;
-
     /** Khóa lạc quan: hai thao tác đồng thời trên cùng hồ sơ (duyệt / trả về / nộp lại) không ghi đè nhau. */
     @Version
     @Column(name = "version", columnDefinition = "bigint default 0 not null")

@@ -201,7 +201,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         if (!staffIds.isEmpty()) {
             List<PersonalEvaluation> awaiting = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), staffIds).stream()
                     .filter(e -> e.getStatus() != null && e.getStatus().isAwaitingApproval()).toList();
-            awaiting.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(new Date()); e.setApprovedBy("dev-seed"); });
+            awaiting.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(new Date()); });
             personalEvaluationRepository.saveAll(awaiting);
         }
         List<EmulationNomination> newNominations = new ArrayList<>();

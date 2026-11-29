@@ -512,7 +512,7 @@ public class SchoolReviewServiceImpl implements SchoolReviewService {
                 .period(period).decisionNumber(number).signDate(now)
                 .signerName(SIMPLE_SCHOOL ? r.signerName().trim() : signer.getFullName())
                 .signerTitle(r.signerTitle() == null || r.signerTitle().isBlank() ? "HIỆU TRƯỞNG" : r.signerTitle().trim())
-                .summary(r.summary()).signerId(signer.getId()).signature(SIMPLE_SCHOOL ? null : signer.getSignatureUrl())
+                .summary(r.summary()).signature(SIMPLE_SCHOOL ? null : signer.getSignatureUrl())
                 .totalLdttCount(ldtt).totalCstdcsCount(cstdcs).totalCollectiveCount(coll)
                 .status(fit.iuh.evaluation.entity.enums.EmulationDecisionStatus.ISSUED).issuedAt(now)
                 .createdBy(signer.getPersonalId()).build());

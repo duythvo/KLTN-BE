@@ -41,14 +41,6 @@ public class GeneratedDocument {
     @Column(name = "generated_file_name")
     String generatedFileName;
 
-    /** Original template filename for reference */
-    @Column(name = "original_template_name")
-    String originalTemplateName;
-
-    /** File size in bytes (of the .docx) */
-    @Column(name = "file_size")
-    Long fileSize;
-
     /** The innovation this document was generated for */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "innovation_id")

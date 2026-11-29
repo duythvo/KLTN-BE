@@ -52,9 +52,6 @@ public class DisciplineRecord {
     @Column(name = "reason", nullable = false, columnDefinition = "text")
     String reason;
 
-    @Column(name = "issued_by")
-    String issuedBy;
-
     @CreatedDate
     @Column(name = "created_at", updatable = false)
     Date createdAt;

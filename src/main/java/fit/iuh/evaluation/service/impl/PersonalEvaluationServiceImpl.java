@@ -246,7 +246,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         evaluation.setReturnReason(null); // Xóa lý do trả về nếu nộp lại
         // Nộp lại sau khi bị trả về: phải được duyệt lại
         evaluation.setApprovedAt(null);
-        evaluation.setApprovedBy(null);
         evaluation.setUpdatedBy(actorPersonalId);
         boolean autoListed = AUTO_APPROVE;
         if (autoListed) markApproved(evaluation, actorPersonalId);
@@ -359,7 +358,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         eval.setStatus(PersonalEvaluationStatus.RETURNED);
         eval.setReturnReason(reason);
         eval.setApprovedAt(null);
-        eval.setApprovedBy(null);
         eval.setUpdatedBy(actorPersonalId);
         PersonalEvaluation saved = evaluationRepository.save(eval);
         logAction(saved, EvaluationActionLog.Action.RETURNED, actor, reason);
@@ -440,7 +438,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     private static void markApproved(PersonalEvaluation e, String actorPersonalId) {
         e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED);
         e.setApprovedAt(new Date());
-        e.setApprovedBy(actorPersonalId);
         e.setUpdatedBy(actorPersonalId);
     }
 
