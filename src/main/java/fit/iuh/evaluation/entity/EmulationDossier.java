@@ -49,33 +49,9 @@ public class EmulationDossier {
     @Builder.Default
     EmulationDossierStatus status = EmulationDossierStatus.DRAFT;
 
-    // Tờ trình 01
-    @Column(name = "proposal_number", length = 64)
-    String proposalNumber;
-
-    @Temporal(TemporalType.DATE)
-    @Column(name = "proposal_date")
-    Date proposalDate;
-
     @Column(name = "unit_title_proposed", length = 64)
     @Builder.Default
     String unitTitleProposed = "NONE";
-
-    // Biên bản 02
-    @Column(name = "meeting_minutes_number", length = 64)
-    String meetingMinutesNumber;
-
-    @Temporal(TemporalType.DATE)
-    @Column(name = "meeting_date")
-    Date meetingDate;
-
-    @Column(name = "attendee_count")
-    @Builder.Default
-    Integer attendeeCount = 0;
-
-    @Column(name = "absent_count")
-    @Builder.Default
-    Integer absentCount = 0;
 
     // Kiểm soát trần 15% CSTĐCS
     @Column(name = "total_eligible_ldtt", nullable = false)
@@ -102,27 +78,13 @@ public class EmulationDossier {
     @Column(name = "exception_explanation_text", columnDefinition = "TEXT")
     String exceptionExplanationText;
 
-    @Column(name = "exception_attachment_url", length = 512)
-    String exceptionAttachmentUrl;
-
-    // Bản scan chữ ký xác nhận (Bộ 5 file hồ sơ nộp cấp Trường)
-    @Column(name = "scanned_collective_report_url", length = 512)
-    String scannedCollectiveReportUrl;
-
-    @Column(name = "scanned_proposal_url", length = 512)
-    String scannedProposalUrl;
-
-    @Column(name = "scanned_individual_minutes_url", length = 512)
-    String scannedIndividualMinutesUrl;
-
-    @Column(name = "scanned_quality_minutes_url", length = 512)
-    String scannedQualityMinutesUrl;
-
-    @Column(name = "scanned_minutes_url", length = 512)
-    String scannedMinutesUrl;
-
-    @Column(name = "scanned_summary_list_url", length = 512)
-    String scannedSummaryListUrl;
+    /**
+     * Dữ liệu chỉ để điền / in văn bản (Tờ trình, biên bản) và khoá các file tải lên: {proposalNumber, proposalDate,
+     * meetingMinutesNumber, meetingDate, attendeeCount, absentCount, exceptionAttachmentUrl, scanned...Url}.
+     * Không có quy tắc nghiệp vụ nào lọc / truy vấn theo các giá trị này nên gom một cột; getter/setter giữ nguyên tên cũ.
+     */
+    @Column(name = "form_values_json", columnDefinition = "text")
+    String formValuesJson;
 
     /** Bộ hồ sơ đã nộp lưu thành file (JSON: mã tài liệu -> object key), để đổi mẫu / dữ liệu sau này không làm đổi hồ sơ cũ. */
     @Column(name = "archived_files_json", columnDefinition = "text")
@@ -191,5 +153,60 @@ public class EmulationDossier {
 
     @Column(name = "updated_by", length = 36)
     String updatedBy;
-}
 
+    // ------------------------------------------------------------------ form_values_json
+
+    private static final tools.jackson.databind.ObjectMapper FORM_JSON = new tools.jackson.databind.ObjectMapper();
+    private static final java.time.ZoneId VN = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+
+    private java.util.Map<String, Object> form() {
+        if (formValuesJson == null || formValuesJson.isBlank()) return new java.util.LinkedHashMap<>();
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> m = FORM_JSON.readValue(formValuesJson, java.util.LinkedHashMap.class);
+        return m;
+    }
+
+    private void form(String key, Object value) {
+        var m = form();
+        if (value == null) m.remove(key); else m.put(key, value);
+        formValuesJson = m.isEmpty() ? null : FORM_JSON.writeValueAsString(m);
+    }
+
+    private String text(String key) { Object v = form().get(key); return v == null ? null : v.toString(); }
+
+    private Integer number(String key, int fallback) { Object v = form().get(key); return v instanceof Number n ? n.intValue() : fallback; }
+
+    private Date day(String key) {
+        String v = text(key);
+        return v == null ? null : Date.from(java.time.LocalDate.parse(v).atStartOfDay(VN).toInstant());
+    }
+
+    private void day(String key, Date value) { form(key, value == null ? null : value.toInstant().atZone(VN).toLocalDate().toString()); }
+
+    public String getProposalNumber() { return text("proposalNumber"); }
+    public void setProposalNumber(String v) { form("proposalNumber", v); }
+    public Date getProposalDate() { return day("proposalDate"); }
+    public void setProposalDate(Date v) { day("proposalDate", v); }
+    public String getMeetingMinutesNumber() { return text("meetingMinutesNumber"); }
+    public void setMeetingMinutesNumber(String v) { form("meetingMinutesNumber", v); }
+    public Date getMeetingDate() { return day("meetingDate"); }
+    public void setMeetingDate(Date v) { day("meetingDate", v); }
+    public Integer getAttendeeCount() { return number("attendeeCount", 0); }
+    public void setAttendeeCount(Integer v) { form("attendeeCount", v); }
+    public Integer getAbsentCount() { return number("absentCount", 0); }
+    public void setAbsentCount(Integer v) { form("absentCount", v); }
+    public String getExceptionAttachmentUrl() { return text("exceptionAttachmentUrl"); }
+    public void setExceptionAttachmentUrl(String v) { form("exceptionAttachmentUrl", v); }
+    public String getScannedCollectiveReportUrl() { return text("scannedCollectiveReportUrl"); }
+    public void setScannedCollectiveReportUrl(String v) { form("scannedCollectiveReportUrl", v); }
+    public String getScannedProposalUrl() { return text("scannedProposalUrl"); }
+    public void setScannedProposalUrl(String v) { form("scannedProposalUrl", v); }
+    public String getScannedIndividualMinutesUrl() { return text("scannedIndividualMinutesUrl"); }
+    public void setScannedIndividualMinutesUrl(String v) { form("scannedIndividualMinutesUrl", v); }
+    public String getScannedQualityMinutesUrl() { return text("scannedQualityMinutesUrl"); }
+    public void setScannedQualityMinutesUrl(String v) { form("scannedQualityMinutesUrl", v); }
+    public String getScannedMinutesUrl() { return text("scannedMinutesUrl"); }
+    public void setScannedMinutesUrl(String v) { form("scannedMinutesUrl", v); }
+    public String getScannedSummaryListUrl() { return text("scannedSummaryListUrl"); }
+    public void setScannedSummaryListUrl(String v) { form("scannedSummaryListUrl", v); }
+}

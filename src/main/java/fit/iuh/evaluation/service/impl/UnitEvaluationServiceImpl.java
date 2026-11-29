@@ -453,13 +453,15 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     private void updateFields(UnitEvaluation eval, UnitEvaluationRequestDto req) {
         eval.setWorkReportSummary(req.getWorkReportSummary());
         eval.setCriteriaScoresJson(req.getCriteriaScoresJson());
-        eval.setTotalSelfScore(req.getTotalSelfScore() != null ? req.getTotalSelfScore() : 0.0);
         eval.setProposedRating(req.getProposedRating()); // không điền sẵn — đơn vị tự chọn (PHASE-10 WP4)
-        eval.setMeetingMinutesSummary(req.getMeetingMinutesSummary());
-        eval.setMeetingDate(req.getMeetingDate());
-        eval.setAttendeeCount(req.getAttendeeCount() != null ? req.getAttendeeCount() : 0);
-        eval.setTotalStaffCount(req.getTotalStaffCount() != null ? req.getTotalStaffCount() : 0);
         eval.setVoteRatio(req.getVoteRatio() != null ? req.getVoteRatio() : 0.0);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void fillRatingCap(UnitEvaluation eval) {
+        if (eval == null || eval.getPeriod() == null || eval.getDepartmentId() == null) return;
+        departmentRepository.findById(eval.getDepartmentId()).ifPresent(d -> applyDisciplineRatingCap(eval, eval.getPeriod(), d));
     }
 
     private void applyDisciplineRatingCap(UnitEvaluation eval, EvaluationPeriod period, Department dept) {
@@ -513,6 +515,7 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
     }
 
     private UnitEvaluationResponseDto toResponseDto(UnitEvaluation eval, Department dept, EvaluationPeriod period) {
+        if (dept != null && period != null) applyDisciplineRatingCap(eval, period, dept); // trần kỷ luật không lưu — tính khi đọc
         return UnitEvaluationResponseDto.builder()
                 .id(eval.getId())
                 .periodId(period != null ? period.getId() : null)
@@ -523,16 +526,11 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 .status(eval.getStatus())
                 .workReportSummary(eval.getWorkReportSummary())
                 .criteriaScoresJson(eval.getCriteriaScoresJson())
-                .totalSelfScore(eval.getTotalSelfScore())
                 .proposedRating(eval.getProposedRating())
                 .maxDisciplineSeverity(eval.getMaxDisciplineSeverity())
                 .isRatingCapped(eval.getIsRatingCapped())
                 .ratingCap(eval.getRatingCap())
                 .capReason(eval.getCapReason())
-                .meetingMinutesSummary(eval.getMeetingMinutesSummary())
-                .meetingDate(eval.getMeetingDate())
-                .attendeeCount(eval.getAttendeeCount())
-                .totalStaffCount(eval.getTotalStaffCount())
                 .voteRatio(eval.getVoteRatio())
                 .appraisalScore(eval.getAppraisalScore())
                 .appraisalRating(eval.getAppraisalRating())
