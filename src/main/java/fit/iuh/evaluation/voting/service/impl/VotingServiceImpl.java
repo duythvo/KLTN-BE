@@ -530,8 +530,9 @@ public class VotingServiceImpl implements VotingService {
             cand.setVoteRatio(ratio);
 
             // Điều 13 NĐ 98/2023/NĐ-CP: Đạt khi tỷ lệ tán thành >= 84% tổng số thành viên Hội đồng
-            // unit rounds need strictly more than the threshold (> 50%)
-            cand.setIsPassed(session.getKind() != null ? ratio.compareTo(threshold) > 0 : ratio.compareTo(threshold) >= 0);
+            // vòng 1 (biểu quyết xếp loại): >= 50% là đạt (2026-11-29); các vòng bầu CSTĐCS của đơn vị vẫn > 50%
+            cand.setIsPassed(session.getKind() == VoteSessionKind.UNIT_RATING || session.getKind() == null
+                    ? ratio.compareTo(threshold) >= 0 : ratio.compareTo(threshold) > 0);
         }
 
         if (session.getKind() != null) settleUnitRound(session, candidates);
@@ -634,6 +635,8 @@ public class VotingServiceImpl implements VotingService {
                 .orderIndex(c.getOrderIndex())
                 .evaluationId(c.getEvaluationId())
                 .rating(c.getRating())
+                .overCeiling(showTallies ? Boolean.TRUE.equals(c.getOverCeiling()) : null)
+                .overCeilingReason(showTallies ? c.getOverCeilingReason() : null)
                 .build();
     }
 
@@ -1098,6 +1101,42 @@ public class VotingServiceImpl implements VotingService {
         VoteSession saved = sessionRepository.save(r2);
         notifyMeetingResults(periodId, departmentId);
         return toResponseDto(saved, actorId);
+    }
+
+    @Override
+    @Transactional
+    public VoteSessionResponseDto overCeilingCstdcs(String periodId, String departmentId, String evaluationId, boolean add, String reason, String actorId) {
+        access.requireMeetingOperator(periodId, departmentId);
+        requireMeetingOpen(periodId, departmentId);
+        var dossier = dossierRepository.findByPeriodIdAndDepartmentId(periodId, departmentId).orElse(null);
+        if (dossier != null && !editableDossier(dossier)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đơn vị đã nộp — không sửa đề nghị CSTĐCS.");
+        VoteSession r2 = latest(periodId, departmentId, VoteSessionKind.UNIT_CSTDCS)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Chưa có vòng bầu CSTĐCS."));
+        if (r2.getStatus() != VoteSessionStatus.CLOSED && r2.getStatus() != VoteSessionStatus.PUBLISHED)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Vòng bầu CSTĐCS chưa kết thúc.");
+        if (em != null && em.contains(r2)) em.lock(r2, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        List<VoteCandidate> list = candidateRepository.findBySessionIdOrderByOrderIndexAsc(r2.getId());
+        if (list.stream().anyMatch(c -> c.getIsPassed() == null))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Còn người bằng tỷ lệ ở suất cuối — chọn người lấy suất trước.");
+        VoteCandidate c = list.stream().filter(x -> Objects.equals(x.getEvaluationId(), evaluationId)).findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Người này không có trong vòng bầu CSTĐCS."));
+        if (add) {
+            if (reason == null || reason.isBlank()) throw new AppException(ErrorCode.INVALID_REQUEST, "Nhập lý do đề nghị vượt trần.");
+            if (Boolean.TRUE.equals(c.getIsPassed())) throw new AppException(ErrorCode.INVALID_REQUEST, c.getNomineeName() + " đã được bầu CSTĐCS.");
+            // chỉ người được tập thể tín nhiệm (trên 50% phiếu, như điều kiện được bầu) mới đề nghị vượt trần
+            if (c.getVoteRatio() == null || c.getVoteRatio().compareTo(new BigDecimal("50.00")) <= 0)
+                throw new AppException(ErrorCode.INVALID_REQUEST, c.getNomineeName() + " không được trên 50% phiếu đồng ý — không đề nghị vượt trần được.");
+            c.setIsPassed(true);
+            c.setOverCeiling(true);
+            c.setOverCeilingReason(reason.trim().length() > 2000 ? reason.trim().substring(0, 2000) : reason.trim());
+        } else {
+            if (!Boolean.TRUE.equals(c.getOverCeiling())) throw new AppException(ErrorCode.INVALID_REQUEST, c.getNomineeName() + " không được đề nghị vượt trần.");
+            c.setIsPassed(false);
+            c.setOverCeiling(false);
+            c.setOverCeilingReason(null);
+        }
+        candidateRepository.save(c);
+        return toResponseDto(r2, actorId);
     }
 
     private static String ratingLabel(AnnualEvaluationRating r) {

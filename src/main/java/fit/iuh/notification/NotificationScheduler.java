@@ -234,7 +234,7 @@ public class NotificationScheduler {
             String stage, title, content, link;
             Set<String> to;
             if (unit != null && !now.before(unit)) {
-                stage = "S4"; link = "/council/appraisal-dashboard";
+                stage = "S4"; link = "/evaluation/school-council";
                 title = "Bắt đầu Hội đồng trường duyệt & công bố — " + period.getName();
                 content = "Đã hết hạn nộp hồ sơ đơn vị. Hội đồng Trường bỏ phiếu duyệt hồ sơ thi đua các đơn vị.";
                 to = roleUsers("ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG");

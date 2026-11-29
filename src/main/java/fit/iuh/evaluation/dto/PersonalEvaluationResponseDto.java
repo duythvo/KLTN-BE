@@ -28,6 +28,8 @@ public class PersonalEvaluationResponseDto {
     PersonalEvaluationStatus status;
     AnnualEvaluationRating selfRating;
     List<String> registeredTitles;
+    /** Danh hiệu đơn vị đề nghị sau bình xét (khoa đã nộp hồ sơ); null = khoa chưa nộp. Không được bầu CSTĐCS thì chỉ còn LĐTT. */
+    List<String> unitTitles;
     String strengths;
     String weaknesses;
     String remedies;

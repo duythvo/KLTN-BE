@@ -219,17 +219,20 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             }
         }
         dossier.setLeaderSignature(leaderSig);
-        // Mẫu 6 đã ký lúc họp (chữ ký Profile): dùng cùng chữ ký đã chọn khi nộp
+        // Mẫu 6 của người được đề nghị CSTĐCS (bầu, chọn khi bằng tỷ lệ, vượt trần) và Mẫu 6 đã ký lúc họp: dùng chữ ký chọn khi nộp
+        Set<String> cstdcsUsers = dossier.getNominations().stream()
+                .filter(n -> Boolean.TRUE.equals(n.getIsRecommended()) && n.getUserId() != null && "TITLE_CSTDCS".equals(normalizeTitle(n.getAwardTitle())))
+                .map(EmulationNomination::getUserId).collect(java.util.stream.Collectors.toSet());
         List<PersonalEvaluation> mau06Signed = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(),
                         userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList()).stream()
-                .filter(e -> !blank(e.getLeaderSignatureUrl())).toList();
+                .filter(e -> !blank(e.getLeaderSignatureUrl()) || cstdcsUsers.contains(e.getUserId())).toList();
         mau06Signed.forEach(e -> { e.setLeaderSignatureUrl(leaderSig); e.setLeaderSignerName(leader.getFullName()); });
         personalEvaluationRepository.saveAll(mau06Signed);
 
         // 7. Trần 15% CSTĐCS (CV 882 tr.5) và cơ chế giải trình (S2-D1: đơn vị dưới 7 LĐTT có chỉ tiêu 0)
         int cstdcsQuota = dossier.getCstdcsQuota() == null ? 0 : dossier.getCstdcsQuota();
         int cstdcsNominated = dossier.getCstdcsNominatedCount() == null ? 0 : dossier.getCstdcsNominatedCount();
-        if (cstdcsNominated > cstdcsQuota && cstdcsQuota == 0) {
+        if (Boolean.TRUE.equals(dossier.getIsCeilingExceeded())) {
             boolean hasExplanation = Boolean.TRUE.equals(request.getHasExceptionExplanation()) && !blank(request.getExceptionExplanationText());
             if (!hasExplanation) {
                 throw new AppException(ErrorCode.CEILING_15_PERCENT_EXCEEDED, String.format(
@@ -258,7 +261,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                     "ADMIN_TCHC", "DOSSIER_PENDING_REVIEW", "Hồ sơ thi đua đơn vị đã nộp: " + dept.getDepartmentName(),
                     dept.getDepartmentName() + " đã nộp hồ sơ đề nghị khen thưởng (" + period.getName() + ")"
                             + (saved.getStatus() == EmulationDossierStatus.PENDING_COUNCIL_EXCEPTION ? " — có giải trình vượt chỉ tiêu CSTĐCS." : "."),
-                    "/council/appraisal-dashboard", "DOSSIER_SUBMITTED:" + saved.getId() + ":" + saved.getSubmittedAt().getTime()));
+                    "/evaluation/school-council", "DOSSIER_SUBMITTED:" + saved.getId() + ":" + saved.getSubmittedAt().getTime()));
         }
 
 
@@ -748,7 +751,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             }
             var c2 = r2.map(r -> r.byEvaluation().get(e.getId())).orElse(null);
             if (c2 != null) {
-                list.add(nomination(dossier, e.getUserId(), "TITLE_CSTDCS", Boolean.TRUE.equals(c2.getIsPassed()), c2, r2.get().basis(), null));
+                list.add(nomination(dossier, e.getUserId(), "TITLE_CSTDCS", Boolean.TRUE.equals(c2.getIsPassed()), c2, r2.get().basis(),
+                        Boolean.TRUE.equals(c2.getOverCeiling()) ? "Vượt trần 15% — " + c2.getOverCeilingReason() : null));
             }
         }
         if (collectiveProposed(dossier)) {
@@ -760,9 +764,10 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
 
         long cstdcs = list.stream().filter(n -> "TITLE_CSTDCS".equals(n.getAwardTitle()) && Boolean.TRUE.equals(n.getIsRecommended())).count();
         dossier.setCstdcsNominatedCount((int) cstdcs);
-        // Vượt trần cần giải trình chỉ khi chỉ tiêu = 0 (S2-D1). Chỉ tiêu giảm sau khi đã bầu (vd nạp lại điểm làm giảm LĐTT):
-        // giữ kết quả bầu, không bắt giải trình (PHASE-12 H10).
-        dossier.setIsCeilingExceeded(cstdcs > quota && quota == 0);
+        // Vượt trần cần giải trình: chỉ tiêu = 0 (S2-D1) hoặc Trưởng khoa đề nghị vượt trần (2026-11-29). Chỉ tiêu giảm sau khi đã
+        // bầu (vd nạp lại điểm làm giảm LĐTT): giữ kết quả bầu, không bắt giải trình (PHASE-12 H10).
+        boolean overCeiling = r2.map(r -> r.byEvaluation().values().stream().anyMatch(c -> Boolean.TRUE.equals(c.getOverCeiling()))).orElse(false);
+        dossier.setIsCeilingExceeded(cstdcs > quota && quota == 0 || overCeiling);
     }
 
     private static EmulationNomination nomination(EmulationDossier d, String userId, String title, boolean recommended,

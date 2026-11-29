@@ -44,6 +44,11 @@ public interface VotingService {
     String completeMeeting(String periodId, String departmentId, String signature, String actorId);
     /** Bằng tỷ lệ ở suất cuối (không bật vòng 3, hoặc vòng 3 vẫn bằng): Trưởng khoa chọn đủ số người (bắt buộc lý do). */
     VoteSessionResponseDto pickTiedCstdcs(String periodId, String departmentId, java.util.Collection<String> evaluationIds, String reason, String actorId);
+    /**
+     * Sau vòng bầu CSTĐCS: Trưởng khoa đề nghị thêm người > 50% phiếu nhưng ngoài suất 15% (add = true, bắt buộc lý do; không giới hạn
+     * số người) hoặc bỏ đề nghị vượt trần (add = false). Hồ sơ đơn vị phải còn sửa được; nộp sẽ bắt giải trình vượt trần.
+     */
+    VoteSessionResponseDto overCeilingCstdcs(String periodId, String departmentId, String evaluationId, boolean add, String reason, String actorId);
 
     /** Người đăng ký CSTĐCS: còn đủ điều kiện sau họp không (mức đơn vị chốt + điểm tháng thật), kèm lý do. */
     record CstdcsPreviewItem(String evaluationId, String fullName, String unitRating, boolean eligible, java.util.List<String> reasons) {}

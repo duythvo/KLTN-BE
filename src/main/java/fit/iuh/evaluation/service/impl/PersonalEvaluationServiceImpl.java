@@ -178,6 +178,11 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.template.EesDocumentRenderer documentRenderer;
+    /** Danh hiệu đơn vị đề nghị trên hồ sơ cá nhân (field injection như trên). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    fit.iuh.evaluation.repository.EmulationDossierRepository dossierRepository;
 
     private static final com.fasterxml.jackson.databind.ObjectMapper EXTRA_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -868,6 +873,12 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
     private PersonalEvaluationResponseDto toResponseDto(PersonalEvaluation eval, User targetUser) {
         PersonalEvaluationResponseDto dto = withWorkflowFlags(buildFull(eval, targetUser), eval);
+        // khoa đã nộp: danh hiệu đơn vị đề nghị (không được bầu CSTĐCS → chỉ LĐTT)
+        if (dossierRepository != null && eval.getPeriod() != null && targetUser != null && targetUser.getDepartment() != null) {
+            var titles = dossierRepository.findByPeriodIdAndDepartmentId(eval.getPeriod().getId(), targetUser.getDepartment().getId())
+                    .map(fit.iuh.evaluation.service.EvaluationDashboardService::unitTitlesByUser).orElse(null);
+            dto.setUnitTitles(titles == null ? null : titles.getOrDefault(eval.getUserId(), List.of()));
+        }
         if (actionLogRepository != null && eval.getId() != null) {
             dto.setHistory(actionLogRepository.findByEvaluationIdOrderByCreatedAtAsc(eval.getId()).stream()
                     .map(l -> new fit.iuh.evaluation.dto.EvaluationActionLogDto(l.getAction().name(), l.getActorPersonalId(),

@@ -31,5 +31,8 @@ public class VoteCandidateDto {
     private Integer orderIndex;
     private String evaluationId;
     private String rating;
+    /** Trưởng khoa đề nghị vượt trần 15% (vòng bầu CSTĐCS). */
+    private Boolean overCeiling;
+    private String overCeilingReason;
 }
 

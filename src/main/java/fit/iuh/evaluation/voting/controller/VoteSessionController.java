@@ -151,6 +151,17 @@ public class VoteSessionController {
 
     public record TiePickRequest(String periodId, String departmentId, java.util.List<String> evaluationIds, String reason) {}
 
+    public record OverCeilingRequest(String periodId, String departmentId, String evaluationId, boolean add, String reason) {}
+
+    @PostMapping("/unit-sessions/over-ceiling")
+    @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service
+    @Operation(summary = "Trưởng khoa đề nghị / bỏ đề nghị CSTĐCS vượt trần 15% (người > 50% phiếu ngoài suất, bắt buộc lý do)")
+    public ApiResponse<VoteSessionResponseDto> overCeiling(@RequestBody OverCeilingRequest r) {
+        String actorId = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ApiResponse.<VoteSessionResponseDto>builder()
+                .result(votingService.overCeilingCstdcs(r.periodId(), r.departmentId(), r.evaluationId(), r.add(), r.reason(), actorId)).build();
+    }
+
     @PostMapping("/unit-sessions/tie-pick")
     @PreAuthorize("isAuthenticated()") // quyền điều hành kiểm ở service
     @Operation(summary = "Bằng tỷ lệ ở suất cuối: Trưởng khoa chọn người lấy suất CSTĐCS (bắt buộc lý do)")

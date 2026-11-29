@@ -75,5 +75,14 @@ public class VoteCandidate {
     /** Self rating being voted on in round 1. */
     @Column(name = "rating", length = 50)
     private String rating;
+
+    /** Vòng bầu CSTĐCS: Trưởng khoa đề nghị vượt trần 15% (người > 50% phiếu nhưng ngoài suất). */
+    @Column(name = "over_ceiling", nullable = false)
+    @Builder.Default
+    private Boolean overCeiling = false;
+
+    /** Lý do đề nghị vượt trần (bắt buộc khi overCeiling). */
+    @Column(name = "over_ceiling_reason", columnDefinition = "text")
+    private String overCeilingReason;
 }
 

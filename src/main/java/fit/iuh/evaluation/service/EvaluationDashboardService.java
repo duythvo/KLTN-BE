@@ -55,7 +55,9 @@ public class EvaluationDashboardService {
 
     /** Chỉ trang đơn vị: từng hồ sơ đã nộp — tự xếp loại, danh hiệu đăng ký, đơn vị xếp loại, trường xếp loại, trạng thái. */
     public record SubmittedRow(String fullName, String personalId, String selfRating, List<String> titles,
-                               String unitRating, String schoolRating, String status) {}
+                               String unitRating, String schoolRating, String status,
+                               /** danh hiệu đơn vị đề nghị sau bình xét (khoa đã nộp); null = chưa nộp */
+                               List<String> unitTitles) {}
 
     /** Chỉ trang đơn vị: đơn vị tự đánh giá (Mẫu 07) + danh hiệu tập thể đề nghị, so với kết quả Nhà trường duyệt. */
     public record UnitResult(String proposedRating, String titleProposed, String schoolRating, String schoolTitle,
@@ -161,20 +163,35 @@ public class EvaluationDashboardService {
             list.sort(Comparator.comparing(Person::category).thenComparing(Person::fullName, Comparator.nullsLast(Comparator.naturalOrder())));
             followUps = list;
             Map<String, User> userById = staff.stream().collect(Collectors.toMap(User::getId, Function.identity()));
+            var ds = dossiers.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
+            Map<String, List<String>> unitTitles = unitTitlesByUser(ds);
             submittedList = submitted.stream().map(e -> {
                 User u = userById.get(e.getUserId());
                 String json = e.getRegisteredTitlesJson() == null ? "" : e.getRegisteredTitlesJson();
                 return new SubmittedRow(u == null ? e.getUserId() : u.getFullName(), u == null ? null : u.getPersonalId(),
                         name(e.getSelfRating()), registeredTitle(json),
-                        name(e.getUnitRating()), name(e.getSchoolRating()), e.getStatus().name());
+                        name(e.getUnitRating()), name(e.getSchoolRating()), e.getStatus().name(),
+                        unitTitles == null ? null : unitTitles.getOrDefault(e.getUserId(), List.of()));
             }).sorted(Comparator.comparing(SubmittedRow::fullName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
             var ue = unitEvaluations.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
-            var ds = dossiers.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
             unitResult = new UnitResult(ue == null ? null : name(ue.getProposedRating()), ds == null ? null : ds.getUnitTitleProposed(),
                     ue == null ? null : name(ue.getAppraisalRating()), ds == null ? null : ds.getSchoolCollectiveTitle(),
                     ue == null ? null : ue.getStatus().name(), ds == null ? null : ds.getStatus().name());
         }
         return new Statistics(staff.size(), staff.size() - evs.size(), byStatus, ratings, titles, units, followUps, null, submittedList, unitResult);
+    }
+
+    /**
+     * Danh hiệu đơn vị đề nghị theo người (dòng "được đề nghị" của hồ sơ thi đua đã nộp): người không được bầu CSTĐCS chỉ còn LĐTT.
+     * null khi khoa chưa nộp (danh sách chưa chốt).
+     */
+    public static Map<String, List<String>> unitTitlesByUser(fit.iuh.evaluation.entity.EmulationDossier ds) {
+        if (ds == null || ds.getStatus() == null || ds.getStatus() == fit.iuh.evaluation.entity.enums.EmulationDossierStatus.DRAFT) return null;
+        Map<String, List<String>> out = new HashMap<>();
+        for (var n : ds.getNominations())
+            if (Boolean.TRUE.equals(n.getIsRecommended()) && n.getUserId() != null && n.getAwardTitle() != null)
+                out.computeIfAbsent(n.getUserId(), k -> new ArrayList<>()).add(n.getAwardTitle().trim().toUpperCase().replace('Đ', 'D'));
+        return out;
     }
 
     private static String name(Enum<?> e) {
