@@ -14,6 +14,10 @@ public enum ErrorCode {
     BACKUP_BUSY(4005, "Đang có tác vụ sao lưu, vui lòng thử lại sau", HttpStatus.CONFLICT),
     UNIT_ADMIN_EXISTED(4006, "Khoa đã có Quản trị viên khoa. Gỡ vai trò của người cũ trước khi gán người mới", HttpStatus.CONFLICT),
     UNIT_ADMIN_NEEDS_DEPARTMENT(4007, "Quản trị viên khoa phải thuộc một khoa", HttpStatus.BAD_REQUEST),
+    RESTORE_UPLOAD_INVALID(4008, "Tệp tải lên không hợp lệ hoặc bị gián đoạn. Vui lòng chọn lại tệp ZIP sao lưu", HttpStatus.BAD_REQUEST),
+    RESTORE_EMPTY(4009, "Tệp ZIP không chứa kho tệp (thư mục storage/). Hãy dùng bản sao lưu loại Kho tệp hoặc CSDL và kho tệp", HttpStatus.BAD_REQUEST),
+    RESTORE_UNSUPPORTED(4010, "Chỉ hỗ trợ khôi phục khi máy chủ dùng MinIO", HttpStatus.CONFLICT),
+    RESTORE_FAILED(4011, "Khôi phục kho tệp thất bại. Kiểm tra nhật ký máy chủ", HttpStatus.SERVICE_UNAVAILABLE),
 
     UNCATEGORIZED_EXCEPTION(9999, "Lỗi không xác định", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_KEY(1001, "Lỗi không xác định", HttpStatus.BAD_REQUEST),

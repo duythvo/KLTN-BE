@@ -5,6 +5,7 @@ import fit.iuh.shared.dto.response.PageResponse;
 import fit.iuh.innovation.entity.SystemBackup;
 import fit.iuh.innovation.entity.AdminAuditEvent;
 import fit.iuh.innovation.repository.AdminAuditRepository;
+import fit.iuh.shared.service.admin.StorageRestoreService;
 import fit.iuh.shared.service.admin.SystemBackupService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -20,7 +21,9 @@ import org.springframework.web.bind.annotation.*;
 public class SystemAdminController {
     private final SystemBackupService backups;
     private final AdminAuditRepository audit;
+    private final StorageRestoreService restore;
     public record BackupRequest(@NotNull SystemBackup.Type type, @Size(max = 500) String description) {}
+    public record RestoreRequest(@NotBlank String uploadId, @NotNull StorageRestoreService.Mode mode, boolean dryRun) {}
 
     @GetMapping("/backups")
     public ApiResponse<PageResponse<SystemBackup>> list(@RequestParam(defaultValue = "0") int page,
@@ -46,6 +49,21 @@ public class SystemAdminController {
     public ApiResponse<Void> delete(@PathVariable String id) {
         backups.delete(id);
         return ApiResponse.<Void>builder().build();
+    }
+    /** Tải file ZIP sao lưu lên theo từng mảnh (thân request là byte thô, tối đa 16MB/mảnh). */
+    @PostMapping(value = "/storage-restore/chunks", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    public ApiResponse<Long> uploadRestoreChunk(@RequestParam String uploadId, @RequestParam long offset,
+                                                jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        return ApiResponse.<Long>builder().result(restore.appendChunk(uploadId, offset, request.getInputStream())).build();
+    }
+    @PostMapping("/storage-restore") @ResponseStatus(HttpStatus.ACCEPTED)
+    public ApiResponse<StorageRestoreService.Status> startRestore(@RequestBody @Valid RestoreRequest request) {
+        return ApiResponse.<StorageRestoreService.Status>builder()
+                .result(restore.start(request.uploadId(), request.mode(), request.dryRun())).build();
+    }
+    @GetMapping("/storage-restore")
+    public ApiResponse<StorageRestoreService.Status> restoreStatus() {
+        return ApiResponse.<StorageRestoreService.Status>builder().result(restore.status()).build();
     }
     @GetMapping("/audit")
     public ApiResponse<PageResponse<AdminAuditEvent>> audit(@RequestParam(defaultValue = "0") int page,
