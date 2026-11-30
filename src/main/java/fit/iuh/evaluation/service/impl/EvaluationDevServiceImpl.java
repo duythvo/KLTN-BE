@@ -363,7 +363,6 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                         .build());
         formValues.loadPersonal(eval);
 
-        eval.setFormType(EvaluationFormType.MAU_01_VIEN_CHUC);
         eval.setStatus(PersonalEvaluationStatus.SUBMITTED);
         eval.setSelfRating(c.selfRating);
         eval.setRegisteredTitlesJson(c.registeredTitlesJson);

@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import fit.iuh.evaluation.entity.EmulationDossier;
 import fit.iuh.evaluation.entity.PersonalEvaluation;
 import fit.iuh.evaluation.entity.UnitEvaluation;
-import fit.iuh.evaluation.entity.enums.EvaluationFormType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -32,7 +31,7 @@ public class EesMainFormValues {
     private static final String MAU_07 = "MAU_07_DON_VI";
     private static final String COLLECTIVE_REPORT = "COLLECTIVE_REPORT";
     private static final String OTHER_DOSSIER_INPUTS = "DOSSIER_EXTRA";
-    private static final String PERSONAL_FORMS_SQL = "('MAU_01', 'MAU_02', 'MAU_06_CSTDCS')";
+    private static final String PERSONAL_FORMS_SQL = "('MAU_01', 'MAU_06_CSTDCS')";
     private static final String DOSSIER_FORMS_SQL = """
             ('MAU_1_TO_TRINH', 'MAU_4_TAP_THE_LDTT', 'MAU_5_TAP_THE_LDXS', 'MAU_07_DON_VI',
              'COLLECTIVE_REPORT', 'DOSSIER_EXTRA')
@@ -81,12 +80,6 @@ public class EesMainFormValues {
         String period = evaluation.getPeriod().getId();
         write(period, declarationCode(evaluation), evaluation.getId(), null, null, declaration, actor);
         savePersonalReport(evaluation, actor);
-        // Old clients could change form type. Keep a single declaration for an evaluation.
-        jdbc.update("""
-                DELETE FROM ees_form_submissions s USING ees_period_templates f
-                WHERE s.form_id = f.id AND s.personal_evaluation_id = ?
-                  AND f.form_code IN ('MAU_01', 'MAU_02') AND f.form_code <> ?
-                """, evaluation.getId(), declarationCode(evaluation));
     }
 
     public void savePersonalReport(PersonalEvaluation evaluation, String actor) {
@@ -201,9 +194,9 @@ public class EesMainFormValues {
         return jdbc.queryForList("SELECT id FROM ees_period_templates WHERE period_id = ? AND form_code = ?", String.class, period, code);
     }
 
+    /** Chỉ còn Mẫu 01 (Mẫu 02 người lao động đã bỏ 2026-11-27). */
     private static String declarationCode(PersonalEvaluation evaluation) {
-        return evaluation.getFormType() == EvaluationFormType.MAU_02_NGUOI_LAO_DONG
-                || evaluation.getFormType() == EvaluationFormType.MAU_06_NGUOI_LAO_DONG ? "MAU_02" : "MAU_01";
+        return "MAU_01";
     }
 
     private static JsonNode structured(String raw) {

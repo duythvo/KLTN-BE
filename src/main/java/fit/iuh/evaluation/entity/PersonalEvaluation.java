@@ -1,7 +1,6 @@
 package fit.iuh.evaluation.entity;
 
 import fit.iuh.evaluation.engine.enums.AnnualEvaluationRating;
-import fit.iuh.evaluation.entity.enums.EvaluationFormType;
 import fit.iuh.evaluation.entity.enums.PersonalEvaluationStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -45,10 +44,6 @@ public class PersonalEvaluation {
     @Column(name = "user_id", nullable = false)
     String userId;
 
-    @Enumerated(EnumType.STRING)
-    /** null: người kê khai chưa chọn Mẫu 01 / Mẫu 02 (bắt buộc khi nộp). */
-    @Column(name = "form_type", length = 30)
-    EvaluationFormType formType;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)

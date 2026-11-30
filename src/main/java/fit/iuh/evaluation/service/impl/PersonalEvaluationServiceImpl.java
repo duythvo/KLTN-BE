@@ -89,16 +89,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         Optional<PersonalEvaluation> existing = evaluationRepository.findByPeriodIdAndUserId(periodId, user.getId());
         if (existing.isPresent()) {
-            PersonalEvaluation existingEval = existing.get();
-            // Chuẩn hóa legacy enum sang biểu mẫu chuẩn IUH (docs/vienchuc/bieumau)
-            if (existingEval.getFormType() == EvaluationFormType.MAU_02_VIEN_CHUC) {
-                existingEval.setFormType(EvaluationFormType.MAU_01_VIEN_CHUC);
-                existingEval = evaluationRepository.save(existingEval);
-            } else if (existingEval.getFormType() == EvaluationFormType.MAU_06_NGUOI_LAO_DONG) {
-                existingEval.setFormType(EvaluationFormType.MAU_02_NGUOI_LAO_DONG);
-                existingEval = evaluationRepository.save(existingEval);
-            }
-            return toResponseDto(existingEval, user);
+            return toResponseDto(existing.get(), user);
         }
 
         // Chỉ tạo hồ sơ nháp khi đợt đang mở và người dùng thuộc diện đánh giá (không sinh hồ sơ rác ở đợt nháp / đã đóng,
@@ -112,7 +103,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         PersonalEvaluation draft = PersonalEvaluation.builder()
                 .period(period)
                 .userId(user.getId())
-                .formType(EvaluationFormType.MAU_01_VIEN_CHUC)
                 .cstdcsReportJson(previousProfile(user.getId()))
                 .status(PersonalEvaluationStatus.DRAFT)
                 .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
@@ -408,7 +398,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .personalId(targetUser != null ? targetUser.getPersonalId() : "")
                 .fullName(targetUser != null ? targetUser.getFullName() : "")
                 .departmentName(dept != null ? dept.getDepartmentName() : "")
-                .formType(eval.getFormType())
+                .formType(EvaluationFormType.MAU_01_VIEN_CHUC)
                 .status(eval.getStatus())
                 .selfRating(eval.getSelfRating())
                 .registeredTitles(titles)
@@ -449,8 +439,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     private void updateEvaluationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request, User actor, User targetUser,
                                         boolean submitting) {
         formValues.loadPersonal(eval);
-        // 2026-11-27: chỉ còn Mẫu 01 (bỏ Mẫu 02 người lao động) — mọi giá trị gửi lên đều là Mẫu 01
-        EvaluationFormType requestedForm = EvaluationFormType.MAU_01_VIEN_CHUC;
         AnnualEvaluationRating requestedRating = request.getSelfRating() != null
                 ? request.getSelfRating() : AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
 
@@ -476,7 +464,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                     ") không được tự xếp loại Hoàn thành xuất sắc nhiệm vụ");
         }
 
-        if (requestedForm != null) eval.setFormType(requestedForm);
         eval.setSelfRating(requestedRating);
         eval.setStrengths(request.getStrengths());
         eval.setWeaknesses(request.getWeaknesses());
@@ -553,10 +540,9 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 throw new AppException(ErrorCode.INVALID_REQUEST, "Thông tin bổ sung không hợp lệ.");
             }
         }
-        // nộp: ô bắt buộc của "Thông tin bổ sung" (theo mẫu Mẫu 01 / 02 của đợt) phải có giá trị hợp lệ
-        if (submitting && inputFieldService != null && eval.getFormType() != null && eval.getPeriod() != null) {
-            String code = eval.getFormType() == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "MAU_02" : "MAU_01";
-            inputFieldService.requireValid(code, eval.getPeriod().getId(), extraValues(eval.getExtraValuesJson()));
+        // nộp: ô bắt buộc của "Thông tin bổ sung" (theo mẫu Mẫu 01 của đợt) phải có giá trị hợp lệ
+        if (submitting && inputFieldService != null && eval.getPeriod() != null) {
+            inputFieldService.requireValid("MAU_01", eval.getPeriod().getId(), extraValues(eval.getExtraValuesJson()));
         }
         if (submitting && supplementService != null && eval.getPeriod() != null)
             supplementService.requireComplete(eval.getPeriod().getId(), fit.iuh.evaluation.template.FormSubmission.OwnerType.PERSON, eval.getId());
@@ -614,7 +600,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     /** Mẫu 01/02: không được để trống trường nào khi nộp (người quản lý dùng Mẫu 01 thêm 3 mục). */
     private List<String> missingDeclarationFields(PersonalEvaluation eval, PersonalEvaluationRequestDto request) {
         List<String> missing = new ArrayList<>();
-        if (eval.getFormType() == null) eval.setFormType(EvaluationFormType.MAU_01_VIEN_CHUC);
         com.fasterxml.jackson.databind.JsonNode c = null;
         try {
             if (request.getCriteriaScoresJson() != null) c = objectMapper.readTree(request.getCriteriaScoresJson());
@@ -626,14 +611,14 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 new String[]{"ethicsLifestyle", "Phẩm chất đạo đức, lối sống"}, new String[]{"workStyle", "Tác phong, lề lối làm việc"},
                 new String[]{"disciplineSense", "Ý thức tổ chức kỷ luật"}, new String[]{"taskPerformance", "Kết quả thực hiện nhiệm vụ"},
                 new String[]{"serviceAttitude", "Thái độ phục vụ"}));
-        if (Boolean.TRUE.equals(eval.getIsManager()) && eval.getFormType() == EvaluationFormType.MAU_01_VIEN_CHUC) {
+        if (Boolean.TRUE.equals(eval.getIsManager())) {
             fields.add(new String[]{"unitOperationResult", "Kết quả hoạt động của đơn vị"});
             fields.add(new String[]{"leadershipCapacity", "Năng lực lãnh đạo, quản lý"});
             fields.add(new String[]{"solidarityCapacity", "Năng lực tập hợp, đoàn kết"});
         }
         // form sinh theo mẫu (phương án A): chỉ bắt buộc ô có trong mẫu của đợt; chưa có mẫu V3 → bộ ô cố định như trước
         java.util.Set<String> present = inputFieldService == null || eval.getPeriod() == null ? null
-                : inputFieldService.presentBinds(eval.getFormType() == EvaluationFormType.MAU_02_NGUOI_LAO_DONG ? "MAU_02" : "MAU_01", eval.getPeriod().getId());
+                : inputFieldService.presentBinds("MAU_01", eval.getPeriod().getId());
         java.util.function.Predicate<String> asks = k -> present == null || present.contains(k);
         for (String[] f : fields) if (asks.test(f[0]) && (c == null || c.path(f[0]).asText("").isBlank())) missing.add(f[1]);
         if (asks.test("strengths") && isBlank(request.getStrengths())) missing.add("Ưu điểm");
@@ -785,7 +770,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .personalId(targetUser != null ? targetUser.getPersonalId() : "")
                 .fullName(targetUser != null ? targetUser.getFullName() : "")
                 .departmentName(dept != null ? dept.getDepartmentName() : "")
-                .formType(eval.getFormType())
+                .formType(EvaluationFormType.MAU_01_VIEN_CHUC)
                 .status(eval.getStatus())
                 .selfRating(eval.getSelfRating())
                 .registeredTitles(titles)
