@@ -63,7 +63,6 @@ public class EmulationDossierResponseDto {
     // Dữ liệu số hóa Báo cáo thành tích tập thể (Mẫu 04/05) & Lịch sử thi đua
     String collectiveReportJson;
 
-    String councilNote;
     // PHASE-14: chữ ký
     String leaderName;
     String leaderSignature;

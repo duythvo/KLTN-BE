@@ -536,7 +536,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 approved ? fit.iuh.evaluation.history.AchievementRecord.Status.VERIFIED : fit.iuh.evaluation.history.AchievementRecord.Status.REJECTED,
                 day, by);
         d.setStatus(approved ? EmulationDossierStatus.COUNCIL_APPROVED : EmulationDossierStatus.RETURNED);
-        d.setCouncilNote(approved ? "Hội đồng trường đã duyệt" : "Hội đồng trường từ chối");
         d.setUpdatedBy(by);
         dossierRepository.save(d);
         setUnitEvaluationStatus(period.getId(), dept.getId(), approved ? fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.APPROVED
@@ -879,7 +878,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .snapshotKeys(snapshotRepository == null || d.getId() == null ? java.util.List.of() : snapshotRepository.findKeysByDossierId(d.getId()))
                 .extraValues(extraValues(d))
                 .collectiveReportJson(d.getCollectiveReportJson())
-                .councilNote(d.getCouncilNote())
                 .leaderName(leaderOf(d.getDepartmentId()).map(User::getFullName).orElse(""))
                 .leaderSignature(d.getLeaderSignature())
                 .nominations(nomDtos)

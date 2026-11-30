@@ -136,9 +136,6 @@ public class EmulationDossier {
     @Column(name = "leader_signature", columnDefinition = "TEXT")
     String leaderSignature;
 
-    // Ý kiến phản hồi từ Hội đồng Trường
-    @Column(name = "council_note", columnDefinition = "TEXT")
-    String councilNote;
 
     @OneToMany(mappedBy = "dossier", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
