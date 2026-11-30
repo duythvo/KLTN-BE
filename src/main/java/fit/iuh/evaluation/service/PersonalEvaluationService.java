@@ -11,8 +11,6 @@ public interface PersonalEvaluationService {
     PersonalEvaluationResponseDto submitEvaluation(PersonalEvaluationRequestDto request, String actorPersonalId);
     PersonalEvaluationResponseDto getEvaluationById(String evaluationId, String actorPersonalId);
 
-    /** Object key bản scan chữ ký nộp hộ, sau khi kiểm tra quyền xem (chủ hồ sơ, người nộp hộ, vai trò duyệt hồ sơ). */
-    String getProxySignatureKey(String evaluationId, String actorPersonalId);
 
     List<PersonalEvaluationResponseDto> getEvaluationsByDepartment(String periodId, String departmentId, String actorPersonalId);
 }

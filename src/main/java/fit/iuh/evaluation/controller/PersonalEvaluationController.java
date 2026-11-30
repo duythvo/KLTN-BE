@@ -3,7 +3,6 @@ package fit.iuh.evaluation.controller;
 import fit.iuh.evaluation.dto.PersonalEvaluationRequestDto;
 import fit.iuh.evaluation.dto.PersonalEvaluationResponseDto;
 import fit.iuh.evaluation.service.PersonalEvaluationService;
-import fit.iuh.evaluation.storage.EvaluationFileStorage;
 import fit.iuh.shared.dto.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -12,20 +11,15 @@ import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
-import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/ees/v1/personal-evaluations")
@@ -36,7 +30,6 @@ import java.util.Map;
 public class PersonalEvaluationController {
 
     PersonalEvaluationService evaluationService;
-    EvaluationFileStorage fileStorage;
 
     @GetMapping("/my-dossier")
     @Operation(summary = "Lấy hồ sơ tự đánh giá của cán bộ đăng nhập trong đợt (tự động điền dữ liệu nếu chưa có)")
@@ -84,34 +77,5 @@ public class PersonalEvaluationController {
                 .result(evaluationService.getEvaluationsByDepartment(periodId, departmentId,
                         SecurityContextHolder.getContext().getAuthentication().getName()))
                 .build();
-    }
-
-    // ---- Bản scan chữ ký nộp hộ (MinIO) ----
-
-    @PostMapping(value = "/proxy-signature", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_KHOA')")
-    @Operation(summary = "Tải lên bản scan chữ ký / văn bản đồng ý khi nộp hộ (PDF, JPG, PNG ≤ 10 MB); trả về object key để gửi kèm khi nộp")
-    public ApiResponse<Map<String, String>> uploadProxySignature(@RequestParam("file") MultipartFile file,
-                                                                 @RequestParam("periodId") String periodId) {
-        String key = fileStorage.storeProxySignature(file, periodId);
-        return ApiResponse.<Map<String, String>>builder()
-                .result(Map.of("objectKey", key, "fileName", EvaluationFileStorage.displayName(key)))
-                .build();
-    }
-
-    @GetMapping("/{id}/proxy-signature")
-    @Operation(summary = "Tải bản scan chữ ký nộp hộ của hồ sơ (chủ hồ sơ, người nộp hộ, vai trò duyệt hồ sơ)")
-    public ResponseEntity<Resource> downloadProxySignature(@PathVariable String id) {
-        String actorPersonalId = SecurityContextHolder.getContext().getAuthentication().getName();
-        String key = evaluationService.getProxySignatureKey(id, actorPersonalId);
-        String name = EvaluationFileStorage.displayName(key);
-        String lower = name.toLowerCase();
-        MediaType type = lower.endsWith(".pdf") ? MediaType.APPLICATION_PDF
-                : lower.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
-        return ResponseEntity.ok()
-                .contentType(type)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.inline().filename(name, StandardCharsets.UTF_8).build().toString())
-                .body(fileStorage.load(key));
     }
 }

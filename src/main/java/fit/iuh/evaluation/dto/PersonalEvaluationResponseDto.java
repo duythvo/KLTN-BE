@@ -35,10 +35,6 @@ public class PersonalEvaluationResponseDto {
     String remedies;
     String criteriaScoresJson;
 
-    Boolean isProxy;
-    String proxyUserId;
-    String proxyUserName;
-    String proxySignatureScanUrl;
 
     Boolean isManager;
     Boolean isPartyMember;

@@ -75,15 +75,8 @@ public class PersonalEvaluation {
     @Transient
     String criteriaScoresJson;
 
-    @Column(name = "is_proxy")
-    @Builder.Default
-    Boolean isProxy = false;
 
-    @Column(name = "proxy_user_id")
-    String proxyUserId;
 
-    @Column(name = "proxy_signature_scan_url", length = 500)
-    String proxySignatureScanUrl;
 
     @Column(name = "is_manager")
     @Builder.Default

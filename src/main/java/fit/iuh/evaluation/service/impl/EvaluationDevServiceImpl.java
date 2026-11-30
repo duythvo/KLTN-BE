@@ -479,7 +479,6 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                 .signatureUrl(signatureOf(u))
                 .cstdcsReportJson(cstdcs ? mau06Report(u, manager, draft.getCstdcsReportJson(), pid) : draft.getCstdcsReportJson())
                 .extraValues(fillInputs(inputFieldService == null ? List.of() : inputFieldService.inputFields("MAU_01", pid)))
-                .isProxy(false)
                 .build();
         var res = personalEvaluationService.submitEvaluation(req, u.getPersonalId());
         return ratingLabel(rating) + (cstdcs ? " + CSTĐCS (Mẫu 6)" : titles.isEmpty() ? ", không đăng ký danh hiệu" : " + LĐTT")

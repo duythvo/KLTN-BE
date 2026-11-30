@@ -131,14 +131,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         User actor = getUserByPersonalId(actorPersonalId);
         EvaluationPeriod period = getPeriodById(request.getPeriodId());
 
-        String targetUserId = (Boolean.TRUE.equals(request.getIsProxy()) && request.getProxyTargetUserId() != null)
-                ? request.getProxyTargetUserId()
-                : actor.getId();
-
-        User targetUser = userRepository.findById(targetUserId)
-                .or(() -> userRepository.findByPersonalId(targetUserId))
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
-        requireProxyPermission(actor, targetUser);
+        User targetUser = actor; // chỉ tự kê khai (đã bỏ nộp hộ)
         requireEvaluatedStaff(targetUser);
 
         PersonalEvaluation evaluation = evaluationRepository
@@ -205,24 +198,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         User actor = getUserByPersonalId(actorPersonalId);
         EvaluationPeriod period = getPeriodById(request.getPeriodId());
 
-        String targetUserId;
-        boolean isProxy = Boolean.TRUE.equals(request.getIsProxy());
-        if (isProxy) {
-            if (request.getProxyTargetUserId() == null || request.getProxyTargetUserId().isBlank()) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Khi nộp hộ bắt buộc phải chọn cán bộ được nộp hộ");
-            }
-            if (request.getProxySignatureScanUrl() == null || request.getProxySignatureScanUrl().isBlank()) {
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Khi nộp hộ bắt buộc phải tải lên bản scan chữ ký xác nhận của cán bộ");
-            }
-            targetUserId = request.getProxyTargetUserId();
-        } else {
-            targetUserId = actor.getId();
-        }
-
-        User targetUser = userRepository.findById(targetUserId)
-                .or(() -> userRepository.findByPersonalId(targetUserId))
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + targetUserId + "] không tồn tại trong hệ thống IUH"));
-        requireProxyPermission(actor, targetUser);
+        User targetUser = actor; // chỉ tự kê khai (đã bỏ nộp hộ)
         requireEvaluatedStaff(targetUser);
 
         PersonalEvaluation evaluation = evaluationRepository
@@ -238,8 +214,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         updateEvaluationFields(evaluation, request, actor, targetUser, true);
 
-        // Chữ ký bắt buộc khi nộp (nộp hộ: bản scan chữ ký của cán bộ đã kiểm tra ở trên)
-        if (!isProxy && (evaluation.getSignatureUrl() == null || evaluation.getSignatureUrl().isBlank())) {
+        // Chữ ký bắt buộc khi nộp
+        if (evaluation.getSignatureUrl() == null || evaluation.getSignatureUrl().isBlank()) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ phải có chữ ký trước khi nộp — dùng chữ ký Profile hoặc ký mới.");
         }
         boolean resubmit = evaluation.getStatus() == PersonalEvaluationStatus.RETURNED;
@@ -253,15 +229,10 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         PersonalEvaluation saved = evaluationRepository.saveAndFlush(evaluation);
         formValues.savePersonal(saved, actorPersonalId);
         logAction(saved, resubmit ? EvaluationActionLog.Action.RESUBMITTED : EvaluationActionLog.Action.SUBMITTED, actor,
-                isProxy ? "Nộp hộ cho " + targetUser.getFullName() : null);
+                null);
         if (autoListed) logAction(saved, EvaluationActionLog.Action.APPROVED, actor, "Tự vào danh sách bình xét khi nộp");
 
         String periodName = saved.getPeriod() != null ? " — " + saved.getPeriod().getName() : "";
-        if (isProxy) {
-            notify(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(targetUser.getId()), "DOSSIER_PROXY_SUBMITTED", "Hồ sơ tự đánh giá đã được nộp hộ" + periodName,
-                    actor.getFullName() + " đã nộp hộ hồ sơ tự đánh giá của bạn. Bạn có thể xem lại nội dung đã nộp.",
-                    "/evaluation/my-dossier", null));
-        }
         // Nộp lần đầu: người duyệt nhận bản tổng hợp hằng ngày (NotificationScheduler); nộp lại sau khi bị trả về thì báo ngay.
         if (resubmit) {
             String title = "Hồ sơ nộp lại chờ xử lý: " + targetUser.getFullName();
@@ -289,49 +260,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
             throw new AppException(ErrorCode.UNAUTHORIZED, "Không có quyền xem hồ sơ này.");
         }
         return withActorFlags(toResponseDto(eval, targetUser), eval, actor, targetUser);
-    }
-
-    /** Nộp hộ cho cán bộ bất kỳ (khớp UNIT_MANAGERS của trang /unit/proxy-evaluation). */
-    private static final java.util.Set<String> PROXY_SCHOOL_ROLES = java.util.Set.of("ROLE_ADMIN");
-    /** Nộp hộ cho cán bộ cùng đơn vị. */
-    private static final java.util.Set<String> PROXY_UNIT_ROLES = java.util.Set.of(
-            "ROLE_QUAN_TRI_VIEN_KHOA");
-
-    private static boolean actorHasAny(java.util.Set<String> roles) {
-        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        return auth != null && auth.getAuthorities().stream().anyMatch(a -> roles.contains(a.getAuthority()));
-    }
-
-    /**
-     * Chặn lưu / nộp hồ sơ thay người khác khi không có quyền: quản trị nộp hộ bất kỳ ai;
-     * lãnh đạo / thư ký / QTV Khoa chỉ nộp hộ cán bộ cùng đơn vị.
-     */
-    private static void requireProxyPermission(User actor, User target) {
-        if (actor.getId().equals(target.getId())) return;
-        if (actorHasAny(PROXY_SCHOOL_ROLES)) return;
-        String actorDept = actor.getDepartment() != null ? actor.getDepartment().getId() : null;
-        String targetDept = target.getDepartment() != null ? target.getDepartment().getId() : null;
-        if (actorHasAny(PROXY_UNIT_ROLES) && actorDept != null && actorDept.equals(targetDept)) return;
-        throw new AppException(ErrorCode.UNAUTHORIZED, "Không có quyền nộp hộ hồ sơ của cán bộ này (chỉ lãnh đạo / thư ký đơn vị của cán bộ).");
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public String getProxySignatureKey(String evaluationId, String actorPersonalId) {
-        PersonalEvaluation eval = evaluationRepository.findById(evaluationId)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ tự đánh giá không tồn tại"));
-        User actor = getUserByPersonalId(actorPersonalId);
-        boolean owner = actor.getId().equals(eval.getUserId());
-        boolean proxy = actor.getId().equals(eval.getProxyUserId());
-        if (!owner && !proxy) {
-            User target = userRepository.findById(eval.getUserId()).orElse(null);
-            if (target == null || !access.canViewEvaluation(actor, eval, target)) throw new AppException(ErrorCode.UNAUTHORIZED);
-        }
-        String key = eval.getProxySignatureScanUrl();
-        if (!EvaluationFileStorage.isProxySignatureKey(key)) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ không có bản scan chữ ký lưu trên hệ thống.");
-        }
-        return key;
     }
 
     private static void markApproved(PersonalEvaluation e, String actorPersonalId) {
@@ -488,9 +416,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .weaknesses(eval.getWeaknesses())
                 .remedies(eval.getRemedies())
                 .criteriaScoresJson(eval.getCriteriaScoresJson())
-                .isProxy(eval.getIsProxy())
-                .proxyUserId(eval.getProxyUserId())
-                .proxySignatureScanUrl(eval.getProxySignatureScanUrl())
                 .isManager(eval.getIsManager())
                 .isPartyMember(targetUser != null && Boolean.TRUE.equals(targetUser.getIsPartyMember()))
                 .unitRating(eval.getUnitRating())
@@ -606,22 +531,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         try {
             eval.setRegisteredTitlesJson(objectMapper.writeValueAsString(finalTitles));
         } catch (Exception ignored) {
-        }
-
-        // Nhập hộ: bản scan chữ ký phải là object key do API tải lên cấp (không nhận URL tự do)
-        if (Boolean.TRUE.equals(request.getIsProxy())) {
-            String scanKey = request.getProxySignatureScanUrl() != null ? request.getProxySignatureScanUrl().trim() : null;
-            if (scanKey != null && !scanKey.isEmpty() && !EvaluationFileStorage.isProxySignatureKey(scanKey)) {
-                throw new AppException(ErrorCode.INVALID_REQUEST,
-                        "Bản scan chữ ký phải được tải lên qua hệ thống (PDF, JPG hoặc PNG), không nhập đường dẫn.");
-            }
-            eval.setIsProxy(true);
-            eval.setProxyUserId(actor.getId());
-            eval.setProxySignatureScanUrl(scanKey == null || scanKey.isEmpty() ? null : scanKey);
-        } else {
-            eval.setIsProxy(false);
-            eval.setProxyUserId(null);
-            eval.setProxySignatureScanUrl(null);
         }
 
         // Chữ ký: người ký tự chọn "Dùng chữ ký Profile" hoặc "Ký mới" trên giao diện — không tự chép chữ ký Profile.
@@ -795,13 +704,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
             }
         }
 
-        String proxyUserName = null;
-        if (Boolean.TRUE.equals(eval.getIsProxy()) && eval.getProxyUserId() != null) {
-            proxyUserName = userRepository.findById(eval.getProxyUserId())
-                    .map(User::getFullName)
-                    .orElse(null);
-        }
-
         // Tính toán thông tin điều kiện bình xét thi đua & kỷ luật cho DTO
         Integer workingMonths = 12;
         Boolean isUnderSixMonths = false;
@@ -891,10 +793,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .weaknesses(eval.getWeaknesses())
                 .remedies(eval.getRemedies())
                 .criteriaScoresJson(eval.getCriteriaScoresJson())
-                .isProxy(eval.getIsProxy())
-                .proxyUserId(eval.getProxyUserId())
-                .proxyUserName(proxyUserName)
-                .proxySignatureScanUrl(eval.getProxySignatureScanUrl())
                 .isManager(eval.getIsManager())
                 .isPartyMember(targetUser != null && Boolean.TRUE.equals(targetUser.getIsPartyMember()))
                 .unitRating(eval.getUnitRating())

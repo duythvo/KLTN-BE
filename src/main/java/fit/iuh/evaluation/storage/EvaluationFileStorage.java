@@ -21,7 +21,6 @@ import java.util.UUID;
  * Lưu trữ tệp của module Đánh giá trên MinIO qua {@link FileStorageService} dùng chung (PHASE-09 Giai đoạn 3).
  * <ul>
  *   <li>File mẫu nhập điểm tháng: {@value #MONTHLY_TEMPLATE_KEY} — tự đưa lên MinIO từ classpath ở lần tải đầu tiên.</li>
- *   <li>Bản scan chữ ký nộp hộ: {@code evaluations/{periodId}/proxy-signatures/{uuid}_{tên tệp}}.</li>
  * </ul>
  * CSDL chỉ lưu <b>object key</b>, không lưu URL; tải về luôn qua API có kiểm tra quyền.
  */
@@ -60,23 +59,6 @@ public class EvaluationFileStorage {
                 log.warn("Không đưa được file mẫu điểm tháng lên kho lưu trữ, dùng bản trong classpath: {}", e.getMessage());
             }
             return bundled;
-        }
-    }
-
-    // ---- Bản scan chữ ký nộp hộ ----
-
-    /** Kiểm tra (PDF/JPG/PNG, tối đa 10 MB, đúng chữ ký đầu tệp) và lưu; trả về object key. */
-    public String storeProxySignature(MultipartFile file, String periodId) {
-        if (periodId == null || !periodId.matches("[A-Za-z0-9_-]{1,64}")) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đợt đánh giá không hợp lệ.");
-        }
-        String safeName = validate(file);
-        try {
-            return storage.store(file, "evaluations/" + periodId + "/proxy-signatures", UUID.randomUUID() + "_" + safeName);
-        } catch (AppException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.MINIO_UPLOAD_FAILED);
         }
     }
 
@@ -130,12 +112,6 @@ public class EvaluationFileStorage {
     public static String dossierScanDepartment(String key) {
         var m = java.util.regex.Pattern.compile("evaluations/[A-Za-z0-9_-]{1,64}/dossier-scans/([A-Za-z0-9_-]{1,64})/[0-9a-f-]{36}_[^/\\\\]+").matcher(key == null ? "" : key);
         return m.matches() && !key.contains("..") ? m.group(1) : null;
-    }
-
-    /** Object key do chính hệ thống cấp cho bản scan chữ ký nộp hộ (chặn key trỏ sang tệp khác). */
-    public static boolean isProxySignatureKey(String key) {
-        return key != null && key.matches("evaluations/[A-Za-z0-9_-]{1,64}/proxy-signatures/[0-9a-f-]{36}_[^/\\\\]+")
-                && !key.contains("..");
     }
 
     public Resource load(String objectKey) {
