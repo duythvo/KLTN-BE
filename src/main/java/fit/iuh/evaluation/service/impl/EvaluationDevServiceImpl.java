@@ -201,7 +201,7 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         if (!staffIds.isEmpty()) {
             List<PersonalEvaluation> awaiting = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), staffIds).stream()
                     .filter(e -> e.getStatus() != null && e.getStatus().isAwaitingApproval()).toList();
-            awaiting.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); e.setApprovedAt(new Date()); });
+            awaiting.forEach(e -> { e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED); });
             personalEvaluationRepository.saveAll(awaiting);
         }
         List<EmulationNomination> newNominations = new ArrayList<>();
@@ -279,7 +279,6 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Cán bộ chưa có hồ sơ trong đợt này."));
 
         eval.setStatus(PersonalEvaluationStatus.DRAFT);
-        eval.setReturnReason(null);
         eval.setSubmittedAt(null);
         personalEvaluationRepository.save(eval);
 
@@ -369,12 +368,10 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
         eval.setSelfRating(c.selfRating);
         eval.setRegisteredTitlesJson(c.registeredTitlesJson);
         eval.setIsManager(c.isManager);
-        eval.setIsPartyMember(c.isPartyMember);
         eval.setCriteriaScoresJson(DEFAULT_CRITERIA_SCORES);
         eval.setSignatureUrl(DEFAULT_SVG_SIGNATURE);
         eval.setSignedAt(new Date());
         eval.setSubmittedAt(new Date());
-        eval.setReturnReason(null);
 
         if (c.isCstdcs) {
             eval.setStrengths("Lập trường tư tưởng vững vàng, phẩm chất đạo đức gương mẫu; năng lực chuyên môn và NCKH xuất sắc; hoàn thành 130% định mức giảng dạy.");

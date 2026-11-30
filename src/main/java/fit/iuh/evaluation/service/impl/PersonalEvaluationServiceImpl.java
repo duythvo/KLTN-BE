@@ -117,7 +117,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .status(PersonalEvaluationStatus.DRAFT)
                 .selfRating(AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU)
                 .isManager(Boolean.TRUE.equals(user.getIsManager()))
-                .isPartyMember(Boolean.TRUE.equals(user.getIsPartyMember()))
                 .createdBy(actorPersonalId)
                 .build();
 
@@ -247,9 +246,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         evaluation.setStatus(PersonalEvaluationStatus.SUBMITTED);
         evaluation.setSubmittedAt(new Date());
-        evaluation.setReturnReason(null); // Xóa lý do trả về nếu nộp lại
-        // Nộp lại sau khi bị trả về: phải được duyệt lại
-        evaluation.setApprovedAt(null);
         evaluation.setUpdatedBy(actorPersonalId);
         boolean autoListed = AUTO_APPROVE;
         if (autoListed) markApproved(evaluation, actorPersonalId);
@@ -340,7 +336,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
     private static void markApproved(PersonalEvaluation e, String actorPersonalId) {
         e.setStatus(PersonalEvaluationStatus.UNIT_APPROVED);
-        e.setApprovedAt(new Date());
         e.setUpdatedBy(actorPersonalId);
     }
 
@@ -427,7 +422,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         dto.setEditable(editLock == null);
         dto.setEditLockReason(editLock);
         dto.setReviewDeadline(DossierWindowPolicy.reviewDeadline(period));
-        dto.setApprovedAt(e.getApprovedAt());
         dto.setApprovable(approveBlock == null);
         dto.setApproveBlockReason(approveBlock);
         dto.setReturnable(isReturnableStatus(e.getStatus()) && DossierWindowPolicy.reviewLockReason(period, now) == null);
@@ -498,12 +492,10 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .proxyUserId(eval.getProxyUserId())
                 .proxySignatureScanUrl(eval.getProxySignatureScanUrl())
                 .isManager(eval.getIsManager())
-                .isPartyMember(eval.getIsPartyMember())
-                .returnReason(eval.getReturnReason())
+                .isPartyMember(targetUser != null && Boolean.TRUE.equals(targetUser.getIsPartyMember()))
                 .unitRating(eval.getUnitRating())
                 .unitRatingNote(eval.getUnitRatingNote())
                 .leaderComment(eval.getLeaderComment())
-                .schoolRating(eval.getSchoolRating()).schoolComment(eval.getSchoolComment()).schoolRatingNote(eval.getSchoolRatingNote())
                 .signatureUrl(eval.getSignatureUrl())
                 .leaderSignatureUrl(eval.getLeaderSignatureUrl())
                 .leaderSignerName(eval.getLeaderSignerName())
@@ -568,7 +560,6 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
 
         // Phân loại đảng viên / quản lý từ targetUser
         eval.setIsManager(Boolean.TRUE.equals(targetUser.getIsManager()));
-        eval.setIsPartyMember(Boolean.TRUE.equals(targetUser.getIsPartyMember()));
 
         // Đăng ký danh hiệu thi đua theo Eligibility Engine (CV 882). Tháng 7 chưa có điểm đã được tạm tính A, nên khi NỘP
         // danh hiệu phải ĐẠT hẳn: còn tháng T8 → T6 chưa có điểm (PENDING_DATA) thì không được đăng ký (quyết định 2026-11-21).
@@ -905,12 +896,10 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
                 .proxyUserName(proxyUserName)
                 .proxySignatureScanUrl(eval.getProxySignatureScanUrl())
                 .isManager(eval.getIsManager())
-                .isPartyMember(eval.getIsPartyMember())
-                .returnReason(eval.getReturnReason())
+                .isPartyMember(targetUser != null && Boolean.TRUE.equals(targetUser.getIsPartyMember()))
                 .unitRating(eval.getUnitRating())
                 .unitRatingNote(eval.getUnitRatingNote())
                 .leaderComment(eval.getLeaderComment())
-                .schoolRating(eval.getSchoolRating()).schoolComment(eval.getSchoolComment()).schoolRatingNote(eval.getSchoolRatingNote())
                 .signatureUrl(eval.getSignatureUrl())
                 .leaderSignatureUrl(eval.getLeaderSignatureUrl())
                 .leaderSignerName(eval.getLeaderSignerName())

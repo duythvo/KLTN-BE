@@ -89,9 +89,6 @@ public class PersonalEvaluation {
     @Builder.Default
     Boolean isManager = false;
 
-    @Column(name = "is_party_member")
-    @Builder.Default
-    Boolean isPartyMember = false;
 
     @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_url", columnDefinition = "text")
@@ -116,8 +113,6 @@ public class PersonalEvaluation {
     @Transient
     String extraValuesJson;
 
-    @Column(name = "return_reason", columnDefinition = "text")
-    String returnReason;
 
     /** Rating confirmed by the unit meeting (round 1 vote or re-rating); null until settled. */
     @Enumerated(EnumType.STRING)
@@ -131,26 +126,11 @@ public class PersonalEvaluation {
     @Column(name = "leader_comment", columnDefinition = "text")
     String leaderComment;
 
-    // PHASE-15: Mẫu 01/02 mục IV — Nhà trường (cấp có thẩm quyền) đánh giá; null = theo mức đơn vị chốt
-    @Enumerated(EnumType.STRING)
-    @Column(name = "school_rating", length = 40)
-    AnnualEvaluationRating schoolRating;
-
-    @Column(name = "school_comment", columnDefinition = "text")
-    String schoolComment;
-
-    /** Lý do khi Nhà trường xếp loại khác mức đơn vị chốt. */
-    @Column(name = "school_rating_note", columnDefinition = "text")
-    String schoolRatingNote;
 
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "submitted_at")
     Date submittedAt;
 
-    /** Thời điểm trưởng đơn vị duyệt hồ sơ (UNIT_APPROVED). */
-    @Temporal(TemporalType.TIMESTAMP)
-    @Column(name = "approved_at")
-    Date approvedAt;
 
     /** Khóa lạc quan: hai thao tác đồng thời trên cùng hồ sơ (duyệt / trả về / nộp lại) không ghi đè nhau. */
     @Version

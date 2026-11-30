@@ -167,7 +167,7 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
                     () -> users.findByDepartment_Id(department(c).getId()).size()));
             case "selfRating" -> rating(evaluation(c).getSelfRating());
             case "unitRating" -> rating(evaluation(c).getUnitRating());
-            case "schoolRatingText" -> rating(evaluation(c).getSchoolRating());
+            case "schoolRatingText" -> null; // mục IV Nhà trường: không còn cấp Trường xếp loại
             case "finalRating" -> finalRating(evaluation(c));
             case "unitAppraisalRating" -> rating(fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("unitAppraisal", period(c).getId(), department(c).getId()),
                     () -> unitEvaluations.findByPeriodIdAndDepartmentId(period(c).getId(), department(c).getId())
@@ -340,7 +340,7 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
     }
 
     static String finalRating(PersonalEvaluation e) {
-        return rating(e.getSchoolRating() != null ? e.getSchoolRating() : e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating());
+        return rating(e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating());
     }
 
     static String rating(Object r) {

@@ -103,7 +103,7 @@ public class EvaluationDashboardService {
 
         List<PersonalEvaluation> submitted = evs.stream().filter(e -> !NOT_SUBMITTED.contains(e.getStatus())).toList();
         Map<String, Long> ratings = submitted.stream()
-                .map(e -> e.getSchoolRating() != null ? e.getSchoolRating() : e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating())
+                .map(e -> e.getUnitRating() != null ? e.getUnitRating() : e.getSelfRating())
                 .filter(Objects::nonNull)
                 .collect(Collectors.groupingBy(Enum::name, LinkedHashMap::new, Collectors.counting()));
         Map<String, Long> titles = new LinkedHashMap<>();
@@ -149,7 +149,7 @@ public class EvaluationDashboardService {
                         : e.getStatus() == PersonalEvaluationStatus.SUBMITTED ? "WAITING"
                         : null;
                 if (cat != null) list.add(new Person(u.getId(), u.getFullName(), u.getPersonalId(), cat,
-                        e == null ? null : e.getId(), e == null ? null : e.getReturnReason()));
+                        e == null ? null : e.getId(), null));
             }
             list.sort(Comparator.comparing(Person::category).thenComparing(Person::fullName, Comparator.nullsLast(Comparator.naturalOrder())));
             followUps = list;
@@ -161,7 +161,7 @@ public class EvaluationDashboardService {
                 String json = e.getRegisteredTitlesJson() == null ? "" : e.getRegisteredTitlesJson();
                 return new SubmittedRow(u == null ? e.getUserId() : u.getFullName(), u == null ? null : u.getPersonalId(),
                         name(e.getSelfRating()), registeredTitle(json),
-                        name(e.getUnitRating()), name(e.getSchoolRating()), e.getStatus().name(),
+                        name(e.getUnitRating()), null, e.getStatus().name(),
                         unitTitles == null ? null : unitTitles.getOrDefault(e.getUserId(), List.of()));
             }).sorted(Comparator.comparing(SubmittedRow::fullName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
             var ue = unitEvaluations.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);

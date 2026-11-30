@@ -42,13 +42,9 @@ public class PersonalEvaluationResponseDto {
 
     Boolean isManager;
     Boolean isPartyMember;
-    String returnReason;
     AnnualEvaluationRating unitRating;
     String unitRatingNote;
     String leaderComment;
-    AnnualEvaluationRating schoolRating;
-    String schoolComment;
-    String schoolRatingNote;
 
     String signatureUrl;
     /** Mẫu 6: chữ ký và họ tên Trưởng đơn vị (có khi người này được đơn vị bầu CSTĐCS và đã hoàn thành họp). */
@@ -97,7 +93,6 @@ public class PersonalEvaluationResponseDto {
     Date reviewDeadline;
 
     // ── Duyệt hồ sơ (trưởng đơn vị) ──
-    Date approvedAt;
     /** Trưởng đơn vị có thể bấm Duyệt hồ sơ này ngay bây giờ không. */
     Boolean approvable;
     /** Lý do chưa duyệt được (đã chốt danh sách...). */
