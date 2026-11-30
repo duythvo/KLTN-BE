@@ -169,9 +169,7 @@ public class EesSystemSourceProvider implements SystemSourceProvider {
             case "unitRating" -> rating(evaluation(c).getUnitRating());
             case "schoolRatingText" -> null; // mục IV Nhà trường: không còn cấp Trường xếp loại
             case "finalRating" -> finalRating(evaluation(c));
-            case "unitAppraisalRating" -> rating(fit.iuh.evaluation.archive.SnapshotMemo.get(List.of("unitAppraisal", period(c).getId(), department(c).getId()),
-                    () -> unitEvaluations.findByPeriodIdAndDepartmentId(period(c).getId(), department(c).getId())
-                    .map(UnitEvaluation::getAppraisalRating).orElse(null)));
+            case "unitAppraisalRating" -> null; // không còn thẩm định cấp Trường (luôn trống như trước)
             case "disciplineLevel" -> DISCIPLINE.get(fit.iuh.evaluation.archive.SnapshotMemo.<List<DisciplineRecord>>get(List.of("discipline", period(c).getId(), c.subject().getId()),
                             () -> disciplines.findByPeriodIdAndUserIdIn(period(c).getId(), List.of(c.subject().getId()))).stream()
                     .map(DisciplineRecord::getDisciplineLevel).filter(Objects::nonNull).max(Comparator.comparingInt(d -> d.getLevel()))

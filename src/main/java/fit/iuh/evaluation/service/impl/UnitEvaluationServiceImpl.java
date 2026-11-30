@@ -226,9 +226,9 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 .filter(e -> e.getStatus() != null && e.getStatus().isApprovedForEmulation())
                 .filter(e -> fit.iuh.evaluation.service.MeetingOutcome.rating(e) != AnnualEvaluationRating.KHONG_HOAN_THANH_NHIEM_VU)
                 .count();
-        // Mức độ hoàn thành nhiệm vụ của đơn vị: kết quả thẩm định nếu đã có, nếu chưa thì mức đơn vị tự đề xuất
+        // Mức độ hoàn thành nhiệm vụ của đơn vị: mức đơn vị tự đề xuất (không còn thẩm định cấp Trường)
         AnnualEvaluationRating unitRating = unitEvaluationRepository.findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
-                .map(u -> u.getAppraisalRating() != null ? u.getAppraisalRating() : u.getProposedRating())
+                .map(fit.iuh.evaluation.entity.UnitEvaluation::getProposedRating)
                 .orElse(null);
 
         UnitEvaluationSnapshot snapshot = UnitEvaluationSnapshot.builder()
@@ -436,10 +436,6 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
                 .attendeeCount(eval.getAttendeeCount())
                 .totalStaffCount(eval.getTotalStaffCount())
                 .voteRatio(eval.getVoteRatio())
-                .appraisalScore(eval.getAppraisalScore())
-                .appraisalRating(eval.getAppraisalRating())
-                .schoolCriteriaJson(eval.getSchoolCriteriaJson())
-                .appraisalComment(eval.getAppraisalComment())
                 .version(eval.getVersion())
                 .submittedAt(eval.getSubmittedAt())
                 .submittedBy(eval.getSubmittedBy())

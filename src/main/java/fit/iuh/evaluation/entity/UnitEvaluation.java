@@ -100,21 +100,6 @@ public class UnitEvaluation {
     @Builder.Default
     Double voteRatio = 0.0;
 
-    // Thẩm định cấp Trường
-    @Column(name = "appraisal_score")
-    Double appraisalScore;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "appraisal_rating", length = 64)
-    AnnualEvaluationRating appraisalRating;
-
-    @Column(name = "appraisal_comment", columnDefinition = "TEXT")
-    String appraisalComment;
-
-    /** PHASE-15: Mẫu 07 cột "Ban Giám hiệu phụ trách đánh giá" + ghi chú từng tiêu chí (JSON). */
-    @Column(name = "school_criteria_json", columnDefinition = "TEXT")
-    String schoolCriteriaJson;
-
     // Khóa lạc quan chống race condition
     @Version
     @Column(name = "version", nullable = false)

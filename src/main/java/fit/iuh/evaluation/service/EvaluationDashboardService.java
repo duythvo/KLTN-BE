@@ -166,7 +166,7 @@ public class EvaluationDashboardService {
             }).sorted(Comparator.comparing(SubmittedRow::fullName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
             var ue = unitEvaluations.findByPeriodIdAndDepartmentId(periodId, dept).orElse(null);
             unitResult = new UnitResult(ue == null ? null : name(ue.getProposedRating()), ds == null ? null : ds.getUnitTitleProposed(),
-                    ue == null ? null : name(ue.getAppraisalRating()), null,
+                    null, null,
                     ue == null ? null : ue.getStatus().name(), ds == null ? null : ds.getStatus().name());
         }
         return new Statistics(staff.size(), staff.size() - evs.size(), byStatus, ratings, titles, units, followUps, null, submittedList, unitResult);

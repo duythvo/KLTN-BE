@@ -44,10 +44,6 @@ public class UnitEvaluationResponseDto {
     Double voteRatio;
 
     // Thẩm định
-    Double appraisalScore;
-    AnnualEvaluationRating appraisalRating;
-    String appraisalComment;
-    String schoolCriteriaJson;
 
     Long version;
     Date submittedAt;
