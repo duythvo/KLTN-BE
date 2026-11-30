@@ -173,9 +173,6 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                         .build());
 
         updateFields(dossier, request);
-        // Ngày tờ trình = ngày Trưởng đơn vị ký duyệt & nộp (PHASE-16 F) — không nhận từ giao diện; cùng quy ước ngày (UTC 00:00) với ngày gửi lên
-        dossier.setProposalDate(Date.from(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
-                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant()));
 
         if (!editable(dossier)) throw new AppException(ErrorCode.INVALID_REQUEST, "Hồ sơ đã nộp — chỉ nộp lại được khi bị trả về.");
 
@@ -301,11 +298,7 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
             }
         }
         dossier.setProposalNumber(req.getProposalNumber());
-        dossier.setProposalDate(req.getProposalDate());
         dossier.setUnitTitleProposed(req.getUnitTitleProposed() != null ? req.getUnitTitleProposed() : "NONE");
-        dossier.setMeetingDate(req.getMeetingDate());
-        dossier.setAttendeeCount(req.getAttendeeCount() != null ? req.getAttendeeCount() : 0);
-        dossier.setAbsentCount(req.getAbsentCount() != null ? req.getAbsentCount() : 0);
         dossier.setHasExceptionExplanation(Boolean.TRUE.equals(req.getHasExceptionExplanation()));
         dossier.setExceptionExplanationText(req.getExceptionExplanationText());
         // Bản scan có chữ ký: chỉ nhận key do API tải file cấp (không nhận đường dẫn tự do — PHASE-10 WP3)
@@ -859,11 +852,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
                 .departmentName(dept != null ? dept.getDepartmentName() : "")
                 .status(d.getStatus())
                 .proposalNumber(d.getProposalNumber())
-                .proposalDate(d.getProposalDate())
+                .proposalDate(d.getSubmittedAt()) // ngày tờ trình = ngày nộp (PHASE-16 F)
                 .unitTitleProposed(d.getUnitTitleProposed())
-                .meetingDate(d.getMeetingDate())
-                .attendeeCount(d.getAttendeeCount())
-                .absentCount(d.getAbsentCount())
                 .totalEligibleLdtt(d.getTotalEligibleLdtt())
                 .cstdcsQuota(d.getCstdcsQuota())
                 .cstdcsNominatedCount(d.getCstdcsNominatedCount())

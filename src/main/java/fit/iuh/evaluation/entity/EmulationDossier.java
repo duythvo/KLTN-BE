@@ -53,27 +53,10 @@ public class EmulationDossier {
     @Column(name = "proposal_number", length = 64)
     String proposalNumber;
 
-    @Temporal(TemporalType.DATE)
-    @Column(name = "proposal_date")
-    Date proposalDate;
-
     @Column(name = "unit_title_proposed", length = 64)
     @Builder.Default
     String unitTitleProposed = "NONE";
 
-    // Họp bình xét đơn vị
-
-    @Temporal(TemporalType.DATE)
-    @Column(name = "meeting_date")
-    Date meetingDate;
-
-    @Column(name = "attendee_count")
-    @Builder.Default
-    Integer attendeeCount = 0;
-
-    @Column(name = "absent_count")
-    @Builder.Default
-    Integer absentCount = 0;
 
     // Kiểm soát trần 15% CSTĐCS
     @Column(name = "total_eligible_ldtt", nullable = false)

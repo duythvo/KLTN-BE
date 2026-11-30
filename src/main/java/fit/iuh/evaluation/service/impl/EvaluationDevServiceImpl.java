@@ -174,16 +174,12 @@ public class EvaluationDevServiceImpl implements EvaluationDevService {
                         .departmentId(dept.getId())
                         .build());
 
-        dossier.setAttendeeCount(10);
-        dossier.setAbsentCount(0);
         dossier.setTotalEligibleLdtt(9);
         dossier.setCstdcsQuota(2); // 15% trần
         dossier.setCstdcsNominatedCount(2);
         dossier.setIsCeilingExceeded(false);
         dossier.setUnitTitleProposed("TITLE_LDXS_TT");
         dossier.setProposalNumber("28/TTr-CNTT");
-        dossier.setProposalDate(new Date());
-        dossier.setMeetingDate(new Date());
 
         // File scan mô phỏng
         dossier.setScannedCollectiveReportUrl("https://storage.iuh.edu.vn/dossiers/2026-2027/Bao_cao_thanh_tich_tap_the_CNTT_signed.pdf");

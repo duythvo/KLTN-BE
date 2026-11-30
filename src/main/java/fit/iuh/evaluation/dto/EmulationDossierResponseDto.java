@@ -24,16 +24,10 @@ public class EmulationDossierResponseDto {
 
     // Tờ trình 01
     String proposalNumber;
-    /** Ngày (không giờ): trả "yyyy-MM-dd" theo giờ VN — dạng UTC làm giao diện lùi 1 ngày mỗi lần lưu. */
+    /** Ngày tờ trình = ngày nộp (submitted_at), trả "yyyy-MM-dd" theo giờ VN; nháp: null. */
     @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd", timezone = "Asia/Ho_Chi_Minh")
     Date proposalDate;
     String unitTitleProposed;
-
-    // Họp bình xét đơn vị
-    @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd", timezone = "Asia/Ho_Chi_Minh")
-    Date meetingDate;
-    Integer attendeeCount;
-    Integer absentCount;
 
     // Kiểm soát trần 15%
     Integer totalEligibleLdtt;

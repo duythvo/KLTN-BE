@@ -24,13 +24,7 @@ public class EmulationDossierRequestDto {
     String proposalNumber;
     /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}; null = giữ nguyên. */
     java.util.Map<String, java.util.Map<String, Object>> extraValues;
-    Date proposalDate;
     String unitTitleProposed;
-
-    // Họp bình xét đơn vị
-    Date meetingDate;
-    Integer attendeeCount;
-    Integer absentCount;
 
     // Danh sách đề xuất cá nhân & tập thể
     List<EmulationNominationDto> nominations;
