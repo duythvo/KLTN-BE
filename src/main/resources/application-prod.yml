@@ -81,6 +81,12 @@ minio:
 migration:
   minio:
     enabled: ${MIGRATION_MINIO_ENABLED:false}
+    # có endpoint → chép y nguyên MinIO cũ sang MinIO đang dùng (trước khi dựng mẫu mặc định); trống → chép từ ổ đĩa local
+    source:
+      endpoint: ${MIGRATION_MINIO_SOURCE_ENDPOINT:}
+      access-key: ${MIGRATION_MINIO_SOURCE_ACCESS_KEY:}
+      secret-key: ${MIGRATION_MINIO_SOURCE_SECRET_KEY:}
+      bucket: ${MIGRATION_MINIO_SOURCE_BUCKET:}
 
 springdoc:
   api-docs:
