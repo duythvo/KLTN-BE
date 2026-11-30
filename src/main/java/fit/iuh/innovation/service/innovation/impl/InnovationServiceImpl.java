@@ -57,6 +57,7 @@ public class InnovationServiceImpl implements InnovationService {
     CouncilInnovationRepository councilInnovationRepository;
     fit.iuh.innovation.repository.form.FormTemplateRepository formTemplateRepository;
     fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
+    fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocumentService;
 
     @Override
     @Transactional
@@ -379,17 +380,28 @@ public class InnovationServiceImpl implements InnovationService {
 
     /** Submitting needs a generated document for each activated Mẫu 1 / Mẫu 2 of the round (the UI flow makes them first). */
     private void requireForms(InnovationRound round, String innovationId) {
-        var done = innovationId == null ? java.util.Set.<String>of()
-                : generatedDocumentRepository.findByInnovationId(innovationId).stream()
-                    .filter(d -> d.getFormTemplate() != null).map(d -> d.getFormTemplate().getId())
-                    .collect(java.util.stream.Collectors.toSet());
-        var missing = formTemplateRepository.findByInnovationRoundIdAndStatus(round.getId(), fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE)
+        var documents = innovationId == null ? List.<fit.iuh.innovation.entity.GeneratedDocument>of()
+                : generatedDocumentRepository.findByInnovationId(innovationId).stream().filter(d -> d.getFormTemplate() != null).toList();
+        var required = formTemplateRepository.findByInnovationRoundIdAndStatus(round.getId(), fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE)
                 .stream()
                 .filter(t -> t.getTemplateType() != null && java.util.Set.of("MAU_1", "MAU_2").contains(t.getTemplateType().toUpperCase()))
-                .filter(t -> !done.contains(t.getId()))
+                .toList();
+        var missing = required.stream()
+                .filter(t -> documents.stream().noneMatch(d -> d.getFormTemplate().getId().equals(t.getId())))
                 .map(FormTemplate::getName).toList();
         if (!missing.isEmpty())
             throw new AppException(ErrorCode.INVALID_KEY, "Vui lòng hoàn thành biểu mẫu trước khi nộp: " + String.join(", ", missing));
+        // bản nháp có thể lưu khi còn thiếu ô: nộp thì giá trị đã lưu phải đủ ô bắt buộc và hợp lệ
+        for (FormTemplate t : required)
+            for (var d : documents) {
+                if (!d.getFormTemplate().getId().equals(t.getId())) continue;
+                try {
+                    markerDocumentService.requireComplete(d);
+                } catch (fit.iuh.shared.exception.MarkerTemplateValidationException e) {
+                    throw new fit.iuh.shared.exception.MarkerTemplateValidationException(
+                            e.getIssues().stream().map(issue -> t.getName() + ": " + issue).toList());
+                }
+            }
     }
 
     private boolean isValidAction(String action) {

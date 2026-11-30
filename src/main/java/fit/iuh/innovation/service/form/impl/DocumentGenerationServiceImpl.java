@@ -58,15 +58,19 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         // editable (draft or submitted) until the round leaves its submission phase (scoring starts)
         if (innovation.getStatus() != InnovationStatus.DRAFT && innovation.getStatus() != InnovationStatus.SUBMITTED)
             throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
+        // "Lưu nháp": chỉ hồ sơ chưa nộp; hồ sơ đã nộp sửa thì phải đủ ô như lúc nộp
+        boolean draft = Boolean.TRUE.equals(request.getDraft());
+        if (draft && innovation.getStatus() != InnovationStatus.DRAFT)
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Hồ sơ đã nộp — không lưu nháp được, hãy điền đủ rồi lưu thay đổi.");
         InnovationSchedule.requireSubmission(innovation.getInnovationRound(), InnovationSchedule.today());
         fit.iuh.innovation.service.form.marker.TemplateEngines.requireV3(version);
         if (!java.util.Objects.equals(innovation.getCreatedBy(), currentUser())) throw new AppException(ErrorCode.UNAUTHORIZED);
         if (template.getStatus() != fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE)
             throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Biểu mẫu chưa được kích hoạt. Vui lòng liên hệ quản trị viên.");
         var context=request.getContext();
-        var generated = context==null ? markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation)
-                : markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation,
-                    new fit.iuh.innovation.dto.request.form.SourceContext(innovation.getId(),context.roundId(),context.departmentId(),context.rowBindings()));
+        var sourceContext = context==null ? new fit.iuh.innovation.dto.request.form.SourceContext(innovation.getId(),null,null,null)
+                : new fit.iuh.innovation.dto.request.form.SourceContext(innovation.getId(),context.roundId(),context.departmentId(),context.rowBindings());
+        var generated = markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation, sourceContext, !draft);
         // filling the same form again replaces the previous file of this innovation
         for (var old : generatedDocumentRepository.findByInnovationId(innovation.getId())) {
             if (old.getId().equals(generated.getId()) || old.getFormTemplate() == null || !old.getFormTemplate().getId().equals(template.getId())) continue;

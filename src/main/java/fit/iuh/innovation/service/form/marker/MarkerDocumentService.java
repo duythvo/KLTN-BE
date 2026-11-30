@@ -119,7 +119,12 @@ public class MarkerDocumentService {
     }
     @Transactional
     public GeneratedDocument generate(String templateId,String versionId,Map<String,Object> values,String missingPolicy,Innovation innovation,fit.iuh.innovation.dto.request.form.SourceContext context){
-        var rendered=render(templateId,versionId,values,missingPolicy,context,true);
+        return generate(templateId,versionId,values,missingPolicy,innovation,context,true);
+    }
+    /** strict=false: bản nháp — bỏ qua lỗi ô tính toán / nguồn dữ liệu bắt buộc, vẫn lưu giá trị và file. */
+    @Transactional
+    public GeneratedDocument generate(String templateId,String versionId,Map<String,Object> values,String missingPolicy,Innovation innovation,fit.iuh.innovation.dto.request.form.SourceContext context,boolean strict){
+        var rendered=render(templateId,versionId,values,missingPolicy,context,strict);
         var version=rendered.version();
         byte[] output=rendered.output();
         String key=properties.getGeneratedDir()+"/marker/"+UUID.randomUUID()+"/output.docx";
@@ -144,6 +149,14 @@ public class MarkerDocumentService {
     @Transactional(readOnly = true)
     public byte[] preview(String templateId,String versionId,Map<String,Object> values,fit.iuh.innovation.dto.request.form.SourceContext context) {
         return render(templateId,versionId,values,"blank",context,false).output();
+    }
+    /** Giá trị đã lưu của tài liệu phải đủ ô bắt buộc và hợp lệ như lúc tạo chính thức (dùng khi nộp hồ sơ); thiếu → MarkerTemplateValidationException. */
+    @Transactional(readOnly = true)
+    public void requireComplete(GeneratedDocument document) {
+        if (document.getTemplateVersion() == null || document.getInputValuesJson() == null)
+            throw new MarkerTemplateValidationException("Chưa có dữ liệu đã nhập.");
+        Map<String,Object> values=mapper.readValue(document.getInputValuesJson(),new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
+        render(document.getFormTemplate().getId(),document.getTemplateVersion().getId(),values,"error",contextOf(document),true);
     }
     public fit.iuh.innovation.dto.request.form.SourceContext contextOf(GeneratedDocument document) {
         if(document.getSourceContextJson()!=null) return mapper.readValue(document.getSourceContextJson(),fit.iuh.innovation.dto.request.form.SourceContext.class);

@@ -33,7 +33,10 @@ public class DocumentGenerateRequest {
     Map<String, Object> formData;
     SourceContext context;
 
+    /** true = "Lưu nháp": lưu giá trị đang điền dở (không kiểm tra chặt); chỉ cho sáng kiến đang nháp. */
+    Boolean draft;
+
     public DocumentGenerateRequest(String innovationId,String formTemplateId,String templateVersionId,Map<String,Object> formData) {
-        this(innovationId,formTemplateId,templateVersionId,formData,null);
+        this(innovationId,formTemplateId,templateVersionId,formData,null,null);
     }
 }
