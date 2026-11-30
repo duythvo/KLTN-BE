@@ -62,8 +62,7 @@ public class NotificationScheduler {
             int digest = digestNewSubmissions(LocalDate.now(VN));
             log.info("Tổng hợp hồ sơ mới nộp: đã gửi {} thông báo.", digest);
             log.info("Nhắc họp bình xét trước hạn nộp đơn vị: {}.", remindUnitMeetings(LocalDate.now(VN)));
-            log.info("Báo bắt đầu giai đoạn: {}; nhắc lô điểm nháp: {}; nhắc TC-HC duyệt lô: {}.",
-                    notifyStageStarted(new java.util.Date()), remindRatingDrafts(LocalDate.now(VN)), remindPendingBatches(LocalDate.now(VN)));
+            log.info("Báo bắt đầu giai đoạn: {}.", notifyStageStarted(new java.util.Date()));
         } catch (Exception e) {
             log.error("Nhắc hạn nộp hồ sơ thất bại: {}", e.getMessage(), e);
         }
@@ -249,43 +248,6 @@ public class NotificationScheduler {
             String key = "STAGE:" + period.getId() + ":" + stage + ":";
             total += notifications.send(to.stream().map(userId -> new NotificationService.Message(userId, title, content,
                     Notification.Type.STAGE_STARTED, link, key + userId)).toList());
-        }
-        return total;
-    }
-
-    /** Còn ≤ 2 ngày tới hạn nạp điểm tháng: nhắc người nạp các lô còn nháp (chưa gửi TC-HC). */
-    public int remindRatingDrafts(LocalDate today) {
-        if (batches == null) return 0;
-        int total = 0;
-        for (EvaluationPeriod period : activePeriods()) {
-            if (period.getRatingDeadline() == null) continue;
-            LocalDate deadline = period.getRatingDeadline().toInstant().atZone(VN).toLocalDate();
-            long daysLeft = ChronoUnit.DAYS.between(today, deadline);
-            if (daysLeft < 0 || daysLeft > 2) continue;
-            String when = daysLeft == 0 ? "hôm nay" : "còn " + daysLeft + " ngày";
-            total += notifications.send(batches.findByPeriodIdAndStatus(period.getId(), fit.iuh.evaluation.entity.MonthlyRatingBatch.Status.DRAFT)
-                    .stream().filter(b -> b.getSubmittedBy() != null)
-                    .map(b -> new NotificationService.Message(b.getSubmittedBy(), "Danh sách xếp loại tháng chưa gửi — " + when,
-                            "Đơn vị còn danh sách xếp loại đang lưu nháp. Hạn nạp điểm tháng là "
-                                    + DossierWindowPolicy.format(period.getRatingDeadline()) + "; quá hạn sẽ không gửi được.",
-                            Notification.Type.RATING_IMPORT_REQUESTED, MONTHLY_RATINGS_LINK,
-                            "REMIND_DRAFT:" + b.getId() + ":" + today)).toList());
-        }
-        return total;
-    }
-
-    /** Hằng ngày: còn lô điểm tháng chờ duyệt thì nhắc Phòng TC-HC (không chặn gì). */
-    public int remindPendingBatches(LocalDate today) {
-        if (batches == null) return 0;
-        int total = 0;
-        for (EvaluationPeriod period : activePeriods()) {
-            long pending = batches.findByPeriodIdAndStatus(period.getId(), fit.iuh.evaluation.entity.MonthlyRatingBatch.Status.SUBMITTED).size();
-            if (pending == 0) continue;
-            total += notifications.send(roleUsers("ADMIN_TCHC").stream().map(userId -> new NotificationService.Message(userId,
-                    "Còn " + pending + " danh sách xếp loại tháng chờ duyệt",
-                    "Các đơn vị đã gửi danh sách xếp loại tháng (" + period.getName() + "), chờ Phòng TC-HC duyệt và ban hành.",
-                    Notification.Type.MONTHLY_RATING_BATCH_SUBMITTED, MONTHLY_RATINGS_LINK,
-                    "REMIND_BATCH:" + period.getId() + ":" + userId + ":" + today)).toList());
         }
         return total;
     }

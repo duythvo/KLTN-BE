@@ -26,12 +26,8 @@ public class MonthlyRatingBatch {
     public enum Status {
         /** Thư ký đã nạp, đang kiểm tra lại (xác nhận tháng trống) — chưa gửi TC-HC. */
         DRAFT,
-        /** Thư ký đã gửi, chờ TC-HC duyệt. */
-        SUBMITTED,
         /** TC-HC đã ban hành: điểm đã chép vào bảng chính thức. */
         PUBLISHED,
-        /** TC-HC trả lại kèm lý do. */
-        REJECTED,
         /** Bị thay thế bởi lô mới do chính đơn vị nạp lại trước khi được duyệt. */
         WITHDRAWN
     }
@@ -64,14 +60,8 @@ public class MonthlyRatingBatch {
     @Column(name = "submitted_at", nullable = false)
     Instant submittedAt;
 
-    @Column(name = "reviewed_by")
-    String reviewedBy;
 
-    @Column(name = "reviewed_at")
-    Instant reviewedAt;
 
-    @Column(name = "reject_reason", length = 500)
-    String rejectReason;
 
     /** JSON mảng userId của mọi dòng trong tệp (kể cả dòng để trống hết các tháng). */
     @Column(name = "file_user_ids", columnDefinition = "TEXT")

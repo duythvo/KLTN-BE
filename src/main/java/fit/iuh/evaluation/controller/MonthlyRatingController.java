@@ -130,47 +130,7 @@ public class MonthlyRatingController {
         return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.takeOverBatch(batchId, actor())).build();
     }
 
-    @PutMapping("/batches/{batchId}/cells")
-    @PreAuthorize(SCHOOL)
-    @Operation(summary = "TC-HC sửa một ô (cán bộ, tháng) của lô trước khi ban hành; rating rỗng = để trống tháng")
-    public ApiResponse<MonthlyRatingBatchDto> editBatchCell(@PathVariable String batchId, @RequestBody Map<String, String> body) {
-        String rating = body.get("rating"), discipline = body.get("disciplineLevel");
-        int month;
-        try { month = Integer.parseInt(body.getOrDefault("month", "")); }
-        catch (NumberFormatException e) { throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ."); }
-        return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.editBatchCell(batchId, body.get("userId"), month,
-                rating == null || rating.isBlank() ? null : fit.iuh.evaluation.engine.enums.MonthlyRatingGrade.valueOf(rating),
-                discipline == null || discipline.isBlank() ? null : fit.iuh.evaluation.engine.enums.DisciplineSeverity.valueOf(discipline),
-                body.get("disciplineDecision"))).build();
-    }
 
-    @PutMapping("/batches/{batchId}/discipline")
-    @PreAuthorize(SCHOOL)
-    @Operation(summary = "TC-HC sửa kỷ luật của một cán bộ trong lô (một mức, gắn với tháng); disciplineLevel rỗng = không kỷ luật")
-    public ApiResponse<MonthlyRatingBatchDto> editBatchDiscipline(@PathVariable String batchId, @RequestBody Map<String, String> body) {
-        String level = body.get("disciplineLevel");
-        int month;
-        try { month = Integer.parseInt(body.getOrDefault("month", "")); }
-        catch (NumberFormatException e) { throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ."); }
-        return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.editBatchDiscipline(batchId, body.get("userId"), month,
-                level == null || level.isBlank() ? null : fit.iuh.evaluation.engine.enums.DisciplineSeverity.valueOf(level),
-                body.get("disciplineDecision"))).build();
-    }
 
-    @PostMapping("/batches/{batchId}/publish")
-    @PreAuthorize(SCHOOL)
-    @Operation(summary = "TC-HC ban hành lô: chép điểm vào bảng chính thức")
-    public ApiResponse<MonthlyRatingBatchDto> publishBatch(@PathVariable String batchId,
-            @RequestParam(value = "allowAfterFreeze", defaultValue = "false") boolean allowAfterFreeze) {
-        return ApiResponse.<MonthlyRatingBatchDto>builder().result(monthlyRatingService.publishBatch(batchId, actor(), allowAfterFreeze)).build();
-    }
 
-    @PostMapping("/batches/{batchId}/reject")
-    @PreAuthorize(SCHOOL)
-    @Operation(summary = "TC-HC trả lại lô kèm lý do")
-    public ApiResponse<MonthlyRatingBatchDto> rejectBatch(@PathVariable String batchId, @RequestBody Map<String, String> body) {
-        return ApiResponse.<MonthlyRatingBatchDto>builder()
-                .result(monthlyRatingService.rejectBatch(batchId, body != null ? body.get("reason") : null, actor()))
-                .build();
-    }
 }

@@ -3,7 +3,6 @@ package fit.iuh.notification;
 import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.event.DossierApprovedEvent;
 import fit.iuh.evaluation.event.DossierReturnedEvent;
-import fit.iuh.evaluation.event.MonthlyRatingBatchRejectedEvent;
 import fit.iuh.evaluation.event.MonthlyRatingsPublishedEvent;
 import fit.iuh.evaluation.event.NotifyEvent;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
@@ -74,16 +73,6 @@ public class NotificationEventListener {
         log.info("Đã gửi {} thông báo ban hành điểm tháng (lô {}).", sent, e.batchId());
     }
 
-    @Async("notificationExecutor")
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onMonthlyRatingBatchRejected(MonthlyRatingBatchRejectedEvent e) {
-        users.findByPersonalId(e.submittedByPersonalId()).ifPresent(submitter ->
-                notifications.send(List.of(new NotificationService.Message(submitter.getId(),
-                        "Lô điểm tháng bị Phòng TC-HC trả lại" + periodSuffix(e.periodId()),
-                        "Lý do: " + e.reason() + ". Vui lòng sửa tệp và nạp lại.",
-                        Notification.Type.MONTHLY_RATING_BATCH_REJECTED, MONTHLY_RATINGS_LINK,
-                        "REJECTED:" + e.batchId()))));
-    }
 
     /** Sự kiện thông báo dùng chung: xác định người nhận theo audience rồi gửi (bỏ qua người đang thao tác không cần). */
     @Async("notificationExecutor")

@@ -95,8 +95,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         Date start = startOfDay(request.getStartDate()),
                 personal = endOfDay(request.getPersonalDeadline()),
                 unit = endOfDay(request.getUnitDeadline()), publish = endOfDay(request.getEndDate());
-        Date rating = ratingBefore(start);
-        validateMilestones(rating, start, personal, unit);
+        validateMilestones(start, personal, unit);
         validatePublishDeadline(unit, publish);
         requireNotPast(start, personal, unit, publish);
         requireGuidance(request.getGuidanceDocNumber(), request.getGuidanceDocDate());
@@ -104,7 +103,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         EvaluationPeriod period = EvaluationPeriod.builder()
                 .academicYear(academicYear)
                 .name(request.getName())
-                .ratingDeadline(rating)
                 .guidanceDocNumber(blankToNull(request.getGuidanceDocNumber()))
                 .guidanceDocDate(request.getGuidanceDocDate())
                 .startDate(start)
@@ -161,7 +159,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                     ? "Đợt đang chuẩn bị sẽ tự mở vào ngày bắt đầu."
                     : "Chỉ phát hành được đợt nháp. Đợt tự mở vào ngày bắt đầu và kết thúc khi ban hành quyết định khen thưởng.");
         }
-        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline());
+        validateMilestones(period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline());
         validatePublishDeadline(period.getUnitDeadline(), period.getEndDate());
         Date now = new Date();
         for (Date d : new Date[]{period.getPersonalDeadline(),
@@ -336,10 +334,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (p.getStartDate() != null && p.getStartDate().getTime() >= m[0]) {
             p.setStartDate(new Date(Math.min(now, m[0]) - DAY));
         }
-        // hạn nạp điểm luôn trước ngày bắt đầu
-        if (p.getRatingDeadline() != null && p.getStartDate() != null && !p.getRatingDeadline().before(p.getStartDate())) {
-            p.setRatingDeadline(new Date(p.getStartDate().getTime() - 3600_000L));
-        }
         p.setActiveStage(idx == 3 ? "STAGE_DONE" : target);
         p.setStatus(idx == 3 ? PeriodStatus.CLOSED : PeriodStatus.OPEN);
     }
@@ -357,7 +351,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             if (request.getStatus() != null) changeStatus(period, request.getStatus());
             throw new AppException(ErrorCode.PERIOD_STATUS_INVALID, "Đợt đã phát hành — không sửa được.");
         }
-        Date[] oldDates = {period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline()};
+        Date[] oldDates = {period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline()};
         if (changed(request.getAcademicYear(), period.getAcademicYear())) {
             String year = normalizeAcademicYear(request.getAcademicYear());
             if (periodRepository.existsByAcademicYearAndIdNot(year, period.getId()))
@@ -369,17 +363,14 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         if (request.getGuidanceDocDate() != null) period.setGuidanceDocDate(request.getGuidanceDocDate());
         requireGuidance(period.getGuidanceDocNumber(), period.getGuidanceDocDate());
 
-        Date[] requested = {endOfDay(request.getRatingDeadline()), startOfDay(request.getStartDate()), endOfDay(request.getPersonalDeadline()),
-                endOfDay(request.getUnitDeadline())};
-        if (requested[1] != null) period.setStartDate(requested[1]);
-        requested[0] = null; // hạn nạp điểm tự đặt: cuối ngày trước ngày bắt đầu
-        period.setRatingDeadline(ratingBefore(period.getStartDate()));
+        Date[] requested = {startOfDay(request.getStartDate()), endOfDay(request.getPersonalDeadline()), endOfDay(request.getUnitDeadline())};
+        if (requested[0] != null) period.setStartDate(requested[0]);
         if (request.getPhases() != null) period.setPhasesJson(phasesJson(request.getPhases()));
-        if (requested[2] != null) period.setPersonalDeadline(requested[2]);
-        if (requested[3] != null) period.setUnitDeadline(requested[3]);
+        if (requested[1] != null) period.setPersonalDeadline(requested[1]);
+        if (requested[2] != null) period.setUnitDeadline(requested[2]);
         Date oldPublish = period.getEndDate(), publish = endOfDay(request.getEndDate());
         if (publish != null) period.setEndDate(publish);
-        validateMilestones(period.getRatingDeadline(), period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline());
+        validateMilestones(period.getStartDate(), period.getPersonalDeadline(), period.getUnitDeadline());
         validatePublishDeadline(period.getUnitDeadline(), period.getEndDate());
         if (!sameTime(publish, oldPublish)) requireNotPast(publish);
         // mốc nhập mới không được trước hôm nay; mốc giữ nguyên thì bỏ qua
@@ -424,15 +415,14 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
      * Mốc đợt: đủ 4 mốc, theo ngày và khác ngày nhau: hạn nạp điểm &lt; bắt đầu &lt; hạn cá nhân &lt; hạn đơn vị.
      * Không có ngày kết thúc (đợt kết thúc khi ban hành quyết định khen thưởng); không giới hạn theo năm học.
      */
-    static void validateMilestones(Date rating, Date start, Date personal, Date unit) {
+    static void validateMilestones(Date start, Date personal, Date unit) {
         java.util.List<String> missing = new java.util.ArrayList<>();
-        if (rating == null) missing.add("hạn nạp điểm tháng");
         if (start == null) missing.add("ngày bắt đầu");
         if (personal == null) missing.add("hạn nộp hồ sơ cá nhân");
         if (unit == null) missing.add("hạn nộp hồ sơ đơn vị");
         if (!missing.isEmpty()) throw new AppException(ErrorCode.INVALID_REQUEST, "Thiếu mốc: " + String.join(", ", missing) + ".");
-        String[] labels = {"Hạn nạp điểm tháng", "Ngày bắt đầu", "Hạn nộp hồ sơ cá nhân", "Hạn nộp hồ sơ đơn vị"};
-        Date[] dates = {rating, start, personal, unit};
+        String[] labels = {"Ngày bắt đầu", "Hạn nộp hồ sơ cá nhân", "Hạn nộp hồ sơ đơn vị"};
+        Date[] dates = {start, personal, unit};
         for (int i = 1; i < dates.length; i++)
             if (!day(dates[i]).isAfter(day(dates[i - 1])))
                 throw new AppException(ErrorCode.INVALID_REQUEST, labels[i] + " phải sau ngày " + labels[i - 1].toLowerCase() + " (không trùng ngày).");
@@ -482,7 +472,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .id(p.getId())
                 .academicYear(p.getAcademicYear())
                 .name(p.getName())
-                .ratingDeadline(p.getRatingDeadline())
                 .guidanceDocNumber(p.getGuidanceDocNumber())
                 .guidanceDocDate(p.getGuidanceDocDate())
                 .startDate(p.getStartDate())
@@ -496,10 +485,6 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                 .build();
     }
 
-    /** deploy_v6: nạp điểm tháng không còn là giai đoạn — hạn nạp điểm tự đặt là cuối ngày trước ngày bắt đầu (cột vẫn bắt buộc). */
-    private static Date ratingBefore(Date start) {
-        return start == null ? null : new Date(start.getTime() - 1000);
-    }
 
     private static final java.util.Set<String> PHASE_KEYS = java.util.Set.of("STAGE_1_INDIVIDUAL", "STAGE_2_UNIT_MEETING", "STAGE_3_SCHOOL_PUBLISH");
     private static final com.fasterxml.jackson.databind.ObjectMapper PHASE_JSON = new com.fasterxml.jackson.databind.ObjectMapper();

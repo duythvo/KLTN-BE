@@ -16,7 +16,6 @@ public class PeriodResponseDto {
     String academicYear;
     String name;
     Date startDate;
-    Date ratingDeadline;
     Date personalDeadline;
     Date unitDeadline;
 

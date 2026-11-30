@@ -39,9 +39,6 @@ public class EvaluationPeriod {
     @Column(name = "start_date", nullable = false)
     Date startDate;
 
-    /** Hạn thư ký nạp điểm tháng (trước ngày bắt đầu). */
-    @Column(name = "rating_deadline")
-    Date ratingDeadline;
 
     /** Công văn hướng dẫn của Trường (số, ngày) — in vào Tờ trình Mẫu 1. */
     @Column(name = "guidance_doc_number", length = 64)

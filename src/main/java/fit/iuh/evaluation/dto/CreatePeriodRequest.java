@@ -22,8 +22,6 @@ public class CreatePeriodRequest {
     @NotNull(message = "Ngày bắt đầu không được để trống")
     Date startDate;
 
-    /** deploy_v6: không bắt buộc — tự đặt cuối ngày trước ngày bắt đầu (EvaluationPeriodServiceImpl.ratingBefore). */
-    Date ratingDeadline;
 
     @NotNull(message = "Hạn chót cá nhân (Mẫu 02) không được để trống")
     Date personalDeadline;

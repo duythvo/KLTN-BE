@@ -27,9 +27,6 @@ public interface MonthlyRatingService {
     // ---- Lô nạp điểm ----
     List<MonthlyRatingBatchDto> listBatches(String periodId);
     MonthlyRatingBatchDto getBatch(String batchId);
-    MonthlyRatingBatchDto publishBatch(String batchId, String actorId);
-    MonthlyRatingBatchDto publishBatch(String batchId, String actorId, boolean allowAfterFreeze);
-    MonthlyRatingBatchDto rejectBatch(String batchId, String reason, String actorId);
 
     /** Lô nháp: xác nhận / bỏ xác nhận "không được đánh giá" cho người có tháng trống (userIds rỗng = tất cả). */
     MonthlyRatingBatchDto confirmMissing(String batchId, List<String> userIds, boolean confirmed, String actorId);
@@ -38,14 +35,6 @@ public interface MonthlyRatingService {
 
     /** Trưởng khoa / trưởng đơn vị tiếp quản lô nháp của đơn vị. */
     MonthlyRatingBatchDto takeOverBatch(String batchId, String actorId);
-
-    /** TC-HC sửa một ô (người, tháng) của lô trước khi ban hành; rating null = để trống. */
-    MonthlyRatingBatchDto editBatchCell(String batchId, String userId, int month, fit.iuh.evaluation.engine.enums.MonthlyRatingGrade rating,
-                                        fit.iuh.evaluation.engine.enums.DisciplineSeverity discipline, String disciplineDecision);
-
-    /** TC-HC sửa kỷ luật của một cán bộ trong lô (gắn với tháng có xếp loại); level null = không kỷ luật. */
-    MonthlyRatingBatchDto editBatchDiscipline(String batchId, String userId, int month,
-                                              fit.iuh.evaluation.engine.enums.DisciplineSeverity level, String decision);
 
     /**
      * File mẫu điền sẵn danh sách cán bộ của người tải (thư ký / QTV khoa: đơn vị mình; TC-HC: toàn trường) trên nền mẫu chuẩn

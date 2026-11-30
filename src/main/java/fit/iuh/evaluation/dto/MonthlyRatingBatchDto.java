@@ -27,9 +27,6 @@ public class MonthlyRatingBatchDto {
     /** Họ tên người nạp (chủ lô nháp). */
     String submittedByName;
     Instant submittedAt;
-    String reviewedBy;
-    Instant reviewedAt;
-    String rejectReason;
     /** Chỉ có khi xem chi tiết một lô. */
     List<MonthlyRatingResponseDto> items;
     /** Người trong tệp có tháng để trống (tháng không được đánh giá) và trạng thái xác nhận. Chỉ có khi xem chi tiết. */

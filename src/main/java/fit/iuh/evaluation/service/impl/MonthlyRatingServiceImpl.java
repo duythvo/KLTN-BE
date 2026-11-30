@@ -9,7 +9,6 @@ import fit.iuh.evaluation.entity.EvaluationPeriod;
 import fit.iuh.evaluation.entity.MonthlyRating;
 import fit.iuh.evaluation.entity.MonthlyRatingBatch;
 import fit.iuh.evaluation.entity.MonthlyRatingBatchItem;
-import fit.iuh.evaluation.event.MonthlyRatingBatchRejectedEvent;
 import fit.iuh.evaluation.event.MonthlyRatingsPublishedEvent;
 import fit.iuh.evaluation.repository.EvaluationPeriodRepository;
 import fit.iuh.evaluation.repository.MonthlyRatingBatchRepository;
@@ -60,13 +59,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     /** Thư ký / Quản trị viên Khoa: nạp cho cán bộ trong đơn vị mình, chờ TC-HC duyệt. */
     static final Set<String> UNIT_HEAD_ROLES = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
     static final Set<String> UNIT_ROLES = Set.of("ROLE_QUAN_TRI_VIEN_KHOA");
-
-    /**
-     * TẠM (2026-11-25, theo yêu cầu chủ dự án): khoa nạp → bản nháp xem lại → khoa tự ban hành, không gửi Phòng TC-HC duyệt.
-     * Đã ban hành thì khoá (người đã có điểm không nạp lại được; người chưa có điểm vẫn nạp bổ sung); nạp được đến khi hồ sơ
-     * thi đua của khoa hoàn tất; bỏ hạn nạp điểm và mốc chốt danh sách với khoa. Bật lại luồng TC-HC duyệt: false (đồng bộ FE features/evaluation/schoolMode.ts UNIT_DIRECT_RATINGS).
-     */
-    public static final boolean UNIT_DIRECT_PUBLISH = true;
 
     EvaluationPeriodRepository periodRepository;
     MonthlyRatingRepository monthlyRatingRepository;
@@ -126,21 +118,11 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         EvaluationPeriod period = periodRepository.findById(periodId)
                 .orElseThrow(() -> new AppException(ErrorCode.PERIOD_NOT_FOUND));
         Scope scope = currentScope();
-        boolean direct = UNIT_DIRECT_PUBLISH && !scope.school();
+        boolean direct = !scope.school(); // đơn vị nạp: tự ban hành khi gửi; TC-HC nạp cả trường: ban hành ngay
         if (direct) requireUnitOpen(period, scope.departmentId());
         else requireRatingsWritable(period, scope.school(), Boolean.TRUE.equals(afterFreezeConfirmed.get()));
 
-        if (!direct && !scope.school() && !batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
-                period.getId(), scope.departmentId(), MonthlyRatingBatch.Status.PUBLISHED).isEmpty()) {
-            throw new AppException(ErrorCode.INVALID_REQUEST,
-                    "Điểm tháng của đơn vị đã được Phòng TC-HC ban hành — liên hệ Phòng TC-HC nếu cần điều chỉnh.");
-        }
         if (!scope.school()) {
-            requireUnitWindow(period);
-            if (!batchRepository.findByPeriodIdAndDepartmentIdAndStatus(period.getId(), scope.departmentId(),
-                    MonthlyRatingBatch.Status.SUBMITTED).isEmpty())
-                throw new AppException(ErrorCode.INVALID_REQUEST,
-                        "Đơn vị đã gửi danh sách xếp loại, đang chờ Phòng TC-HC duyệt — chỉ nạp lại được khi bị trả về.");
             for (MonthlyRatingBatch draft : batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
                     period.getId(), scope.departmentId(), MonthlyRatingBatch.Status.DRAFT))
                 if (!createdBy.equals(draft.getSubmittedBy()))
@@ -227,18 +209,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         }
 
         if (scope.school()) {
-            // Lô thư ký đang chờ của các đơn vị trong tệp bị rút — tránh duyệt lô cũ sau đè lên điểm TC-HC vừa nạp
-            Set<String> depts = unique.values().stream().map(p -> departmentOf(p.user())).filter(java.util.Objects::nonNull)
-                    .collect(Collectors.toSet());
-            for (String dept : depts) {
-                for (MonthlyRatingBatch pending : batchRepository.findByPeriodIdAndDepartmentIdAndStatus(
-                        period.getId(), dept, MonthlyRatingBatch.Status.SUBMITTED)) {
-                    pending.setStatus(MonthlyRatingBatch.Status.WITHDRAWN);
-                    batchRepository.save(pending);
-                }
-            }
-            batch.setReviewedBy(createdBy);
-            batch.setReviewedAt(batch.getSubmittedAt());
             MonthlyRatingBatch saved = batchRepository.save(batch);
             applyToOfficial(saved, createdBy);
             result.setMessage("Đã ban hành " + unique.size() + " điểm tháng.");
@@ -252,8 +222,7 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             }
             MonthlyRatingBatch saved = batchRepository.save(batch);
             result.setMessage("Danh sách xếp loại đã được lưu nháp (" + unique.size() + " điểm tháng). "
-                    + (direct ? "Kiểm tra lại, xác nhận các tháng để trống rồi bấm Xác nhận nạp điểm."
-                    : "Kiểm tra lại, xác nhận các tháng để trống rồi gửi cho Phòng TC-HC."));
+                    + "Kiểm tra lại, xác nhận các tháng để trống rồi bấm Xác nhận nạp điểm.");
             fillBatch(result, saved);
         }
         return result;
@@ -308,15 +277,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
         return (int) missingMonths(b).keySet().stream().filter(u -> !ok.containsKey(u)).count();
     }
 
-    /** Thư ký / QTV khoa nạp, xác nhận và gửi đến hạn nạp điểm tháng; sau đó chỉ Phòng TC-HC xử lý (nạp thay). */
-    private static void requireUnitWindow(EvaluationPeriod period) {
-        if (UNIT_DIRECT_PUBLISH) return; // khoa nạp trực tiếp: khoá theo hồ sơ đơn vị (requireUnitOpen), không theo hạn nạp
-        if (period.getRatingDeadline() != null && !new java.util.Date().before(period.getRatingDeadline()))
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đã quá hạn nạp điểm tháng của đơn vị ("
-                    + fit.iuh.evaluation.policy.DossierWindowPolicy.format(period.getRatingDeadline())
-                    + ") — liên hệ Phòng TC-HC.");
-    }
-
     /** Khoa nạp trực tiếp: đợt đang phát hành / mở và hồ sơ thi đua của khoa chưa nộp lên Trường. */
     private void requireUnitOpen(EvaluationPeriod period, String departmentId) {
         if (period.getStatus() != fit.iuh.evaluation.entity.enums.PeriodStatus.OPEN
@@ -350,7 +310,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ tiếp quản được lô đang nháp.");
         if (!hasAny(SecurityContextHolder.getContext().getAuthentication(), UNIT_HEAD_ROLES))
             throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Trưởng khoa / trưởng đơn vị được tiếp quản lô.");
-        requireUnitWindow(batch.getPeriod());
         String previous = batch.getSubmittedBy();
         if (actorId.equals(previous)) return toDto(batch, new HashMap<>(), true);
         batch.setSubmittedBy(actorId);
@@ -368,15 +327,10 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 : userRepository.findByPersonalId(personalId).map(User::getFullName).orElse(personalId);
     }
 
-    private static boolean ratingDeadlinePassed(EvaluationPeriod period) {
-        return period.getRatingDeadline() != null && !new java.util.Date().before(period.getRatingDeadline());
-    }
-
     @Override
     @Transactional
     public MonthlyRatingBatchDto confirmMissing(String batchId, List<String> userIds, boolean confirmed, String actorId) {
         MonthlyRatingBatch batch = draftBatch(batchId);
-        requireUnitWindow(batch.getPeriod());
         Map<String, List<Integer>> missing = missingMonths(batch);
         Map<String, Map<String, String>> ok = confirmationsOf(batch);
         Collection<String> targets = userIds == null || userIds.isEmpty() ? missing.keySet() : userIds;
@@ -393,33 +347,17 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     @Transactional
     public MonthlyRatingBatchDto submitBatch(String batchId, String actorId) {
         MonthlyRatingBatch batch = draftBatch(batchId);
-        requireUnitWindow(batch.getPeriod());
-        if (UNIT_DIRECT_PUBLISH) requireUnitOpen(batch.getPeriod(), batch.getDepartmentId());
+        requireUnitOpen(batch.getPeriod(), batch.getDepartmentId());
         int left = unconfirmed(batch);
         if (left > 0)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Còn " + left + " người có tháng để trống chưa được xác nhận "
                     + "— sửa file và nạp lại nếu thiếu dữ liệu, hoặc xác nhận \"không được đánh giá\".");
-        if (UNIT_DIRECT_PUBLISH) {
-            // khoa tự ban hành: chép vào bảng chính thức; người đã có điểm ban hành thì không ghi đè (khoá)
-            if (!publishedUsers(batch.getPeriod(), fileUsersOf(batch)).isEmpty())
-                throw new AppException(ErrorCode.INVALID_REQUEST, "Có viên chức trong lô đã được ban hành điểm tháng (không sửa được nữa) — bỏ những người này khỏi file rồi nạp lại.");
-            applyToOfficial(batch, actorId);
-            batch.setStatus(MonthlyRatingBatch.Status.PUBLISHED);
-            batch.setReviewedBy(actorId);
-            batch.setReviewedAt(Instant.now());
-            return toDto(batchRepository.save(batch), new HashMap<>(), true);
-        }
-        batch.setStatus(MonthlyRatingBatch.Status.SUBMITTED);
-        batch.setSubmittedBy(actorId);
-        batch.setSubmittedAt(Instant.now());
-        MonthlyRatingBatch saved = batchRepository.save(batch);
-        String unit = departmentRepository == null || saved.getDepartmentId() == null ? "" : departmentRepository.findById(saved.getDepartmentId())
-                .map(d -> " — " + d.getDepartmentName()).orElse("");
-        eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.to(fit.iuh.evaluation.event.NotifyEvent.Audience.ROLE,
-                "ADMIN_TCHC", "MONTHLY_RATING_BATCH_SUBMITTED", "Lô điểm tháng chờ duyệt" + unit,
-                "Đơn vị đã gửi " + saved.getItems().size() + " điểm tháng (" + saved.getPeriod().getName() + "). Vui lòng kiểm tra và ban hành hoặc trả lại.",
-                "/admin/monthly-ratings", "BATCH_SUBMITTED:" + saved.getId()));
-        return toDto(saved, new HashMap<>(), true);
+        // khoa tự ban hành: chép vào bảng chính thức; người đã có điểm ban hành thì không ghi đè (khoá)
+        if (!publishedUsers(batch.getPeriod(), fileUsersOf(batch)).isEmpty())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Có viên chức trong lô đã được ban hành điểm tháng (không sửa được nữa) — bỏ những người này khỏi file rồi nạp lại.");
+        applyToOfficial(batch, actorId);
+        batch.setStatus(MonthlyRatingBatch.Status.PUBLISHED);
+        return toDto(batchRepository.save(batch), new HashMap<>(), true);
     }
 
     private static void fillBatch(MonthlyRatingImportResultDto result, MonthlyRatingBatch batch) {
@@ -447,57 +385,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
     public MonthlyRatingBatchDto getBatch(String batchId) {
         MonthlyRatingBatch batch = batchForCurrentUser(batchId);
         return toDto(batch, new HashMap<>(), true);
-    }
-
-    @Override
-    @Transactional
-    public MonthlyRatingBatchDto publishBatch(String batchId, String actorId) {
-        return publishBatch(batchId, actorId, false);
-    }
-
-    @Override
-    @Transactional
-    public MonthlyRatingBatchDto publishBatch(String batchId, String actorId, boolean allowAfterFreeze) {
-        requireSchool();
-        MonthlyRatingBatch found = batchRepository.findById(batchId)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
-        // lô nháp khoa chưa kịp gửi: sau hạn nạp điểm TC-HC xem và ban hành luôn (TC-HC chịu trách nhiệm thay xác nhận)
-        boolean lateDraft = found.getStatus() == MonthlyRatingBatch.Status.DRAFT && ratingDeadlinePassed(found.getPeriod());
-        MonthlyRatingBatch batch = lateDraft ? found : submittedBatch(batchId);
-        if (!publishedUsers(batch.getPeriod(), fileUsersOf(batch)).isEmpty())
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Có cán bộ trong lô đã được ban hành điểm tháng (không sửa được nữa) — trả lại để đơn vị bỏ những người này.");
-        requireRatingsWritable(batch.getPeriod(), true, allowAfterFreeze);
-        applyToOfficial(batch, actorId);
-        batch.setStatus(MonthlyRatingBatch.Status.PUBLISHED);
-        batch.setReviewedBy(actorId);
-        batch.setReviewedAt(Instant.now());
-        userRepository.findByPersonalId(batch.getSubmittedBy()).ifPresent(submitter -> eventPublisher.publishEvent(
-                fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(submitter.getId()), "MONTHLY_RATING_PUBLISHED",
-                        "Lô điểm tháng đã được ban hành", "Phòng TC-HC đã ban hành " + batch.getItems().size()
-                                + " điểm tháng của lô bạn gửi (" + batch.getPeriod().getName() + ").",
-                        "/admin/monthly-ratings", "BATCH_PUBLISHED:" + batch.getId())));
-        return toDto(batchRepository.save(batch), new HashMap<>(), false);
-    }
-
-    @Override
-    @Transactional
-    public MonthlyRatingBatchDto rejectBatch(String batchId, String reason, String actorId) {
-        requireSchool();
-        if (reason == null || reason.isBlank()) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Bắt buộc nhập lý do trả lại.");
-        }
-        MonthlyRatingBatch batch = submittedBatch(batchId);
-        if (ratingDeadlinePassed(batch.getPeriod()))
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Đã quá hạn nạp điểm của khoa — không trả về được nữa. "
-                    + "Ban hành lô, hoặc sửa file và nạp thay.");
-        batch.setStatus(MonthlyRatingBatch.Status.REJECTED);
-        batch.setRejectReason(reason.trim());
-        batch.setReviewedBy(actorId);
-        batch.setReviewedAt(Instant.now());
-        MonthlyRatingBatch saved = batchRepository.save(batch);
-        eventPublisher.publishEvent(new MonthlyRatingBatchRejectedEvent(saved.getId(), saved.getPeriod().getId(),
-                saved.getDepartmentId(), saved.getSubmittedBy(), saved.getRejectReason()));
-        return toDto(saved, new HashMap<>(), false);
     }
 
     /** Chép điểm của lô vào bảng chính thức (ghi đè điểm cũ cùng cán bộ / tháng) và phát sự kiện ban hành. */
@@ -568,79 +455,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 .map(MonthlyRating::getUserId).collect(Collectors.toSet());
     }
 
-    /**
-     * TC-HC sửa một ô của lô trước khi ban hành (lô chờ duyệt, hoặc lô nháp quá hạn): rating null = để trống tháng
-     * (ban hành ghi Không xếp loại). Kỷ luật gắn với tháng như trong tệp.
-     */
-    @Override
-    @Transactional
-    public MonthlyRatingBatchDto editBatchCell(String batchId, String userId, int month, MonthlyRatingGrade rating,
-                                               fit.iuh.evaluation.engine.enums.DisciplineSeverity discipline, String disciplineDecision) {
-        MonthlyRatingBatch batch = editableBatch(batchId, userId, month);
-        // TC-HC chỉ sửa A/B/C/D hoặc để trống tháng
-        if (rating != null && rating.getLevel() == 0) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ sửa xếp loại A, B, C, D hoặc để trống tháng.");
-        if (rating == null && discipline != null) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng để trống không ghi kỷ luật được.");
-        int year = month >= 8 ? academicStartYear(batch.getPeriod()) : academicStartYear(batch.getPeriod()) + 1;
-        MonthlyRatingBatchItem item = batch.getItems().stream()
-                .filter(i -> i.getUserId().equals(userId) && i.getMonth() == month).findFirst().orElse(null);
-        if (rating == null) {
-            if (item != null) batch.getItems().remove(item);
-        } else {
-            if (item == null) {
-                item = MonthlyRatingBatchItem.builder().batch(batch).userId(userId).month(month).year(year).build();
-                batch.getItems().add(item);
-            }
-            item.setRating(rating);
-            item.setDisciplineLevel(discipline);
-            item.setDisciplineDecision(discipline == null || disciplineDecision == null || disciplineDecision.isBlank() ? null : disciplineDecision.trim());
-        }
-        batch.setItemCount(batch.getItems().size());
-        return toDto(batchRepository.save(batch), new HashMap<>(), true);
-    }
-
-    /** TC-HC sửa kỷ luật của một cán bộ trong lô (một mức, gắn với một tháng có xếp loại); level null / NONE = không kỷ luật. */
-    @Override
-    @Transactional
-    public MonthlyRatingBatchDto editBatchDiscipline(String batchId, String userId, int month,
-                                                     fit.iuh.evaluation.engine.enums.DisciplineSeverity level, String decision) {
-        MonthlyRatingBatch batch = editableBatch(batchId, userId, month);
-        boolean none = level == null || level == fit.iuh.evaluation.engine.enums.DisciplineSeverity.NONE;
-        MonthlyRatingBatchItem target = batch.getItems().stream()
-                .filter(i -> i.getUserId().equals(userId) && i.getMonth() == month).findFirst().orElse(null);
-        if (!none && target == null) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng kỷ luật phải là tháng có xếp loại.");
-        batch.getItems().stream().filter(i -> i.getUserId().equals(userId)).forEach(i -> {
-            i.setDisciplineLevel(null);
-            i.setDisciplineDecision(null);
-        });
-        if (!none) {
-            target.setDisciplineLevel(level);
-            target.setDisciplineDecision(decision == null || decision.isBlank() ? null : decision.trim());
-        }
-        return toDto(batchRepository.save(batch), new HashMap<>(), true);
-    }
-
-    /** Lô TC-HC được sửa: chờ duyệt, hoặc nháp đã quá hạn nạp điểm (đã ban hành thì khoá). */
-    private MonthlyRatingBatch editableBatch(String batchId, String userId, int month) {
-        requireSchool();
-        MonthlyRatingBatch batch = batchRepository.findById(batchId)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
-        boolean editable = batch.getStatus() == MonthlyRatingBatch.Status.SUBMITTED
-                || batch.getStatus() == MonthlyRatingBatch.Status.DRAFT && ratingDeadlinePassed(batch.getPeriod());
-        if (!editable) throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ sửa được lô đang chờ duyệt (hoặc lô nháp đã quá hạn) — lô đã ban hành không sửa được.");
-        if (!ACADEMIC_MONTHS.contains(month)) throw new AppException(ErrorCode.INVALID_REQUEST, "Tháng không hợp lệ.");
-        if (!fileUsersOf(batch).contains(userId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cán bộ không có trong lô.");
-        return batch;
-    }
-
-    private MonthlyRatingBatch submittedBatch(String batchId) {
-        MonthlyRatingBatch batch = batchRepository.findById(batchId)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy lô điểm tháng."));
-        if (batch.getStatus() != MonthlyRatingBatch.Status.SUBMITTED) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Lô đang ở trạng thái " + batch.getStatus() + ", chỉ lô chờ duyệt mới được xử lý.");
-        }
-        return batch;
-    }
-
     private MonthlyRatingBatch batchForCurrentUser(String batchId) {
         Scope scope = currentScope();
         MonthlyRatingBatch batch = batchRepository.findById(batchId)
@@ -702,7 +516,6 @@ public class MonthlyRatingServiceImpl implements MonthlyRatingService {
                 .itemCount(b.getItemCount())
                 .staffCount((int) b.getItems().stream().map(MonthlyRatingBatchItem::getUserId).distinct().count())
                 .submittedBy(b.getSubmittedBy()).submittedByName(nameOf(b.getSubmittedBy())).submittedAt(b.getSubmittedAt())
-                .reviewedBy(b.getReviewedBy()).reviewedAt(b.getReviewedAt()).rejectReason(b.getRejectReason())
                 .items(items)
                 .build();
     }

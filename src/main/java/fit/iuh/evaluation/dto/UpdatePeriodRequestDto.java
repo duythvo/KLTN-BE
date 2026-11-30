@@ -14,7 +14,6 @@ import java.util.Date;
 public class UpdatePeriodRequestDto {
     String name;
     Date startDate;
-    Date ratingDeadline;
     Date personalDeadline;
     Date unitDeadline;
 
