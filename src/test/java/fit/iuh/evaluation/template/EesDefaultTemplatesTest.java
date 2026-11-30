@@ -43,7 +43,7 @@ class EesDefaultTemplatesTest {
             // điền thử: Word mở được, không còn ô [mã]
             Map<String, Object> values = new HashMap<>();
             for (var f : normalized) values.put(f.name(), sample(f));
-            var fill = new SdtFillService(sdt, new MarkerValueValidator(), inspector);
+            var fill = new SdtFillServiceImpl(sdt, new MarkerValueValidator(), inspector);
             byte[] out = fill.fill(converted.docx(), normalized, values, false, true);
             // để mở thử bằng Word: target/ees-defaults/<MÃ>.docx (mẫu) và <MÃ>.filled.docx (đã điền)
             var dir = java.nio.file.Path.of("target", "ees-defaults");

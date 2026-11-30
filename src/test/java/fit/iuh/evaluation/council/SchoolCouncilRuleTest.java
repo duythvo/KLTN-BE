@@ -8,9 +8,9 @@ class SchoolCouncilRuleTest {
 
     @Test
     void approvesAtHalfOrMoreOfBallotsCastAndRejectsWithoutBallots() {
-        assertTrue(SchoolCouncilService.approved(1, 0));   // 1/1 = 100%
-        assertTrue(SchoolCouncilService.approved(2, 2));   // 50% → duyệt
-        assertFalse(SchoolCouncilService.approved(1, 2));  // 33%
-        assertFalse(SchoolCouncilService.approved(0, 0));  // 0 phiếu → Trường từ chối
+        assertTrue(SchoolCouncilServiceImpl.approved(1, 0));   // 1/1 = 100%
+        assertTrue(SchoolCouncilServiceImpl.approved(2, 2));   // 50% → duyệt
+        assertFalse(SchoolCouncilServiceImpl.approved(1, 2));  // 33%
+        assertFalse(SchoolCouncilServiceImpl.approved(0, 0));  // 0 phiếu → Trường từ chối
     }
 }

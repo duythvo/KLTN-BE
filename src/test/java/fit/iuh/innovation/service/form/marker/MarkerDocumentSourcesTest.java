@@ -19,7 +19,7 @@ class MarkerDocumentSourcesTest {
     @Test void openingAndDownloadingResolveAgainWithPinnedVersionAndRequiredSourcesBlockOutput() throws Exception {
         var versions=mock(TemplateVersionRepository.class);var storage=mock(FileStorageService.class);
         var resolver=mock(TemplateSourceResolver.class);var fill=mock(SdtFillService.class);var attachments=mock(FormAttachmentService.class);
-        var service=new MarkerDocumentService(versions,mock(GeneratedDocumentRepository.class),storage,new StorageProperties(),new ObjectMapper(),fill,attachments);
+        var service=new MarkerDocumentServiceImpl(versions,mock(GeneratedDocumentRepository.class),storage,new StorageProperties(),new ObjectMapper(),fill,attachments);
         service.setSourceResolver(resolver);
         var template=FormTemplate.builder().id("template").build();byte[] compiled="compiled layout".getBytes();
         var version=TemplateVersion.builder().id("pinned-v1").formTemplate(template).engineVersion("v3").fieldsV2Json("[]").compiledFilePath("pinned.docx")

@@ -56,18 +56,9 @@ public class Innovation {
     Set<Attachment> attachments= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<ReportInnovationDetail> reportDetails= new HashSet<>();
-
-    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<DigitalSignature> digitalSignatures= new HashSet<>();
-
-    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     @org.hibernate.annotations.BatchSize(size = 100)
     Set<CoInnovation> coInnovation= new HashSet<>();
-
-    @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<ReviewComment> reviewComments= new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<ReviewScore> reviewScores= new HashSet<>();

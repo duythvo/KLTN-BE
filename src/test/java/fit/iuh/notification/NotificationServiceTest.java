@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 class NotificationServiceTest {
     @Mock NotificationRepository repo;
     @Mock UserRepository users;
-    @InjectMocks NotificationService service;
+    @InjectMocks NotificationServiceImpl service;
 
     private static NotificationService.Message msg(String user, String key) {
         return new NotificationService.Message(user, "T", "C", Notification.Type.REMINDER_DEADLINE, "/x", key);

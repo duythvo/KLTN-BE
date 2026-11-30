@@ -7,9 +7,9 @@ import fit.iuh.shared.exception.*;
 import fit.iuh.shared.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import java.util.Set;
-@Service @RequiredArgsConstructor
+@Component @RequiredArgsConstructor
 public class InnovationAccess {
     private final UserRepository users;
     private final CouncilInnovationRepository assignments;

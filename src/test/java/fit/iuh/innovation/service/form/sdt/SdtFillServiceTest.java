@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SdtFillServiceTest {
     final SdtInspector inspector = new SdtInspector();
     final SdtTemplateValidator validator = new SdtTemplateValidator(new MarkerTemplateValidator(), inspector);
-    final SdtFillService service = new SdtFillService(validator, new MarkerValueValidator(), inspector);
+    final SdtFillService service = new SdtFillServiceImpl(validator, new MarkerValueValidator(), inspector);
     final TableFieldTransformer tables = new TableFieldTransformer(new TableClassifier());
 
     static String text(String key) {

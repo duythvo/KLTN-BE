@@ -67,8 +67,6 @@ public class InnovationDecision {
     @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<InnovationRound> innovationRounds= new HashSet<>();
 
-//    @OneToMany(mappedBy = "innovationDecision", cascade = CascadeType.ALL, orphanRemoval = true)
-//    Set<Regulation> regulations;
 
 
     @Builder.Default

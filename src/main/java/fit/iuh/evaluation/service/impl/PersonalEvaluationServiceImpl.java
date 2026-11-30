@@ -665,7 +665,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
         // khoa đã nộp: danh hiệu đơn vị đề nghị (không được bầu CSTĐCS → chỉ LĐTT)
         if (dossierRepository != null && eval.getPeriod() != null && targetUser != null && targetUser.getDepartment() != null) {
             var titles = dossierRepository.findByPeriodIdAndDepartmentId(eval.getPeriod().getId(), targetUser.getDepartment().getId())
-                    .map(fit.iuh.evaluation.service.EvaluationDashboardService::unitTitlesByUser).orElse(null);
+                    .map(fit.iuh.evaluation.service.EvaluationDashboardServiceImpl::unitTitlesByUser).orElse(null);
             dto.setUnitTitles(titles == null ? null : titles.getOrDefault(eval.getUserId(), List.of()));
         }
         if (actionLogRepository != null && eval.getId() != null) {

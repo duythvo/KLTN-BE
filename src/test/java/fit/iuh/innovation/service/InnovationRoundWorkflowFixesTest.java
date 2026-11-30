@@ -8,6 +8,7 @@ import fit.iuh.innovation.repository.council.CouncilRepository;
 import fit.iuh.innovation.repository.innovation.*;
 import fit.iuh.innovation.service.form.TemplateRoundGuard;
 import fit.iuh.innovation.service.innovation.InnovationRoundLifecycleService;
+import fit.iuh.innovation.service.innovation.InnovationRoundLifecycleServiceImpl;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import fit.iuh.innovation.service.innovation.impl.InnovationRoundServiceImpl;
 import fit.iuh.shared.exception.AppException;
@@ -95,7 +96,7 @@ class InnovationRoundWorkflowFixesTest {
 
     @Test
     void publicationStartsWithTheAnnouncementPhaseAndPastRoundsComplete() {
-        var lifecycle = new InnovationRoundLifecycleService(rounds, innovations, org.mockito.Mockito.mock(fit.iuh.innovation.service.council.CouncilService.class));
+        var lifecycle = new InnovationRoundLifecycleServiceImpl(rounds, innovations, org.mockito.Mockito.mock(fit.iuh.innovation.service.council.CouncilService.class));
         var announcing = InnovationRoundTestFixtures.accepting();
         announcing.setId("announcing");
         var start = InnovationSchedule.today().minusDays(12);

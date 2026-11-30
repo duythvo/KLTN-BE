@@ -105,9 +105,7 @@ public class EvaluationDataResetRunner implements CommandLineRunner {
 
             String[] candidateTables = {
                     "innovations", "co_innovations", "co_innovation",
-                    "council_members", "council_member",
-                    "digital_signatures", "digital_signature",
-                    "user_signature_profiles", "user_signature_profile"
+                    "council_members", "council_member"
             };
             for (String table : candidateTables) {
                 if (tablesWithUserId.contains(table)) {

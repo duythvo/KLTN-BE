@@ -105,7 +105,7 @@ class TableRescanTest {
         assertEquals(List.of(0,0,1),classifier.analyze(rescanned).getFirst().columns().stream().map(TableClassifier.Column::rowOffset).toList());
         var fields=new tools.jackson.databind.ObjectMapper().readValue("[{\"name\":\"ideas\",\"label\":\"Ideas\",\"type\":\"table\",\"confidence\":1,\"columns\":[{\"name\":\"name\",\"label\":\"Name\",\"type\":\"text\",\"confidence\":1},{\"name\":\"novelty\",\"label\":\"Novelty\",\"type\":\"number\",\"confidence\":1},{\"name\":\"total\",\"label\":\"Total\",\"type\":\"number\",\"confidence\":1}]}]",fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class);
         var inspector=new SdtInspector();
-        var fill=new SdtFillService(new SdtTemplateValidator(new fit.iuh.innovation.service.form.marker.MarkerTemplateValidator(),inspector),new fit.iuh.innovation.service.form.marker.MarkerValueValidator(),inspector);
+        var fill=new SdtFillServiceImpl(new SdtTemplateValidator(new fit.iuh.innovation.service.form.marker.MarkerTemplateValidator(),inspector),new fit.iuh.innovation.service.form.marker.MarkerValueValidator(),inspector);
         var rows=new java.util.ArrayList<java.util.Map<String,Object>>();for(int n=0;n<10;n++)rows.add(java.util.Map.of("name","Idea "+n,"novelty",n,"total",80+n));
         byte[] output=fill.fill(rescanned,List.of(fields),java.util.Map.of("ideas",rows),true,true);
         assertEquals(headerRows(source,1),headerRows(output,1));

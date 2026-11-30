@@ -10,7 +10,7 @@ import fit.iuh.shared.repository.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import java.math.*;
@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Resolve an entire form in one authorized context, keeping all columns on the same innovation. */
-@Service @RequiredArgsConstructor @Transactional(readOnly = true)
+@Component @RequiredArgsConstructor @Transactional(readOnly = true)
 public class TemplateSourceResolver {
     private final EntityManager em;
     private final UserRepository users;

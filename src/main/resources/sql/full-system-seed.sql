@@ -7,16 +7,9 @@ begin;
 
 truncate table
     reviews,
-    review_comment,
     review_score,
-    digital_signature,
-    report_innovation_detail,
-    reports,
-    user_signature_profile,
     co_innovation,
     attachments,
-    form_data,
-    form_field,
     form_template,
     "innovation-phase",
     innovations,
@@ -31,8 +24,7 @@ truncate table
     users,
     departments,
     roles,
-    permissions,
-    regulation
+    permissions
 restart identity cascade;
 
 

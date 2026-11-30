@@ -3,6 +3,7 @@ package fit.iuh.innovation.service;
 import fit.iuh.innovation.entity.InnovationDecision;
 import fit.iuh.innovation.repository.innovation.InnovationDecisionRepository;
 import fit.iuh.innovation.service.innovation.DecisionFileService;
+import fit.iuh.innovation.service.innovation.DecisionFileServiceImpl;
 import fit.iuh.shared.configuration.StorageProperties;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.service.storage.FileStorageService;
@@ -18,7 +19,7 @@ import static org.mockito.Mockito.*;
 class DecisionFileServiceTest {
     final InnovationDecisionRepository repository = mock(InnovationDecisionRepository.class);
     final FileStorageService storage = mock(FileStorageService.class);
-    final DecisionFileService service = new DecisionFileService(repository, storage, new StorageProperties());
+    final DecisionFileService service = new DecisionFileServiceImpl(repository, storage, new StorageProperties());
     final InnovationDecision decision = InnovationDecision.builder().id("d1").build();
 
     DecisionFileServiceTest() {

@@ -21,23 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 
-@Service
-@RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT')")
-public class SchoolInnovationDecisionService {
-    private final InnovationRepository innovations;
-    private final InnovationMapper mapper;
-
-    @Transactional(readOnly = true)
-    public PageResponse<InnovationResponse> pending(String roundId, String departmentId, String keyword, Pageable pageable) {
-        return PageResponse.from(innovations.findSchoolPending(roundId, departmentId, keyword, pageable)
-                .map(mapper::toInnovationResponse));
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
-    public InnovationResponse decide(String id, SchoolDecisionRequest request) {
-        throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS,
-                "Duyệt trực tiếp đã dừng. Thành viên bỏ phiếu tại hội đồng Trường (cần trên 50% đồng ý); kết quả công bố tự động khi tới giai đoạn Công bố.");
-    }
+public interface SchoolInnovationDecisionService {
+    PageResponse<InnovationResponse> pending(String roundId, String departmentId, String keyword, Pageable pageable);
+    InnovationResponse decide(String id, SchoolDecisionRequest request);
 }

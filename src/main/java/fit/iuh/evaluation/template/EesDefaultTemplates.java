@@ -13,7 +13,7 @@ import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
@@ -29,7 +29,7 @@ import java.util.*;
  * "Lưu mẫu") rồi gắn vào chức năng.
  */
 @Slf4j
-@Service
+@Component
 @RequiredArgsConstructor
 public class EesDefaultTemplates {
     static final String DIR = "templates/evaluation/forms";

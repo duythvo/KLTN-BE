@@ -46,7 +46,6 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     FileStorageService fileStorageService;
     ObjectMapper objectMapper;
     MarkerTemplateService markerTemplates;
-    fit.iuh.innovation.service.form.LegacyTemplateRows legacyRows;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -199,7 +198,6 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         generatedDocumentRepository.deleteAll(genDocs);
 
         List<TemplateVersion> versions = templateVersionRepository.findByFormTemplateIdOrderByVersionNumberDesc(template.getId());
-        legacyRows.deleteFor(template.getId(), versions.stream().map(TemplateVersion::getId).toList());
 
         for (TemplateVersion v : versions) {
             Stream.of(v.getOriginalFilePath(), v.getCompiledFilePath(), v.getFileKey())

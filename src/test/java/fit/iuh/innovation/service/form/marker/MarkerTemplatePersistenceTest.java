@@ -41,26 +41,17 @@ class MarkerTemplatePersistenceTest {
     @Configuration
     @EntityScan(basePackageClasses = {FormTemplate.class, fit.iuh.shared.entity.User.class})
     @EnableJpaRepositories(basePackageClasses = FormTemplateRepository.class)
-    @Import({MarkerTemplateService.class, MarkerTemplateValidator.class, MarkerDocumentService.class, MarkerValueValidator.class, fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl.class,
-            fit.iuh.innovation.service.form.LegacyTemplateRows.class,
-            fit.iuh.innovation.service.form.sdt.SdtTemplateValidator.class, fit.iuh.innovation.service.form.sdt.SdtFillService.class, fit.iuh.innovation.service.form.sdt.SdtInspector.class})
+    @Import({MarkerTemplateServiceImpl.class, MarkerTemplateValidator.class, MarkerDocumentServiceImpl.class, MarkerValueValidator.class, fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl.class,
+            fit.iuh.innovation.service.form.sdt.SdtTemplateValidator.class, fit.iuh.innovation.service.form.sdt.SdtFillServiceImpl.class, fit.iuh.innovation.service.form.sdt.SdtInspector.class})
     static class Config {
         @Bean TemplateSourceResolver sourceResolver(EntityManager em,ObjectMapper mapper) { return new TemplateSourceResolver(em,mock(fit.iuh.shared.repository.user.UserRepository.class),mapper); }
         @Bean ObjectMapper mapper() { return new ObjectMapper(); }
         @Bean StorageProperties properties() { return new StorageProperties(); }
         @Bean FormAttachmentService attachments(FileStorageService storage, StorageProperties properties) {
-            return new FormAttachmentService(storage, properties, "test-fixture-attachment-signing-key");
+            return new FormAttachmentServiceImpl(storage, properties, "test-fixture-attachment-signing-key");
         }
         @Bean InnovationRoundRepository rounds() { return mock(InnovationRoundRepository.class); }
         @Bean Map<String, byte[]> objects() { return new ConcurrentHashMap<>(); }
-        /** The tables of the removed v1 engine, as a database created before its removal still has them (no entity maps them). */
-        @Bean org.springframework.jdbc.core.JdbcTemplate jdbcTemplate(javax.sql.DataSource dataSource, jakarta.persistence.EntityManagerFactory schemaCreated) {
-            var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
-            jdbc.execute("CREATE TABLE IF NOT EXISTS form_field (form_field_id VARCHAR(36) PRIMARY KEY, form_template_id VARCHAR(255) REFERENCES form_template(formt_template_id))");
-            jdbc.execute("CREATE TABLE IF NOT EXISTS template_field (template_field_id VARCHAR(36) PRIMARY KEY, template_version_id VARCHAR(255) REFERENCES template_version(template_version_id))");
-            jdbc.execute("CREATE TABLE IF NOT EXISTS form_data (form_data_id VARCHAR(36) PRIMARY KEY, form_template_id VARCHAR(255) REFERENCES form_template(formt_template_id), form_field_id VARCHAR(36) REFERENCES form_field(form_field_id))");
-            return jdbc;
-        }
         @Bean FileStorageService storage(Map<String, byte[]> objects) throws Exception {
             var storage = mock(FileStorageService.class);
             when(storage.store(any(InputStream.class), eq(""), anyString())).thenAnswer(i -> {
@@ -79,7 +70,6 @@ class MarkerTemplatePersistenceTest {
     @Autowired MarkerDocumentService markerDocuments;
     @Autowired GeneratedDocumentRepository generatedDocuments;
     @Autowired fit.iuh.innovation.service.form.impl.FormTemplateServiceImpl templateManagement;
-    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach void authenticate() { SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "unused", org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ADMIN"))); }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
@@ -155,16 +145,4 @@ class MarkerTemplatePersistenceTest {
         assertFalse(templates.existsById(created.id()));assertEquals(0,versions.count());assertEquals(0,generatedDocuments.count());assertTrue(objects.isEmpty());
     }
 
-    /** A database created before the v1 engine was removed still has its tables: their rows go with the template. */
-    @Test void deletingATemplateAlsoRemovesRowsLeftByTheRemovedV1Engine() throws Exception {
-        var created = create();
-        jdbc.update("INSERT INTO form_field VALUES ('ff1', ?)", created.id());
-        jdbc.update("INSERT INTO template_field VALUES ('tf1', ?)", created.version().id());
-        jdbc.update("INSERT INTO form_data VALUES ('fd1', ?, 'ff1')", created.id());
-        templateManagement.deleteTemplate(created.id());
-        entityManager.flush();
-        assertFalse(templates.existsById(created.id()));
-        for (String table : List.of("form_field", "template_field", "form_data"))
-            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
-    }
 }

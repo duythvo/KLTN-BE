@@ -7,6 +7,7 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.service.admin.PostgresBackupWriter;
 import fit.iuh.shared.service.admin.StorageBackupWriter;
 import fit.iuh.shared.service.admin.SystemBackupService;
+import fit.iuh.shared.service.admin.SystemBackupServiceImpl;
 import fit.iuh.innovation.repository.*;
 import fit.iuh.innovation.repository.form.*;
 import fit.iuh.shared.repository.user.*;
@@ -36,7 +37,7 @@ class SystemBackupServiceTest {
 
     @BeforeEach void setup() {
         config.setDirectory(root.toString());
-        service = new SystemBackupService(backups, audit, config, postgres, storage);
+        service = new SystemBackupServiceImpl(backups, audit, config, postgres, storage);
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", "", "ROLE_ADMIN"));
     }
     @AfterEach void cleanup() { SecurityContextHolder.clearContext(); }

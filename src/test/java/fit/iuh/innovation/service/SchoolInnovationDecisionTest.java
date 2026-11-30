@@ -7,6 +7,7 @@ import fit.iuh.innovation.mapper.InnovationMapper;
 import fit.iuh.innovation.repository.council.CouncilInnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionService;
+import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionServiceImpl;
 import fit.iuh.shared.entity.*;
 import fit.iuh.shared.constant.PredefinedRole;
 import fit.iuh.shared.exception.AppException;
@@ -29,7 +30,7 @@ class SchoolInnovationDecisionTest {
     @Mock UserRepository users;
     @Mock InnovationMapper mapper;
     @Spy ObjectMapper json = new ObjectMapper();
-    @InjectMocks SchoolInnovationDecisionService service;
+    @InjectMocks SchoolInnovationDecisionServiceImpl service;
     Innovation idea;
     @BeforeEach void setup() {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin","test"));

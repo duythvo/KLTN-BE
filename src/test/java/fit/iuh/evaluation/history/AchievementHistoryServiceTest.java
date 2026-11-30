@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 class AchievementHistoryServiceTest {
     @Mock AchievementRecordRepository records;
     @Mock UserRepository users;
-    @InjectMocks AchievementHistoryService service;
+    @InjectMocks AchievementHistoryServiceImpl service;
 
     private final Department cntt = Department.builder().id("cntt").build();
     private final Department kt = Department.builder().id("kt").build();
@@ -73,9 +73,9 @@ class AchievementHistoryServiceTest {
     @Test
     @DisplayName("Năm học phải là hai năm liên tiếp dạng 2024-2025")
     void academicYearMustBeConsecutiveYears() {
-        assertEquals("2024-2025", AchievementHistoryService.year(" 2024-2025 "));
-        assertThrows(AppException.class, () -> AchievementHistoryService.year("2024-2026"));
-        assertThrows(AppException.class, () -> AchievementHistoryService.year("2024"));
+        assertEquals("2024-2025", AchievementHistoryServiceImpl.year(" 2024-2025 "));
+        assertThrows(AppException.class, () -> AchievementHistoryServiceImpl.year("2024-2026"));
+        assertThrows(AppException.class, () -> AchievementHistoryServiceImpl.year("2024"));
     }
 
     @Test

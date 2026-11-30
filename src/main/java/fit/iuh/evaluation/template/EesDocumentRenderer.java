@@ -43,9 +43,9 @@ public class EesDocumentRenderer {
 
     /** Mẫu bổ sung: phiên bản đợt đã ghim, không có thì bản mới nhất. */
     public Target supplement(String templateId, SourceContext context) {
-        var pin = periodTemplates.resolve(SupplementService.CODE_PREFIX + templateId, context).orElse(null);
+        var pin = periodTemplates.resolve(SupplementServiceImpl.CODE_PREFIX + templateId, context).orElse(null);
         var version = pin != null ? pin : latestV3(templateId);
-        if (!SupplementService.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
+        if (!SupplementServiceImpl.TYPE.equalsIgnoreCase(version.getFormTemplate().getTemplateType()))
             throw new AppException(ErrorCode.INVALID_REQUEST, "Không phải mẫu bổ sung.");
         return new Target(templateId, version);
     }

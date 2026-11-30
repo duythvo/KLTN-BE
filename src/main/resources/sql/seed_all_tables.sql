@@ -357,28 +357,11 @@ INSERT INTO form_template (formt_template_id, name, template_type, target_audien
 ON CONFLICT (formt_template_id) DO UPDATE SET name = EXCLUDED.name;
 
 -- ------------------------------------------------------------------------------
--- 25. BẢNG FORM_FIELD (Insert Sequence: 25)
--- ------------------------------------------------------------------------------
-INSERT INTO form_field (form_field_id, field_key, label, field_type, required, order_index, placeholder, form_template_id) VALUES
-('ff-001', 'title', 'Tên sáng kiến / giải pháp', 'TEXT', true, 1, 'Nhập tên sáng kiến súc tích, rõ ràng', 'tmpl-sk-001'),
-('ff-002', 'field_category', 'Lĩnh vực áp dụng', 'SELECT', true, 2, 'Chọn lĩnh vực (Đào tạo, NCKH, Quản lý)', 'tmpl-sk-001'),
-('ff-003', 'current_situation', 'Tình trạng giải pháp đã biết trước khi tạo ra sáng kiến', 'TEXTAREA', true, 3, 'Nêu rõ hạn chế của quy trình hoặc phần mềm cũ', 'tmpl-sk-001'),
-('ff-004', 'novelty_description', 'Mô tả bản chất và tính mới của giải pháp', 'TEXTAREA', true, 4, 'Trình bày điểm cải tiến kỹ thuật nổi bật', 'tmpl-sk-001'),
-('ff-005', 'efficiency_summary', 'Hiệu quả kinh tế - xã hội mang lại', 'TEXTAREA', true, 5, 'Dẫn chứng số liệu tiết kiệm thời gian, chi phí', 'tmpl-sk-001')
-ON CONFLICT (form_field_id) DO UPDATE SET label = EXCLUDED.label;
-
--- ------------------------------------------------------------------------------
--- 26. BẢNG TEMPLATE_VERSION & TEMPLATE_FIELD (Insert Sequence: 26)
+-- 26. BẢNG TEMPLATE_VERSION (Insert Sequence: 26)
 -- ------------------------------------------------------------------------------
 INSERT INTO template_version (template_version_id, version_number, file_key, form_template_id) VALUES
 ('tv-001', 1, '/templates/Mau_01_SK_CS_v1.docx', 'tmpl-sk-001')
 ON CONFLICT (template_version_id) DO UPDATE SET version_number = EXCLUDED.version_number;
-
-INSERT INTO template_field (template_field_id, field_key, label, data_type, template_version_id) VALUES
-('tf-001', 'title', 'Tên sáng kiến', 'TEXT', 'tv-001'),
-('tf-002', 'field_category', 'Lĩnh vực', 'TEXT', 'tv-001'),
-('tf-003', 'novelty_description', 'Tính mới', 'TEXT', 'tv-001')
-ON CONFLICT (template_field_id) DO UPDATE SET data_type = EXCLUDED.data_type;
 
 -- ------------------------------------------------------------------------------
 -- 27. BẢNG INNOVATIONS (Insert Sequence: 27)
@@ -422,15 +405,6 @@ INSERT INTO innovations (id, innovation_name, basic_text, status, is_score, inno
 ON CONFLICT (id) DO UPDATE SET 
     innovation_name = EXCLUDED.innovation_name,
     status = EXCLUDED.status;
-
--- ------------------------------------------------------------------------------
--- 28. BẢNG FORM_DATA (Insert Sequence: 28)
--- ------------------------------------------------------------------------------
-INSERT INTO form_data (form_data_id, innovation_id, form_field_id, form_template_id, value) VALUES
-('fd-001', 'sk-cntt-001', 'ff-001', 'tmpl-sk-001', '{"text": "Hệ thống Quản lý Giảng dạy Trực tuyến và Khảo thí Tích hợp Chữ ký số Chuẩn PKI/CA"}'::jsonb),
-('fd-002', 'sk-cntt-001', 'ff-002', 'tmpl-sk-001', '{"text": "Ứng dụng Công nghệ thông tin & Đổi mới Quản lý giáo dục"}'::jsonb),
-('fd-003', 'sk-cntt-001', 'ff-005', 'tmpl-sk-001', '{"text": "Tiết kiệm 50 triệu đồng tiền in ấn phôi đề thi mỗi học kỳ, loại bỏ hoàn toàn tình trạng thất lạc bài thi."}'::jsonb)
-ON CONFLICT (form_data_id) DO UPDATE SET value = EXCLUDED.value;
 
 -- ------------------------------------------------------------------------------
 -- 29. BẢNG ATTACHMENTS (Insert Sequence: 29)
@@ -495,26 +469,11 @@ ON CONFLICT (review_score_id) DO UPDATE SET
     score_level = EXCLUDED.score_level;
 
 -- ------------------------------------------------------------------------------
--- 35. BẢNG REVIEWS & REVIEW_COMMENT (Insert Sequence: 35)
+-- 35. BẢNG REVIEWS (Insert Sequence: 35)
 -- ------------------------------------------------------------------------------
 INSERT INTO reviews (id, comment, cotent, score_level, council_member_id, innovation_id, created_by) VALUES
 ('rev-001', 'Đồng ý công nhận sáng kiến cấp cơ sở', '{"summary": "Đạt 91.6 điểm trung bình"}'::jsonb, 'DAT', 'cm-cntt-01', 'sk-cntt-001', 'qtv_khoa')
 ON CONFLICT (id) DO UPDATE SET comment = EXCLUDED.comment;
-
-INSERT INTO review_comment (id, comment, review_council_level, council_member_id, innovation_id, created_by) VALUES
-('rc-001', 'Giải pháp đã triển khai tại Khoa CNTT từ tháng 1/2027 mang lại phản hồi rất tích cực từ sinh viên và giảng viên.', 'KHOA', 'cm-cntt-01', 'sk-cntt-001', 'qtv_khoa')
-ON CONFLICT (id) DO UPDATE SET comment = EXCLUDED.comment;
-
--- ------------------------------------------------------------------------------
--- 36. BẢNG REPORTS & REPORT_INNOVATION_DETAIL (Insert Sequence: 36)
--- ------------------------------------------------------------------------------
-INSERT INTO reports (id, applicable_year, generated_pd_path, meeting_details, report_type, created_by) VALUES
-('rep-001', 2027, '/storage/reports/2027/Tong_Hop_Sang_Kien_Khoa_CNTT.pdf', 'Họp Hội đồng sáng kiến Khoa CNTT ngày 25/05/2027', 'INNOVATION', 'admin')
-ON CONFLICT (id) DO UPDATE SET applicable_year = EXCLUDED.applicable_year;
-
-INSERT INTO report_innovation_detail (id, display_order, innovation_id, report_id, data_fields) VALUES
-('rid-001', 1, 'sk-cntt-001', 'rep-001', '{"score": 91.6, "result": "DAT", "author": "TS. Nguyễn Văn Giảng"}'::jsonb)
-ON CONFLICT (id) DO UPDATE SET display_order = EXCLUDED.display_order;
 
 -- ------------------------------------------------------------------------------
 -- 37. BẢNG GENERATED_DOCUMENTS (Insert Sequence: 37)
@@ -522,20 +481,6 @@ ON CONFLICT (id) DO UPDATE SET display_order = EXCLUDED.display_order;
 INSERT INTO generated_documents (generated_document_id, generated_file_name, docx_file_path, pdf_file_path, original_template_name, file_size, generated_by, form_template_id, innovation_id) VALUES
 ('gdoc-001', 'Giay_Chung_Nhan_Sang_Kien_sk_cntt_001.pdf', '/storage/docs/sk-001.docx', '/storage/certificates/sk-cntt-001.pdf', 'Mau_01_SK_CS.docx', 256100, 'admin', 'tmpl-sk-001', 'sk-cntt-001')
 ON CONFLICT (generated_document_id) DO UPDATE SET generated_file_name = EXCLUDED.generated_file_name;
-
--- ------------------------------------------------------------------------------
--- 38. BẢNG USER_SIGNATURE_PROFILE & DIGITAL_SIGNATURE (Insert Sequence: 38)
--- ------------------------------------------------------------------------------
-INSERT INTO user_signature_profile (user_signature_profile_id, user_id, certificate_issuer, certificate_serial, certificate_valid_from, certificate_valid_to, path_url, public_key) VALUES
-('sig-prof-dean-001', '18545166-b3a5-4ec3-98e4-5858d4127772', 'VNPT-CA / Ban Cơ yếu Chính phủ', '7702-8819-AABB-CCDD', '2025-01-01 00:00:00', '2028-01-01 23:59:59', '/signatures/dean_cntt_cert.png', 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0w...')
-ON CONFLICT (user_signature_profile_id) DO UPDATE SET certificate_serial = EXCLUDED.certificate_serial;
-
-INSERT INTO digital_signature (digital_signature_id, user_id, user_signature_profile_id, document_hash, signature_hash, signature_status, sign_at, document_type, signed_as_role) VALUES
-('dig-sig-001', '18545166-b3a5-4ec3-98e4-5858d4127772', 'sig-prof-dean-001', 
- 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 
- 'RSA:PKCS1v15:sig_hash_89a0fbc921980...', 
- 'SIGNED', '2027-07-19 14:00:00', 1, 1)
-ON CONFLICT (digital_signature_id) DO UPDATE SET signature_status = EXCLUDED.signature_status;
 
 -- ------------------------------------------------------------------------------
 -- 39. BẢNG INNOVATION-PHASE (Insert Sequence: 39)

@@ -13,7 +13,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -22,14 +21,7 @@ import java.util.stream.Collectors;
  * Thông báo trong ứng dụng (PHASE-09 Giai đoạn 4).
  * Gửi thông báo đi qua {@link #send}; đọc / đánh dấu đã đọc luôn theo người đang đăng nhập.
  */
-@Slf4j
-@Service
-@RequiredArgsConstructor
-public class NotificationService {
-
-    private final NotificationRepository notifications;
-    private final UserRepository users;
-
+public interface NotificationService {
     /** Một thông báo cần gửi. {@code dedupKey} khác null thì mỗi key chỉ gửi một lần. */
     public record Message(String userId, String title, String content, Notification.Type type, String link, String dedupKey) {
     }
@@ -45,71 +37,9 @@ public class NotificationService {
     public record PageDto(List<NotificationDto> items, long total, int page, int size) {
     }
 
-    /**
-     * Gửi nhiều thông báo trong một transaction riêng; bỏ qua thông báo có dedupKey đã gửi trước đó.
-     *
-     * @return số thông báo thực sự được tạo
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public int send(Collection<Message> messages) {
-        if (messages == null || messages.isEmpty()) return 0;
-        Set<String> keys = messages.stream().map(Message::dedupKey).filter(Objects::nonNull).collect(Collectors.toSet());
-        Set<String> alreadySent = keys.isEmpty() ? Set.of()
-                : notifications.findByDedupKeyIn(keys).stream().map(Notification::getDedupKey).collect(Collectors.toSet());
-
-        Instant now = Instant.now();
-        Set<String> seen = new HashSet<>();
-        List<Notification> toSave = new ArrayList<>();
-        for (Message m : messages) {
-            if (m.userId() == null) continue;
-            if (m.dedupKey() != null && (alreadySent.contains(m.dedupKey()) || !seen.add(m.dedupKey()))) continue;
-            toSave.add(Notification.builder().userId(m.userId()).title(m.title()).content(m.content())
-                    .type(m.type()).referenceLink(m.link()).dedupKey(m.dedupKey()).createdAt(now).build());
-        }
-        if (toSave.isEmpty()) return 0;
-        try {
-            notifications.saveAll(toSave);
-            return toSave.size();
-        } catch (DataIntegrityViolationException race) {
-            // Hai máy chủ cùng gửi một đợt nhắc: bản kia đã ghi trước, bỏ qua lần này
-            log.warn("Bỏ qua {} thông báo do trùng dedupKey (có tiến trình khác đã gửi).", toSave.size());
-            return 0;
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public PageDto mine(int page, int size) {
-        int safeSize = Math.min(Math.max(size, 1), 50);
-        int safePage = Math.max(page, 0);
-        Page<Notification> p = notifications.findByUserIdOrderByCreatedAtDesc(me().getId(), PageRequest.of(safePage, safeSize));
-        return new PageDto(p.getContent().stream().map(NotificationDto::of).toList(), p.getTotalElements(), safePage, safeSize);
-    }
-
-    @Transactional(readOnly = true)
-    public long unreadCount() {
-        return notifications.countByUserIdAndReadFalse(me().getId());
-    }
-
-    @Transactional
-    public NotificationDto markRead(String id) {
-        Notification n = notifications.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REQUEST, "Không tìm thấy thông báo."));
-        if (!n.getUserId().equals(me().getId())) throw new AppException(ErrorCode.UNAUTHORIZED);
-        if (!n.isRead()) {
-            n.setRead(true);
-            n.setReadAt(Instant.now());
-            n = notifications.save(n);
-        }
-        return NotificationDto.of(n);
-    }
-
-    @Transactional
-    public int markAllRead() {
-        return notifications.markAllRead(me().getId(), Instant.now());
-    }
-
-    private User me() {
-        return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-    }
+    int send(Collection<Message> messages);
+    PageDto mine(int page, int size);
+    long unreadCount();
+    NotificationDto markRead(String id);
+    int markAllRead();
 }
