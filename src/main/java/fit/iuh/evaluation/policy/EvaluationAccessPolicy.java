@@ -173,8 +173,17 @@ public class EvaluationAccessPolicy {
 
     public boolean canViewEvaluation(User actor, PersonalEvaluation e, User target) {
         if (same(actor, target) || isSchool() || isCouncilMember()) return true;
-        return has(UNIT) && sameDepartment(actor, target);
+        if (has(UNIT) && sameDepartment(actor, target)) return true;
+        // bình xét online: thành viên khoa xem hồ sơ của người mình đang bỏ phiếu, chỉ khi vòng còn mở
+        return voteCandidates != null && e != null && e.getId() != null && sameDepartment(actor, target)
+                && voteCandidates.inOpenUnitRound(e.getId(), departmentOf(actor));
     }
+
+    /** Ứng viên các vòng bình xét khoa; null trong test cũ. */
+    private fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setVoteCandidates(fit.iuh.evaluation.voting.repository.VoteCandidateRepository voteCandidates) { this.voteCandidates = voteCandidates; }
 
     // ── thao tác (null = được phép, ngược lại là lý do) ──────────────────────
 
