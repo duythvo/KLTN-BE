@@ -532,13 +532,20 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
         dossierRepository.save(d);
         setUnitEvaluationStatus(period.getId(), dept.getId(), approved ? fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.APPROVED
                 : fit.iuh.evaluation.entity.enums.UnitEvaluationStatus.RETURNED, by);
+        List<String> userIds = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();
+        List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds).stream()
+                .filter(e -> e.getStatus() == PersonalEvaluationStatus.UNIT_REVIEWED).toList();
         if (approved) {
-            List<String> userIds = userRepository.findByDepartment_Id(dept.getId()).stream().map(User::getId).toList();
-            List<PersonalEvaluation> evals = personalEvaluationRepository.findByPeriodIdAndUserIdIn(period.getId(), userIds).stream()
-                    .filter(e -> e.getStatus() == PersonalEvaluationStatus.UNIT_REVIEWED).toList();
             evals.forEach(e -> e.setStatus(PersonalEvaluationStatus.FINAL_APPROVED));
             personalEvaluationRepository.saveAll(evals);
         }
+        // từng viên chức trong danh sách bình xét: kết quả cuối của Trường
+        if (!evals.isEmpty()) notify(NotifyEvent.toUsers(evals.stream().map(PersonalEvaluation::getUserId).toList(),
+                approved ? "DOSSIER_APPROVED" : "DOSSIER_RETURNED",
+                approved ? "Trường đã duyệt kết quả thi đua" : "Trường không thông qua hồ sơ thi đua của khoa",
+                period.getName() + (approved ? " — Hội đồng trường đã duyệt hồ sơ của " + dept.getDepartmentName()
+                        + ". Xếp loại và danh hiệu của bạn đã ghi vào Lịch sử thi đua." : " — hồ sơ của " + dept.getDepartmentName() + " không được thông qua."),
+                "/evaluation/my-history", "SCHOOL_RESULT:" + d.getId()));
         notify(NotifyEvent.to(NotifyEvent.Audience.UNIT_APPROVERS, dept.getDepartmentCode(),
                 approved ? "DOSSIER_APPROVED" : "DOSSIER_RETURNED",
                 approved ? "Hội đồng trường đã duyệt hồ sơ thi đua của khoa" : "Hội đồng trường từ chối hồ sơ thi đua của khoa",
