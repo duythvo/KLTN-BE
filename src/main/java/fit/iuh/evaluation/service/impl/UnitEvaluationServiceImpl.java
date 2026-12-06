@@ -143,6 +143,8 @@ public class UnitEvaluationServiceImpl implements UnitEvaluationService {
         Department dept = getDepartmentById(request.getDepartmentId());
         requirePersonalVotingDone(period, dept);
         requireDossierEditable(period, dept);
+        // nháp: ô Mẫu 07 được để trống, nhưng ô đã nhập phải hợp lệ (I 0–20, II.2 một mức, II.3 0–5)
+        validatedCriteria(request.getCriteriaScoresJson(), new CriteriaII1(null, null, null), java.util.Set.of());
 
         UnitEvaluation eval = unitEvaluationRepository
                 .findByPeriodIdAndDepartmentId(period.getId(), dept.getId())
