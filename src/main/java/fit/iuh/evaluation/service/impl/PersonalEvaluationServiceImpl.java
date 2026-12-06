@@ -299,8 +299,8 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     /** Chỉ cán bộ thuộc diện đánh giá (đang hoạt động, không phải tài khoản hệ thống) mới có hồ sơ tự đánh giá. */
     private static void requireEvaluatedStaff(User u) {
         if (!u.isEvaluatedStaff()) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Tài khoản [" + u.getPersonalId()
-                    + "] không thuộc diện đánh giá viên chức (tài khoản hệ thống, đã khóa, hoặc chỉ giữ vai trò cấp trường TC-HC / Hội đồng trường).");
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Tài khoản " + u.getPersonalId()
+                    + " không thuộc diện kê khai đánh giá viên chức (tài khoản hệ thống, đã khóa, hoặc chỉ giữ vai trò cấp trường TC-HC / Hội đồng trường).");
         }
     }
 
@@ -814,7 +814,7 @@ public class PersonalEvaluationServiceImpl implements PersonalEvaluationService 
     private User getUserByPersonalId(String personalId) {
         return userRepository.findByPersonalId(personalId)
                 .or(() -> userRepository.findById(personalId))
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự [" + personalId + "] không tồn tại trong hệ thống IUH"));
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Mã nhân sự " + personalId + " không tồn tại trong hệ thống IUH"));
     }
 
     private EvaluationPeriod getPeriodById(String id) {
