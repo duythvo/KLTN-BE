@@ -374,9 +374,8 @@ public class EmulationDossierServiceImpl implements EmulationDossierService {
     /** Thứ tự sau họp: nhận xét của lãnh đạo đủ cho mọi người → đánh giá đơn vị (Mẫu 07, + Mẫu 4/5) → tờ trình / biên bản. */
     private void requireStepsBeforeMinutes(EvaluationPeriod period, Department dept, EmulationDossier d) {
         if (!meetingDone(period, dept)) throw new AppException(ErrorCode.INVALID_REQUEST, "Cuộc họp chưa xong (chưa đóng vòng bầu CSTĐCS).");
-        boolean commentRequired = inputFieldService == null || inputFieldService.leaderFields("MAU_01", period.getId()).isEmpty()
-                || inputFieldService.leaderFields("MAU_01", period.getId()).stream().anyMatch(f -> "leaderComment".equals(f.bind()) && Boolean.TRUE.equals(f.field().required()));
-        List<String> noComment = !commentRequired ? List.of() : commentable(period, dept).stream().filter(e -> blank(e.getLeaderComment()))
+        // nhận xét của lãnh đạo luôn bắt buộc (trừ trưởng đơn vị — commentable đã loại), không theo cờ "Bắt buộc" của mẫu
+        List<String> noComment = commentable(period, dept).stream().filter(e -> blank(e.getLeaderComment()))
                 .map(e -> userRepository.findById(e.getUserId()).map(User::getFullName).orElse(e.getUserId())).toList();
         if (!noComment.isEmpty())
             throw new AppException(ErrorCode.INVALID_REQUEST, "Chưa có nhận xét của lãnh đạo: " + String.join(", ", noComment) + ".");
