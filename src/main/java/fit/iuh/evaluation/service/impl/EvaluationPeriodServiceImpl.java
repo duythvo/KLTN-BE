@@ -48,6 +48,10 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
     fit.iuh.evaluation.council.SchoolCouncilService schoolCouncil;
+    /** Đợt kết thúc: xoá thông báo việc cần làm (field injection như trên). */
+    @lombok.experimental.NonFinal
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.notification.NotificationService notificationService;
     ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -200,6 +204,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
             if (schoolCouncil != null) schoolCouncil.closeExpired(p);
             p.setStatus(PeriodStatus.ARCHIVED);
             periodRepository.save(p);
+            purgeNotifications();
             log.info("Đợt {} hết hạn → kết thúc.", p.getAcademicYear());
         }
     }
@@ -258,6 +263,7 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
                     "Chỉ điều phối giai đoạn cho đợt đã phát hành (đợt nháp: phát hành trước; đợt lưu trữ: không sửa).");
         }
         boolean wasPreparing = period.getStatus() == PeriodStatus.PREPARING;
+        boolean wasRunning = period.getStatus() == PeriodStatus.OPEN || period.getStatus() == PeriodStatus.PREPARING;
         if (request != null && request.getTargetStage() != null && !request.getTargetStage().isBlank()
                 && !STAGES.contains(request.getTargetStage().trim())) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Giai đoạn không hợp lệ: " + request.getTargetStage());
@@ -299,6 +305,8 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         // Mở lại / nhảy giai đoạn có thể đưa đợt về OPEN: vẫn chỉ được một đợt mở
         if (period.getStatus() == PeriodStatus.OPEN) requireNoOtherActive(period);
         EvaluationPeriod updated = periodRepository.save(period);
+        // kết thúc sớm GĐ3 (Lưu trữ) hoặc chốt toàn bộ đợt (Đã đóng)
+        if (wasRunning && (updated.getStatus() == PeriodStatus.ARCHIVED || updated.getStatus() == PeriodStatus.CLOSED)) purgeNotifications();
         if (wasPreparing && updated.getStatus() == PeriodStatus.OPEN)
             notifyStaff(updated, "Đã mở đợt đánh giá: " + updated.getName(), "PERIOD_OPENED:" + updated.getId());
         // vào GĐ3 bằng tay: báo TC-HC lập Hội đồng trường ngay, không chờ tác vụ định kỳ (có thể đã lập hội đồng trước lần quét kế)
@@ -339,6 +347,11 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         }
         p.setActiveStage(idx == 3 ? "STAGE_DONE" : target);
         p.setStatus(idx == 3 ? PeriodStatus.CLOSED : PeriodStatus.OPEN);
+    }
+
+    /** Gọi sau khi chốt phiếu Hội đồng trường: thông báo kết quả vừa gửi thuộc loại được giữ. */
+    private void purgeNotifications() {
+        if (notificationService != null) notificationService.purgeActionNotifications();
     }
 
     private static long time(Date d) {
