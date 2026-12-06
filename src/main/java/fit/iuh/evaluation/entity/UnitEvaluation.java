@@ -61,9 +61,9 @@ public class UnitEvaluation {
     Double totalSelfScore = 0.0;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "proposed_rating", nullable = false, length = 64)
-    @Builder.Default
-    AnnualEvaluationRating proposedRating = AnnualEvaluationRating.HOAN_THANH_TOT_NHIEM_VU;
+    /** Trưởng khoa tự chọn — trống cho đến khi lưu (V2_82). */
+    @Column(name = "proposed_rating", length = 64)
+    AnnualEvaluationRating proposedRating;
 
     // Ma trận kỷ luật "Worst-case Wins"
     @Column(name = "max_discipline_severity", length = 32)
