@@ -93,6 +93,25 @@ public class NotificationServiceImpl implements NotificationService {
         return notifications.markAllRead(me().getId(), Instant.now());
     }
 
+    /**
+     * Loại "việc cần làm" — hết tác dụng khi đợt kết thúc. Chỉ một đợt mở tại một thời điểm, nên mọi thông báo loại này
+     * tạo tới lúc đợt kết thúc đều thuộc đợt đó hoặc các đợt đã kết thúc trước. Loại không có ở đây (kết quả, lịch sử, ký…) được giữ.
+     */
+    static final Set<Notification.Type> ACTION_TYPES = EnumSet.of(
+            Notification.Type.PERIOD_OPENED, Notification.Type.VOTE_OPENED, Notification.Type.STAGE_STARTED,
+            Notification.Type.MONTHLY_RATING_PUBLISHED, Notification.Type.MONTHLY_RATING_BATCH_SUBMITTED,
+            Notification.Type.MONTHLY_RATING_BATCH_REJECTED, Notification.Type.RATING_IMPORT_REQUESTED,
+            Notification.Type.DOSSIER_PENDING_REVIEW, Notification.Type.DOSSIER_PROXY_SUBMITTED,
+            Notification.Type.REMINDER_DEADLINE, Notification.Type.REMINDER_REVIEW_DEADLINE,
+            Notification.Type.RERATE_NEEDED, Notification.Type.MINUTES_SIGN_REQUESTED);
+
+    @Transactional
+    public int purgeActionNotifications() {
+        int n = notifications.deleteByTypeInAndCreatedAtBefore(ACTION_TYPES, Instant.now());
+        log.info("Đợt kết thúc: đã xoá {} thông báo việc cần làm.", n);
+        return n;
+    }
+
     private User me() {
         return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));

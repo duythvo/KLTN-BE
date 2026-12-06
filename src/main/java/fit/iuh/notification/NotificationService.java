@@ -42,4 +42,6 @@ public interface NotificationService {
     long unreadCount();
     NotificationDto markRead(String id);
     int markAllRead();
+    /** Đợt đánh giá kết thúc: xoá thông báo việc cần làm (mời bỏ phiếu, mở đợt, nhắc hạn…) đã tạo tới lúc này; giữ thông báo kết quả. */
+    int purgeActionNotifications();
 }

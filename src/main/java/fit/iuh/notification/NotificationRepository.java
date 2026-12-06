@@ -24,4 +24,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Stri
     @Modifying
     @Query("update Notification n set n.read = true, n.readAt = :now where n.userId = :userId and n.read = false")
     int markAllRead(@Param("userId") String userId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("delete from Notification n where n.type in :types and n.createdAt <= :until")
+    int deleteByTypeInAndCreatedAtBefore(@Param("types") Collection<Notification.Type> types, @Param("until") Instant until);
 }
