@@ -301,6 +301,9 @@ public class EvaluationPeriodServiceImpl implements EvaluationPeriodService {
         EvaluationPeriod updated = periodRepository.save(period);
         if (wasPreparing && updated.getStatus() == PeriodStatus.OPEN)
             notifyStaff(updated, "Đã mở đợt đánh giá: " + updated.getName(), "PERIOD_OPENED:" + updated.getId());
+        // vào GĐ3 bằng tay: báo TC-HC lập Hội đồng trường ngay, không chờ tác vụ định kỳ (có thể đã lập hội đồng trước lần quét kế)
+        if (schoolCouncil != null && updated.getStatus() == PeriodStatus.OPEN && "STAGE_3_SCHOOL_PUBLISH".equals(updated.getActiveStage()))
+            schoolCouncil.remind(updated);
         return toResponseDto(updated);
     }
 
