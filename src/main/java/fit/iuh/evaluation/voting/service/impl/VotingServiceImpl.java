@@ -846,6 +846,15 @@ public class VotingServiceImpl implements VotingService {
             c.setOverCeilingReason(null);
         }
         candidateRepository.save(c);
+        // thông báo kết quả họp đã gửi một lần lúc họp xong ("không được bầu") — báo riêng thay đổi này
+        var person = evaluationRepository.findById(evaluationId).orElse(null);
+        if (eventPublisher != null && person != null)
+            eventPublisher.publishEvent(fit.iuh.evaluation.event.NotifyEvent.toUsers(List.of(person.getUserId()), "MEETING_RESULT",
+                    add ? "Được đề nghị Chiến sĩ thi đua cơ sở (vượt trần)" : "Bỏ đề nghị Chiến sĩ thi đua cơ sở vượt trần",
+                    add ? "Trưởng khoa đề nghị bạn danh hiệu Chiến sĩ thi đua cơ sở ngoài chỉ tiêu 15%. Lý do: " + c.getOverCeilingReason()
+                            + ". Hội đồng Trường sẽ xét đặc cách."
+                        : "Trưởng khoa đã bỏ đề nghị Chiến sĩ thi đua cơ sở vượt trần của bạn; bạn còn đăng ký Lao động tiên tiến.",
+                    "/evaluation/dashboard", "OVER_CEILING:" + evaluationId + ":" + add + ":" + System.currentTimeMillis()));
         return toResponseDto(r2, actorId);
     }
 
