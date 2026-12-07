@@ -11,22 +11,26 @@ import java.util.regex.Pattern;
 @Component
 public class MarkerValueValidator {
     public void validate(List<MarkerFieldSchema> fields, Map<String,Object> values, boolean missingIsError) {
-        List<String> issues=new ArrayList<>(); validate(fields,values,missingIsError,"",issues);
+        validate(fields, values, missingIsError, true);
+    }
+    /** requireFilled=false: bản nháp — ô bắt buộc được để trống, các giá trị đã nhập vẫn phải đúng định dạng. */
+    public void validate(List<MarkerFieldSchema> fields, Map<String,Object> values, boolean missingIsError, boolean requireFilled) {
+        List<String> issues=new ArrayList<>(); validate(fields,values,missingIsError,requireFilled,"",issues);
         if(!issues.isEmpty()) throw new MarkerTemplateValidationException(issues);
     }
     private static String bound(Double v) { return v==null?"…":BigDecimal.valueOf(v).stripTrailingZeros().toPlainString(); }
     public static boolean empty(Object value) { return value==null || value instanceof String s && s.isBlank() || value instanceof Collection<?> list && list.isEmpty(); }
-    private void validate(List<MarkerFieldSchema> fields, Map<?,?> values, boolean missingIsError,String prefix,List<String> issues) {
+    private void validate(List<MarkerFieldSchema> fields, Map<?,?> values, boolean missingIsError, boolean requireFilled, String prefix,List<String> issues) {
         for(var field:fields){
             Object value=values.get(field.name()); String key=prefix+field.name();
-            if(empty(value)) { if(Boolean.TRUE.equals(field.required()) || missingIsError) issues.add(key+": bắt buộc nhập"); continue; }
+            if(empty(value)) { if(requireFilled && Boolean.TRUE.equals(field.required()) || missingIsError) issues.add(key+": bắt buộc nhập"); continue; }
             String text=String.valueOf(value);
             try {
                 switch(field.type()){
                     case "table", "repeat" -> {
                         if(!(value instanceof List<?> rows)) throw new IllegalArgumentException();
                         if ("repeat".equals(field.type()) && (rows.size() > 100 || Boolean.FALSE.equals(field.repeatable()) && rows.size() > 1)) throw new IllegalArgumentException();
-                        for(int i=0;i<rows.size();i++) { if(!(rows.get(i) instanceof Map<?,?> row)) throw new IllegalArgumentException(); validate(field.columns(),row,missingIsError,key+"."+i+".",issues); }
+                        for(int i=0;i<rows.size();i++) { if(!(rows.get(i) instanceof Map<?,?> row)) throw new IllegalArgumentException(); validate(field.columns(),row,missingIsError,requireFilled,key+"."+i+".",issues); }
                     }
                     case "checkbox" -> {
                         if(field.options()!=null){ if(!(value instanceof List<?> list) || list.stream().anyMatch(v->!field.options().contains(String.valueOf(v)) && !field.optionKeys().contains(String.valueOf(v)))) throw new IllegalArgumentException(); }

@@ -29,7 +29,7 @@ class MarkerDocumentSourcesTest {
         when(resolver.fields(version)).thenReturn(List.of());when(resolver.dynamic(anyList())).thenReturn(true);
         when(versions.findById("pinned-v1")).thenReturn(Optional.of(version));when(storage.loadAsResource("pinned.docx")).thenReturn(new ByteArrayResource(compiled));
         when(attachments.resolve(anyList(),anyMap())).thenAnswer(i->i.getArgument(1));
-        when(fill.fill(any(),anyList(),anyMap(),anyBoolean(),anyBoolean())).thenAnswer(i->i.getArgument(2).toString().getBytes());
+        when(fill.fill(any(),anyList(),anyMap(),anyBoolean(),anyBoolean(),anyBoolean())).thenAnswer(i->i.getArgument(2).toString().getBytes());
         when(resolver.resolve(eq(version),anyMap(),any())).thenReturn(
             new TemplateSourceResolver.Resolved(Map.of("name","First"),context,List.of(),List.of()),
             new TemplateSourceResolver.Resolved(Map.of("name","Updated"),context,List.of(),List.of()),

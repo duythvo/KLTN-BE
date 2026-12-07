@@ -54,7 +54,7 @@ class InnovationMetadataTest {
  }
  @Test void updatingCanClearAuthorsAndSwitchToUnscored(){
   idea.getCoInnovation().add(CoInnovation.builder().coInnovatorFullName("Old").build());
-  var result=service.updateInnovation("idea",request(false,List.of()));assertFalse(result.isScore());assertEquals(0,result.coAuthorCount());verify(innovations).flush();
+  var result=service.updateInnovation("idea",request(false,List.of()));assertFalse(result.isScore());assertEquals(0,result.coAuthorCount());assertTrue(idea.getCoInnovation().isEmpty());
  }
  @Test void authorCannotAddThemselfOrDuplicateAnAccount(){
   when(users.findById("owner")).thenReturn(Optional.of(owner));

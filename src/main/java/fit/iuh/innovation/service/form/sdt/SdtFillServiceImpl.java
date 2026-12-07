@@ -49,9 +49,15 @@ public class SdtFillServiceImpl implements SdtFillService {
      */
     public byte[] fill(byte[] compiled, List<MarkerFieldSchema> fields, Map<String, Object> input,
                        boolean missingIsError, boolean removeControls) {
+        return fill(compiled, fields, input, missingIsError, removeControls, true);
+    }
+
+    @Override
+    public byte[] fill(byte[] compiled, List<MarkerFieldSchema> fields, Map<String, Object> input,
+                       boolean missingIsError, boolean removeControls, boolean requireFilled) {
         var schema = templates.validate(compiled, compiled, fields);
         var data = input == null ? Map.<String, Object>of() : input;
-        values.validate(schema, data, missingIsError);
+        values.validate(schema, data, missingIsError, requireFilled);
         Map<String, MarkerFieldSchema> byName = new LinkedHashMap<>();
         schema.forEach(f -> byName.put(f.name(), f));
         try {

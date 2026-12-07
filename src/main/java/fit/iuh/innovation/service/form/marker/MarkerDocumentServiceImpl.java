@@ -90,7 +90,8 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
         var computed=ComputedFields.apply(fields,values); // tổng điểm / mức đã chọn: luôn tính lại ở server
         if(strict&&!computed.issues().isEmpty())throw new MarkerTemplateValidationException(computed.issues());
         values=computed.values();
-        byte[] output=sdtFill.fill(compiled,fields,attachments.resolve(fields,values),"error".equals(missingPolicy),true);
+        // bản nháp (strict=false) lưu được khi còn ô bắt buộc trống; nộp hồ sơ kiểm lại đủ ô bằng requireComplete
+        byte[] output=sdtFill.fill(compiled,fields,attachments.resolve(fields,values),"error".equals(missingPolicy),true,strict);
         return new Rendered(version,output,values,context);
     }
     /** Điền từ giá trị đã chốt (bộ hồ sơ đã nộp): không lấy lại dữ liệu nguồn, trường tính toán vẫn tính lại như lúc chốt. */
@@ -155,7 +156,27 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
         if (document.getTemplateVersion() == null || document.getInputValuesJson() == null)
             throw new MarkerTemplateValidationException("Chưa có dữ liệu đã nhập.");
         Map<String,Object> values=mapper.readValue(document.getInputValuesJson(),new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
-        render(document.getFormTemplate().getId(),document.getTemplateVersion().getId(),values,"error",contextOf(document),true);
+        // như lúc tạo chính thức: ô bắt buộc phải có, ô không bắt buộc được để trống
+        try {
+            render(document.getFormTemplate().getId(),document.getTemplateVersion().getId(),values,"blank",contextOf(document),true);
+        } catch (MarkerTemplateValidationException e) {
+            var fields=Arrays.asList(mapper.readValue(document.getTemplateVersion().getFieldsV2Json(),MarkerFieldSchema[].class));
+            throw new MarkerTemplateValidationException(e.getIssues().stream().map(issue -> labelled(fields, issue)).toList());
+        }
+    }
+    /** "bang_2.1.ngay_sinh: bắt buộc nhập" → "Bảng 2 – dòng 2: Ngày tháng năm sinh: bắt buộc nhập" (người nộp không biết mã biến). */
+    static String labelled(List<MarkerFieldSchema> fields, String issue) {
+        int colon = issue.indexOf(": ");
+        if (colon < 0) return issue;
+        String[] path = issue.substring(0, colon).split("\\.");
+        var field = fields.stream().filter(f -> f.name().equals(path[0])).findFirst().orElse(null);
+        if (field == null) return issue;
+        String label = field.label() == null || field.label().isBlank() ? field.name() : field.label();
+        if (path.length == 3 && field.columns() != null && path[1].matches("\\d+")) {
+            var column = field.columns().stream().filter(c -> c.name().equals(path[2])).findFirst().orElse(null);
+            label += " – dòng " + (Integer.parseInt(path[1]) + 1) + ": " + (column == null || column.label() == null ? path[2] : column.label());
+        } else if (path.length != 1) return issue;
+        return label + issue.substring(colon);
     }
     @Override
     public fit.iuh.innovation.dto.request.form.SourceContext contextOf(GeneratedDocument document) {
