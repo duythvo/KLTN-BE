@@ -111,7 +111,7 @@ public class InnovationServiceImpl implements InnovationService {
         }
 
         if (innovation.getStatus() != InnovationStatus.DRAFT) {
-            throw new AppException(ErrorCode.INVALID_KEY);
+            throw new AppException(ErrorCode.INNOVATION_NOT_DRAFT);
         }
 
         InnovationRound activeRound = resolveRound(innovation.getInnovationRound(), null);
@@ -189,11 +189,7 @@ public class InnovationServiceImpl implements InnovationService {
         if (submitting) requireForms(round, innovation.getId());
         innovation.setStatus(submitted || submitting ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
         innovation.setUpdateBy(currentUser.getPersonalId());
-        if (request.coInnovations() != null) {
-            innovation.getCoInnovation().clear();
-            innovationRepository.flush();
-            saveCoInnovations(innovation, request.coInnovations());
-        }
+        if (request.coInnovations() != null) syncCoInnovations(innovation, request.coInnovations());
         innovation = innovationRepository.save(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
@@ -423,9 +419,51 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     private void saveCoInnovations(Innovation innovation, List<InnovationCoInnovationRequest> coInnovations) {
-        if (coInnovations == null) return;
+        for (var co : validCoInnovations(innovation, coInnovations)) {
+            co.setInnovation(innovation);
+            innovation.getCoInnovation().add(co);
+            coInnovationRepository.save(co);
+        }
+    }
+
+    /**
+     * Updates the co-author list in place: a co-author who stays keeps the same record (and id), so the rows of
+     * Mẫu 1 Bảng 2 that the author filled in for that person (bound by the co-author id) are kept on later saves.
+     */
+    private void syncCoInnovations(Innovation innovation, List<InnovationCoInnovationRequest> coInnovations) {
+        var wanted = validCoInnovations(innovation, coInnovations);
+        var remaining = new ArrayList<>(innovation.getCoInnovation());
+        var keep = new java.util.HashSet<CoInnovation>();
+        for (var next : wanted) {
+            var same = remaining.stream().filter(old -> sameCoAuthor(old, next)).findFirst().orElse(null);
+            if (same == null) {
+                next.setInnovation(innovation);
+                innovation.getCoInnovation().add(next);
+                coInnovationRepository.save(next);
+                keep.add(next);
+            } else {
+                remaining.remove(same);
+                same.setUser(next.getUser());
+                same.setCoInnovatorFullName(next.getCoInnovatorFullName());
+                same.setCoInnovatorDepartmentName(next.getCoInnovatorDepartmentName());
+                same.setContactInfo(next.getContactInfo());
+                keep.add(same);
+            }
+        }
+        innovation.getCoInnovation().removeIf(co -> !keep.contains(co));
+    }
+
+    private static boolean sameCoAuthor(CoInnovation old, CoInnovation next) {
+        if (old.getUser() != null || next.getUser() != null)
+            return old.getUser() != null && next.getUser() != null && Objects.equals(old.getUser().getId(), next.getUser().getId());
+        return old.getCoInnovatorFullName() != null && old.getCoInnovatorFullName().trim().equalsIgnoreCase(next.getCoInnovatorFullName());
+    }
+
+    private List<CoInnovation> validCoInnovations(Innovation innovation, List<InnovationCoInnovationRequest> coInnovations) {
+        if (coInnovations == null) return List.of();
         if (coInnovations.size() > 100) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Tối đa 100 đồng tác giả.");
         var seen = new java.util.HashSet<String>();
+        var out = new ArrayList<CoInnovation>();
         for (var item : coInnovations) {
             if (item == null) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Đồng tác giả không hợp lệ.");
             User linked = item.userId() == null || item.userId().isBlank() ? null : userRepository.findById(item.userId())
@@ -437,11 +475,10 @@ public class InnovationServiceImpl implements InnovationService {
             String department = linked == null ? item.coInnovatorDepartmentName() : linked.getDepartment() == null ? null : linked.getDepartment().getDepartmentName();
             if (department != null && department.length() > 255 || item.contactInfo() != null && item.contactInfo().length() > 255)
                 throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Thông tin đồng tác giả quá dài.");
-            var co = CoInnovation.builder().innovation(innovation).user(linked).coInnovatorFullName(name.trim())
-                    .coInnovatorDepartmentName(department).contactInfo(item.contactInfo()).build();
-            innovation.getCoInnovation().add(co);
-            coInnovationRepository.save(co);
+            out.add(CoInnovation.builder().user(linked).coInnovatorFullName(name.trim())
+                    .coInnovatorDepartmentName(department).contactInfo(item.contactInfo()).build());
         }
+        return out;
     }
 
     private FileTypeEnum parseFileType(String type) {

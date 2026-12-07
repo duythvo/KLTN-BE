@@ -39,6 +39,7 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
         name = name.substring(name.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "_").replace("..", "_").strip();
         if (name.isBlank()) name = "tep-dinh-kem";
         if (name.length() > 180) throw invalid("Tên tệp đính kèm quá dài (tối đa 180 ký tự).");
+        requireAllowedType(name);
         String key = "attachments/" + UUID.randomUUID() + "/" + name;
         // Resolve configuration before writing, so an invalid public URL does not leave an orphaned upload.
         Map<String, String> value = descriptor(key);
@@ -158,6 +159,19 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
         } catch (java.security.GeneralSecurityException error) {
             throw new IllegalStateException("Không ký được liên kết tệp đính kèm.", error);
         }
+    }
+
+    /** Định dạng tệp minh chứng được nhận (tài liệu, bảng tính, trình chiếu, ảnh, video, tệp nén). */
+    static final java.util.List<String> ALLOWED_EXTENSIONS = java.util.List.of(
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "csv",
+            "png", "jpg", "jpeg", "gif", "webp", "mp4", "zip", "rar", "7z");
+
+    static void requireAllowedType(String name) {
+        int dot = name.lastIndexOf('.');
+        String ext = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        if (!ALLOWED_EXTENSIONS.contains(ext))
+            throw invalid("Định dạng tệp không được hỗ trợ" + (ext.isEmpty() ? "" : " (." + ext + ")")
+                    + ". Chỉ nhận: " + String.join(", ", ALLOWED_EXTENSIONS) + ".");
     }
 
     private static MarkerTemplateValidationException invalid(String message) {

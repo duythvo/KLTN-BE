@@ -39,6 +39,7 @@ import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -71,6 +72,7 @@ class InnovationServiceTest {
     @Mock fit.iuh.innovation.repository.form.FormTemplateRepository formTemplateRepository;
     @Mock fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
     @Mock fit.iuh.innovation.mapper.InnovationMapper innovationMapper;
+    @Mock fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocumentService;
     @InjectMocks
     private InnovationServiceImpl innovationService;
 
@@ -134,7 +136,7 @@ class InnovationServiceTest {
 
         AppException ex = assertThrows(AppException.class,
                 () -> innovationService.submitInnovation("inn-1"));
-        assertEquals(ErrorCode.INVALID_KEY, ex.getErrorCode());
+        assertEquals(ErrorCode.INNOVATION_NOT_DRAFT, ex.getErrorCode());
     }
 
     private void prepareExpiredSubmissionWindow() {
@@ -205,6 +207,32 @@ class InnovationServiceTest {
         when(generatedDocumentRepository.findByInnovationId("inn-1")).thenReturn(List.of(doc));
         innovationService.submitInnovation("inn-1");
         assertEquals(InnovationStatus.SUBMITTED, draft.getStatus());
+    }
+
+    /** SK-17: lưu lại sáng kiến giữ bản ghi (id) của đồng tác giả còn trong danh sách, để dòng Bảng 2 đã nhập không bị mất. */
+    @Test void updateKeepsTheSameCoAuthorRecords() {
+        login();
+        boundRound = InnovationRoundTestFixtures.accepting();
+        boundRound.setId("round-1");
+        var draft = draft();
+        var gv8 = User.builder().id("u-gv8").fullName("ThS. Lâm Gia Huy").build();
+        var kept = fit.iuh.innovation.entity.CoInnovation.builder().id("co-1").innovation(draft).user(gv8).coInnovatorFullName("ThS. Lâm Gia Huy").build();
+        var manual = fit.iuh.innovation.entity.CoInnovation.builder().id("co-2").innovation(draft).coInnovatorFullName("Nguyễn Văn Ngoài").build();
+        var dropped = fit.iuh.innovation.entity.CoInnovation.builder().id("co-3").innovation(draft).coInnovatorFullName("Người bị bỏ").build();
+        draft.getCoInnovation().addAll(List.of(kept, manual, dropped));
+        when(userRepository.findById("u-gv8")).thenReturn(Optional.of(gv8));
+        var request = new InnovationCreateRequest("Sáng kiến", "", "DRAFT", true, null, List.of(), List.of(), List.of(
+                new fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest(null, null, null, "u-gv8"),
+                new fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest("nguyễn văn ngoài ", "Công ty X", "0909", null),
+                new fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest("Người mới", null, null, null)), "round-1");
+
+        innovationService.updateInnovation("inn-1", request);
+
+        var ids = draft.getCoInnovation().stream().map(fit.iuh.innovation.entity.CoInnovation::getId).toList();
+        assertEquals(3, draft.getCoInnovation().size());
+        assertTrue(ids.contains("co-1") && ids.contains("co-2") && !ids.contains("co-3"), ids.toString());
+        assertEquals("Công ty X", manual.getCoInnovatorDepartmentName());
+        assertTrue(draft.getCoInnovation().stream().anyMatch(c -> "Người mới".equals(c.getCoInnovatorFullName())));
     }
 
     private void login() {

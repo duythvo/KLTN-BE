@@ -28,4 +28,9 @@ public interface SdtFillService {
     /** Unique wp:docPr ids across the whole package (Word refuses duplicates). */
 
     byte[] fill(byte[] compiled, List<MarkerFieldSchema> fields, Map<String, Object> input, boolean missingIsError, boolean removeControls);
+
+    /** requireFilled=false: bản nháp — ô bắt buộc còn trống vẫn điền được (để trống trong file). */
+    default byte[] fill(byte[] compiled, List<MarkerFieldSchema> fields, Map<String, Object> input, boolean missingIsError, boolean removeControls, boolean requireFilled) {
+        return fill(compiled, fields, input, missingIsError, removeControls);
+    }
 }
