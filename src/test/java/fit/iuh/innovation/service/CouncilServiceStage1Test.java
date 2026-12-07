@@ -83,7 +83,7 @@ class CouncilServiceStage1Test {
         currentUser = User.builder().id("u-admin").personalId("admin").fullName("Admin")
                 .roles(Set.of(Role.builder().name(PredefinedRole.ADMIN_ROLE).build()))
                 .build();
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", "pwd"));
+        SecurityContextHolder.getContext().setAuthentication(new fit.iuh.innovation.support.UserRolesAuthentication("admin", () -> userRepository.findByPersonalId("admin").orElse(null)));
         lenient().when(userRepository.findByPersonalId("admin")).thenReturn(Optional.of(currentUser));
     }
 
@@ -147,7 +147,7 @@ class CouncilServiceStage1Test {
     }
 
     private void loginAs(String personalId) {
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(personalId, "pwd"));
+        SecurityContextHolder.getContext().setAuthentication(new fit.iuh.innovation.support.UserRolesAuthentication(personalId, () -> userRepository.findByPersonalId(personalId).orElse(null)));
     }
 
     // ── T1.3: scoreInnovation guards ───────────────────────────────────────────

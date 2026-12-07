@@ -89,7 +89,7 @@ class CouncilServiceStage2Test {
         currentUser = User.builder().id("u-me").personalId("me").fullName("Tôi")
                 .roles(Set.of(Role.builder().name(PredefinedRole.ADMIN_ROLE).build()))
                 .build();
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("me", "pwd"));
+        SecurityContextHolder.getContext().setAuthentication(new fit.iuh.innovation.support.UserRolesAuthentication("me", () -> userRepository.findByPersonalId("me").orElse(null)));
         lenient().when(userRepository.findByPersonalId("me")).thenReturn(Optional.of(currentUser));
     }
 

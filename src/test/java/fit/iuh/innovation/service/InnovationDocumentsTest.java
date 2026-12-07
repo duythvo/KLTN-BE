@@ -80,7 +80,7 @@ class InnovationDocumentsTest {
         var old = doc("old", mau1, innovation);
         var fresh = doc("new", mau1, innovation);
         var other = doc("mau2", mau2, innovation);
-        when(markerDocuments.generate(eq("t1"), eq("v"), any(), eq("blank"), eq(innovation))).thenReturn(fresh);
+        when(markerDocuments.generate(eq("t1"), eq("v"), any(), eq("blank"), eq(innovation), any(), eq(true))).thenReturn(fresh);
         when(documents.findByInnovationId("i1")).thenReturn(List.of(old, fresh, other));
 
         assertEquals("new", service.generateDocument(request("t1")));
@@ -152,9 +152,9 @@ class InnovationDocumentsTest {
         var request=request("t1");var bindings=Map.of("ideas",List.of("i0","i2"));
         request.setContext(new fit.iuh.innovation.dto.request.form.SourceContext("forged",null,null,bindings));
         var expected=new fit.iuh.innovation.dto.request.form.SourceContext("i1",null,null,bindings);
-        when(markerDocuments.generate(eq("t1"),eq("v"),any(),eq("blank"),eq(innovation),eq(expected))).thenReturn(doc("new",template,innovation));
+        when(markerDocuments.generate(eq("t1"),eq("v"),any(),eq("blank"),eq(innovation),eq(expected),eq(true))).thenReturn(doc("new",template,innovation));
         assertEquals("new",service.generateDocument(request));
-        verify(markerDocuments).generate(eq("t1"),eq("v"),any(),eq("blank"),eq(innovation),eq(expected));
+        verify(markerDocuments).generate(eq("t1"),eq("v"),any(),eq("blank"),eq(innovation),eq(expected),eq(true));
     }
 
 }

@@ -84,7 +84,7 @@ class CouncilServiceStage4Test {
         currentUser = User.builder().id("u-admin").personalId("admin").fullName("Admin")
                 .roles(Set.of(Role.builder().name(PredefinedRole.ADMIN_ROLE).build()))
                 .build();
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", "pwd"));
+        SecurityContextHolder.getContext().setAuthentication(new fit.iuh.innovation.support.UserRolesAuthentication("admin", () -> userRepository.findByPersonalId("admin").orElse(null)));
         lenient().when(userRepository.findByPersonalId("admin")).thenReturn(Optional.of(currentUser));
     }
 
@@ -123,6 +123,18 @@ class CouncilServiceStage4Test {
                 InnovationRoundTestFixtures.phase(PhaseTypeEnum.SCORING, 2, today.minusDays(10), today.plusDays(10), ReviewCouncilLevelEnum.KHOA),
                 InnovationRoundTestFixtures.phase(PhaseTypeEnum.SCORING, 3, today.plusDays(11), today.plusDays(20), ReviewCouncilLevelEnum.TRUONG),
                 InnovationRoundTestFixtures.phase(PhaseTypeEnum.ANNOUNCEMENT, 4, today.plusDays(21), today.plusDays(25), null))));
+        return round;
+    }
+
+    /** Đợt đang ở giai đoạn chấm cấp Trường (HĐ Trường chỉ lập trong giai đoạn này). */
+    private InnovationRound schoolScoringRound() {
+        InnovationRound round = openRound();
+        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        round.setInnovationPhases(new HashSet<>(List.of(
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.SUBMISSION, 1, today.minusDays(25), today.minusDays(16), null),
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.SCORING, 2, today.minusDays(15), today.minusDays(6), ReviewCouncilLevelEnum.KHOA),
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.SCORING, 3, today.minusDays(5), today.plusDays(10), ReviewCouncilLevelEnum.TRUONG),
+                InnovationRoundTestFixtures.phase(PhaseTypeEnum.ANNOUNCEMENT, 4, today.plusDays(11), today.plusDays(25), null))));
         return round;
     }
 
@@ -409,7 +421,7 @@ class CouncilServiceStage4Test {
 
     @Test
     void createSchoolCouncil_acceptsMembersWithoutSchoolCouncilRole() {
-        when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(openRound()));
+        when(innovationRoundRepository.findById("round-1")).thenReturn(Optional.of(schoolScoringRound()));
         when(userRepository.findById("u1")).thenReturn(Optional.of(councilUser("u1", null, PredefinedRole.TV_HOI_DONG)));
         when(userRepository.findById("u2")).thenReturn(Optional.of(councilUser("u2", null, PredefinedRole.GIANG_VIEN)));
         when(userRepository.findById("u3")).thenReturn(Optional.of(councilUser("u3", null, PredefinedRole.GIANG_VIEN)));

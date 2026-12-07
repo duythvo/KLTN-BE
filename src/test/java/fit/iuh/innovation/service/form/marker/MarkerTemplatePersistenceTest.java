@@ -66,6 +66,7 @@ class MarkerTemplatePersistenceTest {
     @Autowired TemplateVersionRepository versions;
     @Autowired FormTemplateRepository templates;
     @Autowired EntityManager entityManager;
+    @Autowired javax.sql.DataSource dataSource;
     @Autowired Map<String, byte[]> objects;
     @Autowired MarkerDocumentService markerDocuments;
     @Autowired GeneratedDocumentRepository generatedDocuments;
@@ -140,6 +141,11 @@ class MarkerTemplatePersistenceTest {
         assertArrayEquals(objects.get(created.version().compiledFilePath()),objects.get(clone.version().compiledFilePath()));
     }
     @Test void deletingATemplateRemovesPinnedDocumentsVersionsAndTheirObjects()throws Exception{
+        // xoá mẫu kiểm tra mẫu không bị đợt đánh giá viên chức dùng — các bảng EES không nằm trong cơ sở dữ liệu của test này
+        var jdbc=new org.springframework.jdbc.core.JdbcTemplate(dataSource);
+        jdbc.execute("create table if not exists ees_evaluation_periods (id varchar(255) primary key, name varchar(255))");
+        jdbc.execute("create table if not exists ees_period_templates (id varchar(255) primary key, period_id varchar(255), template_version_id varchar(255))");
+        jdbc.execute("create table if not exists ees_dossier_snapshot (id varchar(255) primary key, template_id varchar(255))");
         var created=create();markerDocuments.generateForTest(created.id(),created.version().id(),VALUES,"blank");
         templateManagement.deleteTemplate(created.id());entityManager.flush();entityManager.clear();
         assertFalse(templates.existsById(created.id()));assertEquals(0,versions.count());assertEquals(0,generatedDocuments.count());assertTrue(objects.isEmpty());

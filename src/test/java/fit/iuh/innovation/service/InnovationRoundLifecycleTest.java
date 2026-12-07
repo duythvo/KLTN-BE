@@ -25,6 +25,7 @@ class InnovationRoundLifecycleTest {
     @Mock InnovationPhaseRepository phases;
     @Mock InnovationRoundMapper mapper;
     @Mock InnovationPhaseMapper phaseMapper;
+    @Mock fit.iuh.innovation.service.form.FormTemplateService formTemplates;
     @InjectMocks InnovationRoundServiceImpl service;
 
     List<InnovationPhaseRequest> requests(InnovationRound round) {

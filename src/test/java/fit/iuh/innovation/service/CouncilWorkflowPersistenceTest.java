@@ -70,8 +70,9 @@ class CouncilWorkflowPersistenceTest {
             String suffix = UUID.randomUUID().toString();
             var department = Department.builder().departmentName("Department " + suffix).departmentCode(suffix).build();
             em.persist(department);
-            Role role = em.find(Role.class, PredefinedRole.ADMIN_ROLE);
-            if (role == null) { role = Role.builder().name(PredefinedRole.ADMIN_ROLE).build(); em.persist(role); }
+            // thành viên hội đồng là tài khoản thường (quản trị hệ thống không được chọn vào hội đồng); quyền thao tác lấy từ token ROLE_ADMIN
+            Role role = em.find(Role.class, PredefinedRole.GIANG_VIEN);
+            if (role == null) { role = Role.builder().name(PredefinedRole.GIANG_VIEN).build(); em.persist(role); }
             var users = new ArrayList<User>();
             for (int n=0;n<4;n++) {
                 var user = User.builder().personalId(suffix + n).fullName("Fixture " + n).department(department)
@@ -109,8 +110,8 @@ class CouncilWorkflowPersistenceTest {
         var detail=councils.getCouncil(created.id());
         assertEquals(13, detail.assignedInnovationsCount());
         assertEquals(12,detail.progress().pending()); assertEquals(1,detail.progress().trackingOnly());
-        assertEquals(10,councils.getCouncilInnovations(created.id(),PageRequest.of(0,10),null).getContent().size());
-        assertEquals(3,councils.getCouncilInnovations(created.id(),PageRequest.of(1,10),null).getContent().size());
+        assertEquals(10,councils.getCouncilInnovations(created.id(),PageRequest.of(0,10),null,null).getContent().size());
+        assertEquals(3,councils.getCouncilInnovations(created.id(),PageRequest.of(1,10),null,null).getContent().size());
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             assertEquals(InnovationStatus.SUBMITTED,ideas.findById(f.trackedId()).orElseThrow().getStatus());
             assertEquals(InnovationStatus.PENDING_KHOA_REVIEW,ideas.findById(f.scoredId()).orElseThrow().getStatus());

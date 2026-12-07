@@ -82,7 +82,7 @@ class CouncilServiceStage3Test {
         lenient().when(councilRepository.lockById(anyString())).thenAnswer(inv -> councilRepository.findDetailById(inv.getArgument(0)).or(() -> councilRepository.findById(inv.getArgument(0))));
         lenient().when(innovationRoundRepository.findForCouncilCreation(anyString()))
                 .thenAnswer(inv -> innovationRoundRepository.findById(inv.getArgument(0)));
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("admin", "pwd"));
+        SecurityContextHolder.getContext().setAuthentication(new fit.iuh.innovation.support.UserRolesAuthentication("admin", () -> userRepository.findByPersonalId("admin").orElse(null)));
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ class CouncilServiceStage3Test {
     }
 
     private User loginAsUser(User user) {
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(user.getPersonalId(), "pwd"));
+        SecurityContextHolder.getContext().setAuthentication(new fit.iuh.innovation.support.UserRolesAuthentication(user.getPersonalId(), () -> userRepository.findByPersonalId(user.getPersonalId()).orElse(null)));
         when(userRepository.findByPersonalId(user.getPersonalId())).thenReturn(Optional.of(user));
         return user;
     }
