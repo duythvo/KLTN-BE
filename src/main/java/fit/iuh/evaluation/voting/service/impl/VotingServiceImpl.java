@@ -104,9 +104,12 @@ public class VotingServiceImpl implements VotingService {
         VoteSession saved = sessionRepository.save(session);
         if (unitRound(saved)) {
             notifyMeetingResults(saved.getPeriodId(), saved.getDepartmentId());
-            // vòng sau mở theo lịch (vòng 2 mở ngay nếu vừa xếp loại lại xong…)
+            // Trưởng khoa kết thúc sớm: vòng sau mở ngay (giữ giờ kết thúc theo lịch)
             if (dossierRepository != null)
-                dossierRepository.findByPeriodIdAndDepartmentIdWithLock(saved.getPeriodId(), saved.getDepartmentId()).ifPresent(this::advance);
+                dossierRepository.findByPeriodIdAndDepartmentIdWithLock(saved.getPeriodId(), saved.getDepartmentId()).ifPresent(d -> {
+                    startNextRoundNow(d, saved);
+                    advance(d);
+                });
         }
 
 
@@ -1137,7 +1140,11 @@ public class VotingServiceImpl implements VotingService {
             }
             if (now.before(s.round2Start()) && failed.isEmpty()) return; // không ai phải xếp loại lại: mở đúng lịch
             Date end = s.round2End();
-            if (now.after(s.round2Start())) {
+            if (now.before(s.round2Start())) { // xếp loại lại xong trước lịch: mở ngay, lịch ghi giờ mở thật
+                writeSchedule(d, new UnitVoteSchedule(s.round1Start(), s.round1End(), now, s.round2End(),
+                        s.round3Enabled(), s.round3Start(), s.round3End()));
+                dossierRepository.save(d);
+            } else if (now.after(s.round2Start())) {
                 long delay = now.getTime() - s.round2Start().getTime();
                 Date cap = p.getUnitDeadline();
                 java.util.function.Function<Date, Date> shift = x -> {
@@ -1158,6 +1165,35 @@ public class VotingServiceImpl implements VotingService {
         boolean tied = candidateRepository.findBySessionIdOrderByOrderIndexAsc(r2.get().getId()).stream().anyMatch(c -> c.getIsPassed() == null);
         if (tied && !now.before(s.round3Start()) && now.before(s.round3End()))
             openScheduled(pid, dep, VoteSessionKind.UNIT_CSTDCS_TIE, s.round3End());
+    }
+
+    /**
+     * Trưởng khoa kết thúc sớm một vòng: lịch ghi giờ kết thúc thật, và vòng sau (nếu sẽ mở) bắt đầu ngay — giờ kết thúc giữ theo lịch.
+     * Vòng 1 có người không đạt: không đổi giờ vòng 2 — vòng 2 mở ngay khi Trưởng khoa xếp loại lại xong (xem advance).
+     */
+    private void startNextRoundNow(fit.iuh.evaluation.entity.EmulationDossier d, VoteSession closed) {
+        UnitVoteSchedule s = scheduleOf(d);
+        if (s == null || closed.getKind() == null) return;
+        Date now = closed.getClosedAt() != null ? closed.getClosedAt() : new Date();
+        List<VoteCandidate> cands = candidateRepository.findBySessionIdOrderByOrderIndexAsc(closed.getId());
+        UnitVoteSchedule moved = switch (closed.getKind()) {
+            case UNIT_RATING -> {
+                boolean anyFailed = cands.stream().anyMatch(c -> !Boolean.TRUE.equals(c.getIsPassed()) && c.getEvaluationId() != null);
+                Date r2Start = !anyFailed && s.round2Start() != null && now.before(s.round2Start()) ? now : s.round2Start();
+                yield new UnitVoteSchedule(s.round1Start(), now, r2Start, s.round2End(), s.round3Enabled(), s.round3Start(), s.round3End());
+            }
+            case UNIT_CSTDCS -> {
+                boolean tied = cands.stream().anyMatch(c -> c.getIsPassed() == null);
+                Date r3Start = tied && s.round3Enabled() && s.round3Start() != null && now.before(s.round3Start()) ? now : s.round3Start();
+                yield new UnitVoteSchedule(s.round1Start(), s.round1End(), s.round2Start(), now, s.round3Enabled(), r3Start, s.round3End());
+            }
+            case UNIT_CSTDCS_TIE -> new UnitVoteSchedule(s.round1Start(), s.round1End(), s.round2Start(), s.round2End(),
+                    s.round3Enabled(), s.round3Start(), now);
+            default -> null;
+        };
+        if (moved == null) return;
+        writeSchedule(d, moved);
+        dossierRepository.save(d);
     }
 
     /** Mở vòng theo lịch và báo cả đơn vị vào bỏ phiếu online; không mở được (không có ứng viên…) thì bỏ qua. */
