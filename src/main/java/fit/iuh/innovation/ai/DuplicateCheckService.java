@@ -26,6 +26,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
+import fit.iuh.shared.exception.AppException;
+import fit.iuh.shared.exception.ErrorCode;
 
 /**
  * AI kiểm tra trùng (Phase 19): sau khi nộp / sửa, chờ 1 phút yên (gộp các lần sửa liên tiếp) rồi gửi nội dung sang KLTN-AI,
@@ -35,7 +39,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 @RequiredArgsConstructor
 public class DuplicateCheckService {
-    static final Duration QUIET = Duration.ofSeconds(60);
+    // gom các lần lưu liên tiếp của một lần nộp (sáng kiến + từng biểu mẫu) thành một lần kiểm tra
+    static final Duration QUIET = Duration.ofSeconds(10);
     static final int MAX_CHECKS_PER_DAY = 5;
     static final int RETRY_PER_NIGHT = 50;
     static final List<String> LEVELS = List.of("NONE", "SAME_TOPIC", "SUSPECTED", "DUPLICATE");
@@ -116,7 +121,7 @@ public class DuplicateCheckService {
         markPending(innovationId);
     }
 
-    @Scheduled(fixedDelay = 15_000)
+    @Scheduled(fixedDelay = 5_000)
     public void drain() {
         Instant cutoff = Instant.now().minus(QUIET);
         for (var e : List.copyOf(pending.entrySet()))
@@ -138,6 +143,34 @@ public class DuplicateCheckService {
             String msg = ex instanceof org.springframework.web.client.HttpClientErrorException.TooManyRequests
                     ? "Hết hạn mức AI, sẽ kiểm tra lại sau." : "AI tạm thời không phản hồi, sẽ kiểm tra lại sau.";
             tx.execute(s -> finish(id, DuplicateCheck.Status.FAILED, null, null, msg));
+        }
+    }
+
+    static final int MAX_DRAFT_CHECKS_PER_DAY = 5;
+    // shortcut: đếm lượt kiểm tra nháp và lượt đang chạy trong RAM (mất khi khởi động lại) — đủ chặn spam; cần chính xác thì lưu DB
+    private final Map<String, Integer> draftChecks = new ConcurrentHashMap<>();
+    private final Set<String> draftRunning = ConcurrentHashMap.newKeySet();
+
+    /** Kiểm tra bản nháp (tác giả, trước khi nộp): chạy ngay, không lưu kết quả, AI không ghi kho. */
+    public Map<String, Object> checkDraft(String innovationId, String userId) {
+        if (!ai.enabled()) throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
+        Map<String, Object> payload = tx.execute(s -> {
+            Innovation idea = innovations.findById(innovationId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
+            if (idea.getStatus() != InnovationStatus.DRAFT) throw new MarkerTemplateValidationException("Chỉ kiểm tra trước được khi sáng kiến còn là bản nháp.");
+            return payload(idea);
+        });
+        if (!draftRunning.add(userId)) throw new MarkerTemplateValidationException("Đang kiểm tra, vui lòng chờ lượt trước xong.");
+        try {
+            String key = innovationId + ":" + InnovationSchedule.today();
+            if (draftChecks.merge(key, 1, Integer::sum) > MAX_DRAFT_CHECKS_PER_DAY)
+                throw new MarkerTemplateValidationException("Sáng kiến này đã kiểm tra trước đủ " + MAX_DRAFT_CHECKS_PER_DAY + " lần hôm nay.");
+            return ai.checkDraft(payload);
+        } catch (org.springframework.web.client.HttpClientErrorException.TooManyRequests e) {
+            throw new MarkerTemplateValidationException("Hết hạn mức AI, vui lòng thử lại sau.");
+        } catch (org.springframework.web.client.RestClientException e) {
+            throw new MarkerTemplateValidationException("AI tạm thời không phản hồi, vui lòng thử lại sau.");
+        } finally {
+            draftRunning.remove(userId);
         }
     }
 

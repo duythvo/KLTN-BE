@@ -58,13 +58,10 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                 && !template.getInnovationRound().getId().equals(innovation.getInnovationRound().getId())) {
             throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
         }
-        // editable (draft or submitted) until the round leaves its submission phase (scoring starts)
-        if (innovation.getStatus() != InnovationStatus.DRAFT && innovation.getStatus() != InnovationStatus.SUBMITTED)
-            throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
-        // "Lưu nháp": chỉ hồ sơ chưa nộp; hồ sơ đã nộp sửa thì phải đủ ô như lúc nộp
-        boolean draft = Boolean.TRUE.equals(request.getDraft());
-        if (draft && innovation.getStatus() != InnovationStatus.DRAFT)
-            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Hồ sơ đã nộp — không lưu nháp được, hãy điền đủ rồi lưu thay đổi.");
+        // nộp rồi là khoá (Phase 19): hồ sơ khoa đã nhận không đổi; muốn chắc không trùng thì kiểm tra AI trước khi nộp
+        if (innovation.getStatus() != InnovationStatus.DRAFT)
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Sáng kiến đã nộp, không thể chỉnh sửa hồ sơ.");
+        boolean draft = Boolean.TRUE.equals(request.getDraft()); // "Lưu nháp": cho phép thiếu ô
         InnovationSchedule.requireSubmission(innovation.getInnovationRound(), InnovationSchedule.today());
         fit.iuh.innovation.service.form.marker.TemplateEngines.requireV3(version);
         if (!java.util.Objects.equals(innovation.getCreatedBy(), currentUser())) throw new AppException(ErrorCode.UNAUTHORIZED);

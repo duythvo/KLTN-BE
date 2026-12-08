@@ -19,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -58,6 +59,15 @@ public class DuplicateCheckController {
         readable(innovationId);
         service.request(innovationId);
         return ApiResponse.<Void>builder().message("Đã đưa vào hàng chờ kiểm tra (khoảng 1 phút).").build();
+    }
+
+    /** Tác giả kiểm tra bản nháp trước khi nộp: kết quả trả thẳng, không lưu. Không giữ transaction trong lúc chờ AI. */
+    @PostMapping("/draft")
+    public ApiResponse<Map<String, Object>> checkDraft(@PathVariable String innovationId) {
+        String userId = access.viewer().getId();
+        Innovation idea = innovations.findById(innovationId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
+        if (!Objects.equals(idea.getCreatedBy(), access.viewer().getPersonalId())) throw new AppException(ErrorCode.UNAUTHORIZED);
+        return ApiResponse.<Map<String, Object>>builder().result(service.checkDraft(innovationId, userId)).build();
     }
 
     /** [So sánh]: hai bên theo phần + đoạn trùng nguyên văn. Không tốn phí. */

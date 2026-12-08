@@ -184,11 +184,9 @@ public class InnovationServiceImpl implements InnovationService {
         if (!Objects.equals(innovation.getCreatedBy(), currentUser.getPersonalId())) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
-        // a submitted innovation stays editable until its round leaves the submission phase (requireSubmission below)
-        boolean submitted = innovation.getStatus() == InnovationStatus.SUBMITTED;
-        if (innovation.getStatus() != InnovationStatus.DRAFT && !submitted) {
-            throw new AppException(ErrorCode.INVALID_KEY);
-        }
+        // nộp rồi là khoá (Phase 19): chỉ sửa được bản nháp
+        if (innovation.getStatus() != InnovationStatus.DRAFT)
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Sáng kiến đã nộp, không thể chỉnh sửa.");
         if (!isValidAction(request.action())) throw new AppException(ErrorCode.INVALID_KEY);
         InnovationRound round = resolveRound(innovation.getInnovationRound(), request.innovationRoundId());
         InnovationSchedule.requireSubmission(round, today());
@@ -196,9 +194,9 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.setInnovationName(request.innovationName().trim());
         innovation.setBasicText(request.basicText());
         if (request.isScore() != null) innovation.setScore(request.isScore());
-        boolean submitting = !submitted && request.action() != null && request.action().equalsIgnoreCase("SUBMIT");
+        boolean submitting = request.action() != null && request.action().equalsIgnoreCase("SUBMIT");
         if (submitting) requireForms(round, innovation.getId());
-        innovation.setStatus(submitted || submitting ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
+        innovation.setStatus(submitting ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
         innovation.setUpdateBy(currentUser.getPersonalId());
         if (request.coInnovations() != null) syncCoInnovations(innovation, request.coInnovations());
         innovation = innovationRepository.save(innovation);

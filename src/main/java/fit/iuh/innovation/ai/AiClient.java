@@ -29,6 +29,10 @@ public class AiClient {
         return http.post().uri("/innovations/{id}/check", payload.get("id")).body(payload).retrieve().body(Map.class);
     }
 
+    public Map<String, Object> checkDraft(Map<String, Object> payload) {
+        return http.post().uri("/innovations/{id}/check-draft", payload.get("id")).body(payload).retrieve().body(Map.class);
+    }
+
     public void delete(String innovationId) {
         http.delete().uri("/innovations/{id}", innovationId).retrieve().toBodilessEntity();
     }
