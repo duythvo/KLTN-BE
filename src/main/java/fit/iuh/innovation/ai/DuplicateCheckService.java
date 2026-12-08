@@ -245,7 +245,7 @@ public class DuplicateCheckService {
             var dept = idea.getUser() == null ? null : idea.getUser().getDepartment();
             if (dept != null) users.findAllByDepartment_IdAndRoles_Name(dept.getId(), PredefinedRole.QUAN_TRI_VIEN_KHOA)
                     .forEach(u -> to.add(u.getId()));
-            if ("DUPLICATE".equals(level) && idea.getUser() != null) to.add(idea.getUser().getId());
+            // chỉ báo khoa: tác giả đã tự kiểm tra ở bản nháp, nộp rồi cũng không sửa được
             String title = ("DUPLICATE".equals(level) ? "Sáng kiến có thể trùng cao: " : "Sáng kiến nghi trùng: ") + idea.getInnovationName();
             notifications.send(to.stream().map(userId -> new NotificationService.Message(userId, title,
                     "AI phát hiện sáng kiến tương tự với sáng kiến đã có. Kết quả chỉ mang tính tham khảo — mở sáng kiến để xem chi tiết.",
