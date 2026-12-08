@@ -41,6 +41,9 @@ public class NotificationScheduler {
     private final UserRepository users;
     private final NotificationService notifications;
     private final List<Integer> reminderDays;
+    /** Phân hệ Đánh giá tạm ngưng (ees.enabled=false) → không chạy job nhắc hạn. */
+    @Value("${ees.enabled:false}")
+    private boolean eesEnabled;
 
     public NotificationScheduler(EvaluationPeriodRepository periods, PersonalEvaluationRepository evaluations,
                                  UserRepository users, NotificationService notifications,
@@ -54,6 +57,7 @@ public class NotificationScheduler {
 
     @Scheduled(cron = "${ees.notification.reminder-cron:0 0 8 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void scheduledRun() {
+        if (!eesEnabled) return;
         try {
             int sent = remindPersonalDeadlines(LocalDate.now(VN));
             log.info("Nhắc hạn nộp hồ sơ: đã gửi {} thông báo.", sent);

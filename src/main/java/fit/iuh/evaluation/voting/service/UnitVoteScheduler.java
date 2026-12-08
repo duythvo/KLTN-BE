@@ -11,9 +11,13 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class UnitVoteScheduler {
     private final VotingService votingService;
+    /** Phân hệ Đánh giá tạm ngưng (ees.enabled=false) → không mở / đóng vòng bỏ phiếu. */
+    @org.springframework.beans.factory.annotation.Value("${ees.enabled:false}")
+    private boolean eesEnabled;
 
     @Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
     public void run() {
+        if (!eesEnabled) return;
         try {
             votingService.advanceUnitSchedules();
         } catch (Exception e) {

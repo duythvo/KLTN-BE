@@ -137,6 +137,9 @@ admin:
 
 # ── Thông báo & nhắc hạn (PHASE-09 Giai đoạn 4) ──────────────────────────────
 ees:
+  # Phân hệ Đánh giá & Thi đua viên chức: tạm ngưng từ 2026-12 (code giữ nguyên). false → chặn /api/ees/v1/** (trừ phần
+  # dùng chung: thông báo, danh mục dữ liệu trình soạn mẫu) và dừng job nhắc hạn / mở-đóng phòng bỏ phiếu. Bật lại: EES_ENABLED=true
+  enabled: ${EES_ENABLED:false}
   notification:
     # Nhắc hạn nộp hồ sơ cá nhân trước N ngày (mỗi mốc gửi một lần)
     reminder-days: 3,1

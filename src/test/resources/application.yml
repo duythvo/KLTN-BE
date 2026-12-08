@@ -50,3 +50,7 @@ security:
 app:
   ees:
     seed-default-templates: "false"
+
+# test: vẫn kiểm thử phân hệ Đánh giá dù phân hệ đang tạm ngưng trên máy chủ (ees.enabled mặc định false)
+ees:
+  enabled: true
