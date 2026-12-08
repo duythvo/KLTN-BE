@@ -56,7 +56,11 @@ public class DuplicateCheckController {
     @PostMapping
     @Transactional(readOnly = true)
     public ApiResponse<Void> recheck(@PathVariable String innovationId) {
-        readable(innovationId);
+        Innovation idea = readable(innovationId);
+        if (idea.getStatus() != fit.iuh.innovation.entity.enums.InnovationStatus.FINAL_APPROVED
+                && InternalAiController.expired(idea.getInnovationRound(), InnovationSchedule.today()))
+            throw new MarkerTemplateValidationException("Đợt đã công bố quá " + InternalAiController.KEEP_DAYS_AFTER_PUBLISH
+                    + " ngày, sáng kiến không còn trong kho đối chiếu nên không kiểm tra lại được.");
         service.request(innovationId);
         return ApiResponse.<Void>builder().message("Đã đưa vào hàng chờ kiểm tra (khoảng 1 phút).").build();
     }
@@ -114,7 +118,7 @@ public class DuplicateCheckController {
         } catch (HttpClientErrorException.TooManyRequests e) {
             throw new MarkerTemplateValidationException("Hết hạn mức AI, vui lòng thử lại sau.");
         } catch (HttpClientErrorException.NotFound e) {
-            throw new MarkerTemplateValidationException("Sáng kiến chưa có trong kho đối chiếu của AI.");
+            throw new MarkerTemplateValidationException("Sáng kiến không còn trong kho đối chiếu của AI (chưa đồng bộ, hoặc đợt đã công bố quá 30 ngày).");
         } catch (RestClientException e) {
             throw new MarkerTemplateValidationException("AI tạm thời không phản hồi, vui lòng thử lại sau.");
         }

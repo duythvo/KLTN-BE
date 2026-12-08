@@ -48,7 +48,7 @@ public class AiAdminController {
     public ApiResponse<Map<String, Object>> explain(@RequestParam String a, @RequestParam String b) { return ok(() -> ai.explain(a, b)); }
 
     private static class NotFound extends MarkerTemplateValidationException {
-        NotFound() { super("Sáng kiến chưa có trong kho đối chiếu của AI."); }
+        NotFound() { super("Sáng kiến không còn trong kho đối chiếu của AI (chưa đồng bộ, hoặc đợt đã công bố quá 30 ngày)."); }
     }
 
     private ApiResponse<Map<String, Object>> ok(Supplier<Map<String, Object>> call) {
