@@ -63,6 +63,7 @@ public class InnovationServiceImpl implements InnovationService {
     org.springframework.context.ApplicationEventPublisher events;
 
     private void aiChanged(Innovation innovation) {
+        if (innovation.getStatus() == InnovationStatus.SUBMITTED && innovation.getSubmittedAt() == null) innovation.setSubmittedAt(new Date());
         if (events != null && innovation.getStatus() != InnovationStatus.DRAFT)
             events.publishEvent(new fit.iuh.innovation.ai.AiEvents.InnovationChanged(innovation.getId()));
     }

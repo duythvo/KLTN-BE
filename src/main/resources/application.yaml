@@ -151,5 +151,10 @@ ai:
   # tắt → không gọi AI, kết quả kiểm tra trùng không có (nghiệp vụ không đổi)
   enabled: ${AI_ENABLED:false}
   base-url: ${AI_BASE_URL:http://localhost:8000}
+  # BE → AI: header X-Internal-Key (= INTERNAL_KEY của KLTN-AI)
   internal-key: ${AI_INTERNAL_KEY:}
+  # AI → BE (/internal/ai/**, đồng bộ): khoá RIÊNG ≥ 32 ký tự (= BE_INTERNAL_KEY của KLTN-AI); trống → từ chối
+  inbound-key: ${AI_INBOUND_KEY:}
+  # đồng bộ đêm, giờ Việt Nam (sau job công bố đợt lúc 0 giờ)
+  sync-cron: ${AI_SYNC_CRON:0 0 2 * * *}
   timeout-seconds: ${AI_TIMEOUT_SECONDS:60}

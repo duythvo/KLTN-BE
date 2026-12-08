@@ -37,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class DuplicateCheckService {
     static final Duration QUIET = Duration.ofSeconds(60);
     static final int MAX_CHECKS_PER_DAY = 5;
+    static final int RETRY_PER_NIGHT = 50;
     static final List<String> LEVELS = List.of("NONE", "SAME_TOPIC", "SUSPECTED", "DUPLICATE");
     private static final Set<String> TEXT_TYPES = Set.of("text", "textarea");
 
@@ -64,6 +65,16 @@ public class DuplicateCheckService {
         pending.remove(e.innovationId());
         if (!ai.enabled()) return;
         try { ai.delete(e.innovationId()); } catch (RuntimeException ex) { log.warn("AI: không xoá được {} khỏi kho đối chiếu: {}", e.innovationId(), ex.getMessage()); }
+    }
+
+    /** Đồng bộ đêm (2 giờ, sau khi công bố đợt lúc 0 giờ): AI kéo lại kho; sáng kiến đã nộp chưa có kết quả / lỗi → kiểm tra lại. */
+    @Scheduled(cron = "${ai.sync-cron:0 0 2 * * *}", zone = "Asia/Ho_Chi_Minh")
+    public void nightly() {
+        if (!ai.enabled()) return;
+        try { ai.syncRun(); } catch (RuntimeException ex) { log.warn("AI: không chạy được đồng bộ: {}", ex.toString()); }
+        Instant due = Instant.now().minus(QUIET);
+        checks.idsToRetry(InnovationStatus.SUBMITTED, org.springframework.data.domain.PageRequest.of(0, RETRY_PER_NIGHT))
+                .forEach(id -> pending.putIfAbsent(id, due));
     }
 
     /** Kiểm tra lại theo yêu cầu (nút trên trang chi tiết) — vẫn qua giới hạn lần / ngày. */
@@ -158,6 +169,7 @@ public class DuplicateCheckService {
         p.put("departmentId", dept == null ? null : dept.getId());
         p.put("departmentName", dept == null ? null : dept.getDepartmentName());
         p.put("fields", fields);
+        p.put("submittedAt", idea.getSubmittedAt() == null ? null : idea.getSubmittedAt().toInstant().toString());
         return p;
     }
 

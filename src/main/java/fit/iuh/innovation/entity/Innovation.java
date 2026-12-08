@@ -52,6 +52,10 @@ public class Innovation {
 
     String basicText;
 
+    /** Lần nộp đầu tiên (Phase 19: thứ tự nộp cho AI kiểm tra trùng). */
+    @Column(name = "submitted_at")
+    Date submittedAt;
+
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<Attachment> attachments= new HashSet<>();
 

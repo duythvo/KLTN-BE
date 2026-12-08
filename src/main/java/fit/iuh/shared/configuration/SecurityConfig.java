@@ -77,6 +77,8 @@ public class SecurityConfig {
                         request
                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                 .requestMatchers(HttpMethod.POST, PUBLIC_ENDPOINTS).permitAll()
+                                // KLTN-AI gọi BE: không có JWT, InternalAiController tự kiểm X-Internal-Key (ai.inbound-key)
+                                .requestMatchers(HttpMethod.GET, "/internal/ai/**").permitAll()
                                 .requestMatchers(HttpMethod.GET,
                                         "/swagger-ui/**",
                                         "/v3/api-docs/**")

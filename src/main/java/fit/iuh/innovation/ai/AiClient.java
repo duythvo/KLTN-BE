@@ -33,6 +33,17 @@ public class AiClient {
         http.delete().uri("/innovations/{id}", innovationId).retrieve().toBodilessEntity();
     }
 
+    /** AI kéo lại toàn bộ kho từ BE (chạy nền phía AI; 409 nếu đang chạy). */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> syncRun() {
+        return http.post().uri("/sync/run").retrieve().body(Map.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> syncStatus() {
+        return http.get().uri("/sync/status").retrieve().body(Map.class);
+    }
+
     @SuppressWarnings("unchecked")
     public Map<String, Object> compare(String a, String b) {
         return http.get().uri(u -> u.path("/pairs/compare").queryParam("a", a).queryParam("b", b).build()).retrieve().body(Map.class);
