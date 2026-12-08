@@ -1,0 +1,177 @@
+package fit.iuh.innovation.ai;
+
+import fit.iuh.innovation.entity.Innovation;
+import fit.iuh.innovation.entity.enums.InnovationStatus;
+import fit.iuh.innovation.repository.form.GeneratedDocumentRepository;
+import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.innovation.service.form.marker.TemplateSourceResolver;
+import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.notification.Notification;
+import fit.iuh.notification.NotificationService;
+import fit.iuh.shared.constant.PredefinedRole;
+import fit.iuh.shared.repository.user.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * AI kiểm tra trùng (Phase 19): sau khi nộp / sửa, chờ 1 phút yên (gộp các lần sửa liên tiếp) rồi gửi nội dung sang KLTN-AI,
+ * lưu kết quả, báo quản trị khoa (≥ Nghi trùng) và tác giả (Trùng cao). Chỉ tham khảo — lỗi AI không ảnh hưởng nghiệp vụ.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DuplicateCheckService {
+    static final Duration QUIET = Duration.ofSeconds(60);
+    static final int MAX_CHECKS_PER_DAY = 5;
+    static final List<String> LEVELS = List.of("NONE", "SAME_TOPIC", "SUSPECTED", "DUPLICATE");
+    private static final Set<String> TEXT_TYPES = Set.of("text", "textarea");
+
+    private final AiClient ai;
+    private final DuplicateCheckRepository checks;
+    private final InnovationRepository innovations;
+    private final GeneratedDocumentRepository documents;
+    private final TemplateSourceResolver templates;
+    private final NotificationService notifications;
+    private final UserRepository users;
+    private final TransactionTemplate tx;
+    private final ObjectMapper json;
+
+    // shortcut: hàng chờ trong RAM — khởi động lại thì mất; đồng bộ đêm (bước 5) kiểm tra lại sáng kiến chưa có kết quả
+    private final Map<String, Instant> pending = new ConcurrentHashMap<>();
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onChanged(AiEvents.InnovationChanged e) {
+        if (ai.enabled()) pending.put(e.innovationId(), Instant.now());
+    }
+
+    @Async("notificationExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onDeleted(AiEvents.InnovationDeleted e) {
+        pending.remove(e.innovationId());
+        if (!ai.enabled()) return;
+        try { ai.delete(e.innovationId()); } catch (RuntimeException ex) { log.warn("AI: không xoá được {} khỏi kho đối chiếu: {}", e.innovationId(), ex.getMessage()); }
+    }
+
+    /** Kiểm tra lại theo yêu cầu (nút trên trang chi tiết) — vẫn qua giới hạn lần / ngày. */
+    public void request(String innovationId) {
+        if (!ai.enabled()) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
+        pending.put(innovationId, Instant.now().minus(QUIET));
+    }
+
+    @Scheduled(fixedDelay = 15_000)
+    public void drain() {
+        Instant cutoff = Instant.now().minus(QUIET);
+        for (var e : List.copyOf(pending.entrySet()))
+            if (e.getValue().isBefore(cutoff) && pending.remove(e.getKey(), e.getValue())) run(e.getKey());
+    }
+
+    void run(String id) {
+        Map<String, Object> payload = tx.execute(s -> start(id));
+        if (payload == null) return;
+        try {
+            Map<String, Object> result = ai.check(payload);
+            String level = Objects.toString(result.get("level"), "NONE");
+            String before = tx.execute(s -> finish(id, DuplicateCheck.Status.DONE, level, json.writeValueAsString(result), null));
+            if (rank(level) >= rank("SUSPECTED") && rank(level) > rank(before)) {
+                try { notify(id, level); } catch (RuntimeException ex) { log.warn("AI: không gửi được thông báo trùng {}", id, ex); }
+            }
+        } catch (RuntimeException ex) {
+            log.warn("AI: kiểm tra trùng {} lỗi: {}", id, ex.toString());
+            String msg = ex instanceof org.springframework.web.client.HttpClientErrorException.TooManyRequests
+                    ? "Hết hạn mức AI, sẽ kiểm tra lại sau." : "AI tạm thời không phản hồi, sẽ kiểm tra lại sau.";
+            tx.execute(s -> finish(id, DuplicateCheck.Status.FAILED, null, null, msg));
+        }
+    }
+
+    private static int rank(String level) { return level == null ? -1 : LEVELS.indexOf(level); }
+
+    /** Ghi PENDING + đếm lượt; trả nội dung gửi AI (null: bỏ qua — nháp, đã xoá, hết lượt hôm nay). */
+    private Map<String, Object> start(String id) {
+        Innovation idea = innovations.findById(id).orElse(null);
+        if (idea == null || idea.getStatus() == InnovationStatus.DRAFT) return null;
+        DuplicateCheck check = checks.findById(id).orElseGet(() -> { var c = new DuplicateCheck(); c.setInnovationId(id); return c; });
+        LocalDate today = InnovationSchedule.today();
+        if (!today.equals(check.getCheckDay())) { check.setCheckDay(today); check.setCheckCount(0); }
+        if (check.getCheckCount() >= MAX_CHECKS_PER_DAY) {
+            check.setStatus(DuplicateCheck.Status.LIMITED);
+            checks.save(check);
+            return null;
+        }
+        check.setCheckCount(check.getCheckCount() + 1);
+        check.setStatus(DuplicateCheck.Status.PENDING);
+        checks.save(check);
+        return payload(idea);
+    }
+
+    /** Lưu kết quả; trả mức của lần trước (để chỉ báo khi mức tăng). */
+    private String finish(String id, DuplicateCheck.Status status, String level, String resultJson, String error) {
+        DuplicateCheck check = checks.findById(id).orElse(null);
+        if (check == null) return null; // sáng kiến vừa bị xoá
+        String before = check.getLevel();
+        check.setStatus(status);
+        check.setError(error);
+        if (status == DuplicateCheck.Status.DONE) {
+            check.setLevel(level);
+            check.setResultJson(resultJson);
+            check.setCheckedAt(Instant.now());
+        }
+        checks.save(check);
+        return before;
+    }
+
+    /** Nội dung gửi AI: tên, mô tả, các ô văn bản người dùng tự nhập. Không gửi "Dữ liệu hệ thống" (tên, email tác giả…). */
+    Map<String, Object> payload(Innovation idea) {
+        List<Map<String, String>> fields = new ArrayList<>();
+        for (var doc : documents.findByInnovationId(idea.getId())) {
+            if (doc.getTemplateVersion() == null || doc.getInputValuesJson() == null) continue;
+            Map<String, Object> values = json.readValue(doc.getInputValuesJson(), new TypeReference<Map<String, Object>>() {});
+            for (var f : templates.fields(doc.getTemplateVersion())) {
+                if (f.source() != null || f.smartType() != null || !TEXT_TYPES.contains(f.type())) continue;
+                if (values.get(f.name()) instanceof String v && !v.isBlank())
+                    fields.add(Map.of("key", f.name(), "label", f.label() == null ? f.name() : f.label(), "value", v));
+            }
+        }
+        var round = idea.getInnovationRound();
+        var dept = idea.getUser() == null ? null : idea.getUser().getDepartment();
+        Map<String, Object> p = new HashMap<>();
+        p.put("id", idea.getId());
+        p.put("title", idea.getInnovationName());
+        p.put("basicText", idea.getBasicText());
+        p.put("status", idea.getStatus().name());
+        p.put("recognized", idea.getStatus() == InnovationStatus.FINAL_APPROVED);
+        p.put("roundId", round == null ? null : round.getId());
+        p.put("academicYear", round == null ? null : round.getAcedamicYear());
+        p.put("departmentId", dept == null ? null : dept.getId());
+        p.put("departmentName", dept == null ? null : dept.getDepartmentName());
+        p.put("fields", fields);
+        return p;
+    }
+
+    private void notify(String id, String level) {
+        tx.executeWithoutResult(s -> innovations.findById(id).ifPresent(idea -> {
+            Set<String> to = new LinkedHashSet<>();
+            var dept = idea.getUser() == null ? null : idea.getUser().getDepartment();
+            if (dept != null) users.findAllByDepartment_IdAndRoles_Name(dept.getId(), PredefinedRole.QUAN_TRI_VIEN_KHOA)
+                    .forEach(u -> to.add(u.getId()));
+            if ("DUPLICATE".equals(level) && idea.getUser() != null) to.add(idea.getUser().getId());
+            String title = ("DUPLICATE".equals(level) ? "Sáng kiến có thể trùng cao: " : "Sáng kiến nghi trùng: ") + idea.getInnovationName();
+            notifications.send(to.stream().map(userId -> new NotificationService.Message(userId, title,
+                    "AI phát hiện sáng kiến tương tự với sáng kiến đã có. Kết quả chỉ mang tính tham khảo — mở sáng kiến để xem chi tiết.",
+                    Notification.Type.DUPLICATE_SUSPECTED, "/innovations/" + id, "DUP:" + id + ":" + level + ":" + userId)).toList());
+        }));
+    }
+}

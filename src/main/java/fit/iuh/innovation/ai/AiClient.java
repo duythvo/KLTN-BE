@@ -1,0 +1,45 @@
+package fit.iuh.innovation.ai;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.util.Map;
+
+/** Gọi KLTN-AI (mạng nội bộ, header X-Internal-Key). Lỗi ném ra để bên gọi quyết định (lưu FAILED / trả 502). */
+@Component
+public class AiClient {
+    private final boolean enabled;
+    private final RestClient http;
+
+    public AiClient(@Value("${ai.enabled:false}") boolean enabled, @Value("${ai.base-url:http://localhost:8000}") String baseUrl,
+                    @Value("${ai.internal-key:}") String key, @Value("${ai.timeout-seconds:60}") int timeoutSeconds) {
+        this.enabled = enabled && !key.isBlank();
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5_000);
+        factory.setReadTimeout(timeoutSeconds * 1_000);
+        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).defaultHeader("X-Internal-Key", key).build();
+    }
+
+    public boolean enabled() { return enabled; }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> check(Map<String, Object> payload) {
+        return http.post().uri("/innovations/{id}/check", payload.get("id")).body(payload).retrieve().body(Map.class);
+    }
+
+    public void delete(String innovationId) {
+        http.delete().uri("/innovations/{id}", innovationId).retrieve().toBodilessEntity();
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> compare(String a, String b) {
+        return http.get().uri(u -> u.path("/pairs/compare").queryParam("a", a).queryParam("b", b).build()).retrieve().body(Map.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> explain(String a, String b) {
+        return http.post().uri("/pairs/explain").body(Map.of("a", a, "b", b)).retrieve().body(Map.class);
+    }
+}

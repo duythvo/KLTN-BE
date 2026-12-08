@@ -145,3 +145,11 @@ ees:
     reminder-days: 3,1
     # 8:00 sáng mỗi ngày, giờ Việt Nam
     reminder-cron: "0 0 8 * * *"
+
+# ── AI kiểm tra trùng sáng kiến (Phase 19, repo KLTN-AI) ─────────────────────
+ai:
+  # tắt → không gọi AI, kết quả kiểm tra trùng không có (nghiệp vụ không đổi)
+  enabled: ${AI_ENABLED:false}
+  base-url: ${AI_BASE_URL:http://localhost:8000}
+  internal-key: ${AI_INTERNAL_KEY:}
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:60}

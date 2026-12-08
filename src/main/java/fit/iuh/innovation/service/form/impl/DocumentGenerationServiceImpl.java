@@ -24,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @Slf4j
 public class DocumentGenerationServiceImpl implements DocumentGenerationService {
+    /** AI kiểm tra trùng (Phase 19): sửa biểu mẫu của sáng kiến đã nộp → kiểm tra lại. */
+    @lombok.experimental.NonFinal @org.springframework.beans.factory.annotation.Autowired(required = false)
+    org.springframework.context.ApplicationEventPublisher events;
 
     InnovationRepository innovationRepository;
     fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
@@ -80,6 +83,8 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                 try { fileStorageService.delete(key); } catch (RuntimeException e) { log.warn("Could not delete replaced document {}", key, e); }
             }
         }
+        if (events != null && innovation.getStatus() != InnovationStatus.DRAFT)
+            events.publishEvent(new fit.iuh.innovation.ai.AiEvents.InnovationChanged(innovation.getId()));
         return generated.getId();
     }
 

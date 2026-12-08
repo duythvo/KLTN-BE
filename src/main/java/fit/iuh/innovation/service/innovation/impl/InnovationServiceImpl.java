@@ -58,6 +58,14 @@ public class InnovationServiceImpl implements InnovationService {
     fit.iuh.innovation.repository.form.FormTemplateRepository formTemplateRepository;
     fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
     fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocumentService;
+    /** AI kiểm tra trùng (Phase 19): phát sự kiện, xử lý sau commit. Field injection để test dựng bằng mock không cần đổi. */
+    @lombok.experimental.NonFinal @org.springframework.beans.factory.annotation.Autowired(required = false)
+    org.springframework.context.ApplicationEventPublisher events;
+
+    private void aiChanged(Innovation innovation) {
+        if (events != null && innovation.getStatus() != InnovationStatus.DRAFT)
+            events.publishEvent(new fit.iuh.innovation.ai.AiEvents.InnovationChanged(innovation.getId()));
+    }
 
     @Override
     @Transactional
@@ -91,6 +99,7 @@ public class InnovationServiceImpl implements InnovationService {
         //saveFormData(innovation, request.formData());
         saveAttachments(innovation, request.attachments());
         saveCoInnovations(innovation, request.coInnovations());
+        aiChanged(innovation);
 
         return innovationMapper.toInnovationResponse(innovation);
     }
@@ -120,6 +129,7 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.setInnovationRound(activeRound);
 
         innovation.setStatus(InnovationStatus.SUBMITTED);
+        aiChanged(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
 
@@ -191,6 +201,7 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.setUpdateBy(currentUser.getPersonalId());
         if (request.coInnovations() != null) syncCoInnovations(innovation, request.coInnovations());
         innovation = innovationRepository.save(innovation);
+        aiChanged(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
 
@@ -340,6 +351,7 @@ public class InnovationServiceImpl implements InnovationService {
         councilInnovationRepository.deleteByInnovation_Id(innovationId);
 
         innovationRepository.delete(innovation);
+        if (events != null) events.publishEvent(new fit.iuh.innovation.ai.AiEvents.InnovationDeleted(innovationId));
         log.info("Innovation deleted successfully: {}", innovationId);
     }
 

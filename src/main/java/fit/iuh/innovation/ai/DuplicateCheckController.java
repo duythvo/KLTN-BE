@@ -1,0 +1,112 @@
+package fit.iuh.innovation.ai;
+
+import fit.iuh.innovation.entity.Innovation;
+import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.innovation.service.innovation.InnovationAccess;
+import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.shared.dto.response.ApiResponse;
+import fit.iuh.shared.exception.AppException;
+import fit.iuh.shared.exception.ErrorCode;
+import fit.iuh.shared.exception.MarkerTemplateValidationException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+
+/** Kết quả AI kiểm tra trùng của một sáng kiến — ai xem được sáng kiến thì xem được kết quả (InnovationAccess). */
+@RestController
+@RequestMapping("/api/innovations/{innovationId}/duplicate-check")
+@RequiredArgsConstructor
+public class DuplicateCheckController {
+    static final int MAX_EXPLAINS_PER_USER_PER_DAY = 20;
+
+    private final DuplicateCheckRepository checks;
+    private final DuplicateCheckService service;
+    private final InnovationRepository innovations;
+    private final InnovationAccess access;
+    private final AiClient ai;
+    private final ObjectMapper json;
+    // shortcut: đếm lượt [Giải thích] trong RAM (mất khi khởi động lại) — đủ chặn spam; cần chính xác hơn thì lưu DB
+    private final Map<String, Integer> explains = new ConcurrentHashMap<>();
+
+    /** status null: chưa kiểm tra lần nào. result: kết quả của KLTN-AI (level, candidates…). */
+    public record View(boolean enabled, String status, String level, Instant checkedAt, String error, Map<String, Object> result) {}
+
+    @GetMapping
+    @Transactional(readOnly = true)
+    public ApiResponse<View> get(@PathVariable String innovationId) {
+        readable(innovationId);
+        var c = checks.findById(innovationId).orElse(null);
+        View view = c == null ? new View(ai.enabled(), null, null, null, null, null)
+                : new View(ai.enabled(), c.getStatus().name(), c.getLevel(), c.getCheckedAt(), c.getError(),
+                c.getResultJson() == null ? null : json.readValue(c.getResultJson(), new TypeReference<Map<String, Object>>() {}));
+        return ApiResponse.<View>builder().result(view).build();
+    }
+
+    @PostMapping
+    @Transactional(readOnly = true)
+    public ApiResponse<Void> recheck(@PathVariable String innovationId) {
+        readable(innovationId);
+        service.request(innovationId);
+        return ApiResponse.<Void>builder().message("Đã đưa vào hàng chờ kiểm tra (khoảng 1 phút).").build();
+    }
+
+    /** [So sánh]: hai bên theo phần + đoạn trùng nguyên văn. Không tốn phí. */
+    @GetMapping("/compare/{otherId}")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> compare(@PathVariable String innovationId, @PathVariable String otherId) {
+        requireCandidate(innovationId, otherId);
+        return ApiResponse.<Map<String, Object>>builder().result(callAi(() -> ai.compare(innovationId, otherId))).build();
+    }
+
+    /** [Giải thích]: LLM đọc cặp — lần đầu có phí, các lần sau lấy từ cache của AI. */
+    @PostMapping("/explain/{otherId}")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> explain(@PathVariable String innovationId, @PathVariable String otherId) {
+        requireCandidate(innovationId, otherId);
+        String key = access.viewer().getId() + ":" + InnovationSchedule.today();
+        if (explains.merge(key, 1, Integer::sum) > MAX_EXPLAINS_PER_USER_PER_DAY)
+            throw new MarkerTemplateValidationException("Bạn đã dùng hết " + MAX_EXPLAINS_PER_USER_PER_DAY + " lượt giải thích hôm nay.");
+        return ApiResponse.<Map<String, Object>>builder().result(callAi(() -> ai.explain(innovationId, otherId))).build();
+    }
+
+    private Innovation readable(String id) {
+        Innovation idea = innovations.findById(id).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
+        access.requireRead(idea);
+        return idea;
+    }
+
+    /** Chỉ so với sáng kiến nằm trong kết quả kiểm tra — không dùng để đọc sáng kiến tuỳ ý. */
+    @SuppressWarnings("unchecked")
+    private void requireCandidate(String innovationId, String otherId) {
+        readable(innovationId);
+        if (!ai.enabled()) throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
+        var c = checks.findById(innovationId).orElse(null);
+        Map<String, Object> result = c == null || c.getResultJson() == null ? Map.of()
+                : json.readValue(c.getResultJson(), new TypeReference<Map<String, Object>>() {});
+        boolean listed = result.get("candidates") instanceof List<?> list && list.stream()
+                .anyMatch(x -> x instanceof Map<?, ?> m && otherId.equals(((Map<String, Object>) m).get("documentId")));
+        if (!listed) throw new AppException(ErrorCode.UNAUTHORIZED);
+    }
+
+    private static Map<String, Object> callAi(Supplier<Map<String, Object>> call) {
+        try {
+            return call.get();
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            throw new MarkerTemplateValidationException("Hết hạn mức AI, vui lòng thử lại sau.");
+        } catch (HttpClientErrorException.NotFound e) {
+            throw new MarkerTemplateValidationException("Sáng kiến chưa có trong kho đối chiếu của AI.");
+        } catch (RestClientException e) {
+            throw new MarkerTemplateValidationException("AI tạm thời không phản hồi, vui lòng thử lại sau.");
+        }
+    }
+}
