@@ -39,8 +39,9 @@ public class AiClient {
 
     /** AI kéo lại toàn bộ kho từ BE (chạy nền phía AI; 409 nếu đang chạy). */
     @SuppressWarnings("unchecked")
-    public Map<String, Object> syncRun() {
-        return http.post().uri("/sync/run").retrieve().body(Map.class);
+    /** force: cho xoá hàng loạt khỏi kho (lượt trước bị chặn vì định xoá quá 20% kho, người dùng đã xác nhận). */
+    public Map<String, Object> syncRun(boolean force) {
+        return http.post().uri(u -> u.path("/sync/run").queryParam("force", force).build()).retrieve().body(Map.class);
     }
 
     @SuppressWarnings("unchecked")

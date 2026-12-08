@@ -20,7 +20,7 @@ public class AiAdminController {
     private final AiClient ai;
 
     @PostMapping("/sync")
-    public ApiResponse<Map<String, Object>> sync() { return ok(ai::syncRun); }
+    public ApiResponse<Map<String, Object>> sync(@RequestParam(defaultValue = "false") boolean force) { return ok(() -> ai.syncRun(force)); }
 
     @GetMapping("/sync")
     public ApiResponse<Map<String, Object>> syncStatus() { return ok(ai::syncStatus); }

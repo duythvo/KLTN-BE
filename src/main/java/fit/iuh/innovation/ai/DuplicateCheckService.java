@@ -94,7 +94,7 @@ public class DuplicateCheckService {
     @Scheduled(cron = "${ai.sync-cron:0 0 2 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void nightly() {
         if (!ai.enabled()) return;
-        try { ai.syncRun(); } catch (RuntimeException ex) { log.warn("AI: không chạy được đồng bộ: {}", ex.toString()); }
+        try { ai.syncRun(false); } catch (RuntimeException ex) { log.warn("AI: không chạy được đồng bộ: {}", ex.toString()); }
         Instant due = Instant.now().minus(QUIET);
         checks.idsToRetry(InnovationStatus.SUBMITTED, org.springframework.data.domain.PageRequest.of(0, RETRY_PER_NIGHT))
                 .forEach(id -> pending.putIfAbsent(id, due));
