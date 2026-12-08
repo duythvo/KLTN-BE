@@ -45,6 +45,22 @@ public class AiClient {
     }
 
     @SuppressWarnings("unchecked")
+    public Map<String, Object> scanStart(String roundId) {
+        return http.post().uri("/scans").body(Map.of("roundId", roundId)).retrieve().body(Map.class);
+    }
+
+    /** Lượt rà soát gần nhất của đợt; 404 nếu chưa rà soát. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> scanLatest(String roundId) {
+        return http.get().uri(u -> u.path("/scans/latest").queryParam("roundId", roundId).build()).retrieve().body(Map.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> usage() {
+        return http.get().uri("/usage").retrieve().body(Map.class);
+    }
+
+    @SuppressWarnings("unchecked")
     public Map<String, Object> compare(String a, String b) {
         return http.get().uri(u -> u.path("/pairs/compare").queryParam("a", a).queryParam("b", b).build()).retrieve().body(Map.class);
     }

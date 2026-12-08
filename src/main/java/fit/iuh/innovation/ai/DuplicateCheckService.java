@@ -44,6 +44,7 @@ public class DuplicateCheckService {
     private final AiClient ai;
     private final DuplicateCheckRepository checks;
     private final InnovationRepository innovations;
+    private final fit.iuh.innovation.repository.innovation.InnovationRoundRepository rounds;
     private final GeneratedDocumentRepository documents;
     private final TemplateSourceResolver templates;
     private final NotificationService notifications;
@@ -75,6 +76,20 @@ public class DuplicateCheckService {
         Instant due = Instant.now().minus(QUIET);
         checks.idsToRetry(InnovationStatus.SUBMITTED, org.springframework.data.domain.PageRequest.of(0, RETRY_PER_NIGHT))
                 .forEach(id -> pending.putIfAbsent(id, due));
+    }
+
+    /** 3 giờ (sau đồng bộ 2 giờ): đợt vừa hết hạn nộp hôm qua → tự rà soát cả đợt. */
+    @Scheduled(cron = "${ai.scan-cron:0 0 3 * * *}", zone = "Asia/Ho_Chi_Minh")
+    public void scanClosedRounds() {
+        if (!ai.enabled()) return;
+        LocalDate today = InnovationSchedule.today();
+        List<String> closed = tx.execute(s -> rounds.findAll().stream()
+                .filter(r -> InnovationSchedule.canSubmit(r, today.minusDays(1)) && !InnovationSchedule.canSubmit(r, today))
+                .map(r -> r.getId()).toList());
+        for (String roundId : closed) {
+            try { ai.scanStart(roundId); log.info("AI: bắt đầu rà soát trùng đợt {}", roundId); }
+            catch (RuntimeException ex) { log.warn("AI: không rà soát được đợt {}: {}", roundId, ex.toString()); }
+        }
     }
 
     /** Kiểm tra lại theo yêu cầu (nút trên trang chi tiết) — vẫn qua giới hạn lần / ngày. */
