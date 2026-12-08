@@ -27,6 +27,7 @@ import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.shared.repository.user.UserRepository;
 import fit.iuh.innovation.service.council.CouncilSchedule;
 import fit.iuh.innovation.service.council.CouncilScoringRules;
+import fit.iuh.innovation.service.council.ScoreDeviationRules;
 import fit.iuh.innovation.service.council.CouncilService;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import lombok.AccessLevel;
@@ -62,6 +63,9 @@ public class CouncilServiceImpl implements CouncilService {
     InnovationRoundRepository innovationRoundRepository;
     CouncilMapper councilMapper;
     fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
+    fit.iuh.innovation.service.council.CouncilDistributionService distribution;
+    fit.iuh.innovation.repository.AdminAuditRepository audit;
+    fit.iuh.notification.NotificationService notifications;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -111,17 +115,18 @@ public class CouncilServiceImpl implements CouncilService {
      */
     private CouncilResponse createCouncil(CouncilCreateRequest request, ReviewCouncilLevelEnum level,
                                           Department department) {
+        return councilMapper.toCouncilResponse(createCouncilEntity(request, level, department, true));
+    }
+
+    /**
+     * Tạo hội đồng. Mỗi cấp được lập nhiều hội đồng trong một đợt (2026-12-08); một sáng kiến vẫn chỉ thuộc một hội đồng mỗi cấp.
+     * {@code autoAssign}: phân bổ ngay các sáng kiến đang chờ vào các hội đồng đang hoạt động cùng cấp (chia đều).
+     */
+    private Council createCouncilEntity(CouncilCreateRequest request, ReviewCouncilLevelEnum level,
+                                        Department department, boolean autoAssign) {
         InnovationRound round = innovationRoundRepository.findForCouncilCreation(request.roundId())
                 .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
         validateRoundForCouncil(round);
-        if (level == ReviewCouncilLevelEnum.KHOA) {
-            if (councilRepository.existsByInnovationRound_IdAndDepartment_IdAndReviewCouncilLevelEnum(
-                    round.getId(), department.getId(), level)) {
-                throw new AppException(ErrorCode.COUNCIL_EXISTED, "Khoa đã có hội đồng trong đợt sáng kiến này.");
-            }
-        }
-        if (level == ReviewCouncilLevelEnum.TRUONG && councilRepository.existsByInnovationRound_IdAndReviewCouncilLevelEnum(round.getId(), level))
-            throw new AppException(ErrorCode.COUNCIL_EXISTED, "Đợt đã có hội đồng Trường.");
         validateFinishAt(request.finishAt());
 
         CouncilSchedule.Window schedule = CouncilSchedule.resolve(round, level,
@@ -154,21 +159,9 @@ public class CouncilServiceImpl implements CouncilService {
 
         Council savedCouncil = saveCouncilWithUniqueCode(council, StringUtils.hasText(request.code()),
                 level, department);
-        if (level == ReviewCouncilLevelEnum.KHOA) {
-            User creator = getCurrentUser();
-            List<Innovation> submitted = innovationRepository.findSubmittedForCouncil(round.getId(), department.getId());
-            List<CouncilInnovation> assignments = new ArrayList<>();
-            for (Innovation innovation : submitted) {
-                assignments.add(CouncilInnovation.builder().council(savedCouncil).innovation(innovation)
-                        .assignedAt(new Date()).assignedBy(creator.getPersonalId()).build());
-                if (innovation.isScore()) innovation.setStatus(InnovationStatus.PENDING_KHOA_REVIEW);
-            }
-            innovationRepository.saveAll(submitted);
-            savedCouncil.getCouncilInnovations().addAll(councilInnovationRepository.saveAll(assignments));
-            if (!assignments.isEmpty()) savedCouncil.setStatus(CouncilStatus.IN_PROGRESS);
-        }
-        if (level == ReviewCouncilLevelEnum.TRUONG) schoolVoting.assignEligible(savedCouncil);
-        return councilMapper.toCouncilResponse(savedCouncil);
+        if (autoAssign) distribution.distribute(round.getId(), level, department == null ? null : department.getId(),
+                false, getCurrentUser().getPersonalId());
+        return savedCouncil;
     }
 
     @Override
@@ -275,9 +268,7 @@ public class CouncilServiceImpl implements CouncilService {
         Council council = councilRepository.lockById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
         assertCanManage(council);
-        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
-            schoolVoting.requireEditableRoster(council);
-        }
+        requireEditableRoster(council);
 
 
         if (council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED) {
@@ -320,9 +311,7 @@ public class CouncilServiceImpl implements CouncilService {
         Council council = councilRepository.lockById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
         assertCanManage(council);
-        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
-            schoolVoting.requireEditableRoster(council);
-        }
+        requireEditableRoster(council);
 
 
         if (council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED) {
@@ -445,7 +434,7 @@ public class CouncilServiceImpl implements CouncilService {
         Council council = councilRepository.lockById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
         assertCanManage(council);
-        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) schoolVoting.requireEditableRoster(council);
+        requireEditableRoster(council);
 
         if (council.getStatus() == CouncilStatus.COMPLETED) {
             throw new AppException(ErrorCode.COUNCIL_COMPLETED_CANNOT_MODIFY);
@@ -489,7 +478,7 @@ public class CouncilServiceImpl implements CouncilService {
 
         // Batch load điểm của cả hội đồng (1 query) thay vì N+1 theo từng dòng
         User viewer = getCurrentUser();
-        var schoolSummaries=council.getReviewCouncilLevelEnum()==ReviewCouncilLevelEnum.TRUONG
+        var schoolSummaries=schoolVoting.legacyVoting(council)
                 ? schoolVoting.summaries(council,page.getContent().stream().map(CouncilInnovation::getInnovation).toList(),viewer)
                 : java.util.Map.<String,fit.iuh.innovation.dto.response.council.SchoolVoteSummary>of();
         Map<String, List<ReviewScore>> scoresByInnovation = reviewScoreRepository.findByCouncilMember_Council_Id(councilId).stream()
@@ -594,8 +583,8 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_COMPLETED_CANNOT_MODIFY);
         }
 
-        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG)
-            throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Hội đồng Trường dùng phiếu đồng ý/không đồng ý, không chấm điểm.");
+        if (schoolVoting.legacyVoting(council))
+            throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Hội đồng Trường này dùng phiếu đồng ý/không đồng ý (đã có phiếu trước khi chuyển sang chấm điểm).");
 
         Innovation innovation = innovationRepository.findById(innovationId)
                 .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_EXISTED));
@@ -610,7 +599,7 @@ public class CouncilServiceImpl implements CouncilService {
 
         CouncilScoringRules.requireNotAuthor(innovation, currentUser);
         requireScoredInnovation(innovation);
-        if (innovation.getStatus() != null && innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW)
+        if (innovation.getStatus() != null && innovation.getStatus() != CouncilScoringRules.pendingStatus(council.getReviewCouncilLevelEnum()))
             throw new AppException(ErrorCode.INNOVATION_ALREADY_DECIDED, "Sáng kiến đã được chốt kết quả, không chấm được nữa.");
 
         if (reviewScoreRepository.existsByCouncilMember_IdAndInnovation_Id(councilMember.getId(), innovationId)) {
@@ -636,19 +625,10 @@ public class CouncilServiceImpl implements CouncilService {
                 .build();
 
         ReviewScore saved = reviewScoreRepository.save(reviewScore);
+        reviewScoreRepository.flush();
+        reviewDeviations(council, innovation, saved.getId());
         approveIfAllScored(council, innovation);
-
-        return new CouncilScoreResponse(
-                saved.getId(),
-                innovation.getId(),
-                innovation.getInnovationName(),
-                councilMember.getId(),
-                councilMember.getUser().getFullName(),
-                saved.getActualScore(),
-                saved.getScoreLevel(),
-                saved.getContent(),
-                saved.getCreatedAt()
-        );
+        return toScoreResponse(saved);
     }
 
     @Override
@@ -660,11 +640,14 @@ public class CouncilServiceImpl implements CouncilService {
         assertCanManage(council);
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA)
             innovationRoundRepository.findForCouncilCreation(council.getInnovationRound().getId());
+        boolean legacy = schoolVoting.legacyVoting(council);
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG
                 // only innovations already in a council's pipeline block completion; never-assigned ones (e.g. a faculty
                 // without a council) stay SUBMITTED and must not lock the school council forever
                 && innovationRepository.existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(council.getInnovationRound().getId(),
-                List.of(InnovationStatus.PENDING_KHOA_REVIEW,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW)))
+                legacy ? List.of(InnovationStatus.PENDING_KHOA_REVIEW,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW)
+                        // nhiều hội đồng Trường: bài chờ ở hội đồng khác không chặn; chỉ chặn khi Khoa còn có thể chuyển bài lên
+                        : List.of(InnovationStatus.PENDING_KHOA_REVIEW,InnovationStatus.KHOA_APPROVED)))
             throw new AppException(ErrorCode.COUNCIL_INNOVATION_NOT_ALL_SCORED,"Đợt còn hồ sơ chờ Khoa hoặc Trường xử lý.");
 
         if (council.getStatus() == CouncilStatus.CANCELLED) {
@@ -680,7 +663,10 @@ public class CouncilServiceImpl implements CouncilService {
         }
 
         for (CouncilInnovation ci : assignments) {
-            if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
+            if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG && !legacy) {
+                if (ci.getInnovation().isScore() && ci.getInnovation().getStatus() == InnovationStatus.PENDING_TRUONG_REVIEW)
+                    concludeInnovation(council, ci.getInnovation());
+            } else if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
                 if (!Set.of(InnovationStatus.TRUONG_APPROVED, InnovationStatus.FINAL_APPROVED, InnovationStatus.TRUONG_REJECTED).contains(ci.getInnovation().getStatus()))
                     throw new AppException(ErrorCode.COUNCIL_INNOVATION_NOT_ALL_SCORED, "Còn sáng kiến chưa chốt biểu quyết.");
             } else if (ci.getInnovation().isScore() && ci.getInnovation().getStatus() == InnovationStatus.PENDING_KHOA_REVIEW)
@@ -695,17 +681,27 @@ public class CouncilServiceImpl implements CouncilService {
 
     /** Puts every faculty-approved innovation of the round into the round's school council(s). */
     private void forwardToSchool(String roundId) {
-        for (Council school : councilRepository.findByInnovationRound_Id(roundId)) {
-            if (school.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
-                entityManager.refresh(school,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-                schoolVoting.assignEligible(school);
-            }
-        }
+        List<Council> schools = councilRepository.findByInnovationRound_Id(roundId).stream()
+                .filter(c -> c.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG).toList();
+        if (schools.isEmpty()) return;
+        for (Council school : schools) entityManager.refresh(school, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        // nhiều hội đồng Trường: chia đều bài vừa đạt cấp Khoa (ít tải nhất, tránh tác giả, ưu tiên tránh cùng khoa)
+        distribution.distribute(roundId, ReviewCouncilLevelEnum.TRUONG, null, false, actorOrSystem());
+    }
+
+    private static String actorOrSystem() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth == null || auth.getName() == null || "anonymousUser".equals(auth.getName()) ? "SYSTEM" : auth.getName();
     }
 
     /** Rule 1: once every eligible member has scored and the average passes, the faculty approves right away. */
     private void approveIfAllScored(Council council, Innovation innovation) {
-        if (council.getReviewCouncilLevelEnum() != ReviewCouncilLevelEnum.KHOA || !allScoredAndPassing(council, innovation)) return;
+        if (schoolVoting.legacyVoting(council) || !allScoredAndPassing(council, innovation)) return;
+        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
+            innovation.setStatus(InnovationStatus.TRUONG_APPROVED);
+            innovationRepository.save(innovation);
+            return;
+        }
         innovation.setStatus(InnovationStatus.KHOA_APPROVED);
         innovationRepository.save(innovation);
         forwardToSchool(council.getInnovationRound().getId());
@@ -713,9 +709,12 @@ public class CouncilServiceImpl implements CouncilService {
 
     /** Below the passing score it stays pending until the council's deadline (members may still revise). */
     private boolean allScoredAndPassing(Council council, Innovation innovation) {
-        if (!innovation.isScore() || innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW) return false;
+        if (!innovation.isScore() || innovation.getStatus() != CouncilScoringRules.pendingStatus(council.getReviewCouncilLevelEnum())) return false;
         var all = reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), innovation.getId());
         try { CouncilScoringRules.requireComplete(council, innovation, all); } catch (AppException notYet) { return false; }
+        // phiếu lệch chưa được người quản lý hội đồng xử lý: chưa duyệt sớm
+        if (CouncilScoringRules.eligibleScores(council, innovation, all).stream().anyMatch(s -> s.getDeviationStatus() != null && s.getDeviationStatus().pending()))
+            return false;
         return CouncilScoringRules.passes(council.getInnovationRound(), CouncilScoringRules.eligibleScores(council, innovation, all));
     }
 
@@ -728,8 +727,11 @@ public class CouncilServiceImpl implements CouncilService {
     @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
     public int settleSchoolCouncils(String roundId) {
         int settled = 0;
-        for (Council council : councilRepository.findByInnovationRound_Id(roundId))
-            settled += schoolVoting.settle(council);
+        for (Council council : councilRepository.findByInnovationRound_Id(roundId)) {
+            if (council.getReviewCouncilLevelEnum() != ReviewCouncilLevelEnum.TRUONG) continue;
+            if (schoolVoting.legacyVoting(council)) { settled += schoolVoting.settle(council); continue; }
+            settled += settleByScores(council, true);
+        }
         return settled;
     }
 
@@ -743,38 +745,78 @@ public class CouncilServiceImpl implements CouncilService {
             InnovationRound round = council.getInnovationRound();
             if (round == null || round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE
                     || council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED) continue;
-            boolean over = khoaTimeOver(council, today);
-            int before = settled;
-            for (CouncilInnovation ci : councilInnovationRepository.findByCouncil_Id(council.getId())) {
-                Innovation innovation = ci.getInnovation();
-                if (!innovation.isScore() || innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW) continue;
-                if (over) {
-                    var scores = CouncilScoringRules.eligibleScores(council, innovation,
-                            reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), innovation.getId()));
-                    innovation.setStatus(CouncilScoringRules.passes(round, scores) ? InnovationStatus.KHOA_APPROVED : InnovationStatus.KHOA_REJECTED);
-                } else if (allScoredAndPassing(council, innovation)) {
-                    innovation.setStatus(InnovationStatus.KHOA_APPROVED); // rule 1 for sheets saved before it existed
-                } else continue;
-                innovationRepository.save(innovation);
-                settled++;
-            }
-            if (over) {
-                council.setStatus(CouncilStatus.COMPLETED);
-                councilRepository.save(council);
-            }
-            if (over || settled > before) rounds.add(round.getId());
+            int done = settleCouncil(council, timeOver(council, today));
+            if (done > 0 || council.getStatus() == CouncilStatus.COMPLETED) rounds.add(round.getId());
+            settled += done;
         }
         rounds.forEach(this::forwardToSchool);
+        // Hội đồng Trường chấm điểm (không phải hội đồng bỏ phiếu cũ): cùng quy tắc khi hết hạn chấm cấp Trường
+        for (Council council : councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.TRUONG)) {
+            InnovationRound round = council.getInnovationRound();
+            if (round == null || round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE
+                    || council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED
+                    || schoolVoting.legacyVoting(council)) continue;
+            settled += settleCouncil(council, timeOver(council, today));
+        }
         return settled;
     }
 
-    /** The council's own last day has passed, or the round's faculty scoring phase is over. */
-    private static boolean khoaTimeOver(Council council, java.time.LocalDate today) {
+    /** Chốt hội đồng chấm điểm theo phiếu đã có (hết thời gian), rồi đóng hội đồng. */
+    private int settleByScores(Council council, boolean over) {
+        if (council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED) return 0;
+        return settleCouncil(council, over);
+    }
+
+    /**
+     * Rule 1 (đủ phiếu, đạt, không còn phiếu lệch chờ xử lý → duyệt ngay) và Rule 2 (hết thời gian → chốt theo phiếu đã có:
+     * trung bình ≥ ngưỡng đạt là đạt, còn lại không đạt; phiếu lệch chưa xử lý được ghi "quá hạn chưa xử lý").
+     */
+    private int settleCouncil(Council council, boolean over) {
+        InnovationRound round = council.getInnovationRound();
+        boolean school = council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG;
+        InnovationStatus pending = CouncilScoringRules.pendingStatus(council.getReviewCouncilLevelEnum());
+        int settled = 0;
+        for (CouncilInnovation ci : councilInnovationRepository.findByCouncil_Id(council.getId())) {
+            Innovation innovation = ci.getInnovation();
+            if (!innovation.isScore() || innovation.getStatus() != pending) continue;
+            if (over) {
+                var all = reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), innovation.getId());
+                expirePendingDeviations(all);
+                boolean passed = CouncilScoringRules.passes(round, CouncilScoringRules.eligibleScores(council, innovation, all));
+                innovation.setStatus(school ? (passed ? InnovationStatus.TRUONG_APPROVED : InnovationStatus.TRUONG_REJECTED)
+                        : (passed ? InnovationStatus.KHOA_APPROVED : InnovationStatus.KHOA_REJECTED));
+            } else if (allScoredAndPassing(council, innovation)) {
+                innovation.setStatus(school ? InnovationStatus.TRUONG_APPROVED : InnovationStatus.KHOA_APPROVED); // rule 1 for sheets saved before it existed
+            } else continue;
+            innovation.setUpdateBy("SYSTEM");
+            innovationRepository.save(innovation);
+            settled++;
+        }
+        if (over) {
+            council.setStatus(CouncilStatus.COMPLETED);
+            councilRepository.save(council);
+        }
+        return settled;
+    }
+
+    private void expirePendingDeviations(List<ReviewScore> scores) {
+        for (ReviewScore score : scores) {
+            if (score.getDeviationStatus() == null || !score.getDeviationStatus().pending()) continue;
+            score.setDeviationStatus(ReviewScore.DeviationStatus.EXPIRED);
+            score.setDeviationReason("Quá hạn chưa xử lý — đã chốt theo điểm hiện có.");
+            score.setDeviationResolvedBy("SYSTEM");
+            score.setDeviationResolvedAt(new Date());
+            reviewScoreRepository.save(score);
+        }
+    }
+
+    /** The council's own last day has passed, or the round's scoring phase of the council's level is over. */
+    private static boolean timeOver(Council council, java.time.LocalDate today) {
         if (council.getEndDate() != null && today.isAfter(InnovationSchedule.day(council.getEndDate()))) return true;
         var phases = council.getInnovationRound().getInnovationPhases();
         if (phases == null) return false;
         return phases.stream().filter(ph -> ph.getPhaseType() == PhaseTypeEnum.SCORING
-                        && ph.getReviewCouncilLevel() == ReviewCouncilLevelEnum.KHOA && ph.getEndDate() != null)
+                        && ph.getReviewCouncilLevel() == council.getReviewCouncilLevelEnum() && ph.getEndDate() != null)
                 .map(ph -> InnovationSchedule.day(ph.getEndDate())).max(Comparator.naturalOrder())
                 .map(today::isAfter).orElse(false);
     }
@@ -812,7 +854,7 @@ public class CouncilServiceImpl implements CouncilService {
 
     private boolean concludeInnovation(Council council, Innovation innovation) {
         requireScoredInnovation(innovation);
-        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG)
+        if (schoolVoting.legacyVoting(council))
             throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Kết quả Trường chỉ được chốt bằng đa số phiếu.");
         boolean departmentLevel = council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA;
         InnovationStatus pending = departmentLevel ? InnovationStatus.PENDING_KHOA_REVIEW : InnovationStatus.PENDING_TRUONG_REVIEW;
@@ -863,6 +905,8 @@ public class CouncilServiceImpl implements CouncilService {
         score.setUpdatedBy(currentUser.getPersonalId());
 
         ReviewScore saved = reviewScoreRepository.save(score);
+        reviewScoreRepository.flush();
+        reviewDeviations(score.getCouncilMember().getCouncil(), score.getInnovation(), saved.getId());
         approveIfAllScored(score.getCouncilMember().getCouncil(), score.getInnovation());
         return toScoreResponse(saved);
     }
@@ -880,7 +924,11 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.SCORE_ACCESS_DENIED);
         }
 
+        Council council = score.getCouncilMember().getCouncil();
+        Innovation innovation = score.getInnovation();
         reviewScoreRepository.delete(score);
+        reviewScoreRepository.flush();
+        reviewDeviations(council, innovation, null);
     }
 
     @Override
@@ -936,8 +984,8 @@ public class CouncilServiceImpl implements CouncilService {
                                 .map(sub -> new CouncilScoringContext.Child(sub.getId(), sub.getName(), sub.getMaxScore())).toList()))
                 .toList();
         String reason = null;
-        if (council.getReviewCouncilLevelEnum()==ReviewCouncilLevelEnum.TRUONG) {
-            reason="Hội đồng Trường dùng phiếu đồng ý / không đồng ý.";
+        if (schoolVoting.legacyVoting(council)) {
+            reason="Hội đồng Trường này dùng phiếu đồng ý / không đồng ý.";
         } else if (!assigned.getInnovation().isScore()) {
             reason = "Sáng kiến này chỉ theo dõi, không chấm điểm.";
         } else if (CouncilScoringRules.isAuthor(assigned.getInnovation(), viewer)) {
@@ -955,6 +1003,232 @@ public class CouncilServiceImpl implements CouncilService {
                 .stream().filter(sc -> sc.getCouncilMember() != null && Objects.equals(member.getId(), sc.getCouncilMember().getId()))
                 .findFirst().map(this::toScoreResponse).orElse(null);
         return new CouncilScoringContext(criteria, own, reason == null, reason, CouncilScoringRules.passingScore(council.getInnovationRound()));
+    }
+
+    // ── Chấm lệch ──────────────────────────────────────────────────────────────
+
+    /**
+     * Kiểm tra chấm lệch của một sáng kiến sau mỗi lần lưu / sửa / xoá phiếu (chỉ khi mọi thành viên hợp lệ đã chấm).
+     * Phiếu vừa sửa bị lệch thì về "chờ xử lý"; phiếu người khác đã được chấp nhận / yêu cầu chấm lại thì giữ trạng thái.
+     */
+    private void reviewDeviations(Council council, Innovation innovation, String changedScoreId) {
+        if (council == null || innovation == null || schoolVoting.legacyVoting(council)) return;
+        List<ReviewScore> all = reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), innovation.getId());
+        List<ReviewScore> eligible = CouncilScoringRules.eligibleScores(council, innovation, all);
+        boolean complete = true;
+        try { CouncilScoringRules.requireComplete(council, innovation, all); } catch (AppException notYet) { complete = false; }
+        InnovationRound round = council.getInnovationRound();
+        var definition = CouncilScoringRules.criteria(round);
+        Map<String, ScoreDeviationRules.Finding> findings = new HashMap<>();
+        if (complete) {
+            var criteria = definition.stream().map(c -> new ScoreDeviationRules.Criterion(c.getId(), c.getName(), c.getMaxScore())).toList();
+            var sheets = eligible.stream().map(sc -> new ScoreDeviationRules.Sheet(sc.getId(), sc.getActualScore(),
+                    ScoreDeviationRules.criterionPoints(definition, sc.getContent()))).toList();
+            ScoreDeviationRules.analyse(sheets, criteria, CouncilScoringRules.deviationThreshold(round),
+                    CouncilScoringRules.criterionDeviationPct(round), CouncilScoringRules.passingScore(round))
+                    .forEach(f -> findings.put(f.sheetId(), f));
+        }
+        for (ReviewScore score : eligible) {
+            ReviewScore.DeviationStatus before = score.getDeviationStatus() == null ? ReviewScore.DeviationStatus.NONE : score.getDeviationStatus();
+            ScoreDeviationRules.Finding finding = findings.get(score.getId());
+            ReviewScore.DeviationStatus after;
+            if (finding == null) {
+                // chưa đủ phiếu để so: giữ yêu cầu chấm lại đang mở, bỏ cờ lệch cũ
+                after = before == ReviewScore.DeviationStatus.RESCORE_REQUESTED ? before : ReviewScore.DeviationStatus.NONE;
+                score.setDeviationValue(null);
+                score.setDeviationDetail(null);
+            } else {
+                score.setDeviationValue(Math.round(finding.deviation() * 100) / 100.0);
+                score.setDeviationDetail(deviationDetail(finding));
+                if (!finding.flagged()) after = ReviewScore.DeviationStatus.NONE;
+                else if (!Objects.equals(score.getId(), changedScoreId)
+                        && (before == ReviewScore.DeviationStatus.ACCEPTED || before == ReviewScore.DeviationStatus.RESCORE_REQUESTED)) after = before;
+                else after = ReviewScore.DeviationStatus.FLAGGED;
+            }
+            score.setDeviationStatus(after);
+            reviewScoreRepository.save(score);
+        }
+    }
+
+    private static tools.jackson.databind.JsonNode deviationDetail(ScoreDeviationRules.Finding finding) {
+        var factory = tools.jackson.databind.node.JsonNodeFactory.instance;
+        var detail = factory.objectNode();
+        detail.put("median", Math.round(finding.median() * 100) / 100.0);
+        detail.put("flipsResult", finding.flipsResult());
+        var criteria = factory.arrayNode();
+        for (var gap : finding.criteria()) {
+            var item = factory.objectNode();
+            item.put("criterionId", gap.criterionId());
+            item.put("name", gap.name());
+            item.put("score", gap.score());
+            item.put("median", gap.median());
+            item.put("gap", Math.round(gap.gap() * 100) / 100.0);
+            item.put("maxScore", gap.maxScore());
+            criteria.add(item);
+        }
+        detail.set("criteria", criteria);
+        return detail;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CouncilDeviationResponse getDeviations(String councilId) {
+        Council council = councilRepository.findDetailById(councilId)
+                .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
+        assertCanManage(council);
+        List<ReviewScore> all = reviewScoreRepository.findByCouncilMember_Council_Id(councilId);
+        List<CouncilDeviationResponse.Sheet> sheets = all.stream()
+                .filter(sc -> sc.getDeviationStatus() != null && sc.getDeviationStatus() != ReviewScore.DeviationStatus.NONE)
+                .sorted(Comparator.comparing((ReviewScore sc) -> !sc.getDeviationStatus().pending())
+                        .thenComparing(sc -> sc.getInnovation().getInnovationName(), Comparator.nullsLast(String::compareTo)))
+                .map(sc -> new CouncilDeviationResponse.Sheet(sc.getId(), sc.getInnovation().getId(), sc.getInnovation().getInnovationName(),
+                        sc.getCouncilMember().getUser().getId(), sc.getCouncilMember().getUser().getFullName(), sc.getActualScore(),
+                        sc.getDeviationValue(), sc.getDeviationDetail(), sc.getDeviationStatus().name(), sc.getDeviationReason(),
+                        sc.getDeviationResolvedBy(), sc.getDeviationResolvedAt(), sc.getRescoreCount()))
+                .toList();
+        Map<String, List<ReviewScore>> byMember = all.stream().filter(sc -> sc.getDeviationValue() != null)
+                .collect(Collectors.groupingBy(sc -> sc.getCouncilMember().getUser().getId(), LinkedHashMap::new, Collectors.toList()));
+        List<CouncilDeviationResponse.MemberBias> members = byMember.values().stream().map(list -> {
+                    User u = list.getFirst().getCouncilMember().getUser();
+                    double avg = list.stream().mapToDouble(ReviewScore::getDeviationValue).average().orElse(0);
+                    int flagged = (int) list.stream().filter(sc -> sc.getDeviationStatus() != ReviewScore.DeviationStatus.NONE).count();
+                    return new CouncilDeviationResponse.MemberBias(u.getId(), u.getFullName(), list.size(), Math.round(avg * 100) / 100.0, flagged);
+                })
+                .sorted(Comparator.comparingDouble((CouncilDeviationResponse.MemberBias b) -> -Math.abs(b.averageDeviation())))
+                .toList();
+        InnovationRound round = council.getInnovationRound();
+        return new CouncilDeviationResponse(CouncilScoringRules.deviationThreshold(round), CouncilScoringRules.criterionDeviationPct(round), sheets, members);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public CouncilScoreResponse requestRescore(String councilId, String scoreId, String reason) {
+        ReviewScore score = deviationScore(councilId, scoreId, reason);
+        if (score.getDeviationStatus() != ReviewScore.DeviationStatus.FLAGGED && score.getDeviationStatus() != ReviewScore.DeviationStatus.ACCEPTED)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ yêu cầu chấm lại phiếu đang bị đánh dấu lệch.");
+        User actor = getCurrentUser();
+        score.setDeviationStatus(ReviewScore.DeviationStatus.RESCORE_REQUESTED);
+        score.setDeviationReason(reason.trim());
+        score.setDeviationResolvedBy(actor.getFullName());
+        score.setDeviationResolvedAt(new Date());
+        score.setRescoreCount((score.getRescoreCount() == null ? 0 : score.getRescoreCount()) + 1);
+        ReviewScore saved = reviewScoreRepository.save(score);
+        audit.save(new AdminAuditEvent(actor.getPersonalId(), "SCORE_RESCORE_REQUESTED", scoreId));
+        User member = score.getCouncilMember().getUser();
+        notifications.send(List.of(new fit.iuh.notification.NotificationService.Message(member.getId(),
+                "Yêu cầu chấm lại sáng kiến",
+                "Phiếu chấm “" + score.getInnovation().getInnovationName() + "” lệch nhiều so với các thành viên khác. Lý do: " + reason.trim(),
+                fit.iuh.notification.Notification.Type.RESCORE_REQUESTED, "/councils/" + councilId,
+                "rescore:" + scoreId + ":" + saved.getRescoreCount())));
+        return toScoreResponse(saved);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public CouncilScoreResponse acceptDeviation(String councilId, String scoreId, String reason) {
+        ReviewScore score = deviationScore(councilId, scoreId, reason);
+        if (score.getDeviationStatus() == null || !score.getDeviationStatus().pending())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Phiếu không ở trạng thái chờ xử lý lệch.");
+        User actor = getCurrentUser();
+        score.setDeviationStatus(ReviewScore.DeviationStatus.ACCEPTED);
+        score.setDeviationReason(reason.trim());
+        score.setDeviationResolvedBy(actor.getFullName());
+        score.setDeviationResolvedAt(new Date());
+        ReviewScore saved = reviewScoreRepository.save(score);
+        reviewScoreRepository.flush();
+        audit.save(new AdminAuditEvent(actor.getPersonalId(), "SCORE_DEVIATION_ACCEPTED", scoreId));
+        approveIfAllScored(score.getCouncilMember().getCouncil(), score.getInnovation());
+        return toScoreResponse(saved);
+    }
+
+    /** Phiếu thuộc hội đồng, người gọi quản lý được hội đồng, hội đồng còn hoạt động, sáng kiến chưa chốt, có lý do. */
+    private ReviewScore deviationScore(String councilId, String scoreId, String reason) {
+        Council council = councilRepository.findDetailById(councilId)
+                .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
+        assertCanManage(council);
+        if (council.getStatus() == CouncilStatus.COMPLETED || council.getStatus() == CouncilStatus.CANCELLED)
+            throw new AppException(ErrorCode.COUNCIL_COMPLETED_CANNOT_MODIFY);
+        if (!StringUtils.hasText(reason) || reason.trim().length() > 2000)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Vui lòng nhập lý do (tối đa 2000 ký tự).");
+        ReviewScore score = reviewScoreRepository.findById(scoreId)
+                .orElseThrow(() -> new AppException(ErrorCode.SCORE_NOT_EXISTED));
+        if (score.getCouncilMember() == null || !councilId.equals(score.getCouncilMember().getCouncil().getId()))
+            throw new AppException(ErrorCode.SCORE_NOT_EXISTED);
+        if (score.getInnovation().getStatus() != CouncilScoringRules.pendingStatus(council.getReviewCouncilLevelEnum()))
+            throw new AppException(ErrorCode.INNOVATION_ALREADY_DECIDED, "Sáng kiến đã được chốt kết quả.");
+        return score;
+    }
+
+    // ── Chia hội đồng ──────────────────────────────────────────────────────────
+
+    @Override
+    @Transactional(readOnly = true)
+    public fit.iuh.innovation.dto.request.council.CouncilPlanning.PlanResponse planCouncils(fit.iuh.innovation.dto.request.council.CouncilPlanning.PlanRequest request) {
+        requirePlanScope(request.level(), request.departmentId());
+        return distribution.plan(request);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public List<CouncilResponse> createCouncils(fit.iuh.innovation.dto.request.council.CouncilPlanning.BatchRequest request) {
+        Department department = requirePlanScope(request.level(), request.departmentId());
+        Set<String> seen = new HashSet<>();
+        for (var c : request.councils())
+            for (var m : c.members())
+                if (!seen.add(m.userId())) throw new AppException(ErrorCode.DUPLICATE_COUNCIL_MEMBER,
+                        "Mỗi giảng viên chỉ nằm trong một hội đồng của phương án (công bằng khối lượng chấm).");
+        List<Council> created = new ArrayList<>();
+        for (var c : request.councils()) {
+            var members = c.members().stream().map(m -> new CouncilMemberCreateRequest(m.userId(), m.role())).toList();
+            Council council = createCouncilEntity(new CouncilCreateRequest(null, c.name(), null, request.level(),
+                    department == null ? null : department.getId(), request.roundId(), members, request.startDate(), request.endDate()),
+                    request.level(), department, false);
+            if (c.innovationIds() != null && !c.innovationIds().isEmpty())
+                assignInnovationsToCouncil(council.getId(), new CouncilAssignInnovationRequest(c.innovationIds()));
+            created.add(council);
+        }
+        // bài mới phát sinh sau khi xem trước: chia nốt cho đều
+        distribution.distribute(request.roundId(), request.level(), department == null ? null : department.getId(), false, getCurrentUser().getPersonalId());
+        return councilResponses(created);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse distributeInnovations(fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeRequest request) {
+        Department department = requirePlanScope(request.level(), request.departmentId());
+        // khoá đợt: cùng khoá với lập hội đồng, để hai lần phân bổ đồng thời không gán một sáng kiến hai lần
+        innovationRoundRepository.findForCouncilCreation(request.roundId())
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        return distribution.distribute(request.roundId(), request.level(), department == null ? null : department.getId(),
+                Boolean.TRUE.equals(request.rebalance()), getCurrentUser().getPersonalId());
+    }
+
+    /** Cấp Trường: QLKH / quản trị. Cấp Khoa: QLKH / quản trị, hoặc Quản trị viên khoa của đúng khoa. */
+    private Department requirePlanScope(ReviewCouncilLevelEnum level, String departmentId) {
+        User user = getCurrentUser();
+        if (level == ReviewCouncilLevelEnum.TRUONG) {
+            if (!isGlobalUser(user)) throw new AppException(ErrorCode.COUNCIL_MANAGE_DENIED);
+            return null;
+        }
+        if (!StringUtils.hasText(departmentId)) throw new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED);
+        Department department = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
+        if (!isGlobalUser(user) && !(hasAnyRole(user, PredefinedRole.QUAN_TRI_VIEN_KHOA) && user.getDepartment() != null
+                && department.getId().equals(user.getDepartment().getId())))
+            throw new AppException(ErrorCode.COUNCIL_DEPARTMENT_SCOPE_DENIED);
+        return department;
+    }
+
+    /** Hội đồng Trường: khoá danh sách thành viên sau phiếu đầu tiên (phiếu bầu cũ hoặc phiếu chấm). */
+    private void requireEditableRoster(Council council) {
+        if (council.getReviewCouncilLevelEnum() != ReviewCouncilLevelEnum.TRUONG) return;
+        schoolVoting.requireEditableRoster(council);
+        if (reviewScoreRepository.existsByCouncilMember_Council_Id(council.getId()))
+            throw new AppException(ErrorCode.COUNCIL_COMPLETED_CANNOT_MODIFY, "Danh sách thành viên đã khóa sau phiếu chấm đầu tiên.");
     }
 
     // ── Helper Methods ─────────────────────────────────────────────────────────
@@ -1049,7 +1323,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_COMPLETED_CANNOT_MODIFY);
         }
 
-        if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG)
+        if (schoolVoting.legacyVoting(council))
             throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS, "Phiếu Trường không được sửa hoặc xóa.");
 
         councilInnovationRepository.findByCouncil_IdAndInnovation_Id(councilId, innovationId)
@@ -1067,7 +1341,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.SCORE_NOT_EXISTED);
         }
         requireScoredInnovation(score.getInnovation());
-        if (score.getInnovation().getStatus() != null && score.getInnovation().getStatus() != InnovationStatus.PENDING_KHOA_REVIEW)
+        if (score.getInnovation().getStatus() != null && score.getInnovation().getStatus() != CouncilScoringRules.pendingStatus(council.getReviewCouncilLevelEnum()))
             throw new AppException(ErrorCode.INNOVATION_ALREADY_DECIDED, "Sáng kiến đã được chốt kết quả, không sửa phiếu được.");
         InnovationSchedule.requireScoring(council.getInnovationRound(), council.getReviewCouncilLevelEnum(), InnovationSchedule.today());
         CouncilSchedule.requireWorkingDay(council, InnovationSchedule.today());
@@ -1084,7 +1358,12 @@ public class CouncilServiceImpl implements CouncilService {
                 score.getActualScore(),
                 score.getScoreLevel(),
                 score.getContent(),
-                score.getCreatedAt()
+                score.getCreatedAt(),
+                score.getDeviationStatus() == null ? "NONE" : score.getDeviationStatus().name(),
+                score.getDeviationValue(),
+                score.getDeviationDetail(),
+                score.getDeviationReason(),
+                score.getRescoreCount()
         );
     }
 

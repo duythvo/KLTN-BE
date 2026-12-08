@@ -70,6 +70,9 @@ class CouncilServiceStage4Test {
     private CouncilMapper councilMapper;
 
     @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
+    @Mock fit.iuh.innovation.service.council.CouncilDistributionService distribution;
+    @Mock fit.iuh.innovation.repository.AdminAuditRepository audit;
+    @Mock fit.iuh.notification.NotificationService notifications;
 
     @InjectMocks
     private CouncilServiceImpl councilService;
@@ -630,32 +633,22 @@ class CouncilServiceStage4Test {
     }
 
     @Test
-    void creationAutomaticallyAssignsAllSubmittedIdeasAndOnlyLocksScoredOnes() {
+    void creationDistributesWaitingIdeasEvenlyAcrossActiveCouncils() {
         stubEligibleCreate();
-        List<Innovation> ideas = java.util.stream.IntStream.range(0, 14)
-                .mapToObj(n -> Innovation.builder().id("idea-" + n).isScore(n < 12)
-                        .status(InnovationStatus.SUBMITTED).build()).toList();
-        when(innovationRepository.findSubmittedForCouncil("round-1", "d1")).thenReturn(ideas);
-        when(councilInnovationRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         councilService.createDepartmentCouncil(scheduledRequest(null, null));
         verify(innovationRoundRepository).findForCouncilCreation("round-1");
-        verify(councilInnovationRepository).saveAll(argThat(rows -> {
-            var list = new java.util.ArrayList<CouncilInnovation>(); rows.forEach(list::add);
-            return list.size() == 14 && list.stream().allMatch(ci -> ci.getAssignedAt() != null && ci.getAssignedBy() != null);
-        }));
-        assertTrue(ideas.subList(0,12).stream().allMatch(i -> i.getStatus() == InnovationStatus.PENDING_KHOA_REVIEW));
-        assertTrue(ideas.subList(12,14).stream().allMatch(i -> i.getStatus() == InnovationStatus.SUBMITTED));
+        // chia đều (CouncilPlanner) các sáng kiến đang chờ vào mọi hội đồng Khoa đang hoạt động của khoa
+        verify(distribution).distribute(eq("round-1"), eq(ReviewCouncilLevelEnum.KHOA), eq("d1"), eq(false), any());
     }
 
     @Test
-    void creationRejectsSecondCouncilForSameRoundAndDepartment() {
+    void aDepartmentMayHaveSeveralCouncilsInOneRound() {
         stubEligibleCreate();
-        when(councilRepository.existsByInnovationRound_IdAndDepartment_IdAndReviewCouncilLevelEnum(
+        // khoa đã có hội đồng trong đợt: vẫn lập thêm được (không còn chặn "1 hội đồng / khoa / đợt")
+        lenient().when(councilRepository.existsByInnovationRound_IdAndDepartment_IdAndReviewCouncilLevelEnum(
                 "round-1", "d1", ReviewCouncilLevelEnum.KHOA)).thenReturn(true);
-        assertEquals(ErrorCode.COUNCIL_EXISTED, assertThrows(AppException.class,
-                () -> councilService.createDepartmentCouncil(scheduledRequest(null,null))).getErrorCode());
-        verify(councilRepository, never()).saveAndFlush(any());
-        verifyNoInteractions(innovationRepository);
+        councilService.createDepartmentCouncil(scheduledRequest(null, null));
+        verify(councilRepository).saveAndFlush(any());
     }
 
     @Test

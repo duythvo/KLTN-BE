@@ -71,6 +71,9 @@ class CouncilServiceStage3Test {
     private CouncilMapper councilMapper;
 
     @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
+    @Mock fit.iuh.innovation.service.council.CouncilDistributionService distribution;
+    @Mock fit.iuh.innovation.repository.AdminAuditRepository audit;
+    @Mock fit.iuh.notification.NotificationService notifications;
 
     @InjectMocks
     private CouncilServiceImpl councilService;

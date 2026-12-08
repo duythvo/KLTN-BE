@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
 public interface InnovationReviewService {
     public record Member(String memberId,String userId,String name,String role,boolean eligible,boolean submitted,Integer score,Boolean approved,String comment,JsonNode content,Date updatedAt){}
 
-    public record Group(String councilId,String councilName,String level,String status,int passingScore,Double averageScore,int eligibleCount,int submittedCount,boolean provisional,int yes,int no,boolean canScore,boolean canVote,List<ScoringCriteriaResponse> criteria,List<Member> members){}
+    public record Group(String councilId,String councilName,String level,String status,int passingScore,Double averageScore,int eligibleCount,int submittedCount,boolean provisional,int yes,int no,boolean canScore,boolean canVote,List<ScoringCriteriaResponse> criteria,List<Member> members,
+                        /** Hội đồng Trường bỏ phiếu cũ (true) hay chấm điểm (false — mặc định từ 2026-12-08). */ boolean voting){}
 
     public record Progress(String innovationId,String councilName,int submittedCount,int eligibleCount,Double averageScore,boolean provisional){}
 

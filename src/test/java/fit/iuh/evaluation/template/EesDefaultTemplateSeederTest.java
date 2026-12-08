@@ -36,20 +36,20 @@ class EesDefaultTemplateSeederTest {
     }
 
     @Test void aFunctionWithoutTemplateGetsTheDefaultOne() {
-        ReflectionTestUtils.setField(seeder, "mode", "auto");
+        ReflectionTestUtils.setField(seeder, "mode", "auto"); ReflectionTestUtils.setField(seeder, "eesEnabled", true);
         assertTrue(seeder.ensure("MAU_01"));
         verify(defaults).create("MAU_01", true);
     }
 
     @Test void aUsableTemplateIsKeptEvenIfTheSystemMadeIt() {
-        ReflectionTestUtils.setField(seeder, "mode", "auto");
+        ReflectionTestUtils.setField(seeder, "mode", "auto"); ReflectionTestUtils.setField(seeder, "eesEnabled", true);
         bound("t1", "system", true);
         assertFalse(seeder.ensure("MAU_01"));
         verify(defaults, never()).create(anyString(), anyBoolean());
     }
 
     @Test void aSystemTemplateWithFilesMissingOnMinioIsRebuilt() {
-        ReflectionTestUtils.setField(seeder, "mode", "auto");
+        ReflectionTestUtils.setField(seeder, "mode", "auto"); ReflectionTestUtils.setField(seeder, "eesEnabled", true);
         bound("t1", "system", false);
         assertTrue(seeder.ensure("MAU_01"));
         verify(service).deleteTemplate("t1");
@@ -57,7 +57,7 @@ class EesDefaultTemplateSeederTest {
     }
 
     @Test void aUserTemplateIsNeverDeleted() {
-        ReflectionTestUtils.setField(seeder, "mode", "replace");
+        ReflectionTestUtils.setField(seeder, "mode", "replace"); ReflectionTestUtils.setField(seeder, "eesEnabled", true);
         bound("t1", "admin", true);
         assertFalse(seeder.ensure("MAU_01"), "người dùng soạn, dùng tốt: giữ");
         bound("t2", "admin", false);

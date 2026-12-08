@@ -18,7 +18,8 @@ import java.util.*;
 
 public interface ScoringRuleSetService {
     public record RuleSet(String id,String decisionNumber,String title,Date issuedDate,String contentGuide,int passingScore,
-                          boolean defaultRule,boolean archived,boolean used,List<ScoringCriteriaResponse> scoringCriteria,String decisionFileName) {}
+                          boolean defaultRule,boolean archived,boolean used,List<ScoringCriteriaResponse> scoringCriteria,String decisionFileName,
+                          int deviationThreshold,int criterionDeviationPct) {}
 
     List<RuleSet> list(boolean includeArchived);
     RuleSet get(String id);

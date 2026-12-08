@@ -30,6 +30,8 @@ public interface ReviewScoreRepository extends JpaRepository<ReviewScore, String
 
     boolean existsByCouncilMember_Id(String councilMemberId);
 
+    boolean existsByCouncilMember_Council_Id(String councilId);
+
     long countByCouncilMember_Council_IdAndInnovation_Id(String councilId, String innovationId);
 
     List<ReviewScore> findByCouncilMember_Council_IdAndInnovation_Id(String councilId, String innovationId);

@@ -49,7 +49,9 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
         var all=scores.findByInnovation_Id(id);
         List<Group> result=new ArrayList<>();
         for(var assignment:assigned){
-            var c=assignment.getCouncil();boolean school=c.getReviewCouncilLevelEnum()==ReviewCouncilLevelEnum.TRUONG;
+            var c=assignment.getCouncil();
+            // chỉ hội đồng Trường đã có phiếu bầu cũ mới dùng Đồng ý/Không đồng ý; hội đồng Trường mới chấm điểm như Khoa
+            boolean school=c.getReviewCouncilLevelEnum()==ReviewCouncilLevelEnum.TRUONG&&votes.hasVotes(c.getId());
             var eligible=CouncilScoringRules.eligibleMembers(c,idea);
             var numeric=CouncilScoringRules.eligibleScores(c,idea,all);
             var ballots=school?votes.findVotes(c.getId(),id):List.<Review>of();
@@ -65,11 +67,11 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
             members.sort(Comparator.comparing(Member::name));
             boolean ownEligible=c.getCouncilMembers().stream().anyMatch(m->m.getUser().getId().equals(viewer.getId())&&eligible.contains(m.getId()));
             boolean canScore=ownEligible&&idea.isScore()&&!school&&c.getStatus()!=CouncilStatus.COMPLETED&&c.getStatus()!=CouncilStatus.CANCELLED;
-            if(canScore)try{InnovationSchedule.requireScoring(c.getInnovationRound(),ReviewCouncilLevelEnum.KHOA,InnovationSchedule.today());CouncilSchedule.requireWorkingDay(c,InnovationSchedule.today());}catch(AppException e){canScore=false;}
+            if(canScore)try{InnovationSchedule.requireScoring(c.getInnovationRound(),c.getReviewCouncilLevelEnum(),InnovationSchedule.today());CouncilSchedule.requireWorkingDay(c,InnovationSchedule.today());}catch(AppException e){canScore=false;}
             result.add(new Group(c.getId(),c.getName(),c.getReviewCouncilLevelEnum().name(),c.getStatus().name(),CouncilScoringRules.passingScore(c.getInnovationRound()),
                 school||numeric.isEmpty()?null:numeric.stream().mapToInt(ReviewScore::getActualScore).average().orElse(0),eligible.size(),school?summary.yes()+summary.no():numeric.size(),
                 c.getStatus()!=CouncilStatus.COMPLETED,summary.yes(),summary.no(),canScore,school&&summary.canVote(),
-                ScoringRuleSetServiceImpl.ordered(c.getInnovationRound().getInnovationDecision()).stream().map(criteriaMapper::toResponse).toList(),members));
+                ScoringRuleSetServiceImpl.ordered(c.getInnovationRound().getInnovationDecision()).stream().map(criteriaMapper::toResponse).toList(),members,school));
         }
         return result.stream().sorted(Comparator.comparing(Group::level).thenComparing(Group::councilName)).toList();
     }

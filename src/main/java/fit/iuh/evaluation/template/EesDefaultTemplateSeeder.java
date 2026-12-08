@@ -44,9 +44,13 @@ public class EesDefaultTemplateSeeder implements ApplicationRunner {
     @Value("${app.ees.seed-default-templates:auto}")
     private String mode;
 
+    /** Phân hệ Đánh giá viên chức tạm ngưng (2026-12-08): không dựng lại mẫu EES đã xoá (V2_83). */
+    @Value("${ees.enabled:false}")
+    private boolean eesEnabled;
+
     @Override
     public void run(ApplicationArguments args) {
-        if ("false".equalsIgnoreCase(mode)) { log.info("EES default templates: disabled"); return; }
+        if (!eesEnabled || "false".equalsIgnoreCase(mode)) { log.info("EES default templates: disabled"); return; }
         var context = SecurityContextHolder.getContext();
         var previous = context.getAuthentication();
         context.setAuthentication(new UsernamePasswordAuthenticationToken(SYSTEM, null, AuthorityUtils.createAuthorityList("ROLE_ADMIN")));

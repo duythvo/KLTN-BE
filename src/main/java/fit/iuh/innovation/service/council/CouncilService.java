@@ -59,5 +59,23 @@ public interface CouncilService {
 
     List<CouncilScoreResponse> getInnovationScores(String councilId, String innovationId);
 
+    /** Phiếu chấm lệch + độ lệch hệ thống từng thành viên (người quản lý hội đồng). */
+    CouncilDeviationResponse getDeviations(String councilId);
+
+    /** Yêu cầu thành viên chấm lại phiếu lệch (bắt buộc lý do; thông báo cho thành viên). */
+    CouncilScoreResponse requestRescore(String councilId, String scoreId, String reason);
+
+    /** Chấp nhận phiếu lệch (bắt buộc lý do). */
+    CouncilScoreResponse acceptDeviation(String councilId, String scoreId, String reason);
+
+    /** Đề xuất chia giảng viên + sáng kiến thành nhiều hội đồng (không ghi dữ liệu). */
+    fit.iuh.innovation.dto.request.council.CouncilPlanning.PlanResponse planCouncils(fit.iuh.innovation.dto.request.council.CouncilPlanning.PlanRequest request);
+
+    /** Tạo nhiều hội đồng theo phương án đã xem trước. */
+    List<CouncilResponse> createCouncils(fit.iuh.innovation.dto.request.council.CouncilPlanning.BatchRequest request);
+
+    /** Chia sáng kiến đang chờ (và, nếu yêu cầu, bài chưa ai chấm) đều vào các hội đồng đang hoạt động. */
+    fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse distributeInnovations(fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeRequest request);
+
     CouncilResponse deleteCouncil(String councilId);
 }

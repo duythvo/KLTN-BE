@@ -47,7 +47,8 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
     private InnovationDecision defaultEntity(){return decisions.findFirstByLibraryTemplateTrueAndDefaultRuleTrueAndArchivedFalse().orElseThrow(()->invalid("Chưa có bộ quy tắc mặc định."));}
     private InnovationDecision library(String id){return decisions.findById(id).filter(InnovationDecision::isLibraryTemplate).orElseThrow(()->invalid("Không tìm thấy bộ quy tắc."));}
     private boolean used(InnovationDecision d){return !d.getInnovationRounds().isEmpty()||decisions.existsBySourceDecisionId(d.getId());}
-    private RuleSet view(InnovationDecision d){return new RuleSet(d.getId(),d.getDecisionNumber(),d.getTitle(),d.getIssuedDate(),d.getContentGuide(),d.getPassingScore(),d.isDefaultRule(),d.isArchived(),used(d),ordered(d).stream().map(mapper::toResponse).toList(),d.getDecisionFileName());}
+    private RuleSet view(InnovationDecision d){return new RuleSet(d.getId(),d.getDecisionNumber(),d.getTitle(),d.getIssuedDate(),d.getContentGuide(),d.getPassingScore(),d.isDefaultRule(),d.isArchived(),used(d),ordered(d).stream().map(mapper::toResponse).toList(),d.getDecisionFileName(),
+            CouncilScoringRules.deviationThreshold(d),CouncilScoringRules.criterionDeviationPct(d));}
     public static List<ScoringCriteria> ordered(InnovationDecision d){return d==null?List.of():d.getScoringCriteria().stream().sorted(Comparator.comparing(ScoringCriteria::getSortOrder,Comparator.nullsLast(Integer::compareTo)).thenComparing(ScoringCriteria::getName)).toList();}
     @Transactional
     public RuleSet create(InnovationDecisionRequest request){
@@ -94,6 +95,12 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
         int threshold=request.passingScore()==null?(source!=null?source.getPassingScore():Objects.requireNonNullElse(target.getPassingScore(),80)):request.passingScore();
         if(threshold<1||threshold>100)throw invalid("Ngưỡng đạt phải từ 1 đến 100.");
         target.setPassingScore(threshold);
+        int deviation=request.deviationThreshold()!=null?request.deviationThreshold():source!=null?CouncilScoringRules.deviationThreshold(source):CouncilScoringRules.deviationThreshold(target);
+        if(deviation<1||deviation>100)throw invalid("Ngưỡng chấm lệch phải từ 1 đến 100 điểm.");
+        target.setDeviationThreshold(deviation);
+        int criterionPct=request.criterionDeviationPct()!=null?request.criterionDeviationPct():source!=null?CouncilScoringRules.criterionDeviationPct(source):CouncilScoringRules.criterionDeviationPct(target);
+        if(criterionPct<1||criterionPct>100)throw invalid("Ngưỡng lệch theo tiêu chí phải từ 1% đến 100%.");
+        target.setCriterionDeviationPct(criterionPct);
         var definitions=request.scoringCriteriaRequests();
         if(definitions==null&&source!=null)definitions=requestOf(source).scoringCriteriaRequests();
         if(definitions!=null){
@@ -115,6 +122,6 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
     }
     private InnovationDecisionRequest requestOf(InnovationDecision d){
         return new InnovationDecisionRequest(d.getDecisionNumber(),d.getYearDecision(),d.getIssuedDate(),d.getTitle(),d.getContentGuide(),
-            ordered(d).stream().map(c->new ScoringCriteriaRequest(c.getName(),c.getMaxScore(),c.getSubCriteria().stream().sorted(Comparator.comparing(SubCriteria::getSortOrder,Comparator.nullsLast(Integer::compareTo))).map(s->new SubCriteriaReqquest(s.getName(),s.getMaxScore())).toList(),CouncilScoringRules.mode(c))).toList(),d.getPassingScore(),d.getId());
+            ordered(d).stream().map(c->new ScoringCriteriaRequest(c.getName(),c.getMaxScore(),c.getSubCriteria().stream().sorted(Comparator.comparing(SubCriteria::getSortOrder,Comparator.nullsLast(Integer::compareTo))).map(s->new SubCriteriaReqquest(s.getName(),s.getMaxScore())).toList(),CouncilScoringRules.mode(c))).toList(),d.getPassingScore(),d.getId(),CouncilScoringRules.deviationThreshold(d),CouncilScoringRules.criterionDeviationPct(d));
     }
 }

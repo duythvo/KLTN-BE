@@ -393,7 +393,10 @@ public class TemplateSourceResolver {
         }
         Object score(FieldSource source,Innovation innovation) {
             if(innovation==null||!innovation.isScore())return null;
-            var all=scores.getOrDefault(innovation.getId(),List.of());
+            // Hội đồng Trường cũng chấm điểm (2026-12-08): lấy điểm theo cấp; mẫu cũ không có tham số → cấp Khoa
+            String level=source.params()!=null&&"TRUONG".equalsIgnoreCase(source.params().get("level"))?"TRUONG":"KHOA";
+            var all=scores.getOrDefault(innovation.getId(),List.<ReviewScore>of()).stream()
+                    .filter(s->s.getCouncilMember().getCouncil().getReviewCouncilLevelEnum().name().equals(level)).toList();
             var councils=all.stream().map(s->s.getCouncilMember().getCouncil()).collect(Collectors.toMap(Council::getId,c->c,(a,b)->a));
             if(councils.size()!=1)return null;
             var council=councils.values().iterator().next();

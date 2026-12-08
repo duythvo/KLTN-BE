@@ -44,6 +44,16 @@ public class InnovationDecision {
     @Builder.Default
     @Column(nullable=false, columnDefinition="integer default 80")
     Integer passingScore = 80;
+
+    /** Ngưỡng chấm lệch (điểm, thang 100): phiếu lệch khi |tổng − trung vị phiếu người khác| ≥ ngưỡng. */
+    @Builder.Default
+    @Column(name = "deviation_threshold", nullable = false, columnDefinition = "integer default 15")
+    Integer deviationThreshold = 15;
+
+    /** Ngưỡng lệch theo tiêu chí (% điểm tối đa của tiêu chí). */
+    @Builder.Default
+    @Column(name = "criterion_deviation_pct", nullable = false, columnDefinition = "integer default 40")
+    Integer criterionDeviationPct = 40;
     @Builder.Default
     @Column(nullable=false, columnDefinition="boolean default false")
     boolean libraryTemplate = false;

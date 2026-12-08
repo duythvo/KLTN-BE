@@ -84,6 +84,22 @@ public final class CouncilScoringRules {
     public static int passingScore(InnovationRound round) {
         return round==null||round.getInnovationDecision()==null||round.getInnovationDecision().getPassingScore()==null?80:round.getInnovationDecision().getPassingScore();
     }
+    public static int deviationThreshold(InnovationDecision d) {
+        return d==null||d.getDeviationThreshold()==null?15:d.getDeviationThreshold();
+    }
+    public static int criterionDeviationPct(InnovationDecision d) {
+        return d==null||d.getCriterionDeviationPct()==null?40:d.getCriterionDeviationPct();
+    }
+    public static int deviationThreshold(InnovationRound round) { return deviationThreshold(round==null?null:round.getInnovationDecision()); }
+    public static int criterionDeviationPct(InnovationRound round) { return criterionDeviationPct(round==null?null:round.getInnovationDecision()); }
+
+    /** Trạng thái "đang chờ hội đồng chấm" của sáng kiến theo cấp hội đồng. */
+    public static fit.iuh.innovation.entity.enums.InnovationStatus pendingStatus(fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level) {
+        return level==fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG
+                ?fit.iuh.innovation.entity.enums.InnovationStatus.PENDING_TRUONG_REVIEW
+                :fit.iuh.innovation.entity.enums.InnovationStatus.PENDING_KHOA_REVIEW;
+    }
+
     public static boolean passes(InnovationRound round,Collection<ReviewScore> scores) {
         return !scores.isEmpty() && scores.stream().mapToLong(ReviewScore::getActualScore).sum()>=(long)passingScore(round)*scores.size();
     }

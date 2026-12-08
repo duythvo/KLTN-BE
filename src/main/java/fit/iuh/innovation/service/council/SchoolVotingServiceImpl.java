@@ -45,6 +45,8 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         // The same council lock serializes voting and roster changes.
         Council council=councils.lockById(councilId).orElseThrow(()->new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
         Innovation innovation=assigned(council,innovationId);
+        if(!legacyVoting(council))
+            throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS,"Hội đồng Trường chấm điểm theo bộ tiêu chí, không bỏ phiếu.");
         User actor=viewer();
         List<Review> existing=votes.findVotes(councilId,innovationId);
         SchoolVoteSummary before=summarize(council,innovation,actor,existing);
@@ -116,6 +118,7 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
      * @return số hồ sơ được chốt
      */
     public int settle(Council council) {
+        if(!legacyVoting(council)) return 0; // hội đồng chấm điểm: chốt ở CouncilServiceImpl.settleSchoolCouncils
         if(council.getReviewCouncilLevelEnum()!=ReviewCouncilLevelEnum.TRUONG
                 ||council.getStatus()==CouncilStatus.COMPLETED||council.getStatus()==CouncilStatus.CANCELLED) return 0;
         int settled=0;
@@ -134,6 +137,10 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         council.setStatus(CouncilStatus.COMPLETED);
         councils.save(council);
         return settled;
+    }
+
+    public boolean legacyVoting(Council council) {
+        return council!=null&&council.getReviewCouncilLevelEnum()==ReviewCouncilLevelEnum.TRUONG&&council.getId()!=null&&votes.hasVotes(council.getId());
     }
 
     public void requireEditableRoster(Council council) {

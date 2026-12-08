@@ -55,5 +55,46 @@ public class ReviewScore {
     @JoinColumn(name = "council_member_id")
     CouncilMember councilMember;
 
+    /** Kết quả kiểm tra chấm lệch — xem {@link fit.iuh.innovation.service.council.ScoreDeviationRules}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "deviation_status", nullable = false, columnDefinition = "varchar(32) default 'NONE'")
+    @Builder.Default
+    DeviationStatus deviationStatus = DeviationStatus.NONE;
+
+    /** Tổng điểm − trung vị tổng điểm của các thành viên khác (âm: chấm thấp hơn). */
+    @Column(name = "deviation_value")
+    Double deviationValue;
+
+    /** Chi tiết: trung vị, các tiêu chí lệch, có làm lật kết quả Đạt/Không đạt không. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "deviation_detail", columnDefinition = "jsonb")
+    JsonNode deviationDetail;
+
+    /** Lý do của người quản lý hội đồng khi yêu cầu chấm lại / chấp nhận phiếu lệch. */
+    @Column(name = "deviation_reason", columnDefinition = "text")
+    String deviationReason;
+    @Column(name = "deviation_resolved_by")
+    String deviationResolvedBy;
+    @Column(name = "deviation_resolved_at")
+    Date deviationResolvedAt;
+
+    @Column(name = "rescore_count", nullable = false, columnDefinition = "integer default 0")
+    @Builder.Default
+    Integer rescoreCount = 0;
+
+    public enum DeviationStatus {
+        /** Không lệch (hoặc chưa đủ phiếu để so). */
+        NONE,
+        /** Lệch, chờ người quản lý hội đồng xử lý. */
+        FLAGGED,
+        /** Đã yêu cầu người chấm chấm lại. */
+        RESCORE_REQUESTED,
+        /** Người quản lý chấp nhận phiếu lệch (có lý do). */
+        ACCEPTED,
+        /** Hết hạn hội đồng mà chưa xử lý — đã chốt theo điểm hiện có. */
+        EXPIRED;
+
+        public boolean pending() { return this == FLAGGED || this == RESCORE_REQUESTED; }
+    }
 
 }

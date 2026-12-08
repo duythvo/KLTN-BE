@@ -62,7 +62,9 @@ public class Notification {
         /** Bình xét online: vòng 1 có người không quá 50% — Trưởng khoa cần xếp loại lại trước vòng 2. */
         RERATE_NEEDED,
         /** Bình xét online: Trưởng khoa xếp loại lại hồ sơ của mình (kèm lý do). */
-        UNIT_RERATED
+        UNIT_RERATED,
+        /** Sáng kiến: người quản lý hội đồng yêu cầu thành viên chấm lại phiếu bị lệch (kèm lý do). */
+        RESCORE_REQUESTED
     }
 
     @Id

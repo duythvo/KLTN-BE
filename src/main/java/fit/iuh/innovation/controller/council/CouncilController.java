@@ -241,6 +241,54 @@ public class CouncilController {
                 .build();
     }
 
+    public record DeviationDecision(@jakarta.validation.constraints.NotBlank(message = "Vui lòng nhập lý do") String reason) {}
+
+    @GetMapping("/{councilId}/deviations")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA') or @councilAccess.isChair(#councilId)")
+    @Operation(summary = "Phiếu chấm lệch", description = "Phiếu có tổng điểm (hoặc điểm một tiêu chí) lệch khỏi trung vị phiếu của cả hội đồng quá ngưỡng của bộ quy tắc, kèm độ lệch hệ thống của từng thành viên.")
+    public ApiResponse<CouncilDeviationResponse> deviations(@PathVariable String councilId) {
+        return ApiResponse.<CouncilDeviationResponse>builder().result(councilService.getDeviations(councilId)).build();
+    }
+
+    @PostMapping("/{councilId}/scores/{scoreId}/request-rescore")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA') or @councilAccess.isChair(#councilId)")
+    @Operation(summary = "Yêu cầu chấm lại phiếu lệch", description = "Bắt buộc lý do; thành viên nhận thông báo và sửa phiếu.")
+    public ApiResponse<CouncilScoreResponse> requestRescore(@PathVariable String councilId, @PathVariable String scoreId,
+                                                            @RequestBody @Valid DeviationDecision request) {
+        return ApiResponse.<CouncilScoreResponse>builder().result(councilService.requestRescore(councilId, scoreId, request.reason())).build();
+    }
+
+    @PostMapping("/{councilId}/scores/{scoreId}/accept-deviation")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA') or @councilAccess.isChair(#councilId)")
+    @Operation(summary = "Chấp nhận phiếu lệch", description = "Bắt buộc lý do; ghi nhật ký quản trị.")
+    public ApiResponse<CouncilScoreResponse> acceptDeviation(@PathVariable String councilId, @PathVariable String scoreId,
+                                                             @RequestBody @Valid DeviationDecision request) {
+        return ApiResponse.<CouncilScoreResponse>builder().result(councilService.acceptDeviation(councilId, scoreId, request.reason())).build();
+    }
+
+    @PostMapping("/plan")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA')")
+    @Operation(summary = "Đề xuất chia hội đồng", description = "Chia giảng viên (đều số người, trộn khoa) và sáng kiến (đều số bài, tránh tác giả, cấp Trường ưu tiên tránh cùng khoa) thành nhiều hội đồng. Không ghi dữ liệu.")
+    public ApiResponse<fit.iuh.innovation.dto.request.council.CouncilPlanning.PlanResponse> plan(
+            @RequestBody @Valid fit.iuh.innovation.dto.request.council.CouncilPlanning.PlanRequest request) {
+        return ApiResponse.<fit.iuh.innovation.dto.request.council.CouncilPlanning.PlanResponse>builder().result(councilService.planCouncils(request)).build();
+    }
+
+    @PostMapping("/batch")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA')")
+    @Operation(summary = "Tạo nhiều hội đồng theo phương án", description = "Tạo trong một giao dịch; lỗi ở bất kỳ hội đồng nào sẽ huỷ toàn bộ.")
+    public ApiResponse<List<CouncilResponse>> createBatch(@RequestBody @Valid fit.iuh.innovation.dto.request.council.CouncilPlanning.BatchRequest request) {
+        return ApiResponse.<List<CouncilResponse>>builder().result(councilService.createCouncils(request)).build();
+    }
+
+    @PostMapping("/distribute")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA')")
+    @Operation(summary = "Phân bổ sáng kiến đều vào các hội đồng", description = "Gán sáng kiến đang chờ; rebalance=true xếp lại cả các bài chưa ai chấm.")
+    public ApiResponse<fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse> distribute(
+            @RequestBody @Valid fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeRequest request) {
+        return ApiResponse.<fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse>builder().result(councilService.distributeInnovations(request)).build();
+    }
+
     @PostMapping("/{councilId}/complete")
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT') or @councilAccess.isChair(#councilId)")
     @Operation(summary = "Kết thúc hội đồng", description = "Chuyển hội đồng sang trạng thái đã kết thúc khi mọi sáng kiến đều đã được tất cả thành viên chấm điểm.")

@@ -48,6 +48,8 @@ class SchoolVotingTest {
         when(assignments.findByCouncil_IdAndInnovation_Id("c","i")).thenReturn(Optional.of(CouncilInnovation.builder().innovation(idea).build()));
         when(assignments.hasCompletedFacultyReview("i")).thenReturn(true);
         when(votes.findVotes("c","i")).thenReturn(ballots);
+        // các test dưới là hội đồng Trường bỏ phiếu cũ (đã có phiếu trước 2026-12-08)
+        when(votes.hasVotes("c")).thenReturn(true);
         login(4);
     }
     void login(int n) {
@@ -108,6 +110,13 @@ class SchoolVotingTest {
         ballot(4,true);
         assertThrows(AppException.class,()->service.vote("c","i",new SchoolDecisionRequest(true,null)));
         verify(votes,never()).saveAndFlush(any()); verifyNoInteractions(audit);
+    }
+    @Test void newSchoolCouncilScoresInsteadOfVoting() { // từ 2026-12-08: hội đồng Trường mới chấm điểm như Khoa
+        when(votes.hasVotes("c")).thenReturn(false);
+        assertFalse(service.legacyVoting(council));
+        assertThrows(AppException.class,()->service.vote("c","i",new SchoolDecisionRequest(true,null)));
+        assertEquals(0,service.settle(council));
+        verify(votes,never()).saveAndFlush(any());
     }
     @Test void rosterFreezesAfterAnyVote() {
         when(votes.hasVotes("c")).thenReturn(true);

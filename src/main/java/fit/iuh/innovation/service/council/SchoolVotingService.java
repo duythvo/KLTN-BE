@@ -26,4 +26,9 @@ public interface SchoolVotingService {
     int settle(Council council);
     void requireEditableRoster(Council council);
     void assignEligible(Council council);
+    /**
+     * Hội đồng Trường còn dùng cơ chế bỏ phiếu cũ (đã có phiếu Đồng ý/Không đồng ý trước 2026-12-08).
+     * Hội đồng Trường mới chấm điểm theo bộ tiêu chí như Hội đồng Khoa.
+     */
+    boolean legacyVoting(Council council);
 }

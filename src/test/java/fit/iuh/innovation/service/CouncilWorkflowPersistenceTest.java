@@ -49,11 +49,13 @@ class CouncilWorkflowPersistenceTest {
     @EntityScan(basePackageClasses = {Innovation.class, User.class})
     @EnableJpaRepositories(basePackageClasses = {UserRepository.class,
             fit.iuh.shared.repository.department.DepartmentRepository.class, fit.iuh.innovation.repository.AdminAuditRepository.class})
-    @Import({CouncilServiceImpl.class, SchoolInnovationDecisionServiceImpl.class, fit.iuh.innovation.service.council.SchoolVotingServiceImpl.class})
+    @Import({CouncilServiceImpl.class, SchoolInnovationDecisionServiceImpl.class, fit.iuh.innovation.service.council.SchoolVotingServiceImpl.class,
+            fit.iuh.innovation.service.council.CouncilDistributionService.class})
     static class Config {
         @Bean CouncilMapper councilMapper() { return new CouncilMapperImpl(); }
         @Bean InnovationMapper innovationMapper() { return new InnovationMapperImpl(); }
         @Bean ObjectMapper json() { return new ObjectMapper(); }
+        @Bean fit.iuh.notification.NotificationService notifications() { return org.mockito.Mockito.mock(fit.iuh.notification.NotificationService.class); }
     }
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager transactions;
@@ -119,20 +121,23 @@ class CouncilWorkflowPersistenceTest {
         assertEquals(13,councils.getCouncil(created.id()).assignedInnovationsCount());
     }
 
-    @Test void concurrentCreationOnlyCreatesOneCouncil() throws Exception {
+    /** Nhiều hội đồng Khoa trong một đợt (2026-12-08): tạo đồng thời vẫn không gán một sáng kiến vào hai hội đồng. */
+    @Test void concurrentCreationNeverAssignsAnIdeaTwice() throws Exception {
         var f=fixture(); var ready=new CountDownLatch(2); var start=new CountDownLatch(1);
         try (var pool=Executors.newFixedThreadPool(2)) {
             Callable<Boolean> create=()-> {
                 login(f); ready.countDown(); start.await();
                 try { councils.createDepartmentCouncil(request(f)); return true; }
-                catch (fit.iuh.shared.exception.AppException ex) {
-                    assertEquals(fit.iuh.shared.exception.ErrorCode.COUNCIL_EXISTED,ex.getErrorCode()); return false;
-                } finally { SecurityContextHolder.clearContext(); }
+                finally { SecurityContextHolder.clearContext(); }
             };
             var a=pool.submit(create); var b=pool.submit(create); assertTrue(ready.await(10,TimeUnit.SECONDS)); start.countDown();
-            assertNotEquals(a.get(20,TimeUnit.SECONDS),b.get(20,TimeUnit.SECONDS));
+            assertTrue(a.get(20,TimeUnit.SECONDS)); assertTrue(b.get(20,TimeUnit.SECONDS));
         }
-        assertEquals(1,councilRepository.findByInnovationRound_Id(f.roundId()).size());
+        assertEquals(2,councilRepository.findByInnovationRound_Id(f.roundId()).size());
+        new TransactionTemplate(transactions).executeWithoutResult(tx->{
+            for (String idea : List.of(f.scoredId(), f.trackedId()))
+                assertEquals(1, assignments.findByInnovation_Id(idea).size(), "mỗi sáng kiến chỉ thuộc một hội đồng Khoa");
+        });
     }
 
     @Test void schoolDecisionsAreAuthorizedAndSerialized() throws Exception {
