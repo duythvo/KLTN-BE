@@ -57,7 +57,24 @@ public class DuplicateCheckService {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onChanged(AiEvents.InnovationChanged e) {
-        if (ai.enabled()) pending.put(e.innovationId(), Instant.now());
+        if (!ai.enabled()) return;
+        pending.put(e.innovationId(), Instant.now());
+        markPending(e.innovationId());
+    }
+
+    /** Trang chi tiết thấy "Đang kiểm tra…" ngay khi nộp / sửa (lượt chạy thật sau 1 phút yên). */
+    private void markPending(String id) {
+        // transaction riêng: bên gọi (API kiểm tra lại) đang ở transaction chỉ đọc
+        var own = new TransactionTemplate(tx.getTransactionManager());
+        own.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            own.executeWithoutResult(s -> {
+                if (!innovations.existsById(id)) return;
+                var check = checks.findById(id).orElseGet(() -> { var c = new DuplicateCheck(); c.setInnovationId(id); return c; });
+                check.setStatus(DuplicateCheck.Status.PENDING);
+                checks.save(check);
+            });
+        } catch (RuntimeException ex) { log.warn("AI: không ghi được trạng thái chờ của {}: {}", id, ex.toString()); }
     }
 
     @Async("notificationExecutor")
@@ -96,6 +113,7 @@ public class DuplicateCheckService {
     public void request(String innovationId) {
         if (!ai.enabled()) throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
         pending.put(innovationId, Instant.now().minus(QUIET));
+        markPending(innovationId);
     }
 
     @Scheduled(fixedDelay = 15_000)
