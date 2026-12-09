@@ -74,4 +74,15 @@ public class AiClient {
     public Map<String, Object> explain(String a, String b) {
         return http.post().uri("/pairs/explain").body(Map.of("a", a, "b", b)).retrieve().body(Map.class);
     }
+
+    /** doc: nội dung bản nháp (như checkDraft); other: sáng kiến trong kết quả kiểm tra nháp. 404 nếu other không thuộc kho của bản nháp. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> compareDraft(Map<String, Object> doc, String other) {
+        return http.post().uri("/pairs/compare-draft").body(Map.of("doc", doc, "other", other)).retrieve().body(Map.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> explainDraft(Map<String, Object> doc, String other) {
+        return http.post().uri("/pairs/explain-draft").body(Map.of("doc", doc, "other", other)).retrieve().body(Map.class);
+    }
 }

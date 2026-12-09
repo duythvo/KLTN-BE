@@ -28,4 +28,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Stri
     @Modifying
     @Query("delete from Notification n where n.type in :types and n.createdAt <= :until")
     int deleteByTypeInAndCreatedAtBefore(@Param("types") Collection<Notification.Type> types, @Param("until") Instant until);
+
+    @Modifying
+    @Query("delete from Notification n where n.type in :types and n.referenceLink in :links")
+    int deleteByTypeInAndReferenceLinkIn(@Param("types") Collection<Notification.Type> types, @Param("links") Collection<String> links);
 }

@@ -2,6 +2,7 @@ package fit.iuh.innovation.ai;
 
 import fit.iuh.innovation.entity.Innovation;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.innovation.service.council.CouncilScoringRules;
 import fit.iuh.innovation.service.innovation.InnovationAccess;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import fit.iuh.shared.dto.response.ApiResponse;
@@ -17,6 +18,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -68,18 +70,38 @@ public class DuplicateCheckController {
     /** Tác giả kiểm tra bản nháp trước khi nộp: kết quả trả thẳng, không lưu. Không giữ transaction trong lúc chờ AI. */
     @PostMapping("/draft")
     public ApiResponse<Map<String, Object>> checkDraft(@PathVariable String innovationId) {
-        String userId = access.viewer().getId();
-        Innovation idea = innovations.findById(innovationId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
-        if (!Objects.equals(idea.getCreatedBy(), access.viewer().getPersonalId())) throw new AppException(ErrorCode.UNAUTHORIZED);
-        return ApiResponse.<Map<String, Object>>builder().result(service.checkDraft(innovationId, userId)).build();
+        requireAuthor(innovationId);
+        return ApiResponse.<Map<String, Object>>builder().result(service.checkDraft(innovationId, access.viewer().getId())).build();
     }
 
-    /** [So sánh]: hai bên theo phần + đoạn trùng nguyên văn. Không tốn phí. */
+    /** [So sánh] của bản nháp: tô sáng đoạn trùng trong bài mình; chữ bên kia chỉ hiện khi đã công nhận. Không tốn phí. */
+    @PostMapping("/draft/compare/{otherId}")
+    public ApiResponse<Map<String, Object>> compareDraft(@PathVariable String innovationId, @PathVariable String otherId) {
+        requireAuthor(innovationId);
+        requireEnabled();
+        Map<String, Object> r = callAi(() -> ai.compareDraft(service.draftPayload(innovationId), otherId));
+        return ApiResponse.<Map<String, Object>>builder().result(Boolean.TRUE.equals(r.get("recognized")) ? r : hideOther(r)).build();
+    }
+
+    /** [Giải thích] của bản nháp: LLM nêu phần nào của bài mình giống và hướng sửa (không cache, tính lượt như Giải thích). */
+    @PostMapping("/draft/explain/{otherId}")
+    public ApiResponse<Map<String, Object>> explainDraft(@PathVariable String innovationId, @PathVariable String otherId) {
+        requireAuthor(innovationId);
+        requireEnabled();
+        countExplain();
+        return ApiResponse.<Map<String, Object>>builder().result(callAi(() -> ai.explainDraft(service.draftPayload(innovationId), otherId))).build();
+    }
+
+    /** [So sánh]: hai bên theo phần + đoạn trùng nguyên văn. Không tốn phí.
+     *  Tác giả không xem được chữ của sáng kiến cùng đợt chưa công nhận (bài chưa công bố của người khác). */
     @GetMapping("/compare/{otherId}")
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> compare(@PathVariable String innovationId, @PathVariable String otherId) {
-        requireCandidate(innovationId, otherId);
-        return ApiResponse.<Map<String, Object>>builder().result(callAi(() -> ai.compare(innovationId, otherId))).build();
+        Map<String, Object> candidate = requireCandidate(innovationId, otherId);
+        boolean hide = !Boolean.TRUE.equals(candidate.get("recognized"))
+                && CouncilScoringRules.isAuthor(innovations.findById(innovationId).orElseThrow(), access.viewer());
+        Map<String, Object> r = callAi(() -> ai.compare(innovationId, otherId));
+        return ApiResponse.<Map<String, Object>>builder().result(hide ? hideOther(r) : r).build();
     }
 
     /** [Giải thích]: LLM đọc cặp — lần đầu có phí, các lần sau lấy từ cache của AI. */
@@ -87,10 +109,36 @@ public class DuplicateCheckController {
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> explain(@PathVariable String innovationId, @PathVariable String otherId) {
         requireCandidate(innovationId, otherId);
+        countExplain();
+        return ApiResponse.<Map<String, Object>>builder().result(callAi(() -> ai.explain(innovationId, otherId))).build();
+    }
+
+    private void countExplain() {
         String key = access.viewer().getId() + ":" + InnovationSchedule.today();
         if (explains.merge(key, 1, Integer::sum) > MAX_EXPLAINS_PER_USER_PER_DAY)
             throw new MarkerTemplateValidationException("Bạn đã dùng hết " + MAX_EXPLAINS_PER_USER_PER_DAY + " lượt giải thích hôm nay.");
-        return ApiResponse.<Map<String, Object>>builder().result(callAi(() -> ai.explain(innovationId, otherId))).build();
+    }
+
+    private void requireEnabled() {
+        if (!ai.enabled()) throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
+    }
+
+    private void requireAuthor(String innovationId) {
+        Innovation idea = innovations.findById(innovationId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
+        if (!Objects.equals(idea.getCreatedBy(), access.viewer().getPersonalId())) throw new AppException(ErrorCode.UNAUTHORIZED);
+    }
+
+    /** Bỏ chữ của bên kia, giữ phần của mình và chỗ tô sáng. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> hideOther(Map<String, Object> r) {
+        Map<String, Object> out = new LinkedHashMap<>(r);
+        out.put("otherHidden", true);
+        out.put("sections", ((List<Map<String, Object>>) r.getOrDefault("sections", List.of())).stream().map(s -> {
+            Map<String, Object> m = new LinkedHashMap<>(s);
+            m.put("b", Map.of("text", "", "spans", List.of()));
+            return m;
+        }).toList());
+        return out;
     }
 
     private Innovation readable(String id) {
@@ -101,15 +149,15 @@ public class DuplicateCheckController {
 
     /** Chỉ so với sáng kiến nằm trong kết quả kiểm tra — không dùng để đọc sáng kiến tuỳ ý. */
     @SuppressWarnings("unchecked")
-    private void requireCandidate(String innovationId, String otherId) {
+    private Map<String, Object> requireCandidate(String innovationId, String otherId) {
         readable(innovationId);
-        if (!ai.enabled()) throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
+        requireEnabled();
         var c = checks.findById(innovationId).orElse(null);
         Map<String, Object> result = c == null || c.getResultJson() == null ? Map.of()
                 : json.readValue(c.getResultJson(), new TypeReference<Map<String, Object>>() {});
-        boolean listed = result.get("candidates") instanceof List<?> list && list.stream()
-                .anyMatch(x -> x instanceof Map<?, ?> m && otherId.equals(((Map<String, Object>) m).get("documentId")));
-        if (!listed) throw new AppException(ErrorCode.UNAUTHORIZED);
+        if (!(result.get("candidates") instanceof List<?> list)) throw new AppException(ErrorCode.UNAUTHORIZED);
+        return list.stream().filter(x -> x instanceof Map<?, ?> m && otherId.equals(m.get("documentId")))
+                .map(x -> (Map<String, Object>) x).findFirst().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
     }
 
     private static Map<String, Object> callAi(Supplier<Map<String, Object>> call) {

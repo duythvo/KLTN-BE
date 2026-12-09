@@ -5,6 +5,7 @@ import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.innovation.repository.form.GeneratedDocumentRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.service.form.marker.TemplateSourceResolver;
+import fit.iuh.innovation.service.council.CouncilScoringRules;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import fit.iuh.notification.Notification;
 import fit.iuh.notification.NotificationService;
@@ -33,7 +34,7 @@ import fit.iuh.shared.exception.ErrorCode;
 
 /**
  * AI kiểm tra trùng (Phase 19): sau khi nộp / sửa, chờ 10 giây yên (gộp các lần sửa liên tiếp) rồi gửi nội dung sang KLTN-AI,
- * lưu kết quả, báo quản trị khoa (≥ Nghi trùng) và tác giả (Trùng cao). Chỉ tham khảo — lỗi AI không ảnh hưởng nghiệp vụ.
+ * lưu kết quả, báo quản trị khoa và hội đồng đã phân công (≥ Nghi trùng). Chỉ tham khảo — lỗi AI không ảnh hưởng nghiệp vụ.
  */
 @Slf4j
 @Service
@@ -54,6 +55,7 @@ public class DuplicateCheckService {
     private final TemplateSourceResolver templates;
     private final NotificationService notifications;
     private final UserRepository users;
+    private final fit.iuh.innovation.repository.council.CouncilInnovationRepository councilAssignments;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
 
@@ -86,6 +88,8 @@ public class DuplicateCheckService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onDeleted(AiEvents.InnovationDeleted e) {
         pending.remove(e.innovationId());
+        try { notifications.deleteByLinks(Set.of(Notification.Type.DUPLICATE_SUSPECTED), List.of("/innovations/" + e.innovationId())); }
+        catch (RuntimeException ex) { log.warn("AI: không xoá được thông báo trùng của {}: {}", e.innovationId(), ex.toString()); }
         if (!ai.enabled()) return;
         try { ai.delete(e.innovationId()); } catch (RuntimeException ex) { log.warn("AI: không xoá được {} khỏi kho đối chiếu: {}", e.innovationId(), ex.getMessage()); }
     }
@@ -151,14 +155,19 @@ public class DuplicateCheckService {
     private final Map<String, Integer> draftChecks = new ConcurrentHashMap<>();
     private final Set<String> draftRunning = ConcurrentHashMap.newKeySet();
 
-    /** Kiểm tra bản nháp (tác giả, trước khi nộp): chạy ngay, không lưu kết quả, AI không ghi kho. */
-    public Map<String, Object> checkDraft(String innovationId, String userId) {
-        if (!ai.enabled()) throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
-        Map<String, Object> payload = tx.execute(s -> {
+    /** Nội dung bản nháp gửi AI (so sánh / giải thích / kiểm tra nháp). */
+    public Map<String, Object> draftPayload(String innovationId) {
+        return tx.execute(s -> {
             Innovation idea = innovations.findById(innovationId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
             if (idea.getStatus() != InnovationStatus.DRAFT) throw new MarkerTemplateValidationException("Chỉ kiểm tra trước được khi sáng kiến còn là bản nháp.");
             return payload(idea);
         });
+    }
+
+    /** Kiểm tra bản nháp (tác giả, trước khi nộp): chạy ngay, không lưu kết quả, AI không ghi kho. */
+    public Map<String, Object> checkDraft(String innovationId, String userId) {
+        if (!ai.enabled()) throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
+        Map<String, Object> payload = draftPayload(innovationId);
         if (!draftRunning.add(userId)) throw new MarkerTemplateValidationException("Đang kiểm tra, vui lòng chờ lượt trước xong.");
         try {
             String key = innovationId + ":" + InnovationSchedule.today();
@@ -245,7 +254,11 @@ public class DuplicateCheckService {
             var dept = idea.getUser() == null ? null : idea.getUser().getDepartment();
             if (dept != null) users.findAllByDepartment_IdAndRoles_Name(dept.getId(), PredefinedRole.QUAN_TRI_VIEN_KHOA)
                     .forEach(u -> to.add(u.getId()));
-            // chỉ báo khoa: tác giả đã tự kiểm tra ở bản nháp, nộp rồi cũng không sửa được
+            // hội đồng đã được phân công sáng kiến này (trừ tác giả / đồng tác giả): họ là người chấm
+            councilAssignments.findByInnovation_Id(id).forEach(ci -> ci.getCouncil().getCouncilMembers().stream()
+                    .map(m -> m.getUser()).filter(u -> u != null && !CouncilScoringRules.isAuthor(idea, u))
+                    .forEach(u -> to.add(u.getId())));
+            // không báo tác giả: đã tự kiểm tra ở bản nháp, nộp rồi cũng không sửa được
             String title = ("DUPLICATE".equals(level) ? "Sáng kiến có thể trùng cao: " : "Sáng kiến nghi trùng: ") + idea.getInnovationName();
             notifications.send(to.stream().map(userId -> new NotificationService.Message(userId, title,
                     "AI phát hiện sáng kiến tương tự với sáng kiến đã có. Kết quả chỉ mang tính tham khảo — mở sáng kiến để xem chi tiết.",

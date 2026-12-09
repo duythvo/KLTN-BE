@@ -212,6 +212,9 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                                              @Param("status") String status,
                                              @Param("keyword") String keyword,
                                              Pageable pageable);
+    @Query("SELECT i.id FROM Innovation i WHERE i.innovationRound.id = :roundId")
+    List<String> findIdsByRoundId(@Param("roundId") String roundId);
+
     boolean existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(String roundId, java.util.Collection<InnovationStatus> statuses);
 
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)

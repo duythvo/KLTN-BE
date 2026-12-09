@@ -112,6 +112,12 @@ public class NotificationServiceImpl implements NotificationService {
         return n;
     }
 
+    @Override
+    @Transactional
+    public int deleteByLinks(java.util.Collection<Notification.Type> types, java.util.Collection<String> links) {
+        return links.isEmpty() ? 0 : notifications.deleteByTypeInAndReferenceLinkIn(types, links);
+    }
+
     private User me() {
         return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));

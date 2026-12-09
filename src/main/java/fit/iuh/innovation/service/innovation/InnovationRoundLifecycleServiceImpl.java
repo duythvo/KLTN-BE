@@ -27,6 +27,8 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
     private final InnovationRoundRepository rounds;
     private final InnovationRepository innovations;
     private final fit.iuh.innovation.service.council.CouncilService councils;
+    private final fit.iuh.innovation.repository.council.CouncilRepository councilRepository;
+    private final fit.iuh.notification.NotificationService notifications;
 
     @Transactional
     @CacheEvict(value = {"innovations", "innovation", "innovation-rounds", "innovation-round", "councils"}, allEntries = true)
@@ -51,12 +53,23 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
                 round.setInnovationRoundStatus(InnovationRoundStatus.COMPLETE);
                 rounds.save(round);
                 completed++;
+                clearNotifications(round.getId());
             }
         }
         rounds.flush(); // completed statuses are written before the publish query clears the context
         for (String roundId : toPublish) published += innovations.publishSchoolApproved(roundId);
         if (published > 0) log.info("Published {} school-approved innovations", published);
         if (completed > 0) log.info("Completed {} innovation rounds past their end date", completed);
+    }
+
+    /** Đợt xong: thông báo nghi trùng / yêu cầu chấm lại của đợt không còn việc gì để làm. */
+    private void clearNotifications(String roundId) {
+        var links = new java.util.ArrayList<String>();
+        innovations.findIdsByRoundId(roundId).forEach(id -> links.add("/innovations/" + id));
+        councilRepository.findByInnovationRound_Id(roundId).forEach(c -> links.add("/councils/" + c.getId()));
+        int n = notifications.deleteByLinks(java.util.EnumSet.of(fit.iuh.notification.Notification.Type.DUPLICATE_SUSPECTED,
+                fit.iuh.notification.Notification.Type.RESCORE_REQUESTED), links);
+        if (n > 0) log.info("Round {} completed: removed {} notifications", roundId, n);
     }
 
     static boolean announcementStarted(InnovationRound round, LocalDate today) {
