@@ -32,7 +32,7 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 
 /**
- * AI kiểm tra trùng (Phase 19): sau khi nộp / sửa, chờ 1 phút yên (gộp các lần sửa liên tiếp) rồi gửi nội dung sang KLTN-AI,
+ * AI kiểm tra trùng (Phase 19): sau khi nộp / sửa, chờ 10 giây yên (gộp các lần sửa liên tiếp) rồi gửi nội dung sang KLTN-AI,
  * lưu kết quả, báo quản trị khoa (≥ Nghi trùng) và tác giả (Trùng cao). Chỉ tham khảo — lỗi AI không ảnh hưởng nghiệp vụ.
  */
 @Slf4j
@@ -67,7 +67,7 @@ public class DuplicateCheckService {
         markPending(e.innovationId());
     }
 
-    /** Trang chi tiết thấy "Đang kiểm tra…" ngay khi nộp / sửa (lượt chạy thật sau 1 phút yên). */
+    /** Trang chi tiết thấy "Đang kiểm tra…" ngay khi nộp / sửa (lượt chạy thật sau 10 giây yên). */
     private void markPending(String id) {
         // transaction riêng: bên gọi (API kiểm tra lại) đang ở transaction chỉ đọc
         var own = new TransactionTemplate(tx.getTransactionManager());

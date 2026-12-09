@@ -62,7 +62,7 @@ public class DuplicateCheckController {
             throw new MarkerTemplateValidationException("Đợt đã công bố quá " + InternalAiController.KEEP_DAYS_AFTER_PUBLISH
                     + " ngày, sáng kiến không còn trong kho đối chiếu nên không kiểm tra lại được.");
         service.request(innovationId);
-        return ApiResponse.<Void>builder().message("Đã đưa vào hàng chờ kiểm tra (khoảng 1 phút).").build();
+        return ApiResponse.<Void>builder().message("Đã đưa vào hàng chờ kiểm tra (khoảng 15 giây).").build();
     }
 
     /** Tác giả kiểm tra bản nháp trước khi nộp: kết quả trả thẳng, không lưu. Không giữ transaction trong lúc chờ AI. */
