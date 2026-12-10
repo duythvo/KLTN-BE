@@ -31,8 +31,10 @@ public final class CouncilPlanning {
     public record Fairness(int minInnovations, int maxInnovations, int minSheets, int maxSheets,
                            int authorConflicts, int sameDepartmentConflicts, int underReviewed) {}
     public record Candidate(String userId, String fullName, String personalId, String departmentName, int authored) {}
+    /** @param suggestedUserIds giảng viên hệ thống chọn sẵn (ưu tiên người không có sáng kiến); chỉ có khi chưa gửi userIds */
     public record PlanResponse(int suggestedCouncilCount, int councilCount, int innovationCount,
-                               List<Candidate> candidates, List<PlannedCouncil> councils, Fairness fairness, List<String> warnings) {}
+                               List<Candidate> candidates, List<String> suggestedUserIds,
+                               List<PlannedCouncil> councils, Fairness fairness, List<String> warnings) {}
 
     public record BatchMember(@NotBlank String userId, @NotNull CouncilRole role) {}
     public record BatchCouncil(@NotBlank String name, @NotEmpty @Valid List<BatchMember> members, List<String> innovationIds) {}

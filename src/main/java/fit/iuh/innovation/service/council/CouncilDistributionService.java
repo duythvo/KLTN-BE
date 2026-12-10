@@ -55,11 +55,14 @@ public class CouncilDistributionService {
                 u.getDepartment() == null ? null : u.getDepartment().getDepartmentName(), authored.getOrDefault(u.getId(), 0))).toList();
         List<String> notes = new ArrayList<>();
         if (alreadySeated > 0) notes.add(alreadySeated + " giảng viên đã ngồi hội đồng " + levelName + " khác của đợt nên không có trong danh sách.");
-        // chưa chọn ai: chỉ trả danh sách ứng viên (không tự dồn cả khoa vào hội đồng)
+        // chưa chọn ai: trả danh sách ứng viên + đề xuất theo tổng sáng kiến (số hội đồng, người chọn sẵn) — người dùng sửa tuỳ ý
         if (request.userIds() == null || request.userIds().isEmpty()) {
             if (candidates.size() < CouncilPlanner.MIN_REVIEWERS) notes.add("Cần ít nhất 3 giảng viên chưa ngồi hội đồng.");
-            return new PlanResponse(CouncilPlanner.suggestedCount(items.size(), candidates.size()), 0, items.size(), candidateViews,
-                    List.of(), fairness(List.of()), notes);
+            int suggested = CouncilPlanner.suggestedCount(items.size(), candidates.size());
+            List<String> picks = CouncilPlanner.suggestedPeople(candidates.stream().map(CouncilDistributionService::person).toList(), authored, suggested);
+            if (!items.isEmpty()) notes.add("Đề xuất " + suggested + " hội đồng cho " + items.size() + " sáng kiến (tối đa "
+                    + CouncilPlanner.ITEMS_PER_COUNCIL + " bài / hội đồng).");
+            return new PlanResponse(suggested, 0, items.size(), candidateViews, picks, List.of(), fairness(List.of()), notes);
         }
         Set<String> chosen = new HashSet<>(request.userIds());
         List<User> selected = candidates.stream().filter(u -> chosen.contains(u.getId())).toList();
@@ -97,14 +100,17 @@ public class CouncilDistributionService {
                     byId.get(pl.itemId()).getInnovationName(), departmentName(byId.get(pl.itemId())),
                     pl.authorConflicts(), pl.sameDepartmentMembers(), pl.eligibleReviewers(),
                     List.copyOf(items.get(pl.itemId()).authorIds()))).toList();
-            planned.add(new PlannedCouncil(slot.key(), "Hội đồng chấm sáng kiến " + unit.trim() + " – Tiểu ban " + (i + 1), members, ideas));
+            planned.add(new PlannedCouncil(slot.key(), "Hội đồng chấm sáng kiến " + unit.trim() + (slots.size() > 1 ? " – Hội đồng " + (i + 1) : ""), members, ideas));
         }
         List<String> warnings = new ArrayList<>(notes);
+        int perCouncil = (items.size() + count - 1) / count;
+        if (perCouncil > CouncilPlanner.ITEMS_PER_COUNCIL)
+            warnings.add("Mỗi hội đồng chấm khoảng " + perCouncil + " bài, nhiều hơn mức gợi ý " + CouncilPlanner.ITEMS_PER_COUNCIL + ".");
         warnings.addAll(result.warnings());
         if (items.isEmpty()) warnings.add(school
                 ? "Chưa có sáng kiến đạt cấp Khoa. Khi Khoa duyệt, hệ thống tự phân bổ đều vào các hội đồng Trường."
                 : "Khoa chưa có sáng kiến chờ chấm trong đợt này.");
-        return new PlanResponse(suggested, count, items.size(), candidateViews, planned, fairness(planned), warnings);
+        return new PlanResponse(suggested, count, items.size(), candidateViews, List.of(), planned, fairness(planned), warnings);
     }
 
     private static Fairness fairness(List<PlannedCouncil> planned) {
