@@ -22,6 +22,8 @@ public interface ScoringRuleSetService {
                           int deviationThreshold,int criterionDeviationPct) {}
 
     List<RuleSet> list(boolean includeArchived);
+    /** Thư viện quyết định có lọc (status: ALL / ACTIVE / DEFAULT / ARCHIVED; từ khoá không dấu trên tên + số QĐ) và phân trang. */
+    fit.iuh.shared.dto.response.PageResponse<RuleSet> search(String keyword,String status,int page,int size);
     RuleSet get(String id);
     RuleSet defaults();
     RuleSet create(InnovationDecisionRequest request);

@@ -41,6 +41,26 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
         return decisions.findByLibraryTemplateTrueOrderByCreatedAtDesc().stream().filter(d->includeArchived||!d.isArchived()).map(this::view).toList();
     }
     @Transactional(readOnly=true)
+    public fit.iuh.shared.dto.response.PageResponse<RuleSet> search(String keyword,String status,int page,int size){
+        String state=status==null?"ALL":status.trim().toUpperCase(Locale.ROOT);
+        String term=plain(keyword);
+        var matching=decisions.findByLibraryTemplateTrueOrderByCreatedAtDesc().stream()
+                .filter(d->switch(state){case "ACTIVE"->!d.isArchived();case "DEFAULT"->d.isDefaultRule();case "ARCHIVED"->d.isArchived();default->true;})
+                .filter(d->term.isEmpty()||plain(Objects.toString(d.getTitle(),"")+" "+Objects.toString(d.getDecisionNumber(),"")).contains(term))
+                .toList();
+        int pageSize=Math.clamp(size,1,50), pages=(int)Math.ceil(matching.size()/(double)pageSize), number=Math.max(0,page);
+        int from=Math.min(number*pageSize,matching.size());
+        return fit.iuh.shared.dto.response.PageResponse.<RuleSet>builder()
+                .content(matching.subList(from,Math.min(from+pageSize,matching.size())).stream().map(this::view).toList())
+                .pageNumber(number).pageSize(pageSize).totalElements(matching.size()).totalPages(pages)
+                .hasNext(number+1<pages).hasPrevious(number>0).build();
+    }
+    private static String plain(String text){
+        if(text==null) return "";
+        return java.text.Normalizer.normalize(text.trim(),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","")
+                .replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT);
+    }
+    @Transactional(readOnly=true)
     public RuleSet get(String id){return view(library(id));}
     @Transactional(readOnly=true)
     public RuleSet defaults(){return view(defaultEntity());}

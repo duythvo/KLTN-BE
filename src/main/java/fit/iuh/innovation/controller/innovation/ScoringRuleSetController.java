@@ -13,6 +13,7 @@ public class ScoringRuleSetController {
     private final ScoringRuleSetService service;
     private <T> ApiResponse<T> response(T result){return ApiResponse.<T>builder().result(result).build();}
     @GetMapping public ApiResponse<List<ScoringRuleSetService.RuleSet>> list(@RequestParam(defaultValue="false") boolean includeArchived){return response(service.list(includeArchived));}
+    @GetMapping("/search") public ApiResponse<fit.iuh.shared.dto.response.PageResponse<ScoringRuleSetService.RuleSet>> search(@RequestParam(required=false) String keyword,@RequestParam(required=false) String status,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="5") int size){return response(service.search(keyword,status,page,size));}
     @GetMapping("/default") public ApiResponse<ScoringRuleSetService.RuleSet> defaults(){return response(service.defaults());}
     @GetMapping("/{id}") public ApiResponse<ScoringRuleSetService.RuleSet> get(@PathVariable String id){return response(service.get(id));}
     @PostMapping public ApiResponse<ScoringRuleSetService.RuleSet> create(@RequestBody InnovationDecisionRequest request){return response(service.create(request));}

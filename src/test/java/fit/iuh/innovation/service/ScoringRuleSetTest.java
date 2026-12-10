@@ -27,6 +27,24 @@ class ScoringRuleSetTest {
         when(repository.findFirstByLibraryTemplateTrueAndDefaultRuleTrueAndArchivedFalse()).thenReturn(Optional.of(source));
         return source;
     }
+    InnovationDecision rule(String id,String title,String number,boolean isDefault,boolean archived){
+        var d=InnovationDecision.builder().libraryTemplate(true).title(title).decisionNumber(number).passingScore(80).build();
+        d.setId(id);d.setDefaultRule(isDefault);d.setArchived(archived);return d;
+    }
+    @Test void searchFiltersByStatusAndAccentInsensitiveKeyword() {
+        when(repository.findByLibraryTemplateTrueOrderByCreatedAtDesc()).thenReturn(List.of(
+                rule("a","Quy định sáng kiến 2024","142/QĐ-ĐHCN",true,false),
+                rule("b","Thang điểm thử nghiệm","15/QĐ",false,false),
+                rule("c","Quy định cũ","9/QĐ",false,true)));
+        assertEquals(List.of("c"),service.search(null,"ARCHIVED",0,5).getContent().stream().map(ScoringRuleSetService.RuleSet::id).toList());
+        assertEquals(List.of("a"),service.search(null,"DEFAULT",0,5).getContent().stream().map(ScoringRuleSetService.RuleSet::id).toList());
+        assertEquals(List.of("a","b"),service.search(null,"ACTIVE",0,5).getContent().stream().map(ScoringRuleSetService.RuleSet::id).toList());
+        assertEquals(List.of("a","c"),service.search("quy dinh",null,0,5).getContent().stream().map(ScoringRuleSetService.RuleSet::id).toList());
+        assertEquals(List.of("a"),service.search("142/qđ",null,0,5).getContent().stream().map(ScoringRuleSetService.RuleSet::id).toList());
+        var page=service.search(null,"ALL",0,2);
+        assertEquals(3,page.getTotalElements());assertEquals(2,page.getTotalPages());assertEquals(2,page.getContent().size());
+        assertEquals(1,service.search(null,null,1,2).getContent().size());
+    }
     @Test void canonicalRuleIsCopiedDeeplyAndLaterLibraryChangesCannotAlterRound() throws Exception {
         var source=library();var snapshot=service.forRound(null);
         assertEquals(80,snapshot.getPassingScore());assertEquals("library",snapshot.getSourceDecisionId());
