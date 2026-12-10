@@ -1033,6 +1033,7 @@ public class CouncilServiceImpl implements CouncilService {
         InnovationRound round = council.getInnovationRound();
         var definition = CouncilScoringRules.criteria(round);
         Map<String, ScoreDeviationRules.Finding> findings = new HashMap<>();
+        int newlyFlagged = 0;
         if (complete) {
             var criteria = definition.stream().map(c -> new ScoreDeviationRules.Criterion(c.getId(), c.getName(), c.getMaxScore())).toList();
             var sheets = eligible.stream().map(sc -> new ScoreDeviationRules.Sheet(sc.getId(), sc.getActualScore(),
@@ -1058,9 +1059,20 @@ public class CouncilServiceImpl implements CouncilService {
                         && (before == ReviewScore.DeviationStatus.ACCEPTED || before == ReviewScore.DeviationStatus.RESCORE_REQUESTED)) after = before;
                 else after = ReviewScore.DeviationStatus.FLAGGED;
             }
+            if (after == ReviewScore.DeviationStatus.FLAGGED && before != ReviewScore.DeviationStatus.FLAGGED) newlyFlagged++;
             score.setDeviationStatus(after);
             reviewScoreRepository.save(score);
         }
+        if (newlyFlagged > 0) notifyDeviation(council, innovation, newlyFlagged);
+    }
+
+    /** Báo người tạo hội đồng khi có phiếu vừa chuyển sang lệch (chỉ lúc chuyển trạng thái, nên không gửi lặp). */
+    private void notifyDeviation(Council council, Innovation innovation, int flagged) {
+        if (!StringUtils.hasText(council.getCreatedBy())) return;
+        userRepository.findByPersonalId(council.getCreatedBy()).ifPresent(creator -> notifications.send(List.of(
+                new fit.iuh.notification.NotificationService.Message(creator.getId(), "Phát hiện phiếu chấm lệch",
+                        "“" + innovation.getInnovationName() + "”: " + flagged + " phiếu lệch nhiều so với hội đồng — yêu cầu chấm lại hoặc chấp nhận kèm lý do.",
+                        fit.iuh.notification.Notification.Type.SCORE_DEVIATION_FLAGGED, "/councils/" + council.getId(), null))));
     }
 
     private static tools.jackson.databind.JsonNode deviationDetail(ScoreDeviationRules.Finding finding) {

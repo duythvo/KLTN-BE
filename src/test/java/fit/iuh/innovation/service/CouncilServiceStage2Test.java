@@ -114,6 +114,51 @@ class CouncilServiceStage2Test {
         return CouncilMember.builder().id("cm-" + user.getId()).council(council).user(user).user(user).role(role).build();
     }
 
+    /** Hội đồng 3 người (tôi là người thứ ba), hai người kia đã chấm 100; tôi sửa phiếu của mình thành 30. */
+    private ReviewScore deviatingCouncil(ReviewScore.DeviationStatus mine) {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        council.setCreatedBy("QLK001");
+        var idea = Innovation.builder().id("i1").isScore(true).innovationName("Sáng kiến A").status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        var a = member(council, User.builder().id("u-a").build(), CouncilRole.CHU_TICH);
+        var b = member(council, User.builder().id("u-b").build(), CouncilRole.THU_KY);
+        var me = member(council, currentUser, CouncilRole.UY_VIEN);
+        council.getCouncilMembers().addAll(List.of(a, b, me));
+        var s1 = ReviewScore.builder().id("s1").innovation(idea).councilMember(a).actualScore(100).build();
+        var s2 = ReviewScore.builder().id("s2").innovation(idea).councilMember(b).actualScore(100).build();
+        var s3 = ReviewScore.builder().id("s3").innovation(idea).councilMember(me).actualScore(95).deviationStatus(mine).build();
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(Optional.of(CouncilInnovation.builder().council(council).innovation(idea).build()));
+        when(reviewScoreRepository.findById("s3")).thenReturn(Optional.of(s3));
+        when(reviewScoreRepository.save(any(ReviewScore.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1")).thenReturn(List.of(s1, s2, s3));
+        lenient().when(userRepository.findByPersonalId("QLK001")).thenReturn(Optional.of(User.builder().id("u-qlk").personalId("QLK001").build()));
+        return s3;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void flaggingASheetNotifiesTheCouncilCreatorOnce() {
+        var mine = deviatingCouncil(ReviewScore.DeviationStatus.NONE);
+        councilService.updateScore("c1", "i1", "s3", new CouncilScoreRequest(0, null, InnovationRoundTestFixtures.scoreContent(30)));
+        assertEquals(ReviewScore.DeviationStatus.FLAGGED, mine.getDeviationStatus());
+        var sent = org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(notifications, times(1)).send(sent.capture());
+        var messages = List.copyOf((java.util.Collection<fit.iuh.notification.NotificationService.Message>) sent.getValue());
+        assertEquals(1, messages.size());
+        assertEquals("u-qlk", messages.getFirst().userId());
+        assertEquals(fit.iuh.notification.Notification.Type.SCORE_DEVIATION_FLAGGED, messages.getFirst().type());
+        assertEquals("/councils/c1", messages.getFirst().link());
+    }
+
+    @Test
+    void stillFlaggedSheetDoesNotNotifyAgain() {
+        var mine = deviatingCouncil(ReviewScore.DeviationStatus.FLAGGED);
+        councilService.updateScore("c1", "i1", "s3", new CouncilScoreRequest(0, null, InnovationRoundTestFixtures.scoreContent(30)));
+        assertEquals(ReviewScore.DeviationStatus.FLAGGED, mine.getDeviationStatus());
+        verify(notifications, never()).send(any());
+    }
+
     @Test
     void completeCouncilIsBlockedWhileADeviationIsPending() {
         var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);

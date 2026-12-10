@@ -65,6 +65,8 @@ public class Notification {
         UNIT_RERATED,
         /** Sáng kiến: người quản lý hội đồng yêu cầu thành viên chấm lại phiếu bị lệch (kèm lý do). */
         RESCORE_REQUESTED,
+        /** Sáng kiến: phiếu chấm vừa bị đánh dấu lệch — báo người tạo hội đồng để yêu cầu chấm lại hoặc chấp nhận. */
+        SCORE_DEVIATION_FLAGGED,
         /** AI kiểm tra trùng: sáng kiến Nghi trùng / Trùng cao với sáng kiến khác (tham khảo). */
         DUPLICATE_SUSPECTED
     }
