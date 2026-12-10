@@ -512,7 +512,8 @@ public class CouncilServiceImpl implements CouncilService {
                             avgScore,
                             (long) scores.size(),
                             CouncilScoringRules.eligibleMembers(council, ci.getInnovation()).size(),
-                            eligibleViewer, ownScoreId, resp.isScore(), resp.coAuthorCount()
+                            eligibleViewer, ownScoreId, resp.isScore(), resp.coAuthorCount(), null,
+                            (int) scores.stream().filter(sc -> sc.getDeviationStatus() != null && sc.getDeviationStatus().pending()).count()
                     );
                 })
                 .toList();
@@ -867,6 +868,8 @@ public class CouncilServiceImpl implements CouncilService {
                 if (daysLeft < 0 || daysLeft > 2) continue;
                 InnovationStatus pending = CouncilScoringRules.pendingStatus(level);
                 Map<String, Integer> missing = new LinkedHashMap<>(); // userId → số bài còn thiếu phiếu
+                Map<String, Integer> rescore = new LinkedHashMap<>(); // userId → số bài được yêu cầu chấm lại
+                int flagged = 0; // phiếu lệch chờ người quản lý xử lý (đánh dấu lệch + đang chờ chấm lại)
                 for (CouncilInnovation ci : councilInnovationRepository.findByCouncil_Id(council.getId())) {
                     Innovation idea = ci.getInnovation();
                     if (!idea.isScore() || idea.getStatus() != pending) continue;
@@ -876,16 +879,32 @@ public class CouncilServiceImpl implements CouncilService {
                     Set<String> eligible = CouncilScoringRules.eligibleMembers(council, idea);
                     council.getCouncilMembers().stream().filter(m -> eligible.contains(m.getId()) && !scored.contains(m.getId()))
                             .forEach(m -> missing.merge(m.getUser().getId(), 1, Integer::sum));
+                    for (ReviewScore sc : CouncilScoringRules.eligibleScores(council, idea, scores)) {
+                        if (sc.getDeviationStatus() == null || !sc.getDeviationStatus().pending()) continue;
+                        flagged++;
+                        if (sc.getDeviationStatus() == ReviewScore.DeviationStatus.RESCORE_REQUESTED)
+                            rescore.merge(sc.getCouncilMember().getUser().getId(), 1, Integer::sum);
+                    }
                 }
-                if (missing.isEmpty()) continue;
+                if (missing.isEmpty() && flagged == 0) continue;
                 String day = due.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));
                 String link = "/councils/" + council.getId();
                 List<fit.iuh.notification.NotificationService.Message> messages = new ArrayList<>();
+                // phiếu lệch chưa xử lý: quá hạn hệ thống chốt theo điểm hiện có, nên nhắc người chấm lại và người tạo hội đồng
+                rescore.forEach((userId, n) -> messages.add(new fit.iuh.notification.NotificationService.Message(userId,
+                        "Sắp hết hạn chấm lại sáng kiến", "Bạn được yêu cầu chấm lại " + n + " sáng kiến, hạn " + day + ".",
+                        fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON, link, "deviation-due:" + council.getId() + ":" + userId + ":" + due)));
+                int pendingDeviations = flagged;
+                if (pendingDeviations > 0 && StringUtils.hasText(council.getCreatedBy()))
+                    userRepository.findByPersonalId(council.getCreatedBy()).ifPresent(creator -> messages.add(new fit.iuh.notification.NotificationService.Message(
+                            creator.getId(), "Còn phiếu chấm lệch chưa xử lý",
+                            "“" + council.getName() + "”: còn " + pendingDeviations + " phiếu lệch chưa xử lý, hạn " + day + "; quá hạn sẽ chốt theo điểm hiện có.",
+                            fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON, link, "deviation-due:" + council.getId() + ":creator:" + due)));
                 missing.forEach((userId, n) -> messages.add(new fit.iuh.notification.NotificationService.Message(userId,
                         "Sắp hết hạn chấm sáng kiến", "Còn " + n + " sáng kiến chưa chấm, hạn " + day + ".",
                         fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON, link, "score-due:" + council.getId() + ":" + userId + ":" + due)));
                 int total = missing.values().stream().mapToInt(Integer::intValue).sum();
-                if (StringUtils.hasText(council.getCreatedBy()))
+                if (total > 0 && StringUtils.hasText(council.getCreatedBy()))
                     userRepository.findByPersonalId(council.getCreatedBy()).ifPresent(creator -> messages.add(new fit.iuh.notification.NotificationService.Message(
                             creator.getId(), "Hội đồng còn thiếu phiếu chấm",
                             "“" + council.getName() + "”: còn " + total + " lượt chấm, hạn " + day + "; tới hạn bài thiếu phiếu sẽ không đạt.",
@@ -1110,10 +1129,10 @@ public class CouncilServiceImpl implements CouncilService {
             ScoreDeviationRules.Finding finding = findings.get(score.getId());
             ReviewScore.DeviationStatus after;
             if (finding == null) {
-                // chưa đủ phiếu để so: giữ yêu cầu chấm lại đang mở, bỏ cờ lệch cũ
-                after = before == ReviewScore.DeviationStatus.RESCORE_REQUESTED ? before : ReviewScore.DeviationStatus.NONE;
-                score.setDeviationValue(null);
-                score.setDeviationDetail(null);
+                // chưa đủ phiếu để so: giữ yêu cầu chấm lại đang mở và quyết định chấp nhận đã có, bỏ cờ lệch chưa xử lý
+                after = before == ReviewScore.DeviationStatus.RESCORE_REQUESTED || before == ReviewScore.DeviationStatus.ACCEPTED
+                        ? before : ReviewScore.DeviationStatus.NONE;
+                if (after == ReviewScore.DeviationStatus.NONE) { score.setDeviationValue(null); score.setDeviationDetail(null); }
             } else {
                 score.setDeviationValue(Math.round(finding.deviation() * 100) / 100.0);
                 score.setDeviationDetail(deviationDetail(finding));

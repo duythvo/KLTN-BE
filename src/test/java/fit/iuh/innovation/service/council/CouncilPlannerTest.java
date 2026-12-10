@@ -66,11 +66,26 @@ class CouncilPlannerTest {
 
     @Test
     void suggestedCountRespectsPeopleAndLoad() {
-        assertEquals(3, CouncilPlanner.suggestedCount(4, 10)); // 10 người: tối đa 3 hội đồng ≥ 3 người
-        assertEquals(2, CouncilPlanner.suggestedCount(2, 10)); // không lập hội đồng không có bài
-        assertEquals(3, CouncilPlanner.suggestedCount(0, 10)); // cấp Trường lúc chưa có bài
-        assertEquals(1, CouncilPlanner.suggestedCount(5, 4));
-        assertEquals(1, CouncilPlanner.suggestedCount(5, 2));
+        assertEquals(3, CouncilPlanner.suggestedCount(23, 30)); // tối đa 10 bài / hội đồng
+        assertEquals(1, CouncilPlanner.suggestedCount(5, 30));
+        assertEquals(1, CouncilPlanner.suggestedCount(0, 30)); // cấp Trường lúc chưa có bài
+        assertEquals(2, CouncilPlanner.suggestedCount(35, 6)); // chỉ đủ người cho 2 hội đồng
+        assertEquals(1, CouncilPlanner.suggestedCount(35, 2));
+        assertEquals(4, CouncilPlanner.suggestedCount(35, 0)); // chưa biết số người
+    }
+
+    @Test
+    void suggestedPeoplePrefersNonAuthors() {
+        List<CouncilPlanner.Person> people = new ArrayList<>();
+        IntStream.range(0, 12).forEach(n -> people.add(p("u" + n, n % 2 == 0 ? "A" : "B")));
+        // u0..u3 có bài: u0 3 bài, u1 2 bài, u2 1 bài, u3 1 bài
+        Map<String, Integer> authored = Map.of("u0", 3, "u1", 2, "u2", 1, "u3", 1);
+        var picked = CouncilPlanner.suggestedPeople(people, authored, 2);
+        assertEquals(10, picked.size());
+        assertTrue(picked.containsAll(List.of("u4", "u5", "u6", "u7", "u8", "u9", "u10", "u11")));
+        assertTrue(picked.containsAll(List.of("u2", "u3")));
+        assertFalse(picked.contains("u0"));
+        assertEquals(4, CouncilPlanner.suggestedPeople(people.subList(0, 4), Map.of(), 2).size());
     }
 
     @Test

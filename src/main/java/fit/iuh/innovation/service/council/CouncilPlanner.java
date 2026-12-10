@@ -28,14 +28,29 @@ public final class CouncilPlanner {
     public record Placement(String itemId, String slotKey, int authorConflicts, int sameDepartmentMembers, int eligibleReviewers) {}
     public record Result(Map<String, List<Placement>> bySlot, List<String> warnings) {}
 
+    /** Mức gợi ý: mỗi hội đồng chấm tối đa chừng này sáng kiến, và có chừng này người. */
+    public static final int ITEMS_PER_COUNCIL = 10, PEOPLE_PER_COUNCIL = 5;
+
     /**
-     * Số hội đồng đề xuất: nhiều nhất có thể mà mỗi hội đồng vẫn ≥ {@link #MIN_REVIEWERS} người, và không lập hội đồng
-     * không có bài (khi đã biết số bài; cấp Trường lúc chưa có bài thì chỉ xét số người).
+     * Số hội đồng đề xuất theo tổng sáng kiến: {@code ceil(số bài / 10)}, ít nhất 1; nếu đã biết số người ({@code people > 0})
+     * thì không vượt quá số hội đồng lập được với mỗi hội đồng ≥ {@link #MIN_REVIEWERS} người. Chỉ là gợi ý — người dùng sửa được.
      */
     public static int suggestedCount(int items, int people) {
-        int byPeople = people / MIN_REVIEWERS;
-        int count = items > 0 ? Math.min(byPeople, items) : byPeople;
-        return Math.max(1, count);
+        int count = Math.max(1, (items + ITEMS_PER_COUNCIL - 1) / ITEMS_PER_COUNCIL);
+        if (people > 0) count = Math.min(count, Math.max(1, people / MIN_REVIEWERS));
+        return count;
+    }
+
+    /**
+     * Giảng viên chọn sẵn cho {@code councils} hội đồng (mỗi hội đồng {@link #PEOPLE_PER_COUNCIL} người): ưu tiên người
+     * không có sáng kiến trong đợt (tránh trùng tác giả), thiếu thì lấy người có ít sáng kiến nhất. Giữ thứ tự danh sách gốc.
+     */
+    public static List<String> suggestedPeople(List<Person> candidates, Map<String, Integer> authored, int councils) {
+        int want = Math.max(1, councils) * PEOPLE_PER_COUNCIL;
+        List<Person> ranked = new ArrayList<>(candidates);
+        ranked.sort(Comparator.comparingInt((Person p) -> authored.getOrDefault(p.id(), 0))); // sort ổn định: giữ thứ tự gốc
+        Set<String> picked = ranked.stream().limit(want).map(Person::id).collect(Collectors.toSet());
+        return candidates.stream().map(Person::id).filter(picked::contains).toList();
     }
 
     public static List<List<Person>> splitMembers(List<Person> people, int councils, Map<String, Integer> authoredCount) {
