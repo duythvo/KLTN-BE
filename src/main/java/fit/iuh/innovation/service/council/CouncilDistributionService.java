@@ -83,8 +83,10 @@ public class CouncilDistributionService {
         CouncilPlanner.Result result = CouncilPlanner.assign(slots, new ArrayList<>(items.values()), school);
         Map<String, Integer> sheets = CouncilPlanner.sheetsPerMember(slots, result, items);
 
-        String unit = school ? "cấp Trường" : "cấp Khoa " + pool.stream().findFirst().map(this::departmentName)
-                .orElseGet(() -> selected.getFirst().getDepartment() == null ? "" : selected.getFirst().getDepartment().getDepartmentName());
+        String deptName = school ? "" : Objects.toString(pool.stream().findFirst().map(this::departmentName)
+                .orElseGet(() -> selected.getFirst().getDepartment() == null ? "" : selected.getFirst().getDepartment().getDepartmentName()), "").trim();
+        // tên khoa thường đã bắt đầu bằng "Khoa" → tránh "cấp Khoa Khoa …"
+        String unit = school ? "cấp Trường" : deptName.toLowerCase(java.util.Locale.ROOT).startsWith("khoa") ? "cấp " + deptName : "cấp Khoa " + deptName;
         Map<String, Innovation> byId = pool.stream().collect(Collectors.toMap(Innovation::getId, i -> i));
         List<PlannedCouncil> planned = new ArrayList<>();
         for (int i = 0; i < slots.size(); i++) {
