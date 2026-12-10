@@ -16,7 +16,7 @@ class ScoreDeviationRulesTest {
     }
 
     @Test
-    void outlierIsFlaggedAgainstTheMedianOfTheOthers() {
+    void outlierIsFlaggedAgainstTheCouncilMedian() {
         var all = ScoreDeviationRules.analyse(List.of(s("a", 85, 25), s("b", 82, 24), s("c", 88, 26), s("d", 55, 25)), CRITERIA, 15, 40, 80);
         assertTrue(find(all, "d").flagged());
         assertEquals(-28.5, find(all, "d").deviation(), 0.001); // trung vị cả hội đồng = 83.5

@@ -20,12 +20,12 @@ public record CouncilProgress(int passed, int rejected, int pending, int trackin
                 continue;
             }
             if (council.getReviewCouncilLevelEnum() == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG) {
-                if (innovation.getStatus() == InnovationStatus.TRUONG_APPROVED || innovation.getStatus() == InnovationStatus.FINAL_APPROVED) passed++;
-                else if (innovation.getStatus() == InnovationStatus.TRUONG_REJECTED) rejected++;
-                else pending++;
-                continue;
-            }
-            if (council.getStatus() == CouncilStatus.COMPLETED) {
+                InnovationStatus status = innovation.getStatus();
+                if (status == InnovationStatus.TRUONG_APPROVED || status == InnovationStatus.FINAL_APPROVED) { passed++; continue; }
+                if (status == InnovationStatus.TRUONG_REJECTED) { rejected++; continue; }
+                if (status != InnovationStatus.PENDING_TRUONG_REVIEW) { pending++; continue; }
+                // đang chờ chấm cấp Trường: như Khoa — đủ phiếu thì tạm tính đạt / không đạt (hội đồng bỏ phiếu cũ không có phiếu chấm → chờ)
+            } else if (council.getStatus() == CouncilStatus.COMPLETED) {
                 if (innovation.getStatus() == InnovationStatus.KHOA_REJECTED
                         || innovation.getStatus() == InnovationStatus.TRUONG_REJECTED
                         && council.getReviewCouncilLevelEnum() == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG) rejected++;

@@ -115,6 +115,23 @@ class CouncilServiceStage2Test {
     }
 
     @Test
+    void completeCouncilIsBlockedWhileADeviationIsPending() {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        var idea = Innovation.builder().id("i1").isScore(true).status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(
+                CouncilInnovation.builder().council(council).innovation(idea).build()));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1")).thenReturn(List.of(
+                ReviewScore.builder().id("s1").innovation(idea).actualScore(90).build(),
+                ReviewScore.builder().id("s2").innovation(idea).actualScore(88).build(),
+                ReviewScore.builder().id("s3").innovation(idea).actualScore(40).deviationStatus(ReviewScore.DeviationStatus.FLAGGED).build()));
+        var error = assertThrows(AppException.class, () -> councilService.completeCouncil("c1"));
+        assertTrue(error.getMessage().contains("1 phiếu lệch chưa xử lý"), error.getMessage());
+        assertNotEquals(CouncilStatus.COMPLETED, council.getStatus());
+        assertEquals(InnovationStatus.PENDING_KHOA_REVIEW, idea.getStatus());
+    }
+
+    @Test
     void trackingOnlyInnovationDoesNotBlockClosingCouncil() {
         var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         var tracked = Innovation.builder().id("tracking").isScore(false).status(InnovationStatus.SUBMITTED).build();

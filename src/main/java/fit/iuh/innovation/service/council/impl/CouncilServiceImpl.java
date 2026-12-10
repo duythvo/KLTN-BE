@@ -661,6 +661,7 @@ public class CouncilServiceImpl implements CouncilService {
         if (assignments.isEmpty()) {
             throw new AppException(ErrorCode.COUNCIL_HAS_NO_INNOVATION);
         }
+        if (!legacy) requireNoPendingDeviation(council, assignments);
 
         for (CouncilInnovation ci : assignments) {
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG && !legacy) {
@@ -677,6 +678,18 @@ public class CouncilServiceImpl implements CouncilService {
         Council saved = councilRepository.save(council);
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) forwardToSchool(council.getInnovationRound().getId());
         return councilMapper.toCouncilResponse(saved);
+    }
+
+    /** Đóng hội đồng bằng tay: phiếu lệch của bài chưa chốt phải được yêu cầu chấm lại hoặc chấp nhận trước (tới hạn thì hệ thống tự chốt). */
+    private void requireNoPendingDeviation(Council council, List<CouncilInnovation> assignments) {
+        InnovationStatus pending = CouncilScoringRules.pendingStatus(council.getReviewCouncilLevelEnum());
+        long open = assignments.stream().map(CouncilInnovation::getInnovation)
+                .filter(i -> i.isScore() && i.getStatus() == pending)
+                .flatMap(i -> reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), i.getId()).stream())
+                .filter(sc -> sc.getDeviationStatus() != null && sc.getDeviationStatus().pending())
+                .count();
+        if (open > 0) throw new AppException(ErrorCode.INVALID_REQUEST,
+                "Còn " + open + " phiếu lệch chưa xử lý — yêu cầu chấm lại hoặc chấp nhận trước khi đóng hội đồng.");
     }
 
     /** Puts every faculty-approved innovation of the round into the round's school council(s). */

@@ -55,4 +55,15 @@ class CouncilProgressTest {
         idea.setStatus(InnovationStatus.KHOA_REJECTED);
         assertEquals(new CouncilProgress(0,1,0,0), CouncilProgress.calculate(council,List.of(assignment(idea)),List.of()));
     }
+
+    @Test void schoolCouncilCountsFullyScoredFailingIdeaAsRejectedNotPending() {
+        council.setReviewCouncilLevelEnum(ReviewCouncilLevelEnum.TRUONG);
+        var a = member("a"); var b = member("b"); var c = member("c");
+        var failing = idea("failing", true); failing.setStatus(InnovationStatus.PENDING_TRUONG_REVIEW);
+        var waiting = idea("waiting", true); waiting.setStatus(InnovationStatus.PENDING_TRUONG_REVIEW);
+        var approved = idea("approved", true); approved.setStatus(InnovationStatus.TRUONG_APPROVED);
+        assertEquals(new CouncilProgress(1,1,1,0), CouncilProgress.calculate(council,
+                List.of(assignment(failing), assignment(waiting), assignment(approved)),
+                List.of(score(failing,a,50),score(failing,b,50),score(failing,c,50),score(waiting,a,90))));
+    }
 }
