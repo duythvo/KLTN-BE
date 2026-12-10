@@ -65,7 +65,7 @@ class CouncilWorkflowPersistenceTest {
     @Autowired CouncilInnovationRepository assignments;
     @Autowired CouncilRepository councilRepository;
     record Fixture(String login, String roundId, String departmentId, List<CouncilMemberCreateRequest> members,
-                   String scoredId, String trackedId) {}
+                   String scoredId, String trackedId, List<CouncilMemberCreateRequest> otherMembers) {}
 
     Fixture fixture() {
         return new TransactionTemplate(transactions).execute(tx -> {
@@ -76,7 +76,7 @@ class CouncilWorkflowPersistenceTest {
             Role role = em.find(Role.class, PredefinedRole.GIANG_VIEN);
             if (role == null) { role = Role.builder().name(PredefinedRole.GIANG_VIEN).build(); em.persist(role); }
             var users = new ArrayList<User>();
-            for (int n=0;n<4;n++) {
+            for (int n=0;n<7;n++) { // 0–2: hội đồng thứ nhất, 3: tác giả, 4–6: hội đồng thứ hai (mỗi người một hội đồng mỗi cấp)
                 var user = User.builder().personalId(suffix + n).fullName("Fixture " + n).department(department)
                         .roles(Set.of(role)).build(); em.persist(user); users.add(user);
             }
@@ -95,14 +95,18 @@ class CouncilWorkflowPersistenceTest {
             return new Fixture(users.getFirst().getPersonalId(), round.getId(), department.getId(), List.of(
                     new CouncilMemberCreateRequest(users.get(0).getId(),CouncilRole.CHU_TICH),
                     new CouncilMemberCreateRequest(users.get(1).getId(),CouncilRole.THU_KY),
-                    new CouncilMemberCreateRequest(users.get(2).getId(),CouncilRole.UY_VIEN)), all.get(0).getId(), all.get(12).getId());
+                    new CouncilMemberCreateRequest(users.get(2).getId(),CouncilRole.UY_VIEN)), all.get(0).getId(), all.get(12).getId(), List.of(
+                    new CouncilMemberCreateRequest(users.get(4).getId(),CouncilRole.CHU_TICH),
+                    new CouncilMemberCreateRequest(users.get(5).getId(),CouncilRole.THU_KY),
+                    new CouncilMemberCreateRequest(users.get(6).getId(),CouncilRole.UY_VIEN)));
         });
     }
     void login(Fixture f) { SecurityContextHolder.getContext().setAuthentication(
             new TestingAuthenticationToken(f.login(), "test", "ROLE_ADMIN")); }
-    CouncilCreateRequest request(Fixture f) {
+    CouncilCreateRequest request(Fixture f) { return request(f, f.members()); }
+    CouncilCreateRequest request(Fixture f, List<CouncilMemberCreateRequest> members) {
         return new CouncilCreateRequest(null,"Workflow council",null,ReviewCouncilLevelEnum.KHOA,
-                f.departmentId(),f.roundId(),f.members());
+                f.departmentId(),f.roundId(),members);
     }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
@@ -125,12 +129,12 @@ class CouncilWorkflowPersistenceTest {
     @Test void concurrentCreationNeverAssignsAnIdeaTwice() throws Exception {
         var f=fixture(); var ready=new CountDownLatch(2); var start=new CountDownLatch(1);
         try (var pool=Executors.newFixedThreadPool(2)) {
-            Callable<Boolean> create=()-> {
+            java.util.function.Function<List<CouncilMemberCreateRequest>,Callable<Boolean>> create=members->()-> {
                 login(f); ready.countDown(); start.await();
-                try { councils.createDepartmentCouncil(request(f)); return true; }
+                try { councils.createDepartmentCouncil(request(f, members)); return true; }
                 finally { SecurityContextHolder.clearContext(); }
             };
-            var a=pool.submit(create); var b=pool.submit(create); assertTrue(ready.await(10,TimeUnit.SECONDS)); start.countDown();
+            var a=pool.submit(create.apply(f.members())); var b=pool.submit(create.apply(f.otherMembers())); assertTrue(ready.await(10,TimeUnit.SECONDS)); start.countDown();
             assertTrue(a.get(20,TimeUnit.SECONDS)); assertTrue(b.get(20,TimeUnit.SECONDS));
         }
         assertEquals(2,councilRepository.findByInnovationRound_Id(f.roundId()).size());

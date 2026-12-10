@@ -67,6 +67,8 @@ public class Notification {
         RESCORE_REQUESTED,
         /** Sáng kiến: phiếu chấm vừa bị đánh dấu lệch — báo người tạo hội đồng để yêu cầu chấm lại hoặc chấp nhận. */
         SCORE_DEVIATION_FLAGGED,
+        /** Sáng kiến: còn ≤ 2 ngày tới hạn chấm mà thành viên chưa chấm đủ — nhắc thành viên và người tạo hội đồng. */
+        SCORING_DEADLINE_SOON,
         /** AI kiểm tra trùng: sáng kiến Nghi trùng / Trùng cao với sáng kiến khác (tham khảo). */
         DUPLICATE_SUSPECTED
     }

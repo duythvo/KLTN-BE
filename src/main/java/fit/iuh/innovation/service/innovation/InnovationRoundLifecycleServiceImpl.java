@@ -35,6 +35,8 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
     public void runDaily() {
         LocalDate today = InnovationSchedule.today();
         int published = 0, completed = 0;
+        int reminded = councils.remindMissingScores(today);
+        if (reminded > 0) log.info("Sent {} scoring reminders", reminded);
         int settled = councils.concludeExpiredKhoaCouncils(today);
         if (settled > 0) log.info("Settled {} innovations of faculty councils past their deadline", settled);
         // publishSchoolApproved clears the persistence context: run it after the loop, or the next rounds are detached
@@ -68,7 +70,8 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
         innovations.findIdsByRoundId(roundId).forEach(id -> links.add("/innovations/" + id));
         councilRepository.findByInnovationRound_Id(roundId).forEach(c -> links.add("/councils/" + c.getId()));
         int n = notifications.deleteByLinks(java.util.EnumSet.of(fit.iuh.notification.Notification.Type.DUPLICATE_SUSPECTED,
-                fit.iuh.notification.Notification.Type.RESCORE_REQUESTED), links);
+                fit.iuh.notification.Notification.Type.RESCORE_REQUESTED, fit.iuh.notification.Notification.Type.SCORE_DEVIATION_FLAGGED,
+                fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON), links);
         if (n > 0) log.info("Round {} completed: removed {} notifications", roundId, n);
     }
 

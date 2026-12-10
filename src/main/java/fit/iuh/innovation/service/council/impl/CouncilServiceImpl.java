@@ -795,7 +795,9 @@ public class CouncilServiceImpl implements CouncilService {
             if (over) {
                 var all = reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), innovation.getId());
                 expirePendingDeviations(all);
-                boolean passed = CouncilScoringRules.passes(round, CouncilScoringRules.eligibleScores(council, innovation, all));
+                // chấm đủ mới thông qua: thiếu phiếu của thành viên hợp lệ nào thì không đạt, dù trung bình các phiếu đã có ≥ ngưỡng
+                boolean passed = complete(council, innovation, all)
+                        && CouncilScoringRules.passes(round, CouncilScoringRules.eligibleScores(council, innovation, all));
                 innovation.setStatus(school ? (passed ? InnovationStatus.TRUONG_APPROVED : InnovationStatus.TRUONG_REJECTED)
                         : (passed ? InnovationStatus.KHOA_APPROVED : InnovationStatus.KHOA_REJECTED));
             } else if (allScoredAndPassing(council, innovation)) {
@@ -825,13 +827,74 @@ public class CouncilServiceImpl implements CouncilService {
 
     /** The council's own last day has passed, or the round's scoring phase of the council's level is over. */
     private static boolean timeOver(Council council, java.time.LocalDate today) {
-        if (council.getEndDate() != null && today.isAfter(InnovationSchedule.day(council.getEndDate()))) return true;
-        var phases = council.getInnovationRound().getInnovationPhases();
-        if (phases == null) return false;
-        return phases.stream().filter(ph -> ph.getPhaseType() == PhaseTypeEnum.SCORING
+        return deadline(council).map(today::isAfter).orElse(false);
+    }
+
+    /** Hạn chấm của hội đồng: ngày sớm hơn giữa ngày kết thúc hội đồng và ngày kết thúc giai đoạn chấm cùng cấp của đợt. */
+    private static Optional<java.time.LocalDate> deadline(Council council) {
+        Optional<java.time.LocalDate> own = Optional.ofNullable(council.getEndDate()).map(InnovationSchedule::day);
+        var phases = council.getInnovationRound() == null ? null : council.getInnovationRound().getInnovationPhases();
+        Optional<java.time.LocalDate> phase = phases == null ? Optional.empty() : phases.stream()
+                .filter(ph -> ph.getPhaseType() == PhaseTypeEnum.SCORING
                         && ph.getReviewCouncilLevel() == council.getReviewCouncilLevelEnum() && ph.getEndDate() != null)
-                .map(ph -> InnovationSchedule.day(ph.getEndDate())).max(Comparator.naturalOrder())
-                .map(today::isAfter).orElse(false);
+                .map(ph -> InnovationSchedule.day(ph.getEndDate())).max(Comparator.naturalOrder());
+        if (own.isEmpty()) return phase;
+        if (phase.isEmpty()) return own;
+        return Optional.of(own.get().isBefore(phase.get()) ? own.get() : phase.get());
+    }
+
+    private static boolean complete(Council council, Innovation innovation, List<ReviewScore> scores) {
+        try { CouncilScoringRules.requireComplete(council, innovation, scores); return true; } catch (AppException notYet) { return false; }
+    }
+
+    /**
+     * Nhắc chấm: còn ≤ 2 ngày tới hạn mà thành viên hợp lệ chưa chấm bài nào thì báo người đó, kèm một thông báo tổng cho
+     * người tạo hội đồng (tới hạn, bài thiếu phiếu sẽ không đạt). Mỗi người chỉ nhận một lần cho mỗi hạn (dedupKey).
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public int remindMissingScores(java.time.LocalDate today) {
+        int sent = 0;
+        for (ReviewCouncilLevelEnum level : ReviewCouncilLevelEnum.values()) {
+            for (Council council : councilRepository.findByReviewCouncilLevelEnum(level)) {
+                InnovationRound round = council.getInnovationRound();
+                if (round == null || round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE
+                        || (council.getStatus() != CouncilStatus.NEW && council.getStatus() != CouncilStatus.IN_PROGRESS)
+                        || schoolVoting.legacyVoting(council)) continue;
+                var due = deadline(council).orElse(null);
+                if (due == null) continue;
+                long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, due);
+                if (daysLeft < 0 || daysLeft > 2) continue;
+                InnovationStatus pending = CouncilScoringRules.pendingStatus(level);
+                Map<String, Integer> missing = new LinkedHashMap<>(); // userId → số bài còn thiếu phiếu
+                for (CouncilInnovation ci : councilInnovationRepository.findByCouncil_Id(council.getId())) {
+                    Innovation idea = ci.getInnovation();
+                    if (!idea.isScore() || idea.getStatus() != pending) continue;
+                    var scores = reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), idea.getId());
+                    Set<String> scored = CouncilScoringRules.eligibleScores(council, idea, scores).stream()
+                            .map(sc -> sc.getCouncilMember().getId()).collect(Collectors.toSet());
+                    Set<String> eligible = CouncilScoringRules.eligibleMembers(council, idea);
+                    council.getCouncilMembers().stream().filter(m -> eligible.contains(m.getId()) && !scored.contains(m.getId()))
+                            .forEach(m -> missing.merge(m.getUser().getId(), 1, Integer::sum));
+                }
+                if (missing.isEmpty()) continue;
+                String day = due.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));
+                String link = "/councils/" + council.getId();
+                List<fit.iuh.notification.NotificationService.Message> messages = new ArrayList<>();
+                missing.forEach((userId, n) -> messages.add(new fit.iuh.notification.NotificationService.Message(userId,
+                        "Sắp hết hạn chấm sáng kiến", "Còn " + n + " sáng kiến chưa chấm, hạn " + day + ".",
+                        fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON, link, "score-due:" + council.getId() + ":" + userId + ":" + due)));
+                int total = missing.values().stream().mapToInt(Integer::intValue).sum();
+                if (StringUtils.hasText(council.getCreatedBy()))
+                    userRepository.findByPersonalId(council.getCreatedBy()).ifPresent(creator -> messages.add(new fit.iuh.notification.NotificationService.Message(
+                            creator.getId(), "Hội đồng còn thiếu phiếu chấm",
+                            "“" + council.getName() + "”: còn " + total + " lượt chấm, hạn " + day + "; tới hạn bài thiếu phiếu sẽ không đạt.",
+                            fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON, link, "score-due:" + council.getId() + ":creator:" + due)));
+                notifications.send(messages);
+                sent += messages.size();
+            }
+        }
+        return sent;
     }
 
     @Override

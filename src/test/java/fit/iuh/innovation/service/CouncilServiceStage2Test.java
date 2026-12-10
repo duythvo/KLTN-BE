@@ -897,25 +897,66 @@ class CouncilServiceStage2Test {
     }
 
     @Test
-    void expiredFacultyCouncilSettlesOnTheScoresGiven() {
+    void expiredFacultyCouncilPassesOnlyFullyScoredIdeas() {
         Council council = councilWithTwoMembers(daysFromToday(-1));
-        var oneMember = memberOf(council, false);
-        Innovation passed = pendingInnovation("pass"), failed = pendingInnovation("fail"), unscored = pendingInnovation("none");
+        var me = memberOf(council, true);
+        var other = memberOf(council, false);
+        Innovation passed = pendingInnovation("pass"), failed = pendingInnovation("fail"),
+                missing = pendingInnovation("missing"), unscored = pendingInnovation("none");
         when(councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)).thenReturn(List.of(council));
         when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(
                 CouncilInnovation.builder().council(council).innovation(passed).build(),
                 CouncilInnovation.builder().council(council).innovation(failed).build(),
+                CouncilInnovation.builder().council(council).innovation(missing).build(),
                 CouncilInnovation.builder().council(council).innovation(unscored).build()));
-        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "pass")).thenReturn(List.of(given(oneMember, passed, 85)));
-        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "fail")).thenReturn(List.of(given(oneMember, failed, 79)));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "pass")).thenReturn(List.of(given(me, passed, 85), given(other, passed, 90)));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "fail")).thenReturn(List.of(given(me, failed, 79), given(other, failed, 70)));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "missing")).thenReturn(List.of(given(other, missing, 100)));
         when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "none")).thenReturn(List.of());
 
-        assertEquals(3, councilService.concludeExpiredKhoaCouncils(fit.iuh.innovation.service.innovation.InnovationSchedule.today()));
+        assertEquals(4, councilService.concludeExpiredKhoaCouncils(fit.iuh.innovation.service.innovation.InnovationSchedule.today()));
 
         assertEquals(InnovationStatus.KHOA_APPROVED, passed.getStatus());
         assertEquals(InnovationStatus.KHOA_REJECTED, failed.getStatus());
+        assertEquals(InnovationStatus.KHOA_REJECTED, missing.getStatus(), "thiếu phiếu thì không thông qua dù phiếu có 100 điểm");
         assertEquals(InnovationStatus.KHOA_REJECTED, unscored.getStatus());
         assertEquals(CouncilStatus.COMPLETED, council.getStatus());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void remindsMembersWithMissingSheetsTwoDaysBeforeDeadline() {
+        Council council = councilWithTwoMembers(daysFromToday(2));
+        council.setCreatedBy("QLK001");
+        var me = memberOf(council, true);
+        Innovation idea = pendingInnovation("i1");
+        when(councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)).thenReturn(List.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(CouncilInnovation.builder().council(council).innovation(idea).build()));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1")).thenReturn(List.of(given(me, idea, 90)));
+        when(userRepository.findByPersonalId("QLK001")).thenReturn(Optional.of(User.builder().id("u-qlk").personalId("QLK001").build()));
+
+        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        councilService.remindMissingScores(today);
+        councilService.remindMissingScores(today);
+
+        var sent = org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(notifications, times(2)).send(sent.capture());
+        var first = List.copyOf((java.util.Collection<fit.iuh.notification.NotificationService.Message>) sent.getAllValues().get(0));
+        var second = List.copyOf((java.util.Collection<fit.iuh.notification.NotificationService.Message>) sent.getAllValues().get(1));
+        assertEquals(java.util.Set.of("u-2", "u-qlk"), first.stream().map(fit.iuh.notification.NotificationService.Message::userId).collect(java.util.stream.Collectors.toSet()),
+                "chỉ người còn thiếu phiếu và người tạo hội đồng");
+        assertTrue(first.stream().allMatch(m -> m.type() == fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON && "/councils/c1".equals(m.link())));
+        assertEquals(first.stream().map(fit.iuh.notification.NotificationService.Message::dedupKey).toList(),
+                second.stream().map(fit.iuh.notification.NotificationService.Message::dedupKey).toList(), "cùng key → hệ thống chỉ gửi một lần");
+    }
+
+    @Test
+    void noReminderWhenDeadlineIsFarAway() {
+        Council council = councilWithTwoMembers(daysFromToday(5));
+        lenient().when(councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)).thenReturn(List.of(council));
+        council.getInnovationRound().getInnovationPhases().forEach(p -> p.setEndDate(daysFromToday(9)));
+        councilService.remindMissingScores(fit.iuh.innovation.service.innovation.InnovationSchedule.today());
+        verify(notifications, never()).send(any());
     }
 
     @Test

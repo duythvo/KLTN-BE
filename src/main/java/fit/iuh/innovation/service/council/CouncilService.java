@@ -44,6 +44,9 @@ public interface CouncilService {
     CouncilResponse completeCouncil(String councilId);
 
     /** Settles pending innovations of faculty councils whose time is over; returns how many were settled. */
+    /** Nhắc thành viên còn thiếu phiếu khi còn ≤ 2 ngày tới hạn chấm (và người tạo hội đồng). Trả về số thông báo. */
+    int remindMissingScores(java.time.LocalDate today);
+
     int concludeExpiredKhoaCouncils(java.time.LocalDate today);
 
     /** Voting is over for the round (announcement started / round ended): settles and closes its school councils. */
