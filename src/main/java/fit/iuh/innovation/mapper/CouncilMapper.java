@@ -56,6 +56,7 @@ public interface CouncilMapper {
     @Mapping(target = "eligibleMemberCount", ignore = true)
     @Mapping(target = "canScore", ignore = true)
     @Mapping(target = "ownScoreId", ignore = true)
+    @Mapping(target = "pendingDeviations", ignore = true)
     CouncilInnovationResponse toCouncilInnovationResponse(CouncilInnovation councilInnovation);
 
     List<CouncilInnovationResponse> toCouncilInnovationResponseList(List<CouncilInnovation> councilInnovations);

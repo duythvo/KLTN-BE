@@ -47,6 +47,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -948,6 +949,76 @@ class CouncilServiceStage2Test {
         assertTrue(first.stream().allMatch(m -> m.type() == fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON && "/councils/c1".equals(m.link())));
         assertEquals(first.stream().map(fit.iuh.notification.NotificationService.Message::dedupKey).toList(),
                 second.stream().map(fit.iuh.notification.NotificationService.Message::dedupKey).toList(), "cùng key → hệ thống chỉ gửi một lần");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void remindsPendingDeviationsBeforeDeadline() {
+        Council council = councilWithTwoMembers(daysFromToday(2));
+        council.setCreatedBy("QLK001");
+        var me = memberOf(council, true);
+        var other = memberOf(council, false);
+        Innovation idea = pendingInnovation("i1");
+        var mine = given(me, idea, 50);
+        mine.setDeviationStatus(ReviewScore.DeviationStatus.RESCORE_REQUESTED);
+        var theirs = given(other, idea, 95);
+        theirs.setDeviationStatus(ReviewScore.DeviationStatus.FLAGGED);
+        when(councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)).thenReturn(List.of(council));
+        when(councilInnovationRepository.findByCouncil_Id("c1")).thenReturn(List.of(CouncilInnovation.builder().council(council).innovation(idea).build()));
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1")).thenReturn(List.of(mine, theirs));
+        when(userRepository.findByPersonalId("QLK001")).thenReturn(Optional.of(User.builder().id("u-qlk").personalId("QLK001").build()));
+
+        councilService.remindMissingScores(fit.iuh.innovation.service.innovation.InnovationSchedule.today());
+
+        var sent = org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(notifications).send(sent.capture());
+        var messages = List.copyOf((java.util.Collection<fit.iuh.notification.NotificationService.Message>) sent.getValue());
+        assertEquals(2, messages.size(), "đủ phiếu nên không nhắc thiếu phiếu; chỉ nhắc chấm lại và phiếu lệch");
+        var toMe = messages.stream().filter(m -> "u-me".equals(m.userId())).findFirst().orElseThrow();
+        assertTrue(toMe.content().contains("chấm lại 1 sáng kiến"), toMe.content());
+        assertTrue(toMe.dedupKey().startsWith("deviation-due:c1:u-me:"));
+        var toCreator = messages.stream().filter(m -> "u-qlk".equals(m.userId())).findFirst().orElseThrow();
+        assertTrue(toCreator.content().contains("2 phiếu lệch chưa xử lý"), toCreator.content());
+        assertTrue(toCreator.dedupKey().startsWith("deviation-due:c1:creator:"));
+    }
+
+    @Test
+    void acceptedDeviationSurvivesAnotherSheetBeingDeleted() {
+        Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        Innovation idea = Innovation.builder().isScore(true).id("i1").build();
+        ReviewScore mine = score(council, currentUser, idea);
+        var other = member(council, User.builder().id("u-2").personalId("p2").build(), CouncilRole.UY_VIEN);
+        council.getCouncilMembers().add(other);
+        var accepted = given(other, idea, 40);
+        accepted.setDeviationStatus(ReviewScore.DeviationStatus.ACCEPTED);
+        accepted.setDeviationValue(-45.0);
+        prepareScoreFixture(council, mine);
+        when(reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id("c1", "i1")).thenReturn(List.of(accepted));
+
+        councilService.deleteScore("c1", "i1", "s1");
+
+        assertEquals(ReviewScore.DeviationStatus.ACCEPTED, accepted.getDeviationStatus(), "quyết định chấp nhận không bị xoá khi thiếu phiếu tạm thời");
+        assertEquals(-45.0, accepted.getDeviationValue());
+    }
+
+    @Test
+    void innovationListCountsPendingDeviations() {
+        Council council = councilWithTwoMembers(daysFromToday(3));
+        Innovation idea = pendingInnovation("i1");
+        var ci = CouncilInnovation.builder().id("ci1").council(council).innovation(idea).build();
+        var flagged = given(memberOf(council, false), idea, 40);
+        flagged.setDeviationStatus(ReviewScore.DeviationStatus.FLAGGED);
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(council));
+        when(councilInnovationRepository.searchByCouncilId(eq("c1"), any(), any(), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(ci)));
+        when(councilMapper.toCouncilInnovationResponse(ci)).thenReturn(new fit.iuh.innovation.dto.response.council.CouncilInnovationResponse(
+                "ci1", "i1", "SK", InnovationStatus.PENDING_KHOA_REVIEW, null, null, null, null, null, null, null, null, null, true, 0));
+        when(reviewScoreRepository.findByCouncilMember_Council_Id("c1")).thenReturn(List.of(given(memberOf(council, true), idea, 90), flagged));
+
+        var page = councilService.getCouncilInnovations("c1", org.springframework.data.domain.PageRequest.of(0, 10), null, null);
+
+        assertEquals(1, page.getContent().getFirst().pendingDeviations());
+        assertEquals(2L, page.getContent().getFirst().scoreCount());
     }
 
     @Test
