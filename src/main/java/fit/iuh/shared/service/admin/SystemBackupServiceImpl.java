@@ -79,7 +79,7 @@ public class SystemBackupServiceImpl implements SystemBackupService {
             }
             try (var zip = new ZipOutputStream(Files.newOutputStream(temporary))) {
                 zip.putNextEntry(new ZipEntry("README.txt"));
-                zip.write(("KLTN backup\nType: " + job.getType() + "\nCreated: " + job.getCreatedAt()
+                zip.write(("KLTN backup (phân hệ Sáng kiến; dữ liệu và file Đánh giá viên chức không có trong bản này)\nType: " + job.getType() + "\nCreated: " + job.getCreatedAt()
                         + "\nDatabase: pg_restore --no-owner --no-acl --dbname=<new_database> database.dump\n"
                         + "Storage: restore storage/ keys to the configured storage provider.\n"
                         + "FULL captures database and storage sequentially; pause writes for a coordinated snapshot.\n")

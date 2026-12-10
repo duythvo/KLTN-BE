@@ -16,12 +16,20 @@ public class PostgresBackupWriter {
     private final BackupProperties config;
     private final Environment environment;
 
+    /** Tham số pg_dump: chỉ phân hệ Sáng kiến — bảng của Đánh giá giữ cấu trúc, bỏ dữ liệu ({@link BackupScope}). */
+    public static List<String> dumpArguments() {
+        var args = new java.util.ArrayList<>(List.of("--format=custom", "--no-owner", "--no-acl", "--no-password"));
+        BackupScope.EVALUATION_TABLES.stream().sorted().forEach(t -> args.add("--exclude-table-data=" + t));
+        return args;
+    }
+
     public void write(Path destination) throws Exception {
         String jdbc = environment.getRequiredProperty("spring.datasource.url");
         if (!jdbc.startsWith("jdbc:postgresql://")) throw new IllegalStateException("PostgreSQL URL required");
         URI uri = URI.create(jdbc.substring(5));
         var command = new java.util.ArrayList<>(config.getCommandPrefix());
-        command.addAll(List.of(config.getPgDump(), "--format=custom", "--no-owner", "--no-acl", "--no-password"));
+        command.add(config.getPgDump());
+        command.addAll(dumpArguments());
         var builder = new ProcessBuilder(command);
         var env = builder.environment();
         env.put("PGHOST", uri.getHost());

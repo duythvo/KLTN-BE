@@ -21,7 +21,9 @@ public class StorageBackupWriter {
             try (var files = Files.walk(root)) {
                 for (Path file : files.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).toList()) {
                     if (!file.toRealPath().startsWith(root.toRealPath())) throw new IllegalStateException("Invalid storage path");
-                    zip.putNextEntry(new ZipEntry("storage/" + root.relativize(file).toString().replace('\\', '/')));
+                    String key = root.relativize(file).toString().replace('\\', '/');
+                    if (BackupScope.isEvaluationKey(key)) continue; // chỉ sao lưu file của phân hệ Sáng kiến
+                    zip.putNextEntry(new ZipEntry("storage/" + key));
                     Files.copy(file, zip);
                     zip.closeEntry();
                 }
@@ -31,6 +33,7 @@ public class StorageBackupWriter {
                 var item = result.get();
                 if (item.isDir()) continue;
                 String key = item.objectName();
+                if (BackupScope.isEvaluationKey(key)) continue; // chỉ sao lưu file của phân hệ Sáng kiến
                 if (key.startsWith("/") || key.contains("\\") || java.util.Arrays.asList(key.split("/")).contains("..")) {
                     throw new IllegalStateException("Unsafe object key");
                 }

@@ -160,7 +160,8 @@ public class StorageRestoreService {
             if (status.mode == Mode.MIRROR) {
                 for (var listed : minio.listObjects(ListObjectsArgs.builder().bucket(bucket).recursive(true).build())) {
                     var item = listed.get();
-                    if (item.isDir() || keys.contains(item.objectName())) continue;
+                    // không xoá file của phân hệ Đánh giá
+                    if (item.isDir() || keys.contains(item.objectName()) || BackupScope.isEvaluationKey(item.objectName())) continue;
                     try {
                         if (!status.dryRun) minio.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(item.objectName()).build());
                         status.deleted++;
@@ -219,8 +220,10 @@ public class StorageRestoreService {
         return HexFormat.of().formatHex(digest.digest());
     }
 
+    /** Tệp cần khôi phục: nằm trong storage/ và thuộc phân hệ Sáng kiến (file của Đánh giá trong bản sao lưu cũ bị bỏ qua). */
     private static boolean isStorageFile(ZipEntry entry) {
-        return !entry.isDirectory() && entry.getName().startsWith(PREFIX) && entry.getName().length() > PREFIX.length();
+        return !entry.isDirectory() && entry.getName().startsWith(PREFIX) && entry.getName().length() > PREFIX.length()
+                && !BackupScope.isEvaluationKey(entry.getName().substring(PREFIX.length()));
     }
 
     private static String safeKey(ZipEntry entry) {

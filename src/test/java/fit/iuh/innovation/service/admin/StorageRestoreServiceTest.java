@@ -82,6 +82,18 @@ class StorageRestoreServiceTest {
         assertEquals(ErrorCode.RESTORE_UPLOAD_INVALID, unsafe.getErrorCode());
     }
 
+    @Test void evaluationFilesInBackupAreNeitherCountedNorRestored() throws Exception {
+        var onlyEvaluation = assertThrows(AppException.class, () -> service.start(upload(zip(Map.of(
+                "storage/evaluations/p1/a.pdf", new byte[] {1}, "storage/templates/evaluation/forms/M01.docx", new byte[] {2},
+                "storage/signatures/u.png", new byte[] {3}))), Mode.OVERWRITE, true));
+        assertEquals(ErrorCode.RESTORE_EMPTY, onlyEvaluation.getErrorCode());
+        assertTrue(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("evaluations/p1/a.pdf"));
+        assertTrue(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("templates/evaluation/danh_gia_thang_chuan_v3.xlsx"));
+        assertTrue(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("signatures/u.png"));
+        assertFalse(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("templates/r1/mau1.docx"));
+        assertFalse(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("templates/evaluation-like.docx"));
+    }
+
     /** Chạy với MinIO thật: ADMIN_IT_MINIO_ACCESS / ADMIN_IT_MINIO_SECRET (/ ADMIN_IT_MINIO_ENDPOINT). */
     @Test @EnabledIfEnvironmentVariable(named = "ADMIN_IT_MINIO_ACCESS", matches = ".+")
     void modesAgainstRealMinio() throws Exception {
@@ -95,10 +107,11 @@ class StorageRestoreServiceTest {
             put(real, bucket, "a/same.docx", "same");
             put(real, bucket, "a/changed.docx", "old");
             put(real, bucket, "extra.json", "extra");
+            put(real, bucket, "evaluations/p1/kept.pdf", "evaluation");
             byte[] backup = zip(new LinkedHashMap<>(Map.of(
                     "README.txt", "x".getBytes(), "database.dump", "db".getBytes(),
                     "storage/a/same.docx", "same".getBytes(), "storage/a/changed.docx", "new!".getBytes(),
-                    "storage/b/missing.pdf", "missing".getBytes())));
+                    "storage/b/missing.pdf", "missing".getBytes(), "storage/signatures/u.png", "sig".getBytes())));
 
             var status = runToEnd(upload(backup), Mode.MISSING_ONLY, false);
             assertEquals(List.of(3, 1, 0, 2), List.of(status.getTotal(), status.getAdded(), status.getOverwritten(), status.getSkipped()));
@@ -113,6 +126,8 @@ class StorageRestoreServiceTest {
             assertEquals(List.of(1, 2, 1, 0), List.of(status.getOverwritten(), status.getIdentical(), status.getDeleted(), status.getFailed()));
             assertEquals("new!", get(real, bucket, "a/changed.docx"));
             assertThrows(Exception.class, () -> get(real, bucket, "extra.json"));
+            assertEquals("evaluation", get(real, bucket, "evaluations/p1/kept.pdf"), "MIRROR không xoá file của Đánh giá");
+            assertThrows(Exception.class, () -> get(real, bucket, "signatures/u.png"), "không nạp file của Đánh giá");
             try (var files = Files.list(root)) { assertEquals(0, files.count(), "upload removed after run"); }
         } finally {
             for (var item : real.listObjects(ListObjectsArgs.builder().bucket(bucket).recursive(true).build())) {
