@@ -66,8 +66,18 @@ class CouncilPlannerTest {
 
     @Test
     void suggestedCountRespectsPeopleAndLoad() {
-        assertEquals(3, CouncilPlanner.suggestedCount(30, 20, 5, 10));
-        assertEquals(2, CouncilPlanner.suggestedCount(30, 10, 5, 10)); // không đủ người cho 3 hội đồng 5 người
-        assertEquals(1, CouncilPlanner.suggestedCount(0, 10, 5, 10));
+        assertEquals(3, CouncilPlanner.suggestedCount(4, 10)); // 10 người: tối đa 3 hội đồng ≥ 3 người
+        assertEquals(2, CouncilPlanner.suggestedCount(2, 10)); // không lập hội đồng không có bài
+        assertEquals(3, CouncilPlanner.suggestedCount(0, 10)); // cấp Trường lúc chưa có bài
+        assertEquals(1, CouncilPlanner.suggestedCount(5, 4));
+        assertEquals(1, CouncilPlanner.suggestedCount(5, 2));
+    }
+
+    @Test
+    void planUsesEverySelectedPersonNearlyEvenly() {
+        List<CouncilPlanner.Person> people = new ArrayList<>();
+        IntStream.range(0, 10).forEach(n -> people.add(p("u" + n, n % 2 == 0 ? "A" : "B")));
+        var sizes = CouncilPlanner.splitMembers(people, 3, Map.of()).stream().map(List::size).sorted(Comparator.reverseOrder()).toList();
+        assertEquals(List.of(4, 3, 3), sizes);
     }
 }

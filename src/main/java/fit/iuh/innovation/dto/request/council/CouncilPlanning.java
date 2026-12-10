@@ -15,13 +15,12 @@ public final class CouncilPlanning {
     private CouncilPlanning() {}
 
     /**
-     * @param userIds           giảng viên được chọn (trống: mọi giảng viên đang hoạt động của khoa / toàn trường)
-     * @param membersPerCouncil số thành viên mỗi hội đồng (≥ 3, khuyến nghị lẻ)
-     * @param councilCount      số hội đồng (null: hệ thống đề xuất)
-     * @param perCouncil        số sáng kiến mong muốn mỗi hội đồng khi tự đề xuất số hội đồng (mặc định 10)
+     * @param userIds      giảng viên tham gia — hệ thống chia HẾT số người này (các hội đồng lệch nhau tối đa 1 người);
+     *                     trống: chỉ trả danh sách ứng viên, chưa chia
+     * @param councilCount số hội đồng (null: hệ thống đề xuất)
      */
     public record PlanRequest(@NotNull ReviewCouncilLevelEnum level, @NotBlank String roundId, String departmentId,
-                              List<String> userIds, Integer membersPerCouncil, Integer councilCount, Integer perCouncil) {}
+                              List<String> userIds, Integer councilCount) {}
 
     public record PlannedMember(String userId, String fullName, String personalId, String departmentName, CouncilRole role, int sheets) {}
     public record PlannedInnovation(String innovationId, String innovationName, String departmentName,
@@ -32,7 +31,7 @@ public final class CouncilPlanning {
     public record Fairness(int minInnovations, int maxInnovations, int minSheets, int maxSheets,
                            int authorConflicts, int sameDepartmentConflicts, int underReviewed) {}
     public record Candidate(String userId, String fullName, String personalId, String departmentName, int authored) {}
-    public record PlanResponse(int suggestedCouncilCount, int councilCount, int membersPerCouncil, int innovationCount,
+    public record PlanResponse(int suggestedCouncilCount, int councilCount, int innovationCount,
                                List<Candidate> candidates, List<PlannedCouncil> councils, Fairness fairness, List<String> warnings) {}
 
     public record BatchMember(@NotBlank String userId, @NotNull CouncilRole role) {}

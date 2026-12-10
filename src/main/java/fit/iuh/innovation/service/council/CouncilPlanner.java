@@ -28,11 +28,14 @@ public final class CouncilPlanner {
     public record Placement(String itemId, String slotKey, int authorConflicts, int sameDepartmentMembers, int eligibleReviewers) {}
     public record Result(Map<String, List<Placement>> bySlot, List<String> warnings) {}
 
-    /** Số hội đồng đề xuất: mỗi hội đồng khoảng {@code perCouncil} bài, không vượt quá số người cho phép. */
-    public static int suggestedCount(int items, int people, int membersPerCouncil, int perCouncil) {
-        int byPeople = Math.max(1, people / Math.max(MIN_REVIEWERS, membersPerCouncil));
-        int byLoad = Math.max(1, (int) Math.ceil(items / (double) Math.max(1, perCouncil)));
-        return Math.max(1, Math.min(byPeople, byLoad));
+    /**
+     * Số hội đồng đề xuất: nhiều nhất có thể mà mỗi hội đồng vẫn ≥ {@link #MIN_REVIEWERS} người, và không lập hội đồng
+     * không có bài (khi đã biết số bài; cấp Trường lúc chưa có bài thì chỉ xét số người).
+     */
+    public static int suggestedCount(int items, int people) {
+        int byPeople = people / MIN_REVIEWERS;
+        int count = items > 0 ? Math.min(byPeople, items) : byPeople;
+        return Math.max(1, count);
     }
 
     public static List<List<Person>> splitMembers(List<Person> people, int councils, Map<String, Integer> authoredCount) {
