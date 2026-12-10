@@ -47,11 +47,13 @@ public class DuplicateCheckController {
     @GetMapping
     @Transactional(readOnly = true)
     public ApiResponse<View> get(@PathVariable String innovationId) {
-        readable(innovationId);
+        Innovation idea = readable(innovationId);
         var c = checks.findById(innovationId).orElse(null);
+        Map<String, Object> result = c == null || c.getResultJson() == null ? null
+                : json.readValue(c.getResultJson(), new TypeReference<Map<String, Object>>() {});
+        if (result != null && CouncilScoringRules.isAuthor(idea, access.viewer())) result = forAuthor(result);
         View view = c == null ? new View(ai.enabled(), null, null, null, null, null)
-                : new View(ai.enabled(), c.getStatus().name(), c.getLevel(), c.getCheckedAt(), c.getError(),
-                c.getResultJson() == null ? null : json.readValue(c.getResultJson(), new TypeReference<Map<String, Object>>() {}));
+                : new View(ai.enabled(), c.getStatus().name(), c.getLevel(), c.getCheckedAt(), c.getError(), result);
         return ApiResponse.<View>builder().result(view).build();
     }
 
@@ -108,9 +110,16 @@ public class DuplicateCheckController {
     @PostMapping("/explain/{otherId}")
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> explain(@PathVariable String innovationId, @PathVariable String otherId) {
-        requireCandidate(innovationId, otherId);
+        Map<String, Object> candidate = requireCandidate(innovationId, otherId);
+        boolean author = !Boolean.TRUE.equals(candidate.get("recognized"))
+                && CouncilScoringRules.isAuthor(innovations.findById(innovationId).orElseThrow(), access.viewer());
         countExplain();
-        return ApiResponse.<Map<String, Object>>builder().result(callAi(() -> ai.explain(innovationId, otherId))).build();
+        Map<String, Object> r = callAi(() -> ai.explain(innovationId, otherId, author));
+        if (author) { // mức theo kết quả đã lưu: tác giả và hội đồng thấy cùng một mức
+            r = new LinkedHashMap<>(r);
+            r.put("level", candidate.get("level"));
+        }
+        return ApiResponse.<Map<String, Object>>builder().result(r).build();
     }
 
     private void countExplain() {
@@ -126,6 +135,24 @@ public class DuplicateCheckController {
     private void requireAuthor(String innovationId) {
         Innovation idea = innovations.findById(innovationId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
         if (!Objects.equals(idea.getCreatedBy(), access.viewer().getPersonalId())) throw new AppException(ErrorCode.UNAUTHORIZED);
+    }
+
+    /** Tác giả: bỏ lời giải thích (viết cho hội đồng, có thể tóm tắt bài kia) với ứng viên chưa công nhận;
+     *  tác giả bấm [Giải thích] để nhận bản chỉ nói về bài của mình. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> forAuthor(Map<String, Object> r) {
+        if (!(r.get("candidates") instanceof List<?> list)) return r;
+        Map<String, Object> out = new LinkedHashMap<>(r);
+        out.put("candidates", list.stream().map(x -> {
+            Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) x);
+            if (!Boolean.TRUE.equals(m.get("recognized"))) {
+                m.put("explanation", null);
+                m.put("overlappingSections", List.of());
+                m.put("explanationSource", "ON_DEMAND");
+            }
+            return m;
+        }).toList());
+        return out;
     }
 
     /** Bỏ chữ của bên kia, giữ phần của mình và chỗ tô sáng. */

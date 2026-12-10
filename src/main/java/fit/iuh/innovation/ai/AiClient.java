@@ -71,8 +71,9 @@ public class AiClient {
     }
 
     @SuppressWarnings("unchecked")
-    public Map<String, Object> explain(String a, String b) {
-        return http.post().uri("/pairs/explain").body(Map.of("a", a, "b", b)).retrieve().body(Map.class);
+    /** author: người xem là tác giả của a — lời giải thích không nói nội dung của b (b chưa công bố). */
+    public Map<String, Object> explain(String a, String b, boolean author) {
+        return http.post().uri("/pairs/explain").body(Map.of("a", a, "b", b, "author", author)).retrieve().body(Map.class);
     }
 
     /** doc: nội dung bản nháp (như checkDraft); other: sáng kiến trong kết quả kiểm tra nháp. 404 nếu other không thuộc kho của bản nháp. */
