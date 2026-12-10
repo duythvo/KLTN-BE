@@ -32,6 +32,7 @@ public class CouncilDistributionService {
     private final ReviewScoreRepository scores;
     private final SchoolVoteRepository votes;
     private final UserRepository users;
+    private final fit.iuh.innovation.repository.council.CouncilMemberRepository members;
 
     // ── Đề xuất ─────────────────────────────────────────────────────────────
 
@@ -48,7 +49,11 @@ public class CouncilDistributionService {
         pool.forEach(i -> items.put(i.getId(), item(i)));
         Map<String, Integer> authored = CouncilPlanner.authoredCount(items.values());
 
-        List<User> candidates = candidates(school, request.departmentId());
+        // chỉ người chưa ngồi hội đồng nào của cấp này trong đợt (mỗi người một hội đồng mỗi cấp)
+        Set<String> seated = members.seatedUserIds(request.roundId(), request.level());
+        List<User> all = candidates(school, request.departmentId());
+        List<User> candidates = all.stream().filter(u -> !seated.contains(u.getId())).toList();
+        int alreadySeated = all.size() - candidates.size();
         Set<String> chosen = request.userIds() == null || request.userIds().isEmpty() ? null : new HashSet<>(request.userIds());
         List<User> selected = chosen == null ? candidates : candidates.stream().filter(u -> chosen.contains(u.getId())).toList();
         if (selected.size() < CouncilPlanner.MIN_REVIEWERS)
@@ -96,6 +101,8 @@ public class CouncilDistributionService {
             planned.add(new PlannedCouncil(slot.key(), "Hội đồng chấm sáng kiến " + unit.trim() + " – Tiểu ban " + (i + 1), members, ideas));
         }
         List<String> warnings = new ArrayList<>(result.warnings());
+        if (alreadySeated > 0) warnings.add(alreadySeated + " giảng viên đã ngồi hội đồng " + (school ? "Trường" : "Khoa")
+                + " khác của đợt nên không có trong danh sách.");
         if (items.isEmpty()) warnings.add(school
                 ? "Chưa có sáng kiến đạt cấp Khoa. Khi Khoa duyệt, hệ thống tự phân bổ đều vào các hội đồng Trường."
                 : "Khoa chưa có sáng kiến chờ chấm trong đợt này.");

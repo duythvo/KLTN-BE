@@ -160,6 +160,31 @@ class CouncilServiceStage2Test {
     }
 
     @Test
+    void memberAlreadyInAnotherCouncilOfSameLevelIsRejected() {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        var lecturer = User.builder().id("u-x").fullName("Nguyễn Văn X").build();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(userRepository.findById("u-x")).thenReturn(Optional.of(lecturer));
+        when(councilMemberRepository.existsInOtherCouncil("u-x", "round-1", ReviewCouncilLevelEnum.KHOA, "c1")).thenReturn(true);
+        var error = assertThrows(AppException.class,
+                () -> councilService.addMember("c1", new fit.iuh.innovation.dto.request.council.CouncilMemberCreateRequest("u-x", CouncilRole.UY_VIEN)));
+        assertTrue(error.getMessage().contains("đã thuộc một hội đồng"), error.getMessage());
+    }
+
+    @Test
+    void memberFreeAtThisLevelCanBeAdded() {
+        var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.TRUONG);
+        var lecturer = User.builder().id("u-x").fullName("Nguyễn Văn X").build();
+        when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
+        when(userRepository.findById("u-x")).thenReturn(Optional.of(lecturer));
+        when(councilMemberRepository.existsInOtherCouncil("u-x", "round-1", ReviewCouncilLevelEnum.TRUONG, "c1")).thenReturn(false);
+        lenient().when(councilMemberRepository.saveAndFlush(any(CouncilMember.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(councilRepository.save(any(Council.class))).thenAnswer(inv -> inv.getArgument(0));
+        assertDoesNotThrow(() -> councilService.addMember("c1", new fit.iuh.innovation.dto.request.council.CouncilMemberCreateRequest("u-x", CouncilRole.UY_VIEN)));
+        verify(councilMemberRepository).existsInOtherCouncil("u-x", "round-1", ReviewCouncilLevelEnum.TRUONG, "c1");
+    }
+
+    @Test
     void completeCouncilIsBlockedWhileADeviationIsPending() {
         var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         var idea = Innovation.builder().id("i1").isScore(true).status(InnovationStatus.PENDING_KHOA_REVIEW).build();

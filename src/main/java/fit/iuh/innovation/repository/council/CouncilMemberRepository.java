@@ -34,6 +34,20 @@ public interface CouncilMemberRepository extends JpaRepository<CouncilMember, St
 
     long countByCouncil_IdAndRole(String councilId, CouncilRole role);
 
+    /** Người này đã ngồi một hội đồng khác (chưa huỷ) cùng cấp, cùng đợt? Mỗi giảng viên chỉ thuộc một hội đồng mỗi cấp trong đợt. */
+    @Query("select count(m) > 0 from CouncilMember m where m.user.id = :userId and m.council.innovationRound.id = :roundId"
+            + " and m.council.reviewCouncilLevelEnum = :level and m.council.status <> fit.iuh.innovation.entity.enums.CouncilStatus.CANCELLED"
+            + " and (:excludeCouncilId is null or m.council.id <> :excludeCouncilId)")
+    boolean existsInOtherCouncil(@Param("userId") String userId, @Param("roundId") String roundId,
+                                 @Param("level") fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level,
+                                 @Param("excludeCouncilId") String excludeCouncilId);
+
+    /** Những người đã ngồi hội đồng (chưa huỷ) của cấp này trong đợt. */
+    @Query("select distinct m.user.id from CouncilMember m where m.council.innovationRound.id = :roundId"
+            + " and m.council.reviewCouncilLevelEnum = :level and m.council.status <> fit.iuh.innovation.entity.enums.CouncilStatus.CANCELLED")
+    java.util.Set<String> seatedUserIds(@Param("roundId") String roundId,
+                                        @Param("level") fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level);
+
     @Query("""
            SELECT cm FROM CouncilMember cm
            JOIN FETCH cm.user u

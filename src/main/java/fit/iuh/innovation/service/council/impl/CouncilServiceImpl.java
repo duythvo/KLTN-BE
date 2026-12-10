@@ -1477,6 +1477,12 @@ public class CouncilServiceImpl implements CouncilService {
         if (user.isDisabled() || user.getRoles() != null && user.getRoles().stream().anyMatch(r -> PredefinedRole.ADMIN_ROLE.equals(r.getName()))) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Không chọn được tài khoản quản trị hệ thống hoặc tài khoản bị khoá vào hội đồng.");
         }
+        // 0. Mỗi giảng viên chỉ thuộc một hội đồng mỗi cấp trong đợt (khối lượng chấm công bằng)
+        if (council.getInnovationRound() != null && councilMemberRepository.existsInOtherCouncil(user.getId(),
+                council.getInnovationRound().getId(), council.getReviewCouncilLevelEnum(), council.getId())) {
+            throw new AppException(ErrorCode.DUPLICATE_COUNCIL_MEMBER, user.getFullName() + " đã thuộc một hội đồng "
+                    + (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG ? "Trường" : "Khoa") + " khác của đợt này.");
+        }
         // 1. Không trùng vai trò Chủ tịch / Thư ký (mỗi vai trò chỉ 1 người)
         if (role == CouncilRole.CHU_TICH || role == CouncilRole.THU_KY) {
             boolean roleTaken = council.getCouncilMembers().stream()
