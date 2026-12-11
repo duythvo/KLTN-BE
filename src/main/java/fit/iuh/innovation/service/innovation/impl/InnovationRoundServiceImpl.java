@@ -75,12 +75,21 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 InnovationSchedule.canPublish(round, today));
     }
 
+    /** Không cho hai đợt (chưa vô hiệu) trùng tên trong cùng năm học hoặc chồng thời gian lên nhau. */
+    private void assertNoDuplicateRound(String excludeId, String name, String year, java.util.Date start, java.util.Date end) {
+        if (name != null && !name.isBlank() && innovationRoundRepository.existsSameName(name, year, excludeId))
+            throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_DUPLICATE_NAME);
+        if (start != null && end != null && innovationRoundRepository.existsOverlapping(start, end, excludeId))
+            throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_DATES_OVERLAP);
+    }
+
     @Override
     @Transactional
     @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
     public InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request) {
         validateRequestedCriteria(request);
         InnovationSchedule.validate(request.startDate(), request.endDate(), request.innovationPhaseRequests());
+        assertNoDuplicateRound(null, request.name(), request.academicYear(), request.startDate(), request.endDate());
         InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
         innovationRound.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
 
@@ -218,6 +227,12 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         InnovationSchedule.validate(
                 request.startDate() != null ? request.startDate() : round.getStartDate(),
                 request.endDate() != null ? request.endDate() : round.getEndDate(), effectivePhases);
+
+        assertNoDuplicateRound(round.getId(),
+                request.name() != null ? request.name() : round.getName(),
+                request.academicYear() != null ? request.academicYear() : round.getAcedamicYear(),
+                request.startDate() != null ? request.startDate() : round.getStartDate(),
+                request.endDate() != null ? request.endDate() : round.getEndDate());
 
         // Gia hạn giai đoạn chấm luôn an toàn; rút ngắn/dời thì phải không làm "rơi" hội đồng nào ra ngoài.
         // Kiểm TRƯỚC mọi thao tác ghi để không phải dựa vào rollback.

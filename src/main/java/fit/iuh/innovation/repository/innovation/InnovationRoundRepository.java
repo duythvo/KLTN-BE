@@ -36,6 +36,26 @@ public interface InnovationRoundRepository extends JpaRepository<InnovationRound
                 """, nativeQuery = true)
         int activateDraftIfDue(@Param("id") String id, @Param("nextDay") Date nextDay, @Param("today") Date today);
 
+		/** Đợt khác (chưa vô hiệu) trùng tên trong cùng năm học — bỏ qua chính đợt {@code excludeId}. */
+		@Query(value = """
+						select exists(select 1 from innovation_rounds ir
+							where ir.id <> coalesce(:excludeId, '')
+							  and ir.innovation_round_status <> 'DISABLED'
+							  and lower(trim(ir.name)) = lower(trim(:name))
+							  and coalesce(ir.acedamic_year, '') = coalesce(:year, ''))
+						""", nativeQuery = true)
+		boolean existsSameName(@Param("name") String name, @Param("year") String year, @Param("excludeId") String excludeId);
+
+		/** Đợt khác (chưa vô hiệu) có khoảng thời gian chồng lên [start, end]. */
+		@Query(value = """
+						select exists(select 1 from innovation_rounds ir
+							where ir.id <> coalesce(:excludeId, '')
+							  and ir.innovation_round_status <> 'DISABLED'
+							  and ir.start_date is not null and ir.end_date is not null
+							  and ir.start_date <= :end and ir.end_date >= :start)
+						""", nativeQuery = true)
+		boolean existsOverlapping(@Param("start") Date start, @Param("end") Date end, @Param("excludeId") String excludeId);
+
 		@Query(value = """
 						select exists(
 							select 1

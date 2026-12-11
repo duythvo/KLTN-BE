@@ -105,6 +105,8 @@ public enum ErrorCode {
     PUBLICATION_WINDOW_CLOSED(2025, "Chỉ được công bố kết quả trong giai đoạn công bố của đợt đang mở", HttpStatus.BAD_REQUEST),
     INNOVATION_ROUND_REQUIRED(2022, "Vui lòng chọn đợt sáng kiến trước khi tạo, lưu hoặc nộp hồ sơ", HttpStatus.BAD_REQUEST),
     INNOVATION_ROUND_AMBIGUOUS(2023, "Có nhiều đợt đang tiếp nhận sáng kiến, vui lòng chọn rõ đợt", HttpStatus.BAD_REQUEST),
+    INNOVATION_ROUND_DUPLICATE_NAME(2027, "Đã có đợt cùng tên trong năm học này", HttpStatus.CONFLICT),
+    INNOVATION_ROUND_DATES_OVERLAP(2028, "Thời gian đợt trùng với một đợt khác", HttpStatus.CONFLICT),
     INNOVATION_NOT_DRAFT(2026, "Sáng kiến đã được nộp — chỉ nộp được sáng kiến đang ở trạng thái Bản nháp", HttpStatus.BAD_REQUEST),
     ROUND_PHASE_CONFLICTS_WITH_COUNCIL(2024, "Không thể đổi giai đoạn chấm điểm: có hội đồng đang hoạt động sẽ nằm ngoài khoảng thời gian mới. Hãy điều chỉnh lịch hội đồng trước", HttpStatus.CONFLICT),
 
