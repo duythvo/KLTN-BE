@@ -35,7 +35,7 @@ public final class CouncilPlanning {
     /** Người đã ngồi hội đồng khác cùng cấp trong đợt — hiện mờ, không chọn được. */
     public record Seated(String userId, String fullName, String departmentName, String councilName) {}
     /**
-     * @param maxCouncils số hội đồng mới tối đa (mỗi hội đồng phải có bài để chấm; 0 bài vẫn cho 1)
+     * @param maxCouncils số bài đang chờ (≥ 1) — trần của số hội đồng gợi ý, không chặn người dùng
      * @param minPerCouncil / maxPerCouncil số người mỗi hội đồng (3–7)
      */
     public record PlanResponse(int suggestedCouncilCount, int councilCount, int innovationCount,

@@ -61,7 +61,7 @@ public class CouncilDistributionService {
         List<User> all = candidates(school, request.departmentId());
         List<Seated> seatedViews = all.stream().filter(u -> seated.contains(u.getId())).map(u -> new Seated(u.getId(), u.getFullName(),
                 u.getDepartment() == null ? null : u.getDepartment().getDepartmentName(), seatedIn.get(u.getId()))).toList();
-        // mỗi hội đồng mới phải nhận được bài: không lập nhiều hội đồng hơn số bài chưa ai chấm
+        // gợi ý không vượt số bài đang chờ; người dùng vẫn lập nhiều hơn được (cấp Trường: bài đến sau khi hội đồng Khoa đóng)
         int maxCouncils = Math.max(1, pool.size());
         List<User> candidates = all.stream().filter(u -> !seated.contains(u.getId())).toList();
         int alreadySeated = all.size() - candidates.size();
@@ -89,8 +89,6 @@ public class CouncilDistributionService {
 
         int suggested = Math.min(maxCouncils, newCouncils(total, existing.councils().size(), selected.size()));
         int count = request.councilCount() == null ? suggested : request.councilCount();
-        if (count > maxCouncils)
-            throw new AppException(ErrorCode.INVALID_REQUEST, pool.size() + " sáng kiến chỉ cần tối đa " + maxCouncils + " hội đồng mới.");
         if (count < 1 || count * CouncilPlanner.MIN_REVIEWERS > selected.size())
             throw new AppException(ErrorCode.INVALID_REQUEST, "Với " + selected.size() + " giảng viên chỉ lập được tối đa "
                     + selected.size() / CouncilPlanner.MIN_REVIEWERS + " hội đồng (mỗi hội đồng ≥ 3 người).");
@@ -132,6 +130,9 @@ public class CouncilDistributionService {
                     .filter(e -> result.bySlot().get(old.getId()).stream().noneMatch(pl -> pl.itemId().equals(e.getKey()))).count();
             if (out > 0) warnings.add("“" + old.getName() + "” chuyển " + out + " bài chưa ai chấm sang hội đồng mới.");
         }
+        if (count > pool.size())
+            warnings.add(0, pool.isEmpty() ? "Chưa có bài chờ chấm — các hội đồng sẽ nhận bài khi có (tự chia đều)."
+                    : count + " hội đồng nhưng chỉ có " + pool.size() + " bài — " + (count - pool.size()) + " hội đồng tạm trống, nhận bài khi có thêm.");
         int perCouncil = (total + count + existing.councils().size() - 1) / (count + existing.councils().size());
         if (perCouncil > CouncilPlanner.ITEMS_PER_COUNCIL)
             warnings.add("Mỗi hội đồng chấm khoảng " + perCouncil + " bài, nhiều hơn mức gợi ý " + CouncilPlanner.ITEMS_PER_COUNCIL + ".");
