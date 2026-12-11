@@ -183,6 +183,56 @@ public class DuplicateCheckService {
         }
     }
 
+    /** Ứng viên chưa công nhận và không phải bài của người xem → tác giả bài đang xem không được đọc nội dung / lời giải thích hội đồng. */
+    static boolean hidden(Map<String, Object> c) {
+        return !Boolean.TRUE.equals(c.get("recognized")) && !Boolean.TRUE.equals(c.get("mine"));
+    }
+
+    /**
+     * Gắn cho từng ứng viên theo người xem: mine (người xem là tác giả/đồng tác giả bài kia), sameAuthor (hai bài chung tác giả),
+     * otherStatus (bài kia bị Khoa / Trường từ chối). Người xem là tác giả bài đang xem: bỏ lời giải thích viết cho hội đồng
+     * với ứng viên bị ẩn — bấm [Giải thích] để nhận bản chỉ nói về bài của mình.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> annotate(String innovationId, Map<String, Object> r, fit.iuh.shared.entity.User viewer) {
+        if (r == null || !(r.get("candidates") instanceof List<?> list) || list.isEmpty()) return r;
+        return tx.execute(s -> {
+            Innovation idea = innovations.findById(innovationId).orElse(null);
+            boolean author = CouncilScoringRules.isAuthor(idea, viewer);
+            List<String> ids = list.stream().map(x -> Objects.toString(((Map<String, Object>) x).get("documentId"), null)).filter(Objects::nonNull).toList();
+            Map<String, Innovation> others = new HashMap<>();
+            innovations.findAllById(ids).forEach(i -> others.put(i.getId(), i));
+            Map<String, Object> out = new LinkedHashMap<>(r);
+            out.put("candidates", list.stream().map(x -> {
+                Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) x);
+                Innovation other = others.get(Objects.toString(m.get("documentId"), ""));
+                m.put("mine", CouncilScoringRules.isAuthor(other, viewer));
+                m.put("sameAuthor", shareAuthor(idea, other));
+                m.put("otherStatus", other != null && (other.getStatus() == InnovationStatus.KHOA_REJECTED
+                        || other.getStatus() == InnovationStatus.TRUONG_REJECTED) ? other.getStatus().name() : null);
+                if (author && hidden(m)) {
+                    m.put("explanation", null);
+                    m.put("overlappingSections", List.of());
+                    m.put("explanationSource", "ON_DEMAND");
+                }
+                return m;
+            }).toList());
+            return out;
+        });
+    }
+
+    /** Người dùng là tác giả / đồng tác giả của sáng kiến (gọi được ngoài transaction). */
+    public boolean isAuthorOf(String innovationId, fit.iuh.shared.entity.User user) {
+        return Boolean.TRUE.equals(tx.execute(s -> innovations.findById(innovationId).map(i -> CouncilScoringRules.isAuthor(i, user)).orElse(false)));
+    }
+
+    /** Hai sáng kiến có chung tác giả chính hoặc đồng tác giả. */
+    static boolean shareAuthor(Innovation a, Innovation b) {
+        if (a == null || b == null) return false;
+        if (CouncilScoringRules.isAuthor(b, a.getUser())) return true;
+        return a.getCoInnovation() != null && a.getCoInnovation().stream().anyMatch(c -> CouncilScoringRules.isAuthor(b, c.getUser()));
+    }
+
     private static int rank(String level) { return level == null ? -1 : LEVELS.indexOf(level); }
 
     /** Ghi PENDING + đếm lượt; trả nội dung gửi AI (null: bỏ qua — nháp, đã xoá, hết lượt hôm nay). */
