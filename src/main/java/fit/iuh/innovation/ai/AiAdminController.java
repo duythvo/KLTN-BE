@@ -46,7 +46,7 @@ public class AiAdminController {
 
     /** Lời giải thích đã lưu (không gọi LLM). */
     @GetMapping("/pairs/explanation")
-    public ApiResponse<Map<String, Object>> cachedExplanation(@RequestParam String a, @RequestParam String b) { return ok(() -> ai.cachedExplanation(a, b)); }
+    public ApiResponse<Map<String, Object>> cachedExplanation(@RequestParam String a, @RequestParam String b) { return ok(() -> ai.cachedExplanation(a, b, false)); }
 
     @PostMapping("/pairs/explain")
     public ApiResponse<Map<String, Object>> explain(@RequestParam String a, @RequestParam String b) { return ok(() -> ai.explain(a, b, false)); }

@@ -47,11 +47,10 @@ public class DuplicateCheckController {
     @GetMapping
     @Transactional(readOnly = true)
     public ApiResponse<View> get(@PathVariable String innovationId) {
-        Innovation idea = readable(innovationId);
+        readable(innovationId);
         var c = checks.findById(innovationId).orElse(null);
         Map<String, Object> result = c == null || c.getResultJson() == null ? null
-                : json.readValue(c.getResultJson(), new TypeReference<Map<String, Object>>() {});
-        if (result != null && CouncilScoringRules.isAuthor(idea, access.viewer())) result = forAuthor(result);
+                : service.annotate(innovationId, json.readValue(c.getResultJson(), new TypeReference<Map<String, Object>>() {}), access.viewer());
         View view = c == null ? new View(ai.enabled(), null, null, null, null, null)
                 : new View(ai.enabled(), c.getStatus().name(), c.getLevel(), c.getCheckedAt(), c.getError(), result);
         return ApiResponse.<View>builder().result(view).build();
@@ -73,7 +72,9 @@ public class DuplicateCheckController {
     @PostMapping("/draft")
     public ApiResponse<Map<String, Object>> checkDraft(@PathVariable String innovationId) {
         requireAuthor(innovationId);
-        return ApiResponse.<Map<String, Object>>builder().result(service.checkDraft(innovationId, access.viewer().getId())).build();
+        var viewer = access.viewer();
+        return ApiResponse.<Map<String, Object>>builder()
+                .result(service.annotate(innovationId, service.checkDraft(innovationId, viewer.getId()), viewer)).build();
     }
 
     /** [So sánh] của bản nháp: tô sáng đoạn trùng trong bài mình; chữ bên kia chỉ hiện khi đã công nhận. Không tốn phí. */
@@ -82,7 +83,8 @@ public class DuplicateCheckController {
         requireAuthor(innovationId);
         requireEnabled();
         Map<String, Object> r = callAi(() -> ai.compareDraft(service.draftPayload(innovationId), otherId));
-        return ApiResponse.<Map<String, Object>>builder().result(Boolean.TRUE.equals(r.get("recognized")) ? r : hideOther(r)).build();
+        boolean mine = service.isAuthorOf(otherId, access.viewer());
+        return ApiResponse.<Map<String, Object>>builder().result(Boolean.TRUE.equals(r.get("recognized")) || mine ? r : hideOther(r)).build();
     }
 
     /** [Giải thích] của bản nháp: LLM nêu phần nào của bài mình giống và hướng sửa (không cache, tính lượt như Giải thích). */
@@ -100,8 +102,7 @@ public class DuplicateCheckController {
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> compare(@PathVariable String innovationId, @PathVariable String otherId) {
         Map<String, Object> candidate = requireCandidate(innovationId, otherId);
-        boolean hide = !Boolean.TRUE.equals(candidate.get("recognized"))
-                && CouncilScoringRules.isAuthor(innovations.findById(innovationId).orElseThrow(), access.viewer());
+        boolean hide = hiddenFromViewer(innovationId, otherId, candidate);
         Map<String, Object> r = callAi(() -> ai.compare(innovationId, otherId));
         return ApiResponse.<Map<String, Object>>builder().result(hide ? hideOther(r) : r).build();
     }
@@ -111,34 +112,29 @@ public class DuplicateCheckController {
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> cachedExplanation(@PathVariable String innovationId, @PathVariable String otherId) {
         Map<String, Object> candidate = requireCandidate(innovationId, otherId);
-        Map<String, Object> r = callAi(() -> ai.cachedExplanation(innovationId, otherId));
-        if (Boolean.TRUE.equals(r.get("cached")) && authorOfUnrecognized(innovationId, candidate)) {
+        boolean author = hiddenFromViewer(innovationId, otherId, candidate);
+        // đọc đúng bản cache của người xem (tác giả có bản riêng không lộ bài chưa công bố — như POST)
+        Map<String, Object> r = callAi(() -> ai.cachedExplanation(innovationId, otherId, author));
+        if (Boolean.TRUE.equals(r.get("cached")) && author) {
             r = new LinkedHashMap<>(r);
             r.put("level", candidate.get("level"));
         }
         return ApiResponse.<Map<String, Object>>builder().result(r).build();
     }
 
-    /** [Giải thích]: LLM đọc cặp — chỉ lần đầu (hoặc khi một trong hai bài đổi nội dung) mới có phí và mới trừ lượt. */
+    /** [Giải thích]: LLM đọc cặp — lần đầu có phí, các lần sau lấy từ cache của AI. */
     @PostMapping("/explain/{otherId}")
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> explain(@PathVariable String innovationId, @PathVariable String otherId) {
         Map<String, Object> candidate = requireCandidate(innovationId, otherId);
-        boolean author = authorOfUnrecognized(innovationId, candidate);
-        // đã có lời giải thích cho đúng nội dung hiện tại → trả lại, không gọi LLM, không trừ lượt
-        Map<String, Object> hit = callAi(() -> ai.cachedExplanation(innovationId, otherId));
-        if (!Boolean.TRUE.equals(hit.get("cached"))) countExplain();
-        Map<String, Object> r = Boolean.TRUE.equals(hit.get("cached")) ? hit : callAi(() -> ai.explain(innovationId, otherId, author));
+        boolean author = hiddenFromViewer(innovationId, otherId, candidate);
+        countExplain();
+        Map<String, Object> r = callAi(() -> ai.explain(innovationId, otherId, author));
         if (author) { // mức theo kết quả đã lưu: tác giả và hội đồng thấy cùng một mức
             r = new LinkedHashMap<>(r);
             r.put("level", candidate.get("level"));
         }
         return ApiResponse.<Map<String, Object>>builder().result(r).build();
-    }
-
-    private boolean authorOfUnrecognized(String innovationId, Map<String, Object> candidate) {
-        return !Boolean.TRUE.equals(candidate.get("recognized"))
-                && CouncilScoringRules.isAuthor(innovations.findById(innovationId).orElseThrow(), access.viewer());
     }
 
     private void countExplain() {
@@ -154,24 +150,6 @@ public class DuplicateCheckController {
     private void requireAuthor(String innovationId) {
         Innovation idea = innovations.findById(innovationId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
         if (!Objects.equals(idea.getCreatedBy(), access.viewer().getPersonalId())) throw new AppException(ErrorCode.UNAUTHORIZED);
-    }
-
-    /** Tác giả: bỏ lời giải thích (viết cho hội đồng, có thể tóm tắt bài kia) với ứng viên chưa công nhận;
-     *  tác giả bấm [Giải thích] để nhận bản chỉ nói về bài của mình. */
-    @SuppressWarnings("unchecked")
-    static Map<String, Object> forAuthor(Map<String, Object> r) {
-        if (!(r.get("candidates") instanceof List<?> list)) return r;
-        Map<String, Object> out = new LinkedHashMap<>(r);
-        out.put("candidates", list.stream().map(x -> {
-            Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) x);
-            if (!Boolean.TRUE.equals(m.get("recognized"))) {
-                m.put("explanation", null);
-                m.put("overlappingSections", List.of());
-                m.put("explanationSource", "ON_DEMAND");
-            }
-            return m;
-        }).toList());
-        return out;
     }
 
     /** Bỏ chữ của bên kia, giữ phần của mình và chỗ tô sáng. */
@@ -204,6 +182,14 @@ public class DuplicateCheckController {
         if (!(result.get("candidates") instanceof List<?> list)) throw new AppException(ErrorCode.UNAUTHORIZED);
         return list.stream().filter(x -> x instanceof Map<?, ?> m && otherId.equals(m.get("documentId")))
                 .map(x -> (Map<String, Object>) x).findFirst().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /** Người xem là tác giả bài đang xem, bài kia chưa công nhận và không phải bài của người xem → ẩn nội dung bài kia. */
+    private boolean hiddenFromViewer(String innovationId, String otherId, Map<String, Object> candidate) {
+        if (Boolean.TRUE.equals(candidate.get("recognized"))) return false;
+        var viewer = access.viewer();
+        return CouncilScoringRules.isAuthor(innovations.findById(innovationId).orElseThrow(), viewer)
+                && !innovations.findById(otherId).map(o -> CouncilScoringRules.isAuthor(o, viewer)).orElse(false);
     }
 
     private static Map<String, Object> callAi(Supplier<Map<String, Object>> call) {
