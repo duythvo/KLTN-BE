@@ -472,7 +472,8 @@ class CouncilServiceStage2Test {
     }
 
     @ParameterizedTest
-    @EnumSource(value = InnovationStatus.class, names = {"SUBMITTED", "PENDING_KHOA_REVIEW", "KHOA_REJECTED", "PENDING_TRUONG_REVIEW"})
+    // PENDING_TRUONG_REVIEW không còn ở đây: bài "Chờ chấm Trường" không thuộc hội đồng nào (hội đồng cũ đã huỷ) được phân công lại
+    @EnumSource(value = InnovationStatus.class, names = {"SUBMITTED", "PENDING_KHOA_REVIEW", "KHOA_REJECTED"})
     void schoolAssignment_requiresFacultyApproval(InnovationStatus status) {
         Council council = council(CouncilStatus.NEW, ReviewCouncilLevelEnum.TRUONG);
         Innovation innovation = Innovation.builder().isScore(true).id("i1").status(status).innovationRound(council.getInnovationRound()).build();

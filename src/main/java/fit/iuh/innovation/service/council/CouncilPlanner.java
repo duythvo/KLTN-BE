@@ -70,6 +70,14 @@ public final class CouncilPlanner {
     }
 
     public static Result assign(List<Slot> slots, List<Item> items, boolean school) {
+        return assign(slots, items, school, Map.of());
+    }
+
+    /**
+     * Như {@link #assign(List, List, boolean)}, nhưng {@code current} (sáng kiến → hội đồng đang giữ) được ưu tiên giữ nguyên
+     * khi chi phí ngang nhau — chia lại khi thêm hội đồng chỉ chuyển đúng số bài cần để cân tải, không xáo trộn các bài khác.
+     */
+    public static Result assign(List<Slot> slots, List<Item> items, boolean school, Map<String, String> current) {
         List<String> warnings = new ArrayList<>();
         Map<String, List<Placement>> bySlot = new LinkedHashMap<>();
         slots.forEach(s -> bySlot.put(s.key(), new ArrayList<>()));
@@ -92,7 +100,8 @@ public final class CouncilPlanner {
             for (Slot slot : slots) {
                 int l = load.get(slot.key());
                 if (l >= cap) continue;
-                int c = cost(slot, item, school, l);
+                // ×2 + 1 nếu phải chuyển: hoà chi phí thì ở lại hội đồng cũ
+                int c = 2 * cost(slot, item, school, l) + (current.containsKey(item.id()) && !slot.key().equals(current.get(item.id())) ? 1 : 0);
                 if (c < bestCost) { best = slot; bestCost = c; }
             }
             if (best == null) { // mọi hội đồng đã đầy (chỉ xảy ra khi tải cố định lệch sẵn): chọn hội đồng nhẹ nhất

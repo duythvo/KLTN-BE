@@ -95,4 +95,39 @@ class CouncilPlannerTest {
         var sizes = CouncilPlanner.splitMembers(people, 3, Map.of()).stream().map(List::size).sorted(Comparator.reverseOrder()).toList();
         assertEquals(List.of(4, 3, 3), sizes);
     }
+
+    @Test
+    void addingACouncilMovesOnlyEnoughUntouchedInnovationsToBalance() {
+        // 1 hội đồng cũ đang giữ 20 bài chưa ai chấm, lập thêm 1 hội đồng mới → mỗi bên 10, chỉ chuyển đúng 10 bài
+        var old = new CouncilPlanner.Slot("old", List.of(p("u1", "A"), p("u2", "A"), p("u3", "A")), List.of());
+        var fresh = new CouncilPlanner.Slot("new", List.of(p("u4", "A"), p("u5", "A"), p("u6", "A")), List.of());
+        List<CouncilPlanner.Item> items = new ArrayList<>();
+        Map<String, String> current = new HashMap<>();
+        for (int n = 0; n < 20; n++) { items.add(i("x" + n, "outsider", "B")); current.put("x" + n, "old"); }
+        var result = CouncilPlanner.assign(List.of(old, fresh), items, false, current);
+        assertEquals(10, result.bySlot().get("old").size());
+        assertEquals(10, result.bySlot().get("new").size());
+    }
+
+    @Test
+    void scoredInnovationsStayAndNewCouncilTakesTheRest() {
+        // hội đồng cũ đã chấm 6 bài (cố định) + 6 bài chưa chấm; thêm hội đồng mới → mới nhận 6, cũ giữ 6 đã chấm
+        var old = new CouncilPlanner.Slot("old", List.of(p("u1", "A"), p("u2", "A"), p("u3", "A")),
+                IntStream.range(0, 6).mapToObj(n -> "s" + n).toList());
+        var fresh = new CouncilPlanner.Slot("new", List.of(p("u4", "A"), p("u5", "A"), p("u6", "A")), List.of());
+        List<CouncilPlanner.Item> items = new ArrayList<>();
+        Map<String, String> current = new HashMap<>();
+        for (int n = 0; n < 6; n++) { items.add(i("x" + n, "outsider", "B")); current.put("x" + n, "old"); }
+        var result = CouncilPlanner.assign(List.of(old, fresh), items, false, current);
+        assertEquals(0, result.bySlot().get("old").size());
+        assertEquals(6, result.bySlot().get("new").size());
+    }
+
+    @Test
+    void newCouncilCountAccountsForExistingCouncils() {
+        assertEquals(1, CouncilDistributionService.newCouncils(0, 1, 9), "0 bài vẫn lập được 1 hội đồng");
+        assertEquals(2, CouncilDistributionService.newCouncils(30, 1, 15), "30 bài, đã có 1 → thêm 2");
+        assertEquals(1, CouncilDistributionService.newCouncils(30, 1, 4), "chỉ 4 người → tối đa 1 hội đồng");
+        assertEquals(1, CouncilDistributionService.newCouncils(8, 2, 9), "đã đủ hội đồng vẫn gợi ý ít nhất 1");
+    }
 }

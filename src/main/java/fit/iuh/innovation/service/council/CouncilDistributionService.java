@@ -40,7 +40,15 @@ public class CouncilDistributionService {
         boolean school = request.level() == ReviewCouncilLevelEnum.TRUONG;
         if (!school && (request.departmentId() == null || request.departmentId().isBlank()))
             throw new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED);
-        List<Innovation> pool = waiting(request.roundId(), request.level(), request.departmentId());
+        // bài chưa có hội đồng (bài "Chỉ theo dõi" đã gán vẫn ở trạng thái Đã nộp → phải lọc, không thì lưu phương án bị lỗi)
+        List<Innovation> unassigned = waiting(request.roundId(), request.level(), request.departmentId()).stream()
+                .filter(i -> !assignments.existsElsewhere(i.getId(), request.level(), request.roundId(), "")).toList();
+        // hội đồng cũ đang hoạt động: bài chưa ai chấm được chia lại cho đều với hội đồng sắp lập
+        Active existing = active(request.roundId(), request.level(), request.departmentId(), true);
+        List<Innovation> pool = new ArrayList<>(unassigned);
+        existing.movable().values().forEach(ci -> pool.add(ci.getInnovation()));
+        int fixedLoad = existing.slots().stream().mapToInt(sl -> sl.fixedItemIds().size()).sum();
+        int total = pool.size() + fixedLoad;
         Map<String, CouncilPlanner.Item> items = new LinkedHashMap<>();
         pool.forEach(i -> items.put(i.getId(), item(i)));
         Map<String, Integer> authored = CouncilPlanner.authoredCount(items.values());
@@ -54,13 +62,15 @@ public class CouncilDistributionService {
         List<Candidate> candidateViews = candidates.stream().map(u -> new Candidate(u.getId(), u.getFullName(), u.getPersonalId(),
                 u.getDepartment() == null ? null : u.getDepartment().getDepartmentName(), authored.getOrDefault(u.getId(), 0))).toList();
         List<String> notes = new ArrayList<>();
+        if (!existing.councils().isEmpty()) notes.add("Đã có " + existing.councils().size() + " hội đồng " + (school ? "Trường" : "Khoa")
+                + " đang giữ " + (fixedLoad + existing.movable().size()) + " bài; bài chưa ai chấm sẽ được chia lại cho đều với hội đồng mới.");
         if (alreadySeated > 0) notes.add(alreadySeated + " giảng viên đã ngồi hội đồng " + levelName + " khác của đợt nên không có trong danh sách.");
         // chưa chọn ai: trả danh sách ứng viên + đề xuất theo tổng sáng kiến (số hội đồng, người chọn sẵn) — người dùng sửa tuỳ ý
         if (request.userIds() == null || request.userIds().isEmpty()) {
             if (candidates.size() < CouncilPlanner.MIN_REVIEWERS) notes.add("Cần ít nhất 3 giảng viên chưa ngồi hội đồng.");
-            int suggested = CouncilPlanner.suggestedCount(items.size(), candidates.size());
+            int suggested = newCouncils(total, existing.councils().size(), candidates.size());
             List<String> picks = CouncilPlanner.suggestedPeople(candidates.stream().map(CouncilDistributionService::person).toList(), authored, suggested);
-            if (!items.isEmpty()) notes.add("Đề xuất " + suggested + " hội đồng cho " + items.size() + " sáng kiến (tối đa "
+            if (total > 0) notes.add("Đề xuất " + suggested + " hội đồng" + (existing.councils().isEmpty() ? "" : " mới") + " cho " + total + " sáng kiến (tối đa "
                     + CouncilPlanner.ITEMS_PER_COUNCIL + " bài / hội đồng).");
             return new PlanResponse(suggested, 0, items.size(), candidateViews, picks, List.of(), fairness(List.of()), notes);
         }
@@ -69,7 +79,7 @@ public class CouncilDistributionService {
         if (selected.size() < CouncilPlanner.MIN_REVIEWERS)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Cần chọn ít nhất 3 giảng viên chưa ngồi hội đồng.");
 
-        int suggested = CouncilPlanner.suggestedCount(items.size(), selected.size());
+        int suggested = newCouncils(total, existing.councils().size(), selected.size());
         int count = request.councilCount() == null ? suggested : request.councilCount();
         if (count < 1 || count * CouncilPlanner.MIN_REVIEWERS > selected.size())
             throw new AppException(ErrorCode.INVALID_REQUEST, "Với " + selected.size() + " giảng viên chỉ lập được tối đa "
@@ -80,7 +90,9 @@ public class CouncilDistributionService {
         List<List<CouncilPlanner.Person>> groups = CouncilPlanner.splitMembers(people, count, authored);
         List<CouncilPlanner.Slot> slots = new ArrayList<>();
         for (int i = 0; i < groups.size(); i++) slots.add(new CouncilPlanner.Slot("HD" + (i + 1), groups.get(i), List.of()));
-        CouncilPlanner.Result result = CouncilPlanner.assign(slots, new ArrayList<>(items.values()), school);
+        List<CouncilPlanner.Slot> allSlots = new ArrayList<>(existing.slots());
+        allSlots.addAll(slots);
+        CouncilPlanner.Result result = CouncilPlanner.assign(allSlots, new ArrayList<>(items.values()), school, existing.current());
         Map<String, Integer> sheets = CouncilPlanner.sheetsPerMember(slots, result, items);
 
         String deptName = school ? "" : Objects.toString(pool.stream().findFirst().map(this::departmentName)
@@ -105,11 +117,16 @@ public class CouncilDistributionService {
             planned.add(new PlannedCouncil(slot.key(), "Hội đồng chấm sáng kiến " + unit.trim() + (slots.size() > 1 ? " – Hội đồng " + (i + 1) : ""), members, ideas));
         }
         List<String> warnings = new ArrayList<>(notes);
-        int perCouncil = (items.size() + count - 1) / count;
+        for (Council old : existing.councils()) {
+            long out = existing.current().entrySet().stream().filter(e -> e.getValue().equals(old.getId()))
+                    .filter(e -> result.bySlot().get(old.getId()).stream().noneMatch(pl -> pl.itemId().equals(e.getKey()))).count();
+            if (out > 0) warnings.add("“" + old.getName() + "” chuyển " + out + " bài chưa ai chấm sang hội đồng mới.");
+        }
+        int perCouncil = (total + count + existing.councils().size() - 1) / (count + existing.councils().size());
         if (perCouncil > CouncilPlanner.ITEMS_PER_COUNCIL)
             warnings.add("Mỗi hội đồng chấm khoảng " + perCouncil + " bài, nhiều hơn mức gợi ý " + CouncilPlanner.ITEMS_PER_COUNCIL + ".");
         warnings.addAll(result.warnings());
-        if (items.isEmpty()) warnings.add(school
+        if (total == 0) warnings.add(school
                 ? "Chưa có sáng kiến đạt cấp Khoa. Khi Khoa duyệt, hệ thống tự phân bổ đều vào các hội đồng Trường."
                 : "Khoa chưa có sáng kiến chờ chấm trong đợt này.");
         return new PlanResponse(suggested, count, items.size(), candidateViews, List.of(), planned, fairness(planned), warnings);
@@ -143,34 +160,17 @@ public class CouncilDistributionService {
      */
     public DistributeResponse distribute(String roundId, ReviewCouncilLevelEnum level, String departmentId, boolean rebalance, String actor) {
         boolean school = level == ReviewCouncilLevelEnum.TRUONG;
-        List<Council> active = councils.findByInnovationRound_Id(roundId).stream()
-                .filter(c -> c.getReviewCouncilLevelEnum() == level)
-                .filter(c -> school || c.getDepartment() != null && c.getDepartment().getId().equals(departmentId))
-                .filter(c -> c.getStatus() == CouncilStatus.NEW || c.getStatus() == CouncilStatus.IN_PROGRESS)
-                .sorted(Comparator.comparing(Council::getCode, Comparator.nullsLast(String::compareTo)))
-                .toList();
         List<Innovation> waiting = waiting(roundId, level, departmentId).stream()
                 .filter(i -> !assignments.existsElsewhere(i.getId(), level, roundId, "")).toList();
+        Active state = active(roundId, level, departmentId, rebalance);
+        List<Council> active = state.councils();
         if (active.isEmpty()) return new DistributeResponse(0, 0, waiting.isEmpty() ? List.of()
                 : List.of("Chưa có hội đồng đang hoạt động để nhận " + waiting.size() + " sáng kiến."));
-
-        Map<String, CouncilInnovation> movable = new HashMap<>();
-        List<CouncilPlanner.Slot> slots = new ArrayList<>();
-        for (Council council : active) {
-            List<String> fixed = new ArrayList<>();
-            boolean lockedRoster = school && votes.hasVotes(council.getId());
-            for (CouncilInnovation ci : assignments.findByCouncil_Id(council.getId())) {
-                boolean untouched = rebalance && !lockedRoster
-                        && ci.getInnovation().getStatus() == CouncilScoringRules.pendingStatus(level)
-                        && scores.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), ci.getInnovation().getId()).isEmpty();
-                if (untouched) movable.put(ci.getInnovation().getId(), ci); else fixed.add(ci.getInnovation().getId());
-            }
-            slots.add(new CouncilPlanner.Slot(council.getId(), council.getCouncilMembers().stream()
-                    .map(m -> person(m.getUser())).toList(), fixed));
-        }
+        Map<String, CouncilInnovation> movable = state.movable();
+        List<CouncilPlanner.Slot> slots = state.slots();
         List<Innovation> pool = new ArrayList<>(waiting);
         movable.values().forEach(ci -> pool.add(ci.getInnovation()));
-        CouncilPlanner.Result result = CouncilPlanner.assign(slots, pool.stream().map(CouncilDistributionService::item).toList(), school);
+        CouncilPlanner.Result result = CouncilPlanner.assign(slots, pool.stream().map(CouncilDistributionService::item).toList(), school, state.current());
 
         Map<String, Council> byId = active.stream().collect(Collectors.toMap(Council::getId, c -> c));
         Map<String, Innovation> ideas = pool.stream().collect(Collectors.toMap(Innovation::getId, i -> i, (a, b) -> a));
@@ -200,6 +200,68 @@ public class CouncilDistributionService {
                 council.setStatus(CouncilStatus.NEW);
         councils.saveAll(active);
         return new DistributeResponse(assigned, moved, result.warnings());
+    }
+
+    /** Hội đồng đang hoạt động cùng cấp / đợt (/ khoa); bài chuyển được (chưa ai chấm) và hội đồng đang giữ chúng. */
+    record Active(List<Council> councils, Map<String, CouncilInnovation> movable, List<CouncilPlanner.Slot> slots, Map<String, String> current) {}
+
+    Active active(String roundId, ReviewCouncilLevelEnum level, String departmentId, boolean rebalance) {
+        boolean school = level == ReviewCouncilLevelEnum.TRUONG;
+        List<Council> list = councils.findByInnovationRound_Id(roundId).stream()
+                .filter(c -> c.getReviewCouncilLevelEnum() == level)
+                .filter(c -> school || c.getDepartment() != null && c.getDepartment().getId().equals(departmentId))
+                .filter(c -> c.getStatus() == CouncilStatus.NEW || c.getStatus() == CouncilStatus.IN_PROGRESS)
+                .sorted(Comparator.comparing(Council::getCode, Comparator.nullsLast(String::compareTo)))
+                .toList();
+        Map<String, CouncilInnovation> movable = new HashMap<>();
+        Map<String, String> current = new HashMap<>();
+        List<CouncilPlanner.Slot> slots = new ArrayList<>();
+        for (Council council : list) {
+            List<String> fixed = new ArrayList<>();
+            boolean lockedRoster = school && votes.hasVotes(council.getId());
+            for (CouncilInnovation ci : assignments.findByCouncil_Id(council.getId())) {
+                boolean untouched = rebalance && !lockedRoster
+                        && ci.getInnovation().getStatus() == CouncilScoringRules.pendingStatus(level)
+                        && scores.findByCouncilMember_Council_IdAndInnovation_Id(council.getId(), ci.getInnovation().getId()).isEmpty();
+                if (untouched) { movable.put(ci.getInnovation().getId(), ci); current.put(ci.getInnovation().getId(), council.getId()); }
+                else fixed.add(ci.getInnovation().getId());
+            }
+            slots.add(new CouncilPlanner.Slot(council.getId(), council.getCouncilMembers().stream()
+                    .map(m -> person(m.getUser())).toList(), fixed));
+        }
+        return new Active(list, movable, slots, current);
+    }
+
+    /** Số hội đồng nên lập thêm: đủ để mỗi hội đồng (cũ + mới) chấm ≤ 10 bài, ít nhất 1, không vượt số người cho phép. */
+    static int newCouncils(int totalItems, int existing, int people) {
+        int need = Math.max(1, (totalItems + CouncilPlanner.ITEMS_PER_COUNCIL - 1) / CouncilPlanner.ITEMS_PER_COUNCIL - existing);
+        return people > 0 ? Math.min(need, Math.max(1, people / CouncilPlanner.MIN_REVIEWERS)) : need;
+    }
+
+    /**
+     * Chuyển các bài đang ở hội đồng cũ (chưa ai chấm) sang hội đồng chỉ định — dùng khi lưu phương án có hội đồng mới.
+     * Bài đã có phiếu hoặc không thuộc hội đồng đang hoạt động thì bỏ qua. Trả số bài đã chuyển.
+     */
+    public int move(String roundId, ReviewCouncilLevelEnum level, String departmentId, Map<String, Council> targets, String actor) {
+        Map<String, CouncilInnovation> movable = active(roundId, level, departmentId, true).movable();
+        int moved = 0;
+        for (var entry : targets.entrySet()) {
+            CouncilInnovation previous = movable.get(entry.getKey());
+            Council target = entry.getValue();
+            if (previous == null || previous.getCouncil().getId().equals(target.getId())) continue;
+            Council from = previous.getCouncil();
+            from.getCouncilInnovations().remove(previous);
+            assignments.delete(previous);
+            assignments.flush();
+            target.getCouncilInnovations().add(assignments.save(CouncilInnovation.builder().council(target)
+                    .innovation(previous.getInnovation()).assignedAt(new Date()).assignedBy(actor).build()));
+            target.setStatus(CouncilStatus.IN_PROGRESS);
+            if (assignments.countByCouncil_Id(from.getId()) == 0) from.setStatus(CouncilStatus.NEW);
+            councils.save(from);
+            councils.save(target);
+            moved++;
+        }
+        return moved;
     }
 
     /** Sáng kiến đang chờ hội đồng cấp này: Khoa = đã nộp của khoa; Trường = đã đạt cấp Khoa. */

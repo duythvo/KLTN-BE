@@ -159,8 +159,9 @@ public class CouncilServiceImpl implements CouncilService {
 
         Council savedCouncil = saveCouncilWithUniqueCode(council, StringUtils.hasText(request.code()),
                 level, department);
+        // thêm một hội đồng khi đã có hội đồng khác: chia lại cả bài chưa ai chấm để hội đồng mới không trống
         if (autoAssign) distribution.distribute(round.getId(), level, department == null ? null : department.getId(),
-                false, getCurrentUser().getPersonalId());
+                true, getCurrentUser().getPersonalId());
         return savedCouncil;
     }
 
@@ -376,8 +377,9 @@ public class CouncilServiceImpl implements CouncilService {
                 throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
             }
 
+            // đã kiểm tra không thuộc hội đồng nào khác: bài "Chờ chấm" còn sót lại của hội đồng đã huỷ cũng phân công được
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) {
-                if (innovation.getStatus() != InnovationStatus.SUBMITTED) {
+                if (innovation.getStatus() != InnovationStatus.SUBMITTED && innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW) {
                     throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
                 }
                 if (council.getDepartment() != null && innovation.getUser() != null && innovation.getUser().getDepartment() != null) {
@@ -386,7 +388,7 @@ public class CouncilServiceImpl implements CouncilService {
                     }
                 }
             } else if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
-                if (innovation.getStatus() != InnovationStatus.KHOA_APPROVED) {
+                if (innovation.getStatus() != InnovationStatus.KHOA_APPROVED && innovation.getStatus() != InnovationStatus.PENDING_TRUONG_REVIEW) {
                     throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
                 }
             }
@@ -1062,6 +1064,10 @@ public class CouncilServiceImpl implements CouncilService {
         council.setStatus(CouncilStatus.CANCELLED);
 
         Council saved = councilRepository.save(council);
+        // bài của hội đồng vừa huỷ không bị bỏ lại: chia sang các hội đồng còn hoạt động cùng cấp (không còn thì chờ hội đồng mới)
+        if (council.getInnovationRound() != null)
+            distribution.distribute(council.getInnovationRound().getId(), council.getReviewCouncilLevelEnum(),
+                    council.getDepartment() == null ? null : council.getDepartment().getId(), false, getCurrentUser().getPersonalId());
         return councilMapper.toCouncilResponse(saved);
     }
 
@@ -1292,15 +1298,24 @@ public class CouncilServiceImpl implements CouncilService {
                 if (!seen.add(m.userId())) throw new AppException(ErrorCode.DUPLICATE_COUNCIL_MEMBER,
                         "Mỗi giảng viên chỉ nằm trong một hội đồng của phương án (công bằng khối lượng chấm).");
         List<Council> created = new ArrayList<>();
+        String deptId = department == null ? null : department.getId();
+        // bài trong phương án có thể đang ở hội đồng cũ (chưa ai chấm) → chuyển sang; bài chưa có hội đồng → phân công
+        Map<String, Council> moves = new LinkedHashMap<>();
         for (var c : request.councils()) {
             var members = c.members().stream().map(m -> new CouncilMemberCreateRequest(m.userId(), m.role())).toList();
             Council council = createCouncilEntity(new CouncilCreateRequest(null, c.name(), null, request.level(),
-                    department == null ? null : department.getId(), request.roundId(), members, request.startDate(), request.endDate()),
+                    deptId, request.roundId(), members, request.startDate(), request.endDate()),
                     request.level(), department, false);
-            if (c.innovationIds() != null && !c.innovationIds().isEmpty())
-                assignInnovationsToCouncil(council.getId(), new CouncilAssignInnovationRequest(c.innovationIds()));
+            List<String> fresh = new ArrayList<>();
+            for (String innovationId : c.innovationIds() == null ? List.<String>of() : c.innovationIds()) {
+                if (councilInnovationRepository.existsElsewhere(innovationId, request.level(), request.roundId(), council.getId()))
+                    moves.put(innovationId, council);
+                else fresh.add(innovationId);
+            }
+            if (!fresh.isEmpty()) assignInnovationsToCouncil(council.getId(), new CouncilAssignInnovationRequest(fresh));
             created.add(council);
         }
+        if (!moves.isEmpty()) distribution.move(request.roundId(), request.level(), deptId, moves, getCurrentUser().getPersonalId());
         // bài mới phát sinh sau khi xem trước: chia nốt cho đều
         distribution.distribute(request.roundId(), request.level(), department == null ? null : department.getId(), false, getCurrentUser().getPersonalId());
         return councilResponses(created);

@@ -43,7 +43,11 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
             @Param("departmentId") String departmentId,@Param("owner") String owner);
     @Query("""
         SELECT i FROM Innovation i WHERE i.innovationRound.id=:roundId AND i.isScore=true
-          AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.KHOA_APPROVED
+          AND (i.status=fit.iuh.innovation.entity.enums.InnovationStatus.KHOA_APPROVED
+            OR (i.status=fit.iuh.innovation.entity.enums.InnovationStatus.PENDING_TRUONG_REVIEW
+              AND NOT EXISTS (SELECT o.id FROM CouncilInnovation o WHERE o.innovation=i AND o.council.innovationRound=i.innovationRound
+                AND o.council.reviewCouncilLevelEnum=fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.TRUONG
+                AND o.council.status<>fit.iuh.innovation.entity.enums.CouncilStatus.CANCELLED)))
           AND EXISTS (SELECT ci.id FROM CouncilInnovation ci WHERE ci.innovation=i
             AND ci.council.innovationRound=i.innovationRound
             AND ci.council.reviewCouncilLevelEnum=fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA
@@ -73,7 +77,11 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
     @Query("""
             SELECT i FROM Innovation i JOIN FETCH i.user u
             WHERE i.innovationRound.id = :roundId AND u.department.id = :departmentId
-              AND i.status = fit.iuh.innovation.entity.enums.InnovationStatus.SUBMITTED
+              AND (i.status = fit.iuh.innovation.entity.enums.InnovationStatus.SUBMITTED
+                OR (i.status = fit.iuh.innovation.entity.enums.InnovationStatus.PENDING_KHOA_REVIEW
+                  AND NOT EXISTS (SELECT o.id FROM CouncilInnovation o WHERE o.innovation = i AND o.council.innovationRound = i.innovationRound
+                    AND o.council.reviewCouncilLevelEnum = fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA
+                    AND o.council.status <> fit.iuh.innovation.entity.enums.CouncilStatus.CANCELLED)))
             ORDER BY i.createdAt, i.id
             """)
     List<Innovation> findSubmittedForCouncil(@Param("roundId") String roundId, @Param("departmentId") String departmentId);
