@@ -22,6 +22,7 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
     private final ReviewScoreRepository scores;
     private final SchoolVoteRepository votes;
     private final ScoringCriteriaMapper criteriaMapper;
+    private final fit.iuh.innovation.repository.AdminAuditRepository audit;
     @Transactional(readOnly=true)
     public List<Progress> progress(List<String> ids){
         if(ids.size()>100)throw new AppException(ErrorCode.INVALID_KEY,"Tối đa 100 sáng kiến mỗi lần.");
@@ -47,6 +48,19 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
         if(assigned.isEmpty())return List.of();
         councils.findWithMembersByIds(assigned.stream().map(a->a.getCouncil().getId()).toList());
         var all=scores.findByInnovation_Id(id);
+        // lịch sử chấm lại / chấp nhận lệch theo phiếu — chỉ người trong hội đồng / quản lý thấy, tác giả không thấy
+        java.util.Map<String,List<DeviationEvent>> deviationEvents=new java.util.HashMap<>();
+        if(!all.isEmpty()&&!CouncilScoringRules.isAuthor(idea,viewer)){
+            var byId=all.stream().collect(java.util.stream.Collectors.toMap(ReviewScore::getId,s->s,(a,b)->a));
+            var events=audit.findByTargetInAndActionInOrderByCreatedAtAsc(byId.keySet(),List.of("SCORE_RESCORE_REQUESTED","SCORE_DEVIATION_ACCEPTED"));
+            for(var e:events)deviationEvents.computeIfAbsent(e.getTarget(),k->new ArrayList<>())
+                .add(new DeviationEvent("SCORE_RESCORE_REQUESTED".equals(e.getAction())?"RESCORE_REQUESTED":"DEVIATION_ACCEPTED",Date.from(e.getCreatedAt()),null));
+            deviationEvents.replaceAll((scoreId,list)->{
+                var last=list.get(list.size()-1);
+                list.set(list.size()-1,new DeviationEvent(last.action(),last.at(),byId.get(scoreId).getDeviationReason()));
+                return list;
+            });
+        }
         List<Group> result=new ArrayList<>();
         for(var assignment:assigned){
             var c=assignment.getCouncil();
@@ -62,7 +76,8 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
                 var vote=ballots.stream().filter(v->v.getCouncilMember().getId().equals(m.getId())).findFirst().orElse(null);
                 String comment=vote!=null?vote.getComment():score!=null&&score.getContent()!=null?score.getContent().path("comment").asString(""):null;
                 members.add(new Member(m.getId(),m.getUser().getId(),m.getUser().getFullName(),m.getRole().name(),eligible.contains(m.getId()),school?vote!=null:score!=null,
-                    school||score==null?null:score.getActualScore(),vote==null?null:"SCHOOL_APPROVE".equals(vote.getScoreLevel()),comment,score==null?null:score.getContent(),vote!=null?vote.getUpdatedAt():score==null?null:score.getUpdatedAt()));
+                    school||score==null?null:score.getActualScore(),vote==null?null:"SCHOOL_APPROVE".equals(vote.getScoreLevel()),comment,score==null?null:score.getContent(),vote!=null?vote.getUpdatedAt():score==null?null:score.getUpdatedAt(),
+                    score==null?List.of():deviationEvents.getOrDefault(score.getId(),List.of())));
             }
             members.sort(Comparator.comparing(Member::name));
             boolean ownEligible=c.getCouncilMembers().stream().anyMatch(m->m.getUser().getId().equals(viewer.getId())&&eligible.contains(m.getId()));

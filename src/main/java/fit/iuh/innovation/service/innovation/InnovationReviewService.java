@@ -16,7 +16,11 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public interface InnovationReviewService {
-    public record Member(String memberId,String userId,String name,String role,boolean eligible,boolean submitted,Integer score,Boolean approved,String comment,JsonNode content,Date updatedAt){}
+    public record Member(String memberId,String userId,String name,String role,boolean eligible,boolean submitted,Integer score,Boolean approved,String comment,JsonNode content,Date updatedAt,
+                         /** Yêu cầu chấm lại / chấp nhận phiếu lệch (cũ → mới); rỗng với tác giả. */ List<DeviationEvent> deviationEvents){}
+
+    /** action: RESCORE_REQUESTED | DEVIATION_ACCEPTED; reason chỉ có ở lần gần nhất. */
+    public record DeviationEvent(String action,Date at,String reason){}
 
     public record Group(String councilId,String councilName,String level,String status,int passingScore,Double averageScore,int eligibleCount,int submittedCount,boolean provisional,int yes,int no,boolean canScore,boolean canVote,List<ScoringCriteriaResponse> criteria,List<Member> members,
                         /** Hội đồng Trường bỏ phiếu cũ (true) hay chấm điểm (false — mặc định từ 2026-12-08). */ boolean voting){}

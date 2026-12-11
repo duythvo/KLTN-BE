@@ -494,9 +494,11 @@ public class CouncilServiceImpl implements CouncilService {
                     boolean eligibleViewer = ci.getInnovation().isScore() && council.getCouncilMembers().stream()
                             .anyMatch(m -> m.getUser() != null && Objects.equals(m.getUser().getId(), viewer.getId()))
                             && !CouncilScoringRules.isAuthor(ci.getInnovation(), viewer);
-                    String ownScoreId = scores.stream()
+                    ReviewScore ownScore = scores.stream()
                             .filter(sc -> Objects.equals(sc.getCouncilMember().getUser().getId(), viewer.getId()))
-                            .map(ReviewScore::getId).findFirst().orElse(null);
+                            .findFirst().orElse(null);
+                    String ownScoreId = ownScore == null ? null : ownScore.getId();
+                    boolean rescore = ownScore != null && ownScore.getDeviationStatus() == ReviewScore.DeviationStatus.RESCORE_REQUESTED;
                     double avgScore = scores.isEmpty() ? 0.0 : scores.stream()
                             .mapToInt(ReviewScore::getActualScore)
                             .average().orElse(0.0);
@@ -513,7 +515,9 @@ public class CouncilServiceImpl implements CouncilService {
                             (long) scores.size(),
                             CouncilScoringRules.eligibleMembers(council, ci.getInnovation()).size(),
                             eligibleViewer, ownScoreId, resp.isScore(), resp.coAuthorCount(), null,
-                            (int) scores.stream().filter(sc -> sc.getDeviationStatus() != null && sc.getDeviationStatus().pending()).count()
+                            (int) scores.stream().filter(sc -> sc.getDeviationStatus() != null && sc.getDeviationStatus().pending()).count(),
+                            ownScore == null || ownScore.getDeviationStatus() == null ? null : ownScore.getDeviationStatus().name(),
+                            rescore ? ownScore.getDeviationReason() : null
                     );
                 })
                 .toList();
