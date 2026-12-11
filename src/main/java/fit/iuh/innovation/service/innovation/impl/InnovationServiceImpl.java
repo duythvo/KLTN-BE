@@ -458,6 +458,7 @@ public class InnovationServiceImpl implements InnovationService {
                 same.setCoInnovatorFullName(next.getCoInnovatorFullName());
                 same.setCoInnovatorDepartmentName(next.getCoInnovatorDepartmentName());
                 same.setContactInfo(next.getContactInfo());
+                same.setSortOrder(next.getSortOrder());
                 keep.add(same);
             }
         }
@@ -487,7 +488,7 @@ public class InnovationServiceImpl implements InnovationService {
             if (department != null && department.length() > 255 || item.contactInfo() != null && item.contactInfo().length() > 255)
                 throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Thông tin đồng tác giả quá dài.");
             out.add(CoInnovation.builder().user(linked).coInnovatorFullName(name.trim())
-                    .coInnovatorDepartmentName(department).contactInfo(item.contactInfo()).build());
+                    .coInnovatorDepartmentName(department).contactInfo(item.contactInfo()).sortOrder(out.size()).build());
         }
         return out;
     }

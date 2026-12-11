@@ -106,20 +106,39 @@ public class DuplicateCheckController {
         return ApiResponse.<Map<String, Object>>builder().result(hide ? hideOther(r) : r).build();
     }
 
-    /** [Giải thích]: LLM đọc cặp — lần đầu có phí, các lần sau lấy từ cache của AI. */
+    /** Lời giải thích đã lưu của cặp (miễn phí, không gọi LLM, không trừ lượt). cached=false: chưa có hoặc nội dung đã đổi. */
+    @GetMapping("/explain/{otherId}")
+    @Transactional(readOnly = true)
+    public ApiResponse<Map<String, Object>> cachedExplanation(@PathVariable String innovationId, @PathVariable String otherId) {
+        Map<String, Object> candidate = requireCandidate(innovationId, otherId);
+        Map<String, Object> r = callAi(() -> ai.cachedExplanation(innovationId, otherId));
+        if (Boolean.TRUE.equals(r.get("cached")) && authorOfUnrecognized(innovationId, candidate)) {
+            r = new LinkedHashMap<>(r);
+            r.put("level", candidate.get("level"));
+        }
+        return ApiResponse.<Map<String, Object>>builder().result(r).build();
+    }
+
+    /** [Giải thích]: LLM đọc cặp — chỉ lần đầu (hoặc khi một trong hai bài đổi nội dung) mới có phí và mới trừ lượt. */
     @PostMapping("/explain/{otherId}")
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> explain(@PathVariable String innovationId, @PathVariable String otherId) {
         Map<String, Object> candidate = requireCandidate(innovationId, otherId);
-        boolean author = !Boolean.TRUE.equals(candidate.get("recognized"))
-                && CouncilScoringRules.isAuthor(innovations.findById(innovationId).orElseThrow(), access.viewer());
-        countExplain();
-        Map<String, Object> r = callAi(() -> ai.explain(innovationId, otherId, author));
+        boolean author = authorOfUnrecognized(innovationId, candidate);
+        // đã có lời giải thích cho đúng nội dung hiện tại → trả lại, không gọi LLM, không trừ lượt
+        Map<String, Object> hit = callAi(() -> ai.cachedExplanation(innovationId, otherId));
+        if (!Boolean.TRUE.equals(hit.get("cached"))) countExplain();
+        Map<String, Object> r = Boolean.TRUE.equals(hit.get("cached")) ? hit : callAi(() -> ai.explain(innovationId, otherId, author));
         if (author) { // mức theo kết quả đã lưu: tác giả và hội đồng thấy cùng một mức
             r = new LinkedHashMap<>(r);
             r.put("level", candidate.get("level"));
         }
         return ApiResponse.<Map<String, Object>>builder().result(r).build();
+    }
+
+    private boolean authorOfUnrecognized(String innovationId, Map<String, Object> candidate) {
+        return !Boolean.TRUE.equals(candidate.get("recognized"))
+                && CouncilScoringRules.isAuthor(innovations.findById(innovationId).orElseThrow(), access.viewer());
     }
 
     private void countExplain() {

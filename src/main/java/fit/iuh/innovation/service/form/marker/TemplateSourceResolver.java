@@ -283,6 +283,10 @@ public class TemplateSourceResolver {
             };
         }
     }
+    /** Đồng tác giả theo thứ tự người dùng nhập; dữ liệu cũ chưa có thứ tự xếp sau. */
+    static final Comparator<CoInnovation> BY_ENTRY_ORDER = Comparator.comparing(CoInnovation::getSortOrder, Comparator.nullsLast(Integer::compareTo))
+            .thenComparing(CoInnovation::getId, Comparator.nullsLast(String::compareTo));
+
     /** Authors of the innovation; without an innovation (template preview) the signed-in user is the main author. */
     static List<Author> authors(Innovation innovation, User actor) {
         List<Author> out = new ArrayList<>();
@@ -290,7 +294,7 @@ public class TemplateSourceResolver {
         if (main != null) out.add(new Author("user:" + main.getId(), "Tác giả chính", main.getFullName(),
                 main.getDepartment() == null ? null : main.getDepartment().getDepartmentName(), main.getEmail(), main.getPhoneNumber(), main.getPersonalId(), null));
         if (innovation != null && innovation.getCoInnovation() != null)
-            innovation.getCoInnovation().stream().sorted(Comparator.comparing(CoInnovation::getId, Comparator.nullsLast(String::compareTo))).forEach(c -> {
+            innovation.getCoInnovation().stream().sorted(BY_ENTRY_ORDER).forEach(c -> {
                 User u = c.getUser();
                 String dept = c.getCoInnovatorDepartmentName() != null && !c.getCoInnovatorDepartmentName().isBlank() ? c.getCoInnovatorDepartmentName()
                         : u != null && u.getDepartment() != null ? u.getDepartment().getDepartmentName() : null;
@@ -443,7 +447,7 @@ public class TemplateSourceResolver {
             case "authorName"->i.getUser()==null?null:i.getUser().getFullName();
             case "departmentName"->i.getUser()==null?null:userValue(i.getUser(),"departmentName");
             case "academicYear"->i.getInnovationRound()==null?null:i.getInnovationRound().getAcedamicYear();
-            case "authors"->{var names=new ArrayList<String>();if(i.getUser()!=null&&i.getUser().getFullName()!=null)names.add(i.getUser().getFullName());if(i.getCoInnovation()!=null)i.getCoInnovation().stream().sorted(Comparator.comparing(CoInnovation::getId,Comparator.nullsLast(String::compareTo))).forEach(c->names.add(c.getUser()!=null?c.getUser().getFullName():c.getCoInnovatorFullName()));yield String.join("\n",names);}
+            case "authors"->{var names=new ArrayList<String>();if(i.getUser()!=null&&i.getUser().getFullName()!=null)names.add(i.getUser().getFullName());if(i.getCoInnovation()!=null)i.getCoInnovation().stream().sorted(BY_ENTRY_ORDER).forEach(c->names.add(c.getUser()!=null?c.getUser().getFullName():c.getCoInnovatorFullName()));yield String.join("\n",names);}
             case "status"->i.getStatus()==null?null:statusLabel(i.getStatus());
             case "result"->i.getStatus()==null?null:switch(i.getStatus()){case KHOA_APPROVED,TRUONG_APPROVED,FINAL_APPROVED->"Đạt";case KHOA_REJECTED,TRUONG_REJECTED->"Không đạt";default->null;};
             default->null;

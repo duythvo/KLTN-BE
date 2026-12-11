@@ -43,6 +43,17 @@ class AuthorSourceTest {
         assertEquals(List.of("user:u1", "co:c1", "co:c2"), authors.stream().map(TemplateSourceResolver.Author::id).toList());
     }
 
+    @Test void coAuthorsFollowEntryOrderNotIds() {
+        var main = User.builder().id("u1").fullName("Chính").build();
+        // id ngẫu nhiên (UUID) không phản ánh thứ tự nhập: "z" nhập trước "a"
+        var innovation = Innovation.builder().id("i1").user(main).coInnovation(new LinkedHashSet<>(List.of(
+                CoInnovation.builder().id("a").coInnovatorFullName("Thứ hai").sortOrder(1).build(),
+                CoInnovation.builder().id("z").coInnovatorFullName("Thứ nhất").sortOrder(0).build(),
+                CoInnovation.builder().id("m").coInnovatorFullName("Cũ, chưa có thứ tự").build()))).build();
+        assertEquals(List.of("Chính", "Thứ nhất", "Thứ hai", "Cũ, chưa có thứ tự"),
+                TemplateSourceResolver.authors(innovation, null).stream().map(TemplateSourceResolver.Author::fullName).toList());
+    }
+
     @Test void withoutInnovationTheSignedInUserIsTheOnlyRow() {
         var me = User.builder().id("me").fullName("Tôi").build();
         assertEquals(List.of("Tôi"), TemplateSourceResolver.authors(null, me).stream().map(TemplateSourceResolver.Author::fullName).toList());

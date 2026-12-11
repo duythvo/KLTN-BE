@@ -44,6 +44,10 @@ public class AiAdminController {
     @GetMapping("/pairs/compare")
     public ApiResponse<Map<String, Object>> compare(@RequestParam String a, @RequestParam String b) { return ok(() -> ai.compare(a, b)); }
 
+    /** Lời giải thích đã lưu (không gọi LLM). */
+    @GetMapping("/pairs/explanation")
+    public ApiResponse<Map<String, Object>> cachedExplanation(@RequestParam String a, @RequestParam String b) { return ok(() -> ai.cachedExplanation(a, b)); }
+
     @PostMapping("/pairs/explain")
     public ApiResponse<Map<String, Object>> explain(@RequestParam String a, @RequestParam String b) { return ok(() -> ai.explain(a, b, false)); }
 

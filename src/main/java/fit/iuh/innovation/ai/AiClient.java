@@ -76,6 +76,12 @@ public class AiClient {
         return http.post().uri("/pairs/explain").body(Map.of("a", a, "b", b, "author", author)).retrieve().body(Map.class);
     }
 
+    /** Lời giải thích đã lưu (không gọi LLM): {cached:false} khi chưa có hoặc một trong hai bài đã đổi nội dung. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> cachedExplanation(String a, String b) {
+        return http.get().uri(u -> u.path("/pairs/explanation").queryParam("a", a).queryParam("b", b).build()).retrieve().body(Map.class);
+    }
+
     /** doc: nội dung bản nháp (như checkDraft); other: sáng kiến trong kết quả kiểm tra nháp. 404 nếu other không thuộc kho của bản nháp. */
     @SuppressWarnings("unchecked")
     public Map<String, Object> compareDraft(Map<String, Object> doc, String other) {
