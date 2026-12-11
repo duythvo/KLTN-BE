@@ -70,7 +70,9 @@ public class Notification {
         /** Sáng kiến: còn ≤ 2 ngày tới hạn chấm mà thành viên chưa chấm đủ — nhắc thành viên và người tạo hội đồng. */
         SCORING_DEADLINE_SOON,
         /** AI kiểm tra trùng: sáng kiến Nghi trùng / Trùng cao với sáng kiến khác (tham khảo). */
-        DUPLICATE_SUSPECTED
+        DUPLICATE_SUSPECTED,
+        /** Sáng kiến: chia lại bài giữa các hội đồng — báo thành viên hội đồng mất bài / nhận thêm bài. */
+        INNOVATION_REASSIGNED
     }
 
     @Id

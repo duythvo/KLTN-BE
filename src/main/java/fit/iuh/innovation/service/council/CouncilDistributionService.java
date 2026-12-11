@@ -33,6 +33,7 @@ public class CouncilDistributionService {
     private final SchoolVoteRepository votes;
     private final UserRepository users;
     private final fit.iuh.innovation.repository.council.CouncilMemberRepository memberships;
+    private final fit.iuh.notification.NotificationService notifications;
 
     // ── Đề xuất ─────────────────────────────────────────────────────────────
 
@@ -175,6 +176,7 @@ public class CouncilDistributionService {
         Map<String, Council> byId = active.stream().collect(Collectors.toMap(Council::getId, c -> c));
         Map<String, Innovation> ideas = pool.stream().collect(Collectors.toMap(Innovation::getId, i -> i, (a, b) -> a));
         int assigned = 0, moved = 0;
+        Map<Council, Integer> lost = new HashMap<>(), gained = new HashMap<>();
         for (var entry : result.bySlot().entrySet()) {
             Council target = byId.get(entry.getKey());
             for (var placement : entry.getValue()) {
@@ -182,6 +184,8 @@ public class CouncilDistributionService {
                 CouncilInnovation previous = movable.get(idea.getId());
                 if (previous != null) {
                     if (previous.getCouncil().getId().equals(target.getId())) continue;
+                    lost.merge(previous.getCouncil(), 1, Integer::sum);
+                    gained.merge(target, 1, Integer::sum);
                     previous.getCouncil().getCouncilInnovations().remove(previous);
                     assignments.delete(previous);
                     assignments.flush();
@@ -199,6 +203,7 @@ public class CouncilDistributionService {
             if (council.getStatus() == CouncilStatus.IN_PROGRESS && assignments.countByCouncil_Id(council.getId()) == 0)
                 council.setStatus(CouncilStatus.NEW);
         councils.saveAll(active);
+        notifyMoves(lost, gained);
         return new DistributeResponse(assigned, moved, result.warnings());
     }
 
@@ -245,11 +250,14 @@ public class CouncilDistributionService {
     public int move(String roundId, ReviewCouncilLevelEnum level, String departmentId, Map<String, Council> targets, String actor) {
         Map<String, CouncilInnovation> movable = active(roundId, level, departmentId, true).movable();
         int moved = 0;
+        Map<Council, Integer> lost = new HashMap<>(), gained = new HashMap<>();
         for (var entry : targets.entrySet()) {
             CouncilInnovation previous = movable.get(entry.getKey());
             Council target = entry.getValue();
             if (previous == null || previous.getCouncil().getId().equals(target.getId())) continue;
             Council from = previous.getCouncil();
+            lost.merge(from, 1, Integer::sum);
+            gained.merge(target, 1, Integer::sum);
             from.getCouncilInnovations().remove(previous);
             assignments.delete(previous);
             assignments.flush();
@@ -261,7 +269,23 @@ public class CouncilDistributionService {
             councils.save(target);
             moved++;
         }
+        notifyMoves(lost, gained);
         return moved;
+    }
+
+    /** Một thông báo gộp cho mỗi thành viên: hội đồng mình mất bao nhiêu bài / nhận thêm bao nhiêu bài. */
+    private void notifyMoves(Map<Council, Integer> lost, Map<Council, Integer> gained) {
+        List<fit.iuh.notification.NotificationService.Message> messages = new ArrayList<>();
+        String stamp = String.valueOf(System.currentTimeMillis());
+        lost.forEach((council, n) -> council.getCouncilMembers().stream().filter(m -> m.getUser() != null).forEach(m ->
+                messages.add(new fit.iuh.notification.NotificationService.Message(m.getUser().getId(), "Hội đồng được chia lại sáng kiến",
+                        n + " sáng kiến chưa ai chấm của “" + council.getName() + "” đã chuyển sang hội đồng khác — bạn không cần chấm các bài này.",
+                        fit.iuh.notification.Notification.Type.INNOVATION_REASSIGNED, "/councils/" + council.getId(), "reassign-out:" + council.getId() + ":" + stamp))));
+        gained.forEach((council, n) -> council.getCouncilMembers().stream().filter(m -> m.getUser() != null).forEach(m ->
+                messages.add(new fit.iuh.notification.NotificationService.Message(m.getUser().getId(), "Hội đồng nhận thêm sáng kiến",
+                        "“" + council.getName() + "” nhận thêm " + n + " sáng kiến cần chấm.",
+                        fit.iuh.notification.Notification.Type.INNOVATION_REASSIGNED, "/councils/" + council.getId(), "reassign-in:" + council.getId() + ":" + stamp))));
+        if (!messages.isEmpty()) notifications.send(messages);
     }
 
     /** Sáng kiến đang chờ hội đồng cấp này: Khoa = đã nộp của khoa; Trường = đã đạt cấp Khoa. */

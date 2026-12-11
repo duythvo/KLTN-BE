@@ -327,6 +327,17 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_MEMBER_HAS_SCORES);
         }
 
+        // bài chưa chấm xong phải còn ≥ 3 người chấm hợp lệ (tác giả / đồng tác giả trong hội đồng không được chấm bài mình)
+        for (CouncilInnovation ci : council.getCouncilInnovations()) {
+            Innovation idea = ci.getInnovation();
+            if (idea == null || !idea.isScore() || idea.getStatus() != CouncilScoringRules.pendingStatus(council.getReviewCouncilLevelEnum())) continue;
+            long left = council.getCouncilMembers().stream()
+                    .filter(m -> m != member && m.getUser() != null && !CouncilScoringRules.isAuthor(idea, m.getUser())).count();
+            if (left < fit.iuh.innovation.service.council.CouncilPlanner.MIN_REVIEWERS)
+                throw new AppException(ErrorCode.COUNCIL_MEMBER_INVALID, "Không thể gỡ: “" + idea.getInnovationName()
+                        + "” sẽ chỉ còn " + left + " người chấm hợp lệ (cần ≥ 3). Thêm người trước hoặc chuyển bài sang hội đồng khác.");
+        }
+
         council.getCouncilMembers().remove(member);
         councilMemberRepository.delete(member);
 
