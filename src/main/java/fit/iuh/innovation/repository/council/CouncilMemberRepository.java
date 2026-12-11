@@ -48,6 +48,12 @@ public interface CouncilMemberRepository extends JpaRepository<CouncilMember, St
     java.util.Set<String> seatedUserIds(@Param("roundId") String roundId,
                                         @Param("level") fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level);
 
+    /** [userId, tên hội đồng] của những người đã ngồi hội đồng (chưa huỷ) cấp này trong đợt. */
+    @Query("select m.user.id, m.council.name from CouncilMember m where m.council.innovationRound.id = :roundId"
+            + " and m.council.reviewCouncilLevelEnum = :level and m.council.status <> fit.iuh.innovation.entity.enums.CouncilStatus.CANCELLED")
+    java.util.List<Object[]> seatedCouncilNames(@Param("roundId") String roundId,
+                                               @Param("level") fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level);
+
     @Query("""
            SELECT cm FROM CouncilMember cm
            JOIN FETCH cm.user u

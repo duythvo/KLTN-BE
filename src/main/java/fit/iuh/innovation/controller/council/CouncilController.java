@@ -181,6 +181,16 @@ public class CouncilController {
                 .build();
     }
 
+    @GetMapping("/results-summary")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA')")
+    @Operation(summary = "Kết quả các hội đồng đã đóng", description = "Số liệu từng hội đồng và bảng xếp hạng sáng kiến theo điểm, lọc theo cấp / đợt / khoa.")
+    public ApiResponse<fit.iuh.innovation.dto.response.council.CouncilResultsSummary> resultsSummary(@RequestParam String level,
+            @RequestParam(required = false) String roundId, @RequestParam(required = false) String departmentId,
+            @RequestParam(required = false) String keyword, @RequestParam(required = false) String result) {
+        return ApiResponse.<fit.iuh.innovation.dto.response.council.CouncilResultsSummary>builder()
+                .result(councilService.resultsSummary(level, roundId, departmentId, keyword, result)).build();
+    }
+
     @GetMapping("/{councilId}/results")
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA') or @councilAccess.isMember(#councilId)")
     @Operation(summary = "Tổng hợp Kết quả Chấm điểm của Hội đồng", description = "Tổng hợp kết quả đánh giá, điểm trung bình và số lượt chấm cho từng sáng kiến trong Hội đồng.")
@@ -287,6 +297,15 @@ public class CouncilController {
     public ApiResponse<fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse> distribute(
             @RequestBody @Valid fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeRequest request) {
         return ApiResponse.<fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse>builder().result(councilService.distributeInnovations(request)).build();
+    }
+
+    @PostMapping("/{councilId}/innovations/{innovationId}/move")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT') or @councilAccess.isChair(#councilId)")
+    @Operation(summary = "Chuyển sáng kiến sang hội đồng khác", description = "Chỉ bài chưa ai chấm; hội đồng nhận cùng cấp / đợt (/ khoa) và đủ ≥ 3 người chấm hợp lệ.")
+    public ApiResponse<CouncilResponse> moveInnovation(@PathVariable String councilId, @PathVariable String innovationId,
+                                                       @RequestBody java.util.Map<String, String> body) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.moveInnovation(councilId, innovationId, body.get("targetCouncilId"))).build();
     }
 
     @PostMapping("/{councilId}/complete")

@@ -39,6 +39,9 @@ public interface CouncilService {
 
     List<CouncilResultResponse> getCouncilResults(String councilId);
 
+    /** Kết quả các hội đồng đã đóng cùng cấp (lọc đợt / khoa; quản trị khoa chỉ thấy khoa mình). */
+    fit.iuh.innovation.dto.response.council.CouncilResultsSummary resultsSummary(String level, String roundId, String departmentId, String keyword, String result);
+
     CouncilScoreResponse scoreInnovation(String councilId, String innovationId, CouncilScoreRequest request);
 
     CouncilResponse completeCouncil(String councilId);
@@ -78,6 +81,9 @@ public interface CouncilService {
     List<CouncilResponse> createCouncils(fit.iuh.innovation.dto.request.council.CouncilPlanning.BatchRequest request);
 
     /** Chia sáng kiến đang chờ (và, nếu yêu cầu, bài chưa ai chấm) đều vào các hội đồng đang hoạt động. */
+    /** Chuyển tay một bài chưa ai chấm sang hội đồng khác cùng cấp / đợt (/ khoa), không vào hội đồng có tác giả. */
+    CouncilResponse moveInnovation(String councilId, String innovationId, String targetCouncilId);
+
     fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse distributeInnovations(fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeRequest request);
 
     CouncilResponse deleteCouncil(String councilId);

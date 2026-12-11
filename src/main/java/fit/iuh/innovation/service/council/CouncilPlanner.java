@@ -19,6 +19,8 @@ public final class CouncilPlanner {
     private CouncilPlanner() {}
 
     public static final int MIN_REVIEWERS = 3;
+    /** Tối đa người mỗi hội đồng — quá thì khối lượng họp / tổng hợp phiếu không đáng, nên lập thêm hội đồng. */
+    public static final int MAX_PER_COUNCIL = 7;
     static final int AUTHOR_COST = 1000, SAME_DEPARTMENT_COST = 10;
 
     public record Person(String id, String name, String departmentId, String departmentName) {}

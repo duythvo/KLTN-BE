@@ -55,8 +55,14 @@ public class CouncilDistributionService {
         Map<String, Integer> authored = CouncilPlanner.authoredCount(items.values());
 
         // chỉ người chưa ngồi hội đồng nào của cấp này trong đợt (mỗi người một hội đồng mỗi cấp)
-        Set<String> seated = memberships.seatedUserIds(request.roundId(), request.level());
+        Map<String, String> seatedIn = new HashMap<>();
+        memberships.seatedCouncilNames(request.roundId(), request.level()).forEach(row -> seatedIn.putIfAbsent((String) row[0], (String) row[1]));
+        Set<String> seated = seatedIn.keySet();
         List<User> all = candidates(school, request.departmentId());
+        List<Seated> seatedViews = all.stream().filter(u -> seated.contains(u.getId())).map(u -> new Seated(u.getId(), u.getFullName(),
+                u.getDepartment() == null ? null : u.getDepartment().getDepartmentName(), seatedIn.get(u.getId()))).toList();
+        // mỗi hội đồng mới phải nhận được bài: không lập nhiều hội đồng hơn số bài chưa ai chấm
+        int maxCouncils = Math.max(1, pool.size());
         List<User> candidates = all.stream().filter(u -> !seated.contains(u.getId())).toList();
         int alreadySeated = all.size() - candidates.size();
         String levelName = school ? "Trường" : "Khoa";
@@ -65,23 +71,26 @@ public class CouncilDistributionService {
         List<String> notes = new ArrayList<>();
         if (!existing.councils().isEmpty()) notes.add("Đã có " + existing.councils().size() + " hội đồng " + (school ? "Trường" : "Khoa")
                 + " đang giữ " + (fixedLoad + existing.movable().size()) + " bài; bài chưa ai chấm sẽ được chia lại cho đều với hội đồng mới.");
-        if (alreadySeated > 0) notes.add(alreadySeated + " giảng viên đã ngồi hội đồng " + levelName + " khác của đợt nên không có trong danh sách.");
+        if (alreadySeated > 0) notes.add(alreadySeated + " giảng viên đã ngồi hội đồng " + levelName + " khác (hiện mờ, không chọn được).");
         // chưa chọn ai: trả danh sách ứng viên + đề xuất theo tổng sáng kiến (số hội đồng, người chọn sẵn) — người dùng sửa tuỳ ý
         if (request.userIds() == null || request.userIds().isEmpty()) {
             if (candidates.size() < CouncilPlanner.MIN_REVIEWERS) notes.add("Cần ít nhất 3 giảng viên chưa ngồi hội đồng.");
-            int suggested = newCouncils(total, existing.councils().size(), candidates.size());
+            int suggested = Math.min(maxCouncils, newCouncils(total, existing.councils().size(), candidates.size()));
             List<String> picks = CouncilPlanner.suggestedPeople(candidates.stream().map(CouncilDistributionService::person).toList(), authored, suggested);
             if (total > 0) notes.add("Đề xuất " + suggested + " hội đồng" + (existing.councils().isEmpty() ? "" : " mới") + " cho " + total + " sáng kiến (tối đa "
                     + CouncilPlanner.ITEMS_PER_COUNCIL + " bài / hội đồng).");
-            return new PlanResponse(suggested, 0, items.size(), candidateViews, picks, List.of(), fairness(List.of()), notes);
+            return new PlanResponse(suggested, 0, items.size(), candidateViews, picks, List.of(), fairness(List.of()), notes,
+                    seatedViews, maxCouncils, CouncilPlanner.MIN_REVIEWERS, CouncilPlanner.MAX_PER_COUNCIL);
         }
         Set<String> chosen = new HashSet<>(request.userIds());
         List<User> selected = candidates.stream().filter(u -> chosen.contains(u.getId())).toList();
         if (selected.size() < CouncilPlanner.MIN_REVIEWERS)
             throw new AppException(ErrorCode.INVALID_REQUEST, "Cần chọn ít nhất 3 giảng viên chưa ngồi hội đồng.");
 
-        int suggested = newCouncils(total, existing.councils().size(), selected.size());
+        int suggested = Math.min(maxCouncils, newCouncils(total, existing.councils().size(), selected.size()));
         int count = request.councilCount() == null ? suggested : request.councilCount();
+        if (count > maxCouncils)
+            throw new AppException(ErrorCode.INVALID_REQUEST, pool.size() + " sáng kiến chỉ cần tối đa " + maxCouncils + " hội đồng mới.");
         if (count < 1 || count * CouncilPlanner.MIN_REVIEWERS > selected.size())
             throw new AppException(ErrorCode.INVALID_REQUEST, "Với " + selected.size() + " giảng viên chỉ lập được tối đa "
                     + selected.size() / CouncilPlanner.MIN_REVIEWERS + " hội đồng (mỗi hội đồng ≥ 3 người).");
@@ -130,7 +139,11 @@ public class CouncilDistributionService {
         if (total == 0) warnings.add(school
                 ? "Chưa có sáng kiến đạt cấp Khoa. Khi Khoa duyệt, hệ thống tự phân bổ đều vào các hội đồng Trường."
                 : "Khoa chưa có sáng kiến chờ chấm trong đợt này.");
-        return new PlanResponse(suggested, count, items.size(), candidateViews, List.of(), planned, fairness(planned), warnings);
+        if (selected.size() > count * CouncilPlanner.MAX_PER_COUNCIL)
+            warnings.add(0, selected.size() + " người cho " + count + " hội đồng — quá " + CouncilPlanner.MAX_PER_COUNCIL
+                    + " người / hội đồng, nên lập thêm hội đồng hoặc bớt người.");
+        return new PlanResponse(suggested, count, items.size(), candidateViews, List.of(), planned, fairness(planned), warnings,
+                seatedViews, maxCouncils, CouncilPlanner.MIN_REVIEWERS, CouncilPlanner.MAX_PER_COUNCIL);
     }
 
     private static Fairness fairness(List<PlannedCouncil> planned) {

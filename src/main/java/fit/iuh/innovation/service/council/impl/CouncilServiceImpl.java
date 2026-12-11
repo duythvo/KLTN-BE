@@ -548,6 +548,74 @@ public class CouncilServiceImpl implements CouncilService {
 
     @Override
     @Transactional(readOnly = true)
+    public fit.iuh.innovation.dto.response.council.CouncilResultsSummary resultsSummary(String level, String roundId, String departmentId, String keyword, String result) {
+        ReviewCouncilLevelEnum lv = "TRUONG".equalsIgnoreCase(level) ? ReviewCouncilLevelEnum.TRUONG : ReviewCouncilLevelEnum.KHOA;
+        User viewer = getCurrentUser();
+        // quản trị khoa (không phải quản trị toàn trường) chỉ xem khoa mình
+        String scopeDepartment = !isGlobalUser(viewer) && viewer.getDepartment() != null ? viewer.getDepartment().getId()
+                : StringUtils.hasText(departmentId) ? departmentId : null;
+        List<Council> closed = (StringUtils.hasText(roundId) ? councilRepository.findByInnovationRound_Id(roundId) : councilRepository.findAll()).stream()
+                .filter(c -> c.getReviewCouncilLevelEnum() == lv && c.getStatus() == CouncilStatus.COMPLETED)
+                .filter(c -> lv == ReviewCouncilLevelEnum.TRUONG || scopeDepartment == null
+                        || c.getDepartment() != null && scopeDepartment.equals(c.getDepartment().getId()))
+                .toList();
+        List<fit.iuh.innovation.dto.response.council.CouncilResultsSummary.CouncilRow> rows = new ArrayList<>();
+        List<fit.iuh.innovation.dto.response.council.CouncilResultsSummary.Item> items = new ArrayList<>();
+        for (Council council : closed) {
+            Map<String, List<ReviewScore>> byIdea = reviewScoreRepository.findByCouncilMember_Council_Id(council.getId()).stream()
+                    .filter(s -> s.getInnovation() != null && s.getActualScore() != null)
+                    .collect(Collectors.groupingBy(s -> s.getInnovation().getId()));
+            int passed = 0, failed = 0;
+            List<Double> averages = new ArrayList<>();
+            List<CouncilInnovation> links = councilInnovationRepository.findByCouncil_Id(council.getId());
+            for (CouncilInnovation ci : links) {
+                Innovation idea = ci.getInnovation();
+                // Trường: chỉ tính bài thuộc khoa đang lọc (nếu có)
+                if (lv == ReviewCouncilLevelEnum.TRUONG && scopeDepartment != null && (idea.getUser() == null || idea.getUser().getDepartment() == null
+                        || !scopeDepartment.equals(idea.getUser().getDepartment().getId()))) continue;
+                List<ReviewScore> scores = CouncilScoringRules.eligibleScores(council, idea, byIdea.getOrDefault(idea.getId(), List.of()));
+                Double avg = !idea.isScore() || scores.isEmpty() ? null
+                        : Math.round(scores.stream().mapToInt(ReviewScore::getActualScore).average().orElse(0) * 10) / 10.0;
+                Boolean ok = !idea.isScore() ? null : passedAt(lv, idea.getStatus());
+                if (Boolean.TRUE.equals(ok)) passed++; else if (Boolean.FALSE.equals(ok)) failed++;
+                if (avg != null) averages.add(avg);
+                items.add(new fit.iuh.innovation.dto.response.council.CouncilResultsSummary.Item(idea.getId(), idea.getInnovationName(),
+                        idea.getUser() == null ? null : idea.getUser().getFullName(),
+                        idea.getUser() == null || idea.getUser().getDepartment() == null ? null : idea.getUser().getDepartment().getDepartmentName(),
+                        council.getId(), council.getName(), avg, scores.size(), idea.getStatus() == null ? null : idea.getStatus().name(), ok));
+            }
+            rows.add(new fit.iuh.innovation.dto.response.council.CouncilResultsSummary.CouncilRow(council.getId(), council.getName(),
+                    council.getDepartment() == null ? null : council.getDepartment().getDepartmentName(), links.size(), passed, failed,
+                    averages.isEmpty() ? null : Math.round(averages.stream().mapToDouble(Double::doubleValue).average().orElse(0) * 10) / 10.0));
+        }
+        // số liệu tính trên toàn bộ; bảng xếp hạng lọc theo từ khoá (tên / tác giả) và kết quả
+        String kw = keyword == null ? "" : keyword.trim().toLowerCase(java.util.Locale.ROOT);
+        items.removeIf(i -> !kw.isEmpty() && !(Objects.toString(i.innovationName(), "") + " " + Objects.toString(i.authorName(), "")).toLowerCase(java.util.Locale.ROOT).contains(kw));
+        if ("PASSED".equalsIgnoreCase(result)) items.removeIf(i -> !Boolean.TRUE.equals(i.passed()));
+        if ("FAILED".equalsIgnoreCase(result)) items.removeIf(i -> !Boolean.FALSE.equals(i.passed()));
+        // điểm cao xếp trước; bài chỉ theo dõi (không điểm) xuống cuối
+        items.sort(Comparator.comparing(fit.iuh.innovation.dto.response.council.CouncilResultsSummary.Item::averageScore,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        return new fit.iuh.innovation.dto.response.council.CouncilResultsSummary(rows, items);
+    }
+
+    /** Đạt ở cấp {@code level} hay không, suy từ trạng thái hiện tại của sáng kiến; null = chưa có kết quả. */
+    private static Boolean passedAt(ReviewCouncilLevelEnum level, InnovationStatus status) {
+        if (status == null) return null;
+        if (level == ReviewCouncilLevelEnum.KHOA) return switch (status) {
+            case KHOA_APPROVED, PENDING_TRUONG_REVIEW, TRUONG_APPROVED, TRUONG_REJECTED, FINAL_APPROVED -> true;
+            case KHOA_REJECTED -> false;
+            default -> null;
+        };
+        return switch (status) {
+            case TRUONG_APPROVED, FINAL_APPROVED -> true;
+            case TRUONG_REJECTED -> false;
+            default -> null;
+        };
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<CouncilResultResponse> getCouncilResults(String councilId) {
         Council council = councilRepository.findById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
@@ -1330,6 +1398,37 @@ public class CouncilServiceImpl implements CouncilService {
         // bài mới phát sinh sau khi xem trước: chia nốt cho đều
         distribution.distribute(request.roundId(), request.level(), department == null ? null : department.getId(), false, getCurrentUser().getPersonalId());
         return councilResponses(created);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public CouncilResponse moveInnovation(String councilId, String innovationId, String targetCouncilId) {
+        if (!StringUtils.hasText(targetCouncilId)) throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn hội đồng nhận.");
+        Council source = councilRepository.lockById(councilId).orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
+        Council target = councilRepository.lockById(targetCouncilId).orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
+        assertCanManage(source);
+        assertCanManage(target);
+        boolean sameScope = source.getReviewCouncilLevelEnum() == target.getReviewCouncilLevelEnum()
+                && source.getInnovationRound() != null && target.getInnovationRound() != null
+                && source.getInnovationRound().getId().equals(target.getInnovationRound().getId())
+                && (source.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG
+                    || source.getDepartment() != null && target.getDepartment() != null && source.getDepartment().getId().equals(target.getDepartment().getId()));
+        if (!sameScope || source.getId().equals(target.getId()))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ chuyển sang hội đồng khác cùng cấp, cùng đợt" + (source.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA ? ", cùng khoa." : "."));
+        if (target.getStatus() != CouncilStatus.NEW && target.getStatus() != CouncilStatus.IN_PROGRESS)
+            throw new AppException(ErrorCode.COUNCIL_STATUS_INVALID, "Hội đồng nhận đã đóng hoặc đã huỷ.");
+        CouncilInnovation link = councilInnovationRepository.findByCouncil_IdAndInnovation_Id(councilId, innovationId)
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_EXISTED));
+        Innovation idea = link.getInnovation();
+        long eligible = target.getCouncilMembers().stream().filter(m -> m.getUser() != null && !CouncilScoringRules.isAuthor(idea, m.getUser())).count();
+        if (eligible < fit.iuh.innovation.service.council.CouncilPlanner.MIN_REVIEWERS)
+            throw new AppException(ErrorCode.INVALID_REQUEST, "“" + target.getName() + "” chỉ còn " + eligible + " người chấm hợp lệ cho bài này (tác giả ngồi trong hội đồng).");
+        String deptId = source.getDepartment() == null ? null : source.getDepartment().getId();
+        int moved = distribution.move(source.getInnovationRound().getId(), source.getReviewCouncilLevelEnum(), deptId,
+                Map.of(innovationId, target), getCurrentUser().getPersonalId());
+        if (moved == 0) throw new AppException(ErrorCode.INVALID_REQUEST, "Bài đã có phiếu chấm hoặc đã có kết quả — không chuyển được.");
+        return councilMapper.toCouncilResponse(councilRepository.findById(councilId).orElse(source));
     }
 
     @Override

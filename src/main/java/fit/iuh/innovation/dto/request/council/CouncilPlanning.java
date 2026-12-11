@@ -32,9 +32,16 @@ public final class CouncilPlanning {
                            int authorConflicts, int sameDepartmentConflicts, int underReviewed) {}
     public record Candidate(String userId, String fullName, String personalId, String departmentName, int authored) {}
     /** @param suggestedUserIds giảng viên hệ thống chọn sẵn (ưu tiên người không có sáng kiến); chỉ có khi chưa gửi userIds */
+    /** Người đã ngồi hội đồng khác cùng cấp trong đợt — hiện mờ, không chọn được. */
+    public record Seated(String userId, String fullName, String departmentName, String councilName) {}
+    /**
+     * @param maxCouncils số hội đồng mới tối đa (mỗi hội đồng phải có bài để chấm; 0 bài vẫn cho 1)
+     * @param minPerCouncil / maxPerCouncil số người mỗi hội đồng (3–7)
+     */
     public record PlanResponse(int suggestedCouncilCount, int councilCount, int innovationCount,
                                List<Candidate> candidates, List<String> suggestedUserIds,
-                               List<PlannedCouncil> councils, Fairness fairness, List<String> warnings) {}
+                               List<PlannedCouncil> councils, Fairness fairness, List<String> warnings,
+                               List<Seated> seated, int maxCouncils, int minPerCouncil, int maxPerCouncil) {}
 
     public record BatchMember(@NotBlank String userId, @NotNull CouncilRole role) {}
     public record BatchCouncil(@NotBlank String name, @NotEmpty @Valid List<BatchMember> members, List<String> innovationIds) {}
