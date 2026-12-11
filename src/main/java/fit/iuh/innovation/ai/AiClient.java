@@ -79,7 +79,13 @@ public class AiClient {
     /** Lời giải thích đã lưu (không gọi LLM): {cached:false} khi chưa có hoặc một trong hai bài đã đổi nội dung. */
     @SuppressWarnings("unchecked")
     public Map<String, Object> cachedExplanation(String a, String b, boolean author) {
-        return http.get().uri(u -> u.path("/pairs/explanation").queryParam("a", a).queryParam("b", b).queryParam("author", author).build()).retrieve().body(Map.class);
+        try {
+            return http.get().uri(u -> u.path("/pairs/explanation").queryParam("a", a).queryParam("b", b).queryParam("author", author).build()).retrieve().body(Map.class);
+        } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+            // KLTN-AI bản chưa có endpoint đọc cache: coi như chưa có bản lưu → người dùng bấm "Nhờ AI giải thích"
+            // (POST /pairs/explain của AI vẫn tự trả bản đã lưu nếu có, không gọi LLM)
+            return Map.of("cached", false);
+        }
     }
 
     /** doc: nội dung bản nháp (như checkDraft); other: sáng kiến trong kết quả kiểm tra nháp. 404 nếu other không thuộc kho của bản nháp. */
