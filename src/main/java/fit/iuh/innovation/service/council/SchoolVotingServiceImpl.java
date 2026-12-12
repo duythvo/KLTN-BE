@@ -84,7 +84,7 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         String reason=null;
         if(council.getReviewCouncilLevelEnum()!=ReviewCouncilLevelEnum.TRUONG||!idea.isScore()) reason="Hồ sơ không thuộc biểu quyết cấp Trường.";
         else if(eligible.isEmpty()) reason="Không có thành viên hợp lệ. Cần điều chỉnh hội đồng.";
-        else if(own==null||!eligible.contains(own.getId())) reason="Chỉ thành viên hợp lệ được bỏ phiếu; tác giả và đồng tác giả không được tự biểu quyết.";
+        else if(own==null||!eligible.contains(own.getId())) reason="Chỉ thành viên hội đồng được bỏ phiếu.";
         else if(ownReview!=null) reason="Bạn đã gửi phiếu; phiếu không được sửa.";
         else if(council.getStatus()==CouncilStatus.COMPLETED||council.getStatus()==CouncilStatus.CANCELLED) reason="Hội đồng đã kết thúc.";
         else if(!Set.of(InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW).contains(idea.getStatus())) reason="Kết quả đã chốt hoặc hồ sơ chưa được Khoa thông qua.";

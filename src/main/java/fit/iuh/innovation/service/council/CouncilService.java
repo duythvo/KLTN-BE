@@ -26,6 +26,11 @@ public interface CouncilService {
 
     CouncilResponse removeMember(String councilId, String userId);
 
+    /** Luân chuyển thành viên chưa chấm sang hội đồng khác cùng cấp, cùng đợt (cấp Khoa: cùng khoa). Trả về hội đồng nhận. */
+    CouncilResponse moveMember(String councilId, String userId, fit.iuh.innovation.dto.request.council.CouncilMemberMoveRequest request);
+
+    List<fit.iuh.innovation.service.council.CouncilDistributionService.Assignable> assignableInnovations(String councilId);
+
     List<CouncilInnovationResponse> assignInnovationsToCouncil(String councilId, CouncilAssignInnovationRequest request);
 
     void removeInnovationFromCouncil(String councilId, String innovationId);
@@ -51,6 +56,9 @@ public interface CouncilService {
     int remindMissingScores(java.time.LocalDate today);
 
     int concludeExpiredKhoaCouncils(java.time.LocalDate today);
+
+    /** Khoa kết thúc Chấm: chốt mọi hội đồng Khoa đang mở của khoa theo phiếu đã có, bài đạt chuyển lên cấp Trường. */
+    int concludeFacultyCouncils(String roundId, String departmentId);
 
     /** Voting is over for the round (announcement started / round ended): settles and closes its school councils. */
     int settleSchoolCouncils(String roundId);

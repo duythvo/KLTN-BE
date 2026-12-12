@@ -94,14 +94,15 @@ class CouncilScoringRulesTest {
         var scores = List.of(ReviewScore.builder().councilMember(authorMember).actualScore(100).build(),
                 ReviewScore.builder().councilMember(coauthorMember).actualScore(100).build(),
                 ReviewScore.builder().councilMember(reviewerMember).actualScore(79).build());
-        assertThrows(AppException.class, () -> CouncilScoringRules.requireNotAuthor(innovation, author));
-        assertThrows(AppException.class, () -> CouncilScoringRules.requireNotAuthor(innovation, coauthor));
-        assertDoesNotThrow(() -> CouncilScoringRules.requireNotAuthor(innovation, reviewer));
-        assertEquals(Set.of("mr"), CouncilScoringRules.eligibleMembers(council, innovation));
-        assertEquals(List.of(scores.get(2)), CouncilScoringRules.eligibleScores(council, innovation, scores));
+        // từ 2026-12-12: tác giả / đồng tác giả trong hội đồng vẫn chấm và được tính (chỉ cảnh báo)
+        assertTrue(CouncilScoringRules.isAuthor(innovation, author));
+        assertTrue(CouncilScoringRules.isAuthor(innovation, coauthor));
+        assertFalse(CouncilScoringRules.isAuthor(innovation, reviewer));
+        assertEquals(Set.of("ma", "mc", "mr"), CouncilScoringRules.eligibleMembers(council, innovation));
+        assertEquals(3, CouncilScoringRules.eligibleScores(council, innovation, scores).size());
         assertDoesNotThrow(() -> CouncilScoringRules.requireComplete(council, innovation, scores));
         assertThrows(AppException.class, () -> CouncilScoringRules.requireComplete(council, innovation, scores.subList(0, 2)));
         council.setCouncilMembers(Set.of(authorMember, coauthorMember));
-        assertThrows(AppException.class, () -> CouncilScoringRules.requireComplete(council, innovation, scores));
+        assertDoesNotThrow(() -> CouncilScoringRules.requireComplete(council, innovation, scores));
     }
 }

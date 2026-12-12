@@ -141,9 +141,28 @@ public class CouncilController {
                 .build();
     }
 
+    @PostMapping("/{councilId}/members/{userId}/move")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
+    @Operation(summary = "Luân chuyển thành viên sang hội đồng khác", description = "Chuyển thành viên chưa chấm sang hội đồng khác cùng cấp, cùng đợt (cấp Khoa: cùng khoa).")
+    public ApiResponse<CouncilResponse> moveMember(@PathVariable String councilId, @PathVariable String userId,
+                                                   @RequestBody @Valid fit.iuh.innovation.dto.request.council.CouncilMemberMoveRequest request) {
+        return ApiResponse.<CouncilResponse>builder()
+                .result(councilService.moveMember(councilId, userId, request))
+                .build();
+    }
+
+    @GetMapping("/{councilId}/assignable-innovations")
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT') or @councilAccess.isChair(#councilId)")
+    @Operation(summary = "Sáng kiến chọn được vào hội đồng", description = "Sáng kiến chưa thuộc hội đồng nào cùng cấp trong đợt; kèm số thành viên là tác giả (chỉ cảnh báo).")
+    public ApiResponse<List<fit.iuh.innovation.service.council.CouncilDistributionService.Assignable>> assignableInnovations(@PathVariable String councilId) {
+        return ApiResponse.<List<fit.iuh.innovation.service.council.CouncilDistributionService.Assignable>>builder()
+                .result(councilService.assignableInnovations(councilId))
+                .build();
+    }
+
     @PostMapping("/{councilId}/innovations/assign")
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT') or @councilAccess.isChair(#councilId)")
-    @Operation(summary = "Phân công Sáng kiến vào Hội đồng", description = "Gán danh sách Sáng kiến vào Hội đồng thẩm định, kiểm tra ràng buộc xung đột lợi ích (COI) và tự động chuyển trạng thái Sáng kiến.")
+    @Operation(summary = "Phân công Sáng kiến vào Hội đồng", description = "Gán danh sách Sáng kiến vào Hội đồng thẩm định; tác giả ngồi trong hội đồng chỉ được cảnh báo (authorMembers), không chặn. Tự động chuyển trạng thái Sáng kiến.")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Phân công thành công sáng kiến"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Vi phạm ràng buộc xung đột lợi ích hoặc trạng thái sáng kiến không hợp lệ"),

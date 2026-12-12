@@ -135,6 +135,64 @@ public final class InnovationSchedule {
         if (!canScore(round, level, today)) throw new AppException(ErrorCode.SCORING_WINDOW_CLOSED);
     }
 
+    // ── Lịch con cấp khoa (2026-12-12) ───────────────────────────────────────
+
+    /** Khung QLKH cho lịch khoa: từ đầu giai đoạn Nộp sớm nhất đến hết giai đoạn Chấm cấp Khoa. */
+    public record Frame(LocalDate start, LocalDate end) {}
+
+    public static Frame facultyFrame(InnovationRound round) {
+        if (round == null || round.getInnovationPhases() == null) return null;
+        LocalDate start = round.getInnovationPhases().stream().filter(p -> p.getPhaseType() == PhaseTypeEnum.SUBMISSION && p.getStartDate() != null)
+                .map(p -> day(p.getStartDate())).min(Comparator.naturalOrder()).orElse(null);
+        LocalDate end = round.getInnovationPhases().stream().filter(p -> p.getPhaseType() == PhaseTypeEnum.SCORING
+                        && p.getReviewCouncilLevel() == ReviewCouncilLevelEnum.KHOA && p.getEndDate() != null)
+                .map(p -> day(p.getEndDate())).max(Comparator.naturalOrder()).orElse(null);
+        return start == null || end == null ? null : new Frame(start, end);
+    }
+
+    /** Lịch khoa hợp lệ: Nộp bắt đầu trước Chấm, Nộp kết thúc không sau Chấm (được chồng khi gia hạn nộp trễ), cả hai trong khung QLKH. */
+    public static void validateFacultyWindow(InnovationRound round, LocalDate submissionStart, LocalDate submissionEnd,
+                                             LocalDate scoringStart, LocalDate scoringEnd) {
+        if (submissionStart == null || submissionEnd == null || scoringStart == null || scoringEnd == null)
+            throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Nhập đủ ngày Nộp và Chấm của khoa.");
+        if (submissionStart.isAfter(submissionEnd) || scoringStart.isAfter(scoringEnd))
+            throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Ngày bắt đầu phải trước ngày kết thúc.");
+        if (scoringStart.isBefore(submissionStart) || submissionEnd.isAfter(scoringEnd))
+            throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Giai đoạn Chấm phải bắt đầu sau khi mở Nộp, và hạn Nộp không được sau hạn Chấm.");
+        Frame frame = facultyFrame(round);
+        if (frame == null) throw new AppException(ErrorCode.COUNCIL_SCORING_PHASE_NOT_FOUND);
+        if (submissionStart.isBefore(frame.start()) || scoringEnd.isAfter(frame.end()))
+            throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Lịch khoa phải nằm trong khung của đợt (" + frame.start() + " → " + frame.end()
+                    + "). Cần dài hơn: đề nghị Phòng QLKH gia hạn giai đoạn Chấm cấp Khoa của đợt.");
+    }
+
+    /** Có thể nộp sáng kiến của khoa {@code departmentId}: theo lịch khoa nếu có, không thì theo lịch đợt. */
+    public static boolean canSubmit(InnovationRound round, String departmentId, LocalDate today) {
+        var own = round == null ? null : round.scheduleOf(departmentId);
+        if (own == null) return canSubmit(round, today);
+        if (!isOpen(round, today) || !hasValidSchedule(round)) return false;
+        Frame frame = facultyFrame(round);
+        return own.submissionOpen(today) && frame != null && !today.isAfter(frame.end());
+    }
+
+    public static void requireSubmission(InnovationRound round, String departmentId, LocalDate today) {
+        if (!canSubmit(round, departmentId, today)) throw new AppException(ErrorCode.SUBMISSION_WINDOW_CLOSED);
+    }
+
+    /** Cấp Khoa có lịch riêng: chấm theo cửa sổ Chấm của khoa; cấp Trường / khoa không có lịch: theo đợt. */
+    public static boolean canScore(InnovationRound round, ReviewCouncilLevelEnum level, String departmentId, LocalDate today) {
+        var own = level == ReviewCouncilLevelEnum.KHOA && round != null ? round.scheduleOf(departmentId) : null;
+        if (own == null) return canScore(round, level, today);
+        if (!isOpen(round, today) || !hasValidSchedule(round)) return false;
+        if (round.getInnovationPhases().stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT && p.getStartDate() != null
+                && !today.isBefore(day(p.getStartDate())))) return false;
+        return own.scoringOpen(today);
+    }
+
+    public static void requireScoring(InnovationRound round, ReviewCouncilLevelEnum level, String departmentId, LocalDate today) {
+        if (!canScore(round, level, departmentId, today)) throw new AppException(ErrorCode.SCORING_WINDOW_CLOSED);
+    }
+
     public static boolean canPublish(InnovationRound round, LocalDate today) {
         if (!isOpen(round, today) || !hasValidSchedule(round)) return false;
         return round.getInnovationPhases().stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT

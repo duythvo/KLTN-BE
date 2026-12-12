@@ -163,7 +163,7 @@ class CouncilServiceStage2Test {
     @Test
     void memberAlreadyInAnotherCouncilOfSameLevelIsRejected() {
         var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
-        var lecturer = User.builder().id("u-x").fullName("Nguyễn Văn X").build();
+        var lecturer = User.builder().id("u-x").fullName("Nguyễn Văn X").roles(java.util.Set.of(fit.iuh.shared.entity.Role.builder().name("GIANG_VIEN").build())).build();
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(userRepository.findById("u-x")).thenReturn(Optional.of(lecturer));
         when(councilMemberRepository.existsInOtherCouncil("u-x", "round-1", ReviewCouncilLevelEnum.KHOA, "c1")).thenReturn(true);
@@ -175,7 +175,7 @@ class CouncilServiceStage2Test {
     @Test
     void memberFreeAtThisLevelCanBeAdded() {
         var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.TRUONG);
-        var lecturer = User.builder().id("u-x").fullName("Nguyễn Văn X").build();
+        var lecturer = User.builder().id("u-x").fullName("Nguyễn Văn X").roles(java.util.Set.of(fit.iuh.shared.entity.Role.builder().name("GIANG_VIEN").build())).build();
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
         when(userRepository.findById("u-x")).thenReturn(Optional.of(lecturer));
         when(councilMemberRepository.existsInOtherCouncil("u-x", "round-1", ReviewCouncilLevelEnum.TRUONG, "c1")).thenReturn(false);
@@ -739,23 +739,18 @@ class CouncilServiceStage2Test {
     }
     @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-    void authorsAndCoauthorsCannotCreateOrUpdateOwnScores(boolean coauthor) {
+    void authorsAndCoauthorsMayUpdateTheirOwnScores(boolean coauthor) {
         var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         var innovation = Innovation.builder().isScore(true).id("i1").build();
         if (coauthor) innovation.setCoInnovation(Set.of(CoInnovation.builder().user(currentUser).build()));
         else innovation.setUser(currentUser);
         var ownScore = score(council, currentUser, innovation);
         prepareScoreFixture(council, ownScore);
-        when(councilInnovationRepository.existsByCouncil_IdAndInnovation_Id("c1", "i1")).thenReturn(true);
-        when(innovationRepository.findById("i1")).thenReturn(Optional.of(innovation));
-        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", currentUser.getId()))
-                .thenReturn(Optional.of(ownScore.getCouncilMember()));
+        when(reviewScoreRepository.save(any(ReviewScore.class))).thenAnswer(i -> i.getArgument(0));
         var request = new CouncilScoreRequest(90, null, InnovationRoundTestFixtures.scoreContent(90));
-        assertEquals(ErrorCode.CONFLICT_OF_INTEREST, assertThrows(AppException.class,
-                () -> councilService.scoreInnovation("c1", "i1", request)).getErrorCode());
-        assertEquals(ErrorCode.CONFLICT_OF_INTEREST, assertThrows(AppException.class,
-                () -> councilService.updateScore("c1", "i1", "s1", request)).getErrorCode());
-        verify(reviewScoreRepository, never()).save(any());
+        var result = councilService.updateScore("c1", "i1", "s1", request);
+        assertEquals(90, result.actualScore());
+        verify(reviewScoreRepository).save(ownScore);
     }
 
     @Test
@@ -778,7 +773,7 @@ class CouncilServiceStage2Test {
     }
 
     @Test
-    void completionDoesNotWaitForAuthorsAndIgnoresTheirLegacyVotes() {
+    void completionCountsTheScoreOfAnAuthorSittingOnTheCouncil() {
         var council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         var author = User.builder().id("author").build();
         var innovation = Innovation.builder().isScore(true).id("i1").user(author).status(InnovationStatus.PENDING_KHOA_REVIEW).build();
@@ -794,7 +789,8 @@ class CouncilServiceStage2Test {
         when(councilRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         councilService.completeCouncil("c1");
         assertEquals(CouncilStatus.COMPLETED, council.getStatus());
-        assertEquals(InnovationStatus.KHOA_REJECTED, innovation.getStatus());
+        // (100 + 79) / 2 = 89.5 ≥ 80: điểm của tác giả được tính như thành viên khác
+        assertEquals(InnovationStatus.KHOA_APPROVED, innovation.getStatus());
     }
 
     @ParameterizedTest

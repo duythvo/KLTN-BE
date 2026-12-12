@@ -8,6 +8,12 @@ import fit.iuh.shared.exception.MarkerTemplateValidationException;
 public final class TemplateRoundGuard {
     private TemplateRoundGuard() {}
 
+    /** Mẫu 4 / Mẫu 5 là danh sách công bố lập sau khi Trường duyệt: thêm / sửa được ở mọi trạng thái đợt. */
+    public static void requireEditable(InnovationRound round, String templateType) {
+        if ("MAU_4".equals(templateType) || "MAU_5".equals(templateType)) return;
+        requireEditable(round);
+    }
+
     public static void requireEditable(InnovationRound round) {
         if (round == null) return; // library template
         var status = round.getInnovationRoundStatus();

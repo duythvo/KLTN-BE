@@ -72,7 +72,14 @@ public final class CouncilSchedule {
     public static Window resolve(InnovationRound round, ReviewCouncilLevelEnum level,
                                  Date requestedStart, Date requestedEnd, Date legacyFinishAt,
                                  Window current, LocalDate today) {
-        List<Span> phases = scoringSpans(round, level);
+        return resolve(round, level, null, requestedStart, requestedEnd, legacyFinishAt, current, today);
+    }
+
+    /** Như trên; hội đồng Khoa của khoa có lịch riêng thì lịch hội đồng nằm trong cửa sổ Chấm của khoa. */
+    public static Window resolve(InnovationRound round, ReviewCouncilLevelEnum level, String departmentId,
+                                 Date requestedStart, Date requestedEnd, Date legacyFinishAt,
+                                 Window current, LocalDate today) {
+        List<Span> phases = scoringSpans(round, level, departmentId);
         if (phases.isEmpty()) {
             throw new AppException(ErrorCode.COUNCIL_SCORING_PHASE_NOT_FOUND);
         }
@@ -145,7 +152,9 @@ public final class CouncilSchedule {
 
     // ── Internal ───────────────────────────────────────────────────────────
 
-    private static List<Span> scoringSpans(InnovationRound round, ReviewCouncilLevelEnum level) {
+    private static List<Span> scoringSpans(InnovationRound round, ReviewCouncilLevelEnum level, String departmentId) {
+        var own = level == ReviewCouncilLevelEnum.KHOA && round != null ? round.scheduleOf(departmentId) : null;
+        if (own != null) return List.of(new Span(own.getScoringStart(), own.getScoringEnd()));
         if (round == null || level == null || round.getInnovationPhases() == null) {
             return List.of();
         }

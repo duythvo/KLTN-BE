@@ -71,11 +71,11 @@ class InnovationDocumentsTest {
         return DocumentGenerateRequest.builder().innovationId("i1").formTemplateId(templateId).formData(Map.of()).build();
     }
 
-    @Test void submittedInnovationIsFilledAgainAndTheNewFileReplacesTheOldOne() {
+    @Test void draftIsFilledAgainAndTheNewFileReplacesTheOldOne() {
         login("author", "GIANG_VIEN", "USER");
         var mau1 = template("t1");
         var mau2 = template("t2");
-        var innovation = innovation(InnovationStatus.SUBMITTED, InnovationRoundTestFixtures.accepting());
+        var innovation = innovation(InnovationStatus.DRAFT, InnovationRoundTestFixtures.accepting());
         ready(innovation, mau1);
         var old = doc("old", mau1, innovation);
         var fresh = doc("new", mau1, innovation);
@@ -90,11 +90,20 @@ class InnovationDocumentsTest {
         verify(storage, never()).delete("mau2.docx");
     }
 
-    @Test void onceScoringStartsTheFilesCannotBeChanged() {
+    @Test void outsideTheSubmissionWindowFilesCannotBeChanged() {
         login("author", "GIANG_VIEN", "USER");
         var mau1 = template("t1");
-        ready(innovation(InnovationStatus.SUBMITTED, InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA)), mau1);
+        ready(innovation(InnovationStatus.DRAFT, InnovationRoundTestFixtures.scoring(ReviewCouncilLevelEnum.KHOA)), mau1);
         assertEquals(ErrorCode.SUBMISSION_WINDOW_CLOSED, assertThrows(AppException.class, () -> service.generateDocument(request("t1"))).getErrorCode());
+        verifyNoInteractions(markerDocuments);
+    }
+
+    /** Nộp rồi là khoá: hồ sơ đã nộp không điền lại được, kể cả khi còn trong giai đoạn nộp. */
+    @Test void submittedInnovationIsLocked() {
+        login("author", "GIANG_VIEN", "USER");
+        var mau1 = template("t1");
+        ready(innovation(InnovationStatus.SUBMITTED, InnovationRoundTestFixtures.accepting()), mau1);
+        assertThrows(fit.iuh.shared.exception.MarkerTemplateValidationException.class, () -> service.generateDocument(request("t1")));
         verifyNoInteractions(markerDocuments);
     }
 

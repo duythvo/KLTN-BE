@@ -176,7 +176,7 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
         if (templateId == null) {
             var round = roundId == null || roundId.isBlank() || roundId.equals("library") ? null
                     : rounds.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
-            fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(round);
+            fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(round, request.templateType());
             fit.iuh.innovation.service.form.TemplateModuleAccess.require(request.templateType());
             if (round != null && fit.iuh.innovation.service.form.TemplateModuleAccess.isEes(request.templateType()))
                 throw new MarkerTemplateValidationException("Biểu mẫu đánh giá viên chức không gắn vào đợt sáng kiến.");
@@ -184,7 +184,7 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
             number = 1;
         } else {
             template = templates.findForMarkerUpdate(templateId).orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND));
-            fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
+            fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound(), template.getTemplateType());
             fit.iuh.innovation.service.form.TemplateModuleAccess.requireSameModule(template.getTemplateType(), request.templateType());
             var latest = versions.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
                     .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_VERSION_NOT_FOUND));

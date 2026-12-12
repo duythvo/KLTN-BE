@@ -66,4 +66,10 @@ public interface FormTemplateService {
      */
     FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId);
 
+    /**
+     * Mẫu 4 / Mẫu 5 (danh sách công bố) của đợt: dùng bản của đợt nếu có, không thì sao chép bản mới nhất trong thư viện vào đợt.
+     * Trả id mẫu để QLKH mở trang điền (danh sách sáng kiến được Trường công nhận lấy tự động theo đợt).
+     */
+    String announcementTemplate(String roundId, String templateType);
+
 }
