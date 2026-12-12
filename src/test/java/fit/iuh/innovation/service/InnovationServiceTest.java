@@ -44,6 +44,8 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.mock;
 
 @ExtendWith(MockitoExtension.class)
 class InnovationServiceTest {
@@ -207,6 +209,28 @@ class InnovationServiceTest {
         when(generatedDocumentRepository.findByInnovationId("inn-1")).thenReturn(List.of(doc));
         innovationService.submitInnovation("inn-1");
         assertEquals(InnovationStatus.SUBMITTED, draft.getStatus());
+    }
+
+    /** Nộp trễ (khoa gia hạn nộp trong lúc đang chấm): bài vừa nộp tự vào hội đồng Khoa đang mở, có báo thành viên. */
+    @Test void lateSubmissionDuringFacultyScoringIsPlacedIntoAnOpenCouncil() {
+        var dept = fit.iuh.shared.entity.Department.builder().id("d1").build();
+        User user = new User(); user.setId("u1"); user.setPersonalId("teacher"); user.setDepartment(dept);
+        when(userRepository.findByPersonalId("teacher")).thenReturn(Optional.of(user));
+        boundRound = InnovationRoundTestFixtures.scoring(fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA);
+        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        boundRound.getDepartmentSchedules().add(fit.iuh.innovation.entity.DepartmentRoundSchedule.builder().innovationRound(boundRound).department(dept)
+                .submissionStart(today.minusDays(7)).submissionEnd(today.plusDays(1)).scoringStart(today.minusDays(2)).scoringEnd(today.plusDays(2)).build());
+        Innovation draft = draft();
+        draft.setId("inn-1"); draft.setUser(user);
+        var distribution = mock(fit.iuh.innovation.service.council.CouncilDistributionService.class);
+        when(distribution.distribute(any(), any(), any(), anyBoolean(), any(), anyBoolean()))
+                .thenReturn(new fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeResponse(1, 0, List.of()));
+        org.springframework.test.util.ReflectionTestUtils.setField(innovationService, "distribution", distribution);
+
+        innovationService.submitInnovation("inn-1");
+
+        assertEquals(InnovationStatus.SUBMITTED, draft.getStatus());
+        verify(distribution).distribute("round-1", fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA, "d1", false, "teacher", true);
     }
 
     /** SK-17: lưu lại sáng kiến giữ bản ghi (id) của đồng tác giả còn trong danh sách, để dòng Bảng 2 đã nhập không bị mất. */

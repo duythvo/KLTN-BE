@@ -316,28 +316,6 @@ public class CouncilServiceImpl implements CouncilService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "councils", allEntries = true)
-    public CouncilResponse moveMember(String councilId, String userId, fit.iuh.innovation.dto.request.council.CouncilMemberMoveRequest request) {
-        if (councilId.equals(request.targetCouncilId()))
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Hội đồng nhận phải khác hội đồng hiện tại.");
-        Council source = councilRepository.findById(councilId).orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
-        Council target = councilRepository.findById(request.targetCouncilId()).orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
-        boolean sameRound = source.getInnovationRound() != null && target.getInnovationRound() != null
-                && source.getInnovationRound().getId().equals(target.getInnovationRound().getId());
-        boolean sameDept = source.getReviewCouncilLevelEnum() != ReviewCouncilLevelEnum.KHOA
-                || source.getDepartment() != null && target.getDepartment() != null && source.getDepartment().getId().equals(target.getDepartment().getId());
-        if (!sameRound || source.getReviewCouncilLevelEnum() != target.getReviewCouncilLevelEnum() || !sameDept)
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ chuyển sang hội đồng cùng cấp, cùng đợt"
-                    + (source.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA ? ", cùng khoa." : "."));
-        assertCanManage(target);
-        // gỡ khỏi hội đồng cũ (kiểm tra: chưa chấm, hội đồng cũ còn đủ Chủ tịch / Thư ký / ≥ 3 người) rồi thêm vào hội đồng mới
-        removeMember(councilId, userId);
-        return addMember(target.getId(), new CouncilMemberCreateRequest(userId,
-                request.role() == null ? fit.iuh.innovation.entity.enums.CouncilRole.UY_VIEN : request.role()));
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(value = "councils", allEntries = true)
     public CouncilResponse removeMember(String councilId, String userId) {
         Council council = councilRepository.lockById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
@@ -465,6 +443,14 @@ public class CouncilServiceImpl implements CouncilService {
         innovationRepository.saveAll(innovations);
         List<CouncilInnovation> savedAssignments = councilInnovationRepository.saveAll(assignedInnovations);
 
+        // báo thành viên hội đồng có bài mới cần chấm (thêm tay, vd. bài nộp trễ)
+        var stamp = String.valueOf(System.currentTimeMillis());
+        List<fit.iuh.notification.NotificationService.Message> news = council.getCouncilMembers().stream().filter(m -> m.getUser() != null)
+                .map(m -> new fit.iuh.notification.NotificationService.Message(m.getUser().getId(), "Hội đồng nhận thêm sáng kiến",
+                        "“" + council.getName() + "” nhận thêm " + savedAssignments.size() + " sáng kiến cần chấm.",
+                        fit.iuh.notification.Notification.Type.INNOVATION_REASSIGNED, "/councils/" + council.getId(), "assign-in:" + council.getId() + ":" + stamp))
+                .toList();
+        if (notifications != null && !news.isEmpty()) notifications.send(news);
         // tác giả ngồi trong hội đồng: chỉ cảnh báo (authorMembers > 0), không chặn
         return savedAssignments.stream()
                 .map(ci -> {
@@ -900,6 +886,23 @@ public class CouncilServiceImpl implements CouncilService {
             settled += settleCouncil(council, timeOver(council, today));
         }
         return settled;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"councils", "innovations", "innovation"}, allEntries = true)
+    public int placeWaitingInnovations(java.time.LocalDate today) {
+        int placed = 0;
+        Set<String> seen = new HashSet<>();
+        for (Council council : councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)) {
+            InnovationRound round = council.getInnovationRound();
+            if (round == null || round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE
+                    || (council.getStatus() != CouncilStatus.NEW && council.getStatus() != CouncilStatus.IN_PROGRESS)) continue;
+            String dept = departmentOf(council);
+            if (!seen.add(round.getId() + ":" + dept) || !InnovationSchedule.canScore(round, ReviewCouncilLevelEnum.KHOA, dept, today)) continue;
+            placed += distribution.distribute(round.getId(), ReviewCouncilLevelEnum.KHOA, dept, false, "SYSTEM", true).assigned();
+        }
+        return placed;
     }
 
     @Override

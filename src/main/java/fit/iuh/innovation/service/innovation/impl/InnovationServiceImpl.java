@@ -81,7 +81,7 @@ public class InnovationServiceImpl implements InnovationService {
         var own = innovation.getInnovationRound().scheduleOf(dept);
         if (own == null || !own.scoringOpen(today())) return;
         var result = distribution.distribute(innovation.getInnovationRound().getId(), fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA,
-                dept, false, innovation.getCreatedBy());
+                dept, false, innovation.getCreatedBy(), true);
         log.info("Nộp trễ {}: đưa vào hội đồng khoa {} bài; {}", innovation.getId(), result.assigned(), result.warnings());
     }
 
