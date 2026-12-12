@@ -57,7 +57,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         if (template.getStatus() == TemplateStatus.ACTIVE) {
             throw new AppException(ErrorCode.TEMPLATE_ALREADY_ACTIVE);
         }
-        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
+        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound(), template.getTemplateType());
         var version = templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null);
         TemplateEngines.requireV3(version);
         if (version.getFieldsV2Json() == null || objectMapper.readTree(version.getFieldsV2Json()).isEmpty()) {
@@ -141,6 +141,25 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         template = formTemplateRepository.save(template);
         log.info("Toggled library flag for template {}: {}", templateId, isLibrary);
         return toDetailResponse(template);
+    }
+
+    @Override
+    @Transactional
+    public String announcementTemplate(String roundId, String templateType) {
+        if (!java.util.Set.of("MAU_4", "MAU_5").contains(templateType))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ Mẫu 4 hoặc Mẫu 5.");
+        innovationRoundRepository.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        java.util.Comparator<FormTemplate> newest = java.util.Comparator.comparing(FormTemplate::getCreatedAt, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()));
+        var own = formTemplateRepository.findByInnovationRoundId(roundId).stream()
+                .filter(t -> templateType.equals(t.getTemplateType()))
+                .max(java.util.Comparator.comparing((FormTemplate t) -> t.getStatus() == TemplateStatus.ACTIVE).thenComparing(newest));
+        if (own.isPresent()) return own.get().getId();
+        var library = formTemplateRepository.findByIsLibraryTemplateTrue().stream()
+                .filter(t -> templateType.equals(t.getTemplateType()))
+                .filter(t -> templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(t.getId()).map(TemplateEngines::isV3).orElse(false))
+                .max(newest)
+                .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND, "Thư viện chưa có " + ("MAU_4".equals(templateType) ? "Mẫu 4" : "Mẫu 5") + "."));
+        return cloneTemplateToRound(library.getId(), roundId).getId();
     }
 
     /** Copies a v3 template (its Word files and field schema) into a round or the library. */

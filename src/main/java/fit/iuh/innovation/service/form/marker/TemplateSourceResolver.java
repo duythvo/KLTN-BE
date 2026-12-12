@@ -109,10 +109,11 @@ public class TemplateSourceResolver {
     private void checkReference(String templateId,MarkerFieldSchema field,String roundId,Map<String,List<MarkerFieldSchema>> schemas,Set<String> visiting) {
         var source=field.source();if(source==null)return;
         if("score".equals(source.kind())&&"criterion".equals(source.key())) {
-            if(source.criterionId()==null||source.criterionId().isBlank())throw fail("Vui lòng chọn tiêu chí cha.");
+            boolean byName=source.params()!=null&&source.params().get("criterionName")!=null&&!source.params().get("criterionName").isBlank();
+            if((source.criterionId()==null||source.criterionId().isBlank())&&!byName)throw fail("Vui lòng chọn tiêu chí cha.");
             if(roundId!=null) {
                 var round=em.find(InnovationRound.class,roundId);
-                if(CouncilScoringRules.criteria(round).stream().noneMatch(c->c.getId().equals(source.criterionId())))throw fail("Chọn lại tiêu chí cha theo đợt sáng kiến.");
+                if(criterionId(source,CouncilScoringRules.criteria(round))==null)throw fail("Chọn lại tiêu chí cha theo đợt sáng kiến.");
             }
         }
         if(!"reference".equals(source.kind()))return;
@@ -316,8 +317,8 @@ public class TemplateSourceResolver {
             var ids=innovations.stream().map(Innovation::getId).toList();
             var docs=em.createQuery("select d from GeneratedDocument d join fetch d.formTemplate join fetch d.templateVersion where d.innovation.id in :ids order by d.createdAt desc, d.id desc", GeneratedDocument.class).setParameter("ids",ids).getResultList();
             for(var d:docs) saved.putIfAbsent(d.getInnovation().getId()+":"+d.getFormTemplate().getId(),d);
-            var votes=em.createQuery("select s from ReviewScore s join fetch s.councilMember m join fetch m.council c join fetch m.user where s.innovation.id in :ids and c.reviewCouncilLevelEnum=:level and c.status=:status and c.innovationRound=s.innovation.innovationRound and exists (select ci.id from CouncilInnovation ci where ci.council=c and ci.innovation=s.innovation)",ReviewScore.class)
-                    .setParameter("ids",ids).setParameter("level",ReviewCouncilLevelEnum.KHOA).setParameter("status",CouncilStatus.COMPLETED).getResultList();
+            var votes=em.createQuery("select s from ReviewScore s join fetch s.councilMember m join fetch m.council c join fetch m.user where s.innovation.id in :ids and c.status<>:status and c.innovationRound=s.innovation.innovationRound and exists (select ci.id from CouncilInnovation ci where ci.council=c and ci.innovation=s.innovation)",ReviewScore.class)
+                    .setParameter("ids",ids).setParameter("status",CouncilStatus.CANCELLED).getResultList(); // điểm cả cấp Khoa và Trường (hội đồng chưa huỷ; bài duyệt sớm khi hội đồng còn mở); score() lọc theo cấp và đòi đủ phiếu
             for(var s:votes) scores.computeIfAbsent(s.getInnovation().getId(),k->new ArrayList<>()).add(s);
         }
         Object value(MarkerFieldSchema field, Innovation innovation, int sequence, String path, Set<String> visiting) {
@@ -409,8 +410,9 @@ public class TemplateSourceResolver {
             if("total".equals(source.key()))return rounded(eligible.stream().mapToDouble(ReviewScore::getActualScore).average().orElseThrow());
             var criteria=CouncilScoringRules.criteria(innovation.getInnovationRound());
             if("criterion".equals(source.key())) {
-                if(criteria.stream().noneMatch(c->c.getId().equals(source.criterionId())))throw fail("Chọn lại tiêu chí cha theo đợt sáng kiến.");
-                return parentScore(source.criterionId(),eligible);
+                String id=criterionId(source,criteria);
+                if(id==null)throw fail("Chọn lại tiêu chí cha theo đợt sáng kiến.");
+                return parentScore(id,eligible);
             }
             return criteria.stream().sorted(Comparator.comparing(ScoringCriteria::getName).thenComparing(ScoringCriteria::getId))
                     .map(c->c.getName()+": "+parentScore(c.getId(),eligible)).collect(Collectors.joining("\n"));
@@ -434,11 +436,23 @@ public class TemplateSourceResolver {
             return rounded(total/scores.size());
         }
     }
+    /** Tiêu chí theo id; mẫu thư viện dùng tên (params.criterionName, khớp không phân biệt hoa thường) vì id khác nhau giữa các đợt. */
+    static String criterionId(FieldSource source, java.util.Collection<ScoringCriteria> criteria) {
+        if (source.criterionId() != null && !source.criterionId().isBlank())
+            return criteria.stream().anyMatch(c -> c.getId().equals(source.criterionId())) ? source.criterionId() : null;
+        String name = source.params() == null ? null : source.params().get("criterionName");
+        if (name == null || name.isBlank()) return null;
+        String wanted = norm(name);
+        return criteria.stream().filter(c -> c.getName() != null && (norm(c.getName()).contains(wanted) || wanted.contains(norm(c.getName()))))
+                .map(ScoringCriteria::getId).findFirst().orElse(null);
+    }
+    private static String norm(String s) { return s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ").trim(); }
     private static BigDecimal rounded(double value){return BigDecimal.valueOf(value).setScale(1,RoundingMode.HALF_UP);}
     private Object userValue(User user,String key){
         if(user==null)return null;
         return switch(key){case "fullName"->user.getFullName();case "email"->user.getEmail();case "phoneNumber"->user.getPhoneNumber();case "personalId"->user.getPersonalId();case "departmentName"->user.getDepartment()==null?null:user.getDepartment().getDepartmentName();default->null;};
     }
+    private static String withUnit(String name,Object unit){return name==null?"":unit==null||String.valueOf(unit).isBlank()?name:name+" – "+unit;}
     private Object innovationValue(Innovation i,String key,int sequence){
         if(i==null)return null;
         return switch(key){
@@ -448,6 +462,11 @@ public class TemplateSourceResolver {
             case "departmentName"->i.getUser()==null?null:userValue(i.getUser(),"departmentName");
             case "academicYear"->i.getInnovationRound()==null?null:i.getInnovationRound().getAcedamicYear();
             case "authors"->{var names=new ArrayList<String>();if(i.getUser()!=null&&i.getUser().getFullName()!=null)names.add(i.getUser().getFullName());if(i.getCoInnovation()!=null)i.getCoInnovation().stream().sorted(BY_ENTRY_ORDER).forEach(c->names.add(c.getUser()!=null?c.getUser().getFullName():c.getCoInnovatorFullName()));yield String.join("\n",names);}
+            case "authorsWithUnit"->{var lines=new ArrayList<String>();
+                if(i.getUser()!=null)lines.add(withUnit(i.getUser().getFullName(),userValue(i.getUser(),"departmentName")));
+                if(i.getCoInnovation()!=null)i.getCoInnovation().stream().sorted(BY_ENTRY_ORDER).forEach(c->lines.add(withUnit(c.getUser()!=null?c.getUser().getFullName():c.getCoInnovatorFullName(),
+                        c.getCoInnovatorDepartmentName()!=null&&!c.getCoInnovatorDepartmentName().isBlank()?c.getCoInnovatorDepartmentName():c.getUser()==null?null:userValue(c.getUser(),"departmentName"))));
+                yield String.join("\n",lines);}
             case "status"->i.getStatus()==null?null:statusLabel(i.getStatus());
             case "result"->i.getStatus()==null?null:switch(i.getStatus()){case KHOA_APPROVED,TRUONG_APPROVED,FINAL_APPROVED->"Đạt";case KHOA_REJECTED,TRUONG_REJECTED->"Không đạt";default->null;};
             default->null;

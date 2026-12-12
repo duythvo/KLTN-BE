@@ -49,11 +49,12 @@ class CouncilPlannerTest {
     }
 
     @Test
-    void warnsWhenTooFewEligibleReviewersRemain() {
+    void authorInTheOnlyCouncilIsWarnedButStillCountsAsReviewer() {
         var small = new CouncilPlanner.Slot("c1", List.of(p("u1", "A"), p("u2", "A"), p("u3", "A")), List.of());
         var result = CouncilPlanner.assign(List.of(small), List.of(i("x", "u1", "A")), false);
-        assertEquals(2, result.bySlot().get("c1").getFirst().eligibleReviewers());
-        assertFalse(result.warnings().isEmpty());
+        assertEquals(3, result.bySlot().get("c1").getFirst().eligibleReviewers());
+        assertEquals(1, result.bySlot().get("c1").getFirst().authorConflicts());
+        assertTrue(result.warnings().getFirst().contains("vẫn được chấm"));
     }
 
     @Test

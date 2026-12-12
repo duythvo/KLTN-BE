@@ -74,6 +74,21 @@ public class InnovationRoundController {
                 .result(innovationRoundService.activateInnovationRound(id)).build();
     }
 
+    @PostMapping("/{id}/announcement-templates/{type}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Mẫu danh sách công bố của đợt", description = "MAU_4 / MAU_5: lấy bản của đợt, chưa có thì sao chép từ thư viện. Trả id mẫu để mở trang điền.")
+    public ApiResponse<String> announcementTemplate(@PathVariable String id, @PathVariable String type) {
+        return ApiResponse.<String>builder().result(innovationRoundService.announcementTemplate(id, type.toUpperCase())).build();
+    }
+
+    @PostMapping("/{id}/advance-phase")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Chuyển giai đoạn", description = "Kết thúc giai đoạn hiện tại hôm qua, bắt đầu giai đoạn kế tiếp hôm nay; chốt hội đồng của giai đoạn chấm vừa đóng.")
+    public ApiResponse<InnovationRoundCreationResponse> advancePhase(@PathVariable String id) {
+        return ApiResponse.<InnovationRoundCreationResponse>builder()
+                .result(innovationRoundService.advancePhase(id)).build();
+    }
+
     @DeleteMapping("/{id}")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     ApiResponse<Void> deleteInnovationRound(@PathVariable String id) {

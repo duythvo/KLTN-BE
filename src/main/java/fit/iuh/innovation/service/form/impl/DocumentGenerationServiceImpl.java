@@ -62,7 +62,9 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         if (innovation.getStatus() != InnovationStatus.DRAFT)
             throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Sáng kiến đã nộp, không thể chỉnh sửa hồ sơ.");
         boolean draft = Boolean.TRUE.equals(request.getDraft()); // "Lưu nháp": cho phép thiếu ô
-        InnovationSchedule.requireSubmission(innovation.getInnovationRound(), InnovationSchedule.today());
+        InnovationSchedule.requireSubmission(innovation.getInnovationRound(),
+                innovation.getUser() == null || innovation.getUser().getDepartment() == null ? null : innovation.getUser().getDepartment().getId(),
+                InnovationSchedule.today());
         fit.iuh.innovation.service.form.marker.TemplateEngines.requireV3(version);
         if (!java.util.Objects.equals(innovation.getCreatedBy(), currentUser())) throw new AppException(ErrorCode.UNAUTHORIZED);
         if (template.getStatus() != fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE)

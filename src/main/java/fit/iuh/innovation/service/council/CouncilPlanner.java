@@ -110,13 +110,14 @@ public final class CouncilPlanner {
                 best = slots.stream().min(Comparator.comparingInt((Slot s) -> load.get(s.key())).thenComparing(Slot::key)).orElseThrow();
             }
             int authors = authorConflicts(best, item), sameDept = school ? sameDepartment(best, item) : 0;
-            int eligible = best.members().size() - authors;
+            // tác giả ngồi trong hội đồng vẫn chấm (chỉ cảnh báo) — số người chấm = số thành viên
+            int eligible = best.members().size();
             bySlot.get(best.key()).add(new Placement(item.id(), best.key(), authors, sameDept, eligible));
             load.merge(best.key(), 1, Integer::sum);
             if (eligible < MIN_REVIEWERS)
-                warnings.add("“" + item.name() + "” chỉ còn " + eligible + " người chấm hợp lệ (cần ≥ " + MIN_REVIEWERS + ").");
+                warnings.add("“" + item.name() + "” chỉ có " + eligible + " người chấm (cần ≥ " + MIN_REVIEWERS + ").");
             else if (authors > 0)
-                warnings.add("“" + item.name() + "” nằm trong hội đồng có tác giả — tác giả sẽ không chấm bài này.");
+                warnings.add("“" + item.name() + "” nằm trong hội đồng có tác giả — tác giả vẫn được chấm bài của mình (cảnh báo xung đột lợi ích).");
             else if (sameDept > 0)
                 warnings.add("“" + item.name() + "” có " + sameDept + " thành viên cùng khoa với tác giả (không còn hội đồng phù hợp hơn).");
         }

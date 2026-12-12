@@ -22,19 +22,29 @@ public final class CouncilScoringRules {
                 .anyMatch(c -> sameUser(c.getUser(), user));
     }
 
+    /** Id người dùng của tác giả chính và các đồng tác giả có tài khoản. */
+    public static List<String> authorUserIds(Innovation innovation) {
+        if (innovation == null) return List.of();
+        List<String> ids = new ArrayList<>();
+        if (innovation.getUser() != null && innovation.getUser().getId() != null) ids.add(innovation.getUser().getId());
+        if (innovation.getCoInnovation() != null) innovation.getCoInnovation().forEach(c -> {
+            if (c.getUser() != null && c.getUser().getId() != null && !ids.contains(c.getUser().getId())) ids.add(c.getUser().getId());
+        });
+        return ids;
+    }
+
     private static boolean sameUser(User a, User b) {
         return a != null && b != null && (a.getId() != null && a.getId().equals(b.getId())
                 || a.getPersonalId() != null && a.getPersonalId().equals(b.getPersonalId()));
     }
 
-    public static void requireNotAuthor(Innovation innovation, User user) {
-        if (isAuthor(innovation, user)) throw new AppException(ErrorCode.CONFLICT_OF_INTEREST,
-                "Tác giả và đồng tác giả không được chấm sáng kiến của mình.");
-    }
+    /** Cảnh báo (không chặn) khi thành viên chấm sáng kiến của chính mình — từ 2026-12-12 tác giả vẫn được chấm. */
+    public static final String AUTHOR_WARNING = "Bạn là tác giả hoặc đồng tác giả của sáng kiến này — vẫn được chấm, điểm được tính như thành viên khác.";
 
+    /** Mọi thành viên hội đồng đều chấm; tác giả / đồng tác giả ngồi trong hội đồng chỉ được cảnh báo, không bị loại. */
     public static Set<String> eligibleMembers(Council council, Innovation innovation) {
         return council.getCouncilMembers().stream()
-                .filter(m -> m.getUser() != null && !isAuthor(innovation, m.getUser()))
+                .filter(m -> m.getUser() != null)
                 .map(CouncilMember::getId).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 

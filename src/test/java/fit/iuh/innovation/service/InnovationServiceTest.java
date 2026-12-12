@@ -221,6 +221,7 @@ class InnovationServiceTest {
         var dropped = fit.iuh.innovation.entity.CoInnovation.builder().id("co-3").innovation(draft).coInnovatorFullName("Người bị bỏ").build();
         draft.getCoInnovation().addAll(List.of(kept, manual, dropped));
         when(userRepository.findById("u-gv8")).thenReturn(Optional.of(gv8));
+        when(innovationRepository.save(draft)).thenReturn(draft);
         var request = new InnovationCreateRequest("Sáng kiến", "", "DRAFT", true, null, List.of(), List.of(), List.of(
                 new fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest(null, null, null, "u-gv8"),
                 new fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest("nguyễn văn ngoài ", "Công ty X", "0909", null),

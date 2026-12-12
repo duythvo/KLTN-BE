@@ -164,7 +164,9 @@ class CouncilServiceStage4Test {
                 .personalId("pid-" + id)
                 .fullName("User " + id)
                 .department(department)
-                .roles(Set.of(Role.builder().name(roleName).build()))
+                // thành viên hội đồng phải là giảng viên (CouncilEligibility)
+                .roles(java.util.stream.Stream.of(PredefinedRole.GIANG_VIEN, roleName).distinct()
+                        .map(n -> Role.builder().name(n).build()).collect(java.util.stream.Collectors.toSet()))
                 .build();
     }
 

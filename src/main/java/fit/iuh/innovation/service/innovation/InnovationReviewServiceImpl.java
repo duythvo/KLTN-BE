@@ -82,7 +82,7 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
             members.sort(Comparator.comparing(Member::name));
             boolean ownEligible=c.getCouncilMembers().stream().anyMatch(m->m.getUser().getId().equals(viewer.getId())&&eligible.contains(m.getId()));
             boolean canScore=ownEligible&&idea.isScore()&&!school&&c.getStatus()!=CouncilStatus.COMPLETED&&c.getStatus()!=CouncilStatus.CANCELLED;
-            if(canScore)try{InnovationSchedule.requireScoring(c.getInnovationRound(),c.getReviewCouncilLevelEnum(),InnovationSchedule.today());CouncilSchedule.requireWorkingDay(c,InnovationSchedule.today());}catch(AppException e){canScore=false;}
+            if(canScore)try{InnovationSchedule.requireScoring(c.getInnovationRound(),c.getReviewCouncilLevelEnum(),c.getDepartment()==null?null:c.getDepartment().getId(),InnovationSchedule.today());CouncilSchedule.requireWorkingDay(c,InnovationSchedule.today());}catch(AppException e){canScore=false;}
             result.add(new Group(c.getId(),c.getName(),c.getReviewCouncilLevelEnum().name(),c.getStatus().name(),CouncilScoringRules.passingScore(c.getInnovationRound()),
                 school||numeric.isEmpty()?null:numeric.stream().mapToInt(ReviewScore::getActualScore).average().orElse(0),eligible.size(),school?summary.yes()+summary.no():numeric.size(),
                 c.getStatus()!=CouncilStatus.COMPLETED,summary.yes(),summary.no(),canScore,school&&summary.canVote(),

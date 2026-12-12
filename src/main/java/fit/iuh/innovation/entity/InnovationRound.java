@@ -64,6 +64,19 @@ public class InnovationRound {
     @org.hibernate.annotations.BatchSize(size = 50)
     Set<InnovationPhase> innovationPhases = new HashSet<>();
 
+    /** Lịch con của từng khoa (Nộp ở khoa → Chấm ở khoa); khoa không có dòng thì theo lịch đợt. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Builder.Default
+    @OneToMany(mappedBy = "innovationRound", cascade = CascadeType.ALL, orphanRemoval = true)
+    @org.hibernate.annotations.BatchSize(size = 50)
+    Set<DepartmentRoundSchedule> departmentSchedules = new HashSet<>();
+
+    /** Lịch con của khoa trong đợt, null nếu khoa theo lịch đợt. */
+    public DepartmentRoundSchedule scheduleOf(String departmentId) {
+        if (departmentId == null || departmentSchedules == null) return null;
+        return departmentSchedules.stream().filter(s -> departmentId.equals(s.departmentId())).findFirst().orElse(null);
+    }
+
     @CreatedDate
     @Column(name = "created_at", updatable = false)
     Date createdAt;

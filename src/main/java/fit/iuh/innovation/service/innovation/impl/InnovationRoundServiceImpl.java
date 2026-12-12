@@ -54,6 +54,9 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private final ScoringCriteriaMapper scoringCriteriaMapper;
     private final fit.iuh.innovation.service.innovation.ScoringRuleSetService ruleSets;
     private final fit.iuh.innovation.service.form.FormTemplateService formTemplates;
+    /** Chuyển giai đoạn xong thì chốt / công bố ngay như job hằng ngày (lazy: tránh vòng phụ thuộc). */
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
+    private fit.iuh.innovation.service.innovation.InnovationRoundLifecycleService lifecycle;
 
     private void validateRequestedCriteria(InnovationRoundCreationRequest request) {
         if (request.innovationDecisionRequest() == null
@@ -363,6 +366,74 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.save(round));
     }
 
+    /**
+     * QLKH chuyển đợt sang giai đoạn kế tiếp ngay hôm nay: giai đoạn hiện tại kết thúc hôm qua, giai đoạn kế tiếp bắt đầu hôm nay.
+     * Đang ở khoảng trống giữa hai giai đoạn: mở sớm giai đoạn kế tiếp. Hội đồng của giai đoạn vừa đóng được chốt ngay (như job hằng ngày).
+     */
+    @Override
+    @Transactional
+    @CacheEvict(value = {"innovation-rounds", "innovation-round", "innovations", "innovation", "councils"}, allEntries = true)
+    public InnovationRoundCreationResponse advancePhase(String roundId) {
+        var round = innovationRoundRepository.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
+        if (round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE) throw extensionDenied("Chỉ chuyển giai đoạn của đợt đang hoạt động.");
+        var today = InnovationSchedule.today();
+        List<InnovationPhase> phases = innovationPhaseRepository.findByInnovationRound_Id(roundId).stream()
+                .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
+        int current = -1;
+        for (int i = 0; i < phases.size(); i++) {
+            var p = phases.get(i);
+            if (!today.isBefore(InnovationSchedule.day(p.getStartDate())) && !today.isAfter(InnovationSchedule.day(p.getEndDate()))) current = i;
+        }
+        int next = current + 1;
+        if (current < 0) { // khoảng trống: giai đoạn đầu tiên chưa bắt đầu
+            next = -1;
+            for (int i = 0; i < phases.size(); i++) if (today.isBefore(InnovationSchedule.day(phases.get(i).getStartDate()))) { next = i; break; }
+        }
+        if (next < 0 || next >= phases.size()) throw extensionDenied("Đợt đang ở giai đoạn cuối, không còn giai đoạn để chuyển.");
+        if (current >= 0) {
+            var cur = phases.get(current);
+            var end = today.minusDays(1);
+            if (end.isBefore(InnovationSchedule.day(cur.getStartDate())))
+                throw extensionDenied("Giai đoạn \"" + cur.getName() + "\" vừa bắt đầu hôm nay, chưa thể chuyển.");
+            cur.setEndDate(dateOf(end));
+        }
+        var nxt = phases.get(next);
+        nxt.setStartDate(dateOf(today));
+        if (InnovationSchedule.day(nxt.getEndDate()).isBefore(today)) nxt.setEndDate(dateOf(today));
+        var requests = phases.stream().map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
+                p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission())).toList();
+        InnovationSchedule.validate(round.getStartDate(), round.getEndDate(), requests);
+        // hội đồng của giai đoạn chấm vừa đóng: thu lịch làm việc về trong giai đoạn để job chốt theo phiếu đã có
+        if (current >= 0 && phases.get(current).getPhaseType() == fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING) {
+            var level = phases.get(current).getReviewCouncilLevel();
+            var end = InnovationSchedule.day(phases.get(current).getEndDate());
+            for (Council c : councilRepository.findByInnovationRound_IdAndStatusIn(roundId, java.util.EnumSet.of(
+                    fit.iuh.innovation.entity.enums.CouncilStatus.NEW, fit.iuh.innovation.entity.enums.CouncilStatus.IN_PROGRESS))) {
+                if (c.getReviewCouncilLevelEnum() != level || c.getEndDate() == null) continue;
+                if (level == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA && c.getDepartment() != null
+                        && round.scheduleOf(c.getDepartment().getId()) != null) continue; // khoa có lịch riêng: khoa tự kết thúc
+                var start = InnovationSchedule.day(c.getStartDate()).isAfter(end) ? end : InnovationSchedule.day(c.getStartDate());
+                var w = new fit.iuh.innovation.service.council.CouncilSchedule.Window(start, InnovationSchedule.day(c.getEndDate()).isAfter(end) ? end : InnovationSchedule.day(c.getEndDate()));
+                c.setStartDate(w.startDate()); c.setEndDate(w.endDate()); c.setFinishAt(w.finishAt());
+                councilRepository.save(c);
+            }
+        }
+        innovationPhaseRepository.saveAll(phases);
+        innovationPhaseRepository.flush();
+        if (lifecycle != null) lifecycle.runDaily();
+        return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.findById(roundId).orElseThrow());
+    }
+
+    @Override
+    @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
+    public String announcementTemplate(String innovationRoundId, String templateType) {
+        return formTemplates.announcementTemplate(innovationRoundId, templateType);
+    }
+
+    private static Date dateOf(java.time.LocalDate day) {
+        return Date.from(day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+    }
+
     private static AppException extensionDenied(String message) {
         return new AppException(ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED, message);
     }
@@ -397,6 +468,9 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                         java.util.EnumSet.of(fit.iuh.innovation.entity.enums.CouncilStatus.NEW,
                                 fit.iuh.innovation.entity.enums.CouncilStatus.IN_PROGRESS))
                 .stream()
+                // hội đồng Khoa của khoa có lịch riêng chạy theo cửa sổ Chấm của khoa (đã kiểm tra trong khung đợt)
+                .filter(c -> !(c.getReviewCouncilLevelEnum() == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA && c.getDepartment() != null
+                        && c.getInnovationRound() != null && c.getInnovationRound().scheduleOf(c.getDepartment().getId()) != null))
                 .filter(c -> !fit.iuh.innovation.service.council.CouncilSchedule.fitsPhaseRequests(
                         phases, c.getReviewCouncilLevelEnum(),
                         fit.iuh.innovation.service.council.CouncilSchedule.windowOf(c)))

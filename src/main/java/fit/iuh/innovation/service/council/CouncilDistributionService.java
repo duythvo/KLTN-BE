@@ -160,8 +160,10 @@ public class CouncilDistributionService {
 
     private List<User> candidates(boolean school, String departmentId) {
         Stream<User> all = school ? users.findActiveWithRoles().stream() : users.findByDepartment_Id(departmentId).stream();
-        return all.filter(u -> !u.isDisabled())
-                .filter(u -> u.getRoles() == null || u.getRoles().stream().noneMatch(r -> PredefinedRole.ADMIN_ROLE.equals(r.getName())))
+        // chỉ giảng viên, không tài khoản quản trị, không người đang lập hội đồng (CouncilEligibility)
+        String creator = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication() == null ? null
+                : org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
+        return all.filter(u -> CouncilEligibility.canSit(u, creator))
                 .sorted(Comparator.comparing((User u) -> u.getDepartment() == null ? "" : Objects.toString(u.getDepartment().getDepartmentName(), ""))
                         .thenComparing(u -> Objects.toString(u.getFullName(), "")))
                 .toList();
@@ -303,6 +305,29 @@ public class CouncilDistributionService {
     }
 
     /** Sáng kiến đang chờ hội đồng cấp này: Khoa = đã nộp của khoa; Trường = đã đạt cấp Khoa. */
+    /** Sáng kiến chưa thuộc hội đồng nào cùng cấp trong đợt — để chọn tay vào {@code council}; kèm cảnh báo tác giả ngồi trong hội đồng. */
+    public record Assignable(String innovationId, String innovationName, String authorName, String departmentName, boolean isScore,
+                             int authorMembers, int sameDepartmentMembers) {}
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public List<Assignable> assignable(Council council) {
+        if (council.getInnovationRound() == null) return List.of();
+        String roundId = council.getInnovationRound().getId();
+        ReviewCouncilLevelEnum level = council.getReviewCouncilLevelEnum();
+        String dept = council.getDepartment() == null ? null : council.getDepartment().getId();
+        var slot = new CouncilPlanner.Slot(council.getId(), council.getCouncilMembers().stream().map(m -> person(m.getUser())).toList(), List.of());
+        return waiting(roundId, level, dept).stream()
+                .filter(i -> !assignments.existsElsewhere(i.getId(), level, roundId, ""))
+                .map(i -> {
+                    var it = item(i);
+                    return new Assignable(i.getId(), i.getInnovationName(), i.getUser() == null ? null : i.getUser().getFullName(),
+                            i.getUser() == null || i.getUser().getDepartment() == null ? null : i.getUser().getDepartment().getDepartmentName(),
+                            i.isScore(), CouncilPlanner.authorConflicts(slot, it),
+                            level == ReviewCouncilLevelEnum.TRUONG ? CouncilPlanner.sameDepartment(slot, it) : 0);
+                })
+                .toList();
+    }
+
     private List<Innovation> waiting(String roundId, ReviewCouncilLevelEnum level, String departmentId) {
         return level == ReviewCouncilLevelEnum.TRUONG
                 ? innovations.findReadyForSchool(roundId)

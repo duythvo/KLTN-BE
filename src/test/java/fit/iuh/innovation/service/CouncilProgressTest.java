@@ -32,14 +32,14 @@ class CouncilProgressTest {
         assertEquals(new CouncilProgress(1,1,1,1), progress);
     }
 
-    @Test void ignoresAuthorAndCoauthorScoresAndRequiresOtherMembers() {
+    @Test void authorAndCoauthorScoresCountLikeOtherMembers() { // 2026-12-12: tác giả trong hội đồng vẫn chấm
         var author = member("author"); var coauthor = member("coauthor"); var other = member("other");
         var idea = idea("idea", true);
         idea.setUser(author.getUser());
         idea.setCoInnovation(Set.of(CoInnovation.builder().user(coauthor.getUser()).build()));
         assertEquals(new CouncilProgress(0,0,1,0), CouncilProgress.calculate(council, List.of(assignment(idea)),
                 List.of(score(idea,author,100), score(idea,coauthor,100))));
-        assertEquals(new CouncilProgress(0,1,0,0), CouncilProgress.calculate(council, List.of(assignment(idea)),
+        assertEquals(new CouncilProgress(1,0,0,0), CouncilProgress.calculate(council, List.of(assignment(idea)),
                 List.of(score(idea,author,100), score(idea,coauthor,100), score(idea,other,60))));
     }
 

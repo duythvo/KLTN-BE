@@ -61,6 +61,29 @@ public class InnovationServiceImpl implements InnovationService {
     /** AI kiểm tra trùng (Phase 19): phát sự kiện, xử lý sau commit. Field injection để test dựng bằng mock không cần đổi. */
     @lombok.experimental.NonFinal @org.springframework.beans.factory.annotation.Autowired(required = false)
     org.springframework.context.ApplicationEventPublisher events;
+    /** Nộp trễ trong lúc khoa đang chấm: bài tự vào hội đồng khoa đang mở. Field injection (lazy) để test dựng bằng mock không cần đổi. */
+    @lombok.experimental.NonFinal @org.springframework.beans.factory.annotation.Autowired(required = false) @org.springframework.context.annotation.Lazy
+    fit.iuh.innovation.service.council.CouncilDistributionService distribution;
+
+    private static String departmentOf(User user) {
+        return user == null || user.getDepartment() == null ? null : user.getDepartment().getId();
+    }
+
+    /** Khoa của người đang đăng nhập (null nếu chưa đăng nhập / chưa có khoa → theo lịch đợt). */
+    private String currentDepartment() {
+        try { return departmentOf(getCurrentUser()); } catch (AppException | NullPointerException noUser) { return null; }
+    }
+
+    /** Khoa đã sang giai đoạn Chấm mà vẫn cho nộp (gia hạn): đưa bài vừa nộp vào hội đồng khoa đang mở. */
+    private void placeLateSubmission(Innovation innovation) {
+        if (distribution == null || innovation.getStatus() != InnovationStatus.SUBMITTED || innovation.getInnovationRound() == null) return;
+        String dept = departmentOf(innovation.getUser());
+        var own = innovation.getInnovationRound().scheduleOf(dept);
+        if (own == null || !own.scoringOpen(today())) return;
+        var result = distribution.distribute(innovation.getInnovationRound().getId(), fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA,
+                dept, false, innovation.getCreatedBy());
+        log.info("Nộp trễ {}: đưa vào hội đồng khoa {} bài; {}", innovation.getId(), result.assigned(), result.warnings());
+    }
 
     private void aiChanged(Innovation innovation) {
         if (innovation.getStatus() == InnovationStatus.SUBMITTED && innovation.getSubmittedAt() == null) innovation.setSubmittedAt(new Date());
@@ -92,7 +115,7 @@ public class InnovationServiceImpl implements InnovationService {
                 .build();
 
         InnovationRound round = resolveRound(null, request.innovationRoundId());
-        InnovationSchedule.requireSubmission(round, today());
+        InnovationSchedule.requireSubmission(round, departmentOf(currentUser), today());
         if (innovation.getStatus() == InnovationStatus.SUBMITTED) requireForms(round, null);
         innovation.setInnovationRound(round);
         innovation = innovationRepository.save(innovation);
@@ -101,6 +124,7 @@ public class InnovationServiceImpl implements InnovationService {
         saveAttachments(innovation, request.attachments());
         saveCoInnovations(innovation, request.coInnovations());
         aiChanged(innovation);
+        placeLateSubmission(innovation);
 
         return innovationMapper.toInnovationResponse(innovation);
     }
@@ -125,12 +149,13 @@ public class InnovationServiceImpl implements InnovationService {
         }
 
         InnovationRound activeRound = resolveRound(innovation.getInnovationRound(), null);
-        InnovationSchedule.requireSubmission(activeRound, today());
+        InnovationSchedule.requireSubmission(activeRound, departmentOf(innovation.getUser()), today());
         requireForms(activeRound, innovation.getId());
         innovation.setInnovationRound(activeRound);
 
         innovation.setStatus(InnovationStatus.SUBMITTED);
         aiChanged(innovation);
+        placeLateSubmission(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
 
@@ -189,7 +214,7 @@ public class InnovationServiceImpl implements InnovationService {
             throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Sáng kiến đã nộp, không thể chỉnh sửa.");
         if (!isValidAction(request.action())) throw new AppException(ErrorCode.INVALID_KEY);
         InnovationRound round = resolveRound(innovation.getInnovationRound(), request.innovationRoundId());
-        InnovationSchedule.requireSubmission(round, today());
+        InnovationSchedule.requireSubmission(round, departmentOf(innovation.getUser()), today());
         innovation.setInnovationRound(round);
         innovation.setInnovationName(request.innovationName().trim());
         innovation.setBasicText(request.basicText());
@@ -201,6 +226,7 @@ public class InnovationServiceImpl implements InnovationService {
         if (request.coInnovations() != null) syncCoInnovations(innovation, request.coInnovations());
         innovation = innovationRepository.save(innovation);
         aiChanged(innovation);
+        placeLateSubmission(innovation);
         return innovationMapper.toInnovationResponse(innovation);
     }
 
@@ -310,8 +336,9 @@ public class InnovationServiceImpl implements InnovationService {
     @Transactional(readOnly = true)
     public List<InnovationRoundResponse> getAcceptingRounds() {
         var today = today();
+        String dept = currentDepartment();
         return innovationRoundRepository.findAll().stream()
-                .filter(round -> InnovationSchedule.canSubmit(round, today))
+                .filter(round -> InnovationSchedule.canSubmit(round, dept, today))
                 .sorted(java.util.Comparator.comparing(InnovationRound::getStartDate, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
                 .map(innovationMapper::toInnovationRoundResponse)
                 .toList();
@@ -366,8 +393,9 @@ public class InnovationServiceImpl implements InnovationService {
 
     private InnovationRound getActiveRound() {
         var today = today();
+        String dept = currentDepartment();
         var accepting = innovationRoundRepository.findAll().stream()
-                .filter(round -> InnovationSchedule.canSubmit(round, today)).toList();
+                .filter(round -> InnovationSchedule.canSubmit(round, dept, today)).toList();
         if (accepting.isEmpty()) throw new AppException(ErrorCode.SUBMISSION_WINDOW_CLOSED);
         if (accepting.size() > 1) throw new AppException(ErrorCode.INNOVATION_ROUND_AMBIGUOUS);
         return accepting.getFirst();

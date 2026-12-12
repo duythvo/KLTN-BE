@@ -95,7 +95,7 @@ class CouncilServiceStage1Test {
     private User member(String id, String personalId, Department department) {
         return User.builder().id(id).personalId(personalId).fullName("User " + id)
                 .department(department)
-                .roles(Set.of(new Role(), new Role()))
+                .roles(Set.of(roleNamed(PredefinedRole.GIANG_VIEN)))
                 .build();
     }
 
@@ -328,11 +328,96 @@ class CouncilServiceStage1Test {
         assertEquals(ErrorCode.COUNCIL_COMPLETED_CANNOT_MODIFY, ex.getErrorCode());
     }
 
+    // ── Luân chuyển thành viên giữa các hội đồng (2026-12-12) ─────────────────
+
+    private Council sibling(String id, Department dept, InnovationRound round, String... userIds) {
+        Council c = council(id, CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
+        c.setDepartment(dept);
+        c.setInnovationRound(round);
+        CouncilRole[] roles = {CouncilRole.CHU_TICH, CouncilRole.THU_KY};
+        for (int n = 0; n < userIds.length; n++)
+            c.getCouncilMembers().add(CouncilMember.builder().id(id + "-" + userIds[n]).council(c)
+                    .user(member(userIds[n], "p" + userIds[n], dept)).role(n < 2 ? roles[n] : CouncilRole.UY_VIEN).build());
+        return c;
+    }
+
+    @Test
+    void moveMember_movesAnUnscoredMemberToAnotherCouncilOfTheSameFaculty() {
+        Department dept = Department.builder().id("d1").build();
+        InnovationRound round = openRound();
+        Council source = sibling("c1", dept, round, "a1", "a2", "a3", "u1");
+        Council target = sibling("c2", dept, round, "b1", "b2", "b3");
+        CouncilMember moving = source.getCouncilMembers().stream().filter(m -> m.getUser().getId().equals("u1")).findFirst().orElseThrow();
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(source));
+        when(councilRepository.findById("c2")).thenReturn(Optional.of(target));
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u1")).thenReturn(Optional.of(moving));
+        when(reviewScoreRepository.existsByCouncilMember_Id(moving.getId())).thenReturn(false);
+        when(userRepository.findById("u1")).thenReturn(Optional.of(moving.getUser()));
+        when(councilRepository.save(any(Council.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        councilService.moveMember("c1", "u1", new fit.iuh.innovation.dto.request.council.CouncilMemberMoveRequest("c2", null));
+
+        verify(councilMemberRepository).delete(moving);
+        verify(councilMemberRepository).saveAndFlush(argThat(m -> m.getCouncil() == target && m.getUser() == moving.getUser() && m.getRole() == CouncilRole.UY_VIEN));
+        assertEquals(3, source.getCouncilMembers().size());
+        assertEquals(4, target.getCouncilMembers().size());
+    }
+
+    @Test
+    void moveInnovation_intoACouncilWhereTheAuthorSitsIsAllowed() {
+        Department dept = Department.builder().id("d1").build();
+        InnovationRound round = openRound();
+        Council source = sibling("c1", dept, round, "a1", "a2", "a3");
+        Council target = sibling("c2", dept, round, "b1", "b2", "b3");
+        User author = target.getCouncilMembers().iterator().next().getUser();
+        Innovation idea = Innovation.builder().id("i1").user(author).isScore(true).status(InnovationStatus.PENDING_KHOA_REVIEW).build();
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(source));
+        when(councilRepository.findById("c2")).thenReturn(Optional.of(target));
+        when(councilInnovationRepository.findByCouncil_IdAndInnovation_Id("c1", "i1"))
+                .thenReturn(Optional.of(CouncilInnovation.builder().council(source).innovation(idea).build()));
+        when(distribution.move(eq("round-1"), eq(ReviewCouncilLevelEnum.KHOA), eq("d1"), anyMap(), anyString())).thenReturn(1);
+
+        assertDoesNotThrow(() -> councilService.moveInnovation("c1", "i1", "c2"));
+        verify(distribution).move(eq("round-1"), eq(ReviewCouncilLevelEnum.KHOA), eq("d1"), argThat(m -> m.get("i1") == target), anyString());
+    }
+
+    @Test
+    void moveMember_rejectsACouncilOfAnotherFaculty() {
+        InnovationRound round = openRound();
+        Council source = sibling("c1", Department.builder().id("d1").build(), round, "a1", "a2", "a3", "u1");
+        Council target = sibling("c2", Department.builder().id("d2").build(), round, "b1", "b2", "b3");
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(source));
+        when(councilRepository.findById("c2")).thenReturn(Optional.of(target));
+
+        AppException ex = assertThrows(AppException.class, () -> councilService.moveMember("c1", "u1",
+                new fit.iuh.innovation.dto.request.council.CouncilMemberMoveRequest("c2", CouncilRole.UY_VIEN)));
+        assertEquals(ErrorCode.INVALID_REQUEST, ex.getErrorCode());
+        verify(councilMemberRepository, never()).delete(any());
+    }
+
+    @Test
+    void moveMember_rejectsAMemberWhoAlreadyScored() {
+        Department dept = Department.builder().id("d1").build();
+        InnovationRound round = openRound();
+        Council source = sibling("c1", dept, round, "a1", "a2", "a3", "u1");
+        Council target = sibling("c2", dept, round, "b1", "b2", "b3");
+        CouncilMember moving = source.getCouncilMembers().stream().filter(m -> m.getUser().getId().equals("u1")).findFirst().orElseThrow();
+        when(councilRepository.findById("c1")).thenReturn(Optional.of(source));
+        when(councilRepository.findById("c2")).thenReturn(Optional.of(target));
+        when(councilMemberRepository.findByCouncil_IdAndUser_Id("c1", "u1")).thenReturn(Optional.of(moving));
+        when(reviewScoreRepository.existsByCouncilMember_Id(moving.getId())).thenReturn(true);
+
+        AppException ex = assertThrows(AppException.class, () -> councilService.moveMember("c1", "u1",
+                new fit.iuh.innovation.dto.request.council.CouncilMemberMoveRequest("c2", null)));
+        assertEquals(ErrorCode.COUNCIL_MEMBER_HAS_SCORES, ex.getErrorCode());
+        verify(councilMemberRepository, never()).saveAndFlush(any());
+    }
+
     // ── T1.9: addMember eligibility ────────────────────────────────────────────
 
     private User khoaStaff() {
         return User.builder().id("u1").personalId("gv1").fullName("Giảng viên 1")
-                .roles(Set.of(roleNamed(PredefinedRole.TV_HOI_DONG)))
+                .roles(Set.of(roleNamed(PredefinedRole.GIANG_VIEN)))
                 .build();
     }
 
@@ -442,7 +527,7 @@ class CouncilServiceStage1Test {
 
         User user = User.builder().id("u1").personalId("gv1")
                 .department(khoaB)
-                .roles(Set.of(roleNamed(PredefinedRole.TV_HOI_DONG)))
+                .roles(Set.of(roleNamed(PredefinedRole.GIANG_VIEN)))
                 .build();
 
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
@@ -462,7 +547,7 @@ class CouncilServiceStage1Test {
 
         User author = User.builder().id("u1").personalId("gv1")
                 .department(khoaA)
-                .roles(Set.of(roleNamed(PredefinedRole.TV_HOI_DONG)))
+                .roles(Set.of(roleNamed(PredefinedRole.GIANG_VIEN)))
                 .build();
         Innovation innovation = Innovation.builder().isScore(true).id("i1").user(author).build();
         council.getCouncilInnovations().add(CouncilInnovation.builder().id("ci1").council(council).innovation(innovation).build());
@@ -483,7 +568,7 @@ class CouncilServiceStage1Test {
 
         User user = User.builder().id("u1").personalId("gv1")
                 .department(khoaA)
-                .roles(Set.of(roleNamed(PredefinedRole.TV_HOI_DONG)))
+                .roles(Set.of(roleNamed(PredefinedRole.GIANG_VIEN)))
                 .build();
 
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));

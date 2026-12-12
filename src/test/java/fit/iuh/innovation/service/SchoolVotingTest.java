@@ -66,11 +66,11 @@ class SchoolVotingTest {
         assertEquals(expected,idea.getStatus()); assertEquals(5,result.eligibleCount()); assertEquals(3,result.requiredYes());
         verify(audit).save(any()); verify(votes).saveAndFlush(any());
     }
-    @Test void exactHalfOfFourPasses() { // đạt khi >= 50% thành viên hợp lệ đồng ý
+    @Test void authorInTheCouncilCountsInTheDenominator() { // 2026-12-12: tác giả vẫn là thành viên hợp lệ
         idea.setUser(members.get(0).getUser()); ballot(1,true); login(2);
         var result=service.vote("c","i",new SchoolDecisionRequest(true,null));
-        assertEquals(4,result.eligibleCount()); assertEquals(2,result.yes()); assertEquals(2,result.requiredYes());
-        assertEquals(InnovationStatus.TRUONG_APPROVED,idea.getStatus());
+        assertEquals(5,result.eligibleCount()); assertEquals(2,result.yes()); assertEquals(3,result.requiredYes());
+        assertEquals(InnovationStatus.PENDING_TRUONG_REVIEW,idea.getStatus());
     }
     @Test void belowHalfOfFourStaysPending() {
         idea.setUser(members.get(0).getUser()); login(2);
@@ -78,7 +78,7 @@ class SchoolVotingTest {
         assertEquals(1,result.yes()); assertEquals(InnovationStatus.PENDING_TRUONG_REVIEW,idea.getStatus());
     }
     @Test void settleClosesCouncilAndDecidesPendingByCastVotes() { // hết thời gian biểu quyết: chốt theo phiếu đã có
-        idea.setUser(members.get(0).getUser()); ballot(1,true); ballot(2,true);
+        idea.setUser(members.get(0).getUser()); ballot(1,true); ballot(2,true); ballot(3,true);
         when(assignments.findByCouncil_Id("c")).thenReturn(List.of(CouncilInnovation.builder().innovation(idea).build()));
         assertEquals(1,service.settle(council));
         assertEquals(InnovationStatus.TRUONG_APPROVED,idea.getStatus()); assertEquals(CouncilStatus.COMPLETED,council.getStatus());
@@ -89,21 +89,15 @@ class SchoolVotingTest {
         service.settle(council);
         assertEquals(InnovationStatus.TRUONG_REJECTED,idea.getStatus()); assertEquals(CouncilStatus.COMPLETED,council.getStatus());
     }
-    @Test void excludesAuthorAndLinkedCoauthorFromVotesAndDenominator() {
+    @Test void authorAndLinkedCoauthorVotesCount() {
         idea.setUser(members.get(0).getUser()); idea.getCoInnovation().add(CoInnovation.builder().user(members.get(1).getUser()).build());
         ballot(0,true); ballot(1,true); ballot(2,true); login(3);
         var result=service.vote("c","i",new SchoolDecisionRequest(true,null));
-        assertEquals(3,result.eligibleCount()); assertEquals(2,result.yes()); assertEquals(InnovationStatus.TRUONG_APPROVED,idea.getStatus());
+        assertEquals(5,result.eligibleCount()); assertEquals(4,result.yes()); assertEquals(InnovationStatus.TRUONG_APPROVED,idea.getStatus());
     }
-    @Test void authorCannotVote() {
+    @Test void authorMayVoteOnOwnInnovation() {
         idea.setUser(members.get(4).getUser());
-        assertThrows(AppException.class,()->service.vote("c","i",new SchoolDecisionRequest(true,null))); verify(votes,never()).saveAndFlush(any());
-    }
-    @Test void zeroEligibleIsBlocked() {
-        idea.setUser(members.get(0).getUser());
-        for(int n=1;n<5;n++) idea.getCoInnovation().add(CoInnovation.builder().user(members.get(n).getUser()).build());
-        assertThrows(AppException.class,()->service.vote("c","i",new SchoolDecisionRequest(false,"Không đủ điều kiện")));
-        assertEquals(InnovationStatus.PENDING_TRUONG_REVIEW,idea.getStatus());
+        assertDoesNotThrow(()->service.vote("c","i",new SchoolDecisionRequest(true,null))); verify(votes).saveAndFlush(any());
     }
     @Test void duplicateAndBlankRejectionCannotWrite() {
         assertThrows(AppException.class,()->service.vote("c","i",new SchoolDecisionRequest(false," ")));
