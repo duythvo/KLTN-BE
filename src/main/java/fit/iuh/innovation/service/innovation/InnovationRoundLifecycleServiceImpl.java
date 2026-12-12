@@ -37,6 +37,8 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
         int published = 0, completed = 0;
         int reminded = councils.remindMissingScores(today);
         if (reminded > 0) log.info("Sent {} scoring reminders", reminded);
+        int placed = councils.placeWaitingInnovations(today);
+        if (placed > 0) log.info("Placed {} late submissions into open faculty councils", placed);
         int settled = councils.concludeExpiredKhoaCouncils(today);
         if (settled > 0) log.info("Settled {} innovations of faculty councils past their deadline", settled);
         // publishSchoolApproved clears the persistence context: run it after the loop, or the next rounds are detached

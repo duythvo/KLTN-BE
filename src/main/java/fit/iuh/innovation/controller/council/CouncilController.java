@@ -141,16 +141,6 @@ public class CouncilController {
                 .build();
     }
 
-    @PostMapping("/{councilId}/members/{userId}/move")
-    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT')")
-    @Operation(summary = "Luân chuyển thành viên sang hội đồng khác", description = "Chuyển thành viên chưa chấm sang hội đồng khác cùng cấp, cùng đợt (cấp Khoa: cùng khoa).")
-    public ApiResponse<CouncilResponse> moveMember(@PathVariable String councilId, @PathVariable String userId,
-                                                   @RequestBody @Valid fit.iuh.innovation.dto.request.council.CouncilMemberMoveRequest request) {
-        return ApiResponse.<CouncilResponse>builder()
-                .result(councilService.moveMember(councilId, userId, request))
-                .build();
-    }
-
     @GetMapping("/{councilId}/assignable-innovations")
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA','QUAN_TRI_VIEN_QLKH_HTQT') or @councilAccess.isChair(#councilId)")
     @Operation(summary = "Sáng kiến chọn được vào hội đồng", description = "Sáng kiến chưa thuộc hội đồng nào cùng cấp trong đợt; kèm số thành viên là tác giả (chỉ cảnh báo).")

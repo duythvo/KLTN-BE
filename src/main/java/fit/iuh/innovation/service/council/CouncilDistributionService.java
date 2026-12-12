@@ -176,6 +176,11 @@ public class CouncilDistributionService {
      * {@code rebalance}: cũng xếp lại những bài đã gán nhưng chưa có phiếu nào, để tải các hội đồng đều nhau.
      */
     public DistributeResponse distribute(String roundId, ReviewCouncilLevelEnum level, String departmentId, boolean rebalance, String actor) {
+        return distribute(roundId, level, departmentId, rebalance, actor, false);
+    }
+
+    /** {@code notifyNew}: báo thành viên hội đồng khi nhận thêm bài mới (bài nộp trễ đưa vào hội đồng đang chấm). */
+    public DistributeResponse distribute(String roundId, ReviewCouncilLevelEnum level, String departmentId, boolean rebalance, String actor, boolean notifyNew) {
         boolean school = level == ReviewCouncilLevelEnum.TRUONG;
         List<Innovation> waiting = waiting(roundId, level, departmentId).stream()
                 .filter(i -> !assignments.existsElsewhere(i.getId(), level, roundId, "")).toList();
@@ -206,7 +211,10 @@ public class CouncilDistributionService {
                     assignments.delete(previous);
                     assignments.flush();
                     moved++;
-                } else assigned++;
+                } else {
+                    assigned++;
+                    if (notifyNew) gained.merge(target, 1, Integer::sum);
+                }
                 CouncilInnovation link = CouncilInnovation.builder().council(target).innovation(idea)
                         .assignedAt(new Date()).assignedBy(actor).build();
                 target.getCouncilInnovations().add(assignments.save(link));
