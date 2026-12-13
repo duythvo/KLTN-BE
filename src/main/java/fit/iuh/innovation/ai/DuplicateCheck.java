@@ -21,8 +21,6 @@ public class DuplicateCheck {
     @Enumerated(EnumType.STRING)
     Status status;
 
-    String level;
-
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "result_json", columnDefinition = "jsonb")
     String resultJson;

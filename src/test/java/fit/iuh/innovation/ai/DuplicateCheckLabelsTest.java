@@ -5,9 +5,6 @@ import fit.iuh.innovation.entity.Innovation;
 import fit.iuh.shared.entity.User;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
-import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class DuplicateCheckLabelsTest {
@@ -22,14 +19,5 @@ class DuplicateCheckLabelsTest {
         c.getCoInnovation().add(CoInnovation.builder().user(u("x")).build());
         assertTrue(DuplicateCheckService.shareAuthor(a, c)); // tác giả của a là đồng tác giả của c
         assertFalse(DuplicateCheckService.shareAuthor(a, null));
-    }
-
-    @Test void hiddenOnlyWhenUnrecognizedAndNotMine() {
-        Map<String, Object> c = new HashMap<>(Map.of("recognized", false, "mine", false));
-        assertTrue(DuplicateCheckService.hidden(c));
-        c.put("mine", true);
-        assertFalse(DuplicateCheckService.hidden(c));
-        c.put("mine", false); c.put("recognized", true);
-        assertFalse(DuplicateCheckService.hidden(c));
     }
 }
