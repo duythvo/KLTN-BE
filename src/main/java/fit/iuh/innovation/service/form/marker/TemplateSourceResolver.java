@@ -202,7 +202,18 @@ public class TemplateSourceResolver {
             var source = field.source();
             if (source.roundId() != null && roundId != null && !source.roundId().equals(roundId)) throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
             String effectiveRound = source.roundId() == null ? roundId : source.roundId();
-            datasets.put(field.name(), innovations(user, effectiveRound, dept, source));
+            var rows = innovations(user, effectiveRound, dept, source);
+            if (ctx.innovationIds() != null && !ctx.innovationIds().isEmpty()) {
+                // chỉ các sáng kiến người dùng đã chọn (vẫn trong phạm vi quyền + bộ lọc của biến), theo thứ tự đã chọn
+                Map<String,Innovation> byId = new HashMap<>();
+                rows.forEach(i -> byId.put(i.getId(), i));
+                var picked = ctx.innovationIds().stream().distinct().map(byId::get).filter(Objects::nonNull).toList();
+                if (picked.size() < ctx.innovationIds().stream().distinct().count())
+                    session.issues.add(new Issue(field.name(), (ctx.innovationIds().stream().distinct().count() - picked.size())
+                            + " sáng kiến đã chọn không thuộc đợt / đơn vị hoặc không đúng trạng thái của biểu mẫu nên không được đưa vào.", false));
+                rows = picked;
+            }
+            datasets.put(field.name(), rows);
         }
         var authorSets = new LinkedHashMap<String,List<Author>>();
         for (var field : fields) if (field.source() != null && "authors".equals(field.source().kind())) authorSets.put(field.name(), authors(current, user));
@@ -272,7 +283,8 @@ public class TemplateSourceResolver {
                 values.put(field.name(), rows);
             }
         }
-        return new Resolved(values, new SourceContext(current == null ? null : current.getId(), roundId, dept, session.bindings), session.issues, session.locked);
+        return new Resolved(values, new SourceContext(current == null ? null : current.getId(), roundId, dept, session.bindings,
+                null, null, null, null, ctx.innovationIds()), session.issues, session.locked);
     }
     /** One author of an innovation (main author first, then co-authors in the order they were added). */
     record Author(String id, String role, String fullName, String departmentName, String email, String phoneNumber, String personalId, String contactInfo) {
@@ -441,10 +453,20 @@ public class TemplateSourceResolver {
         if (source.criterionId() != null && !source.criterionId().isBlank())
             return criteria.stream().anyMatch(c -> c.getId().equals(source.criterionId())) ? source.criterionId() : null;
         String name = source.params() == null ? null : source.params().get("criterionName");
-        if (name == null || name.isBlank()) return null;
-        String wanted = norm(name);
-        return criteria.stream().filter(c -> c.getName() != null && (norm(c.getName()).contains(wanted) || wanted.contains(norm(c.getName()))))
-                .map(ScoringCriteria::getId).findFirst().orElse(null);
+        String byName = null;
+        if (name != null && !name.isBlank()) {
+            String wanted = norm(name);
+            byName = criteria.stream().filter(c -> c.getName() != null && (norm(c.getName()).contains(wanted) || wanted.contains(norm(c.getName()))))
+                    .map(ScoringCriteria::getId).findFirst().orElse(null);
+        }
+        if (byName != null) return byName;
+        // đợt đặt tên tiêu chí khác mẫu: lấy theo thứ tự tiêu chí cha (params.criterionIndex, bắt đầu từ 1)
+        String index = source.params() == null ? null : source.params().get("criterionIndex");
+        if (index == null || !index.matches("[0-9]+")) return null;
+        int n = Integer.parseInt(index);
+        var ordered = criteria.stream().sorted(Comparator.comparing(ScoringCriteria::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ScoringCriteria::getName, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
+        return n >= 1 && n <= ordered.size() ? ordered.get(n - 1).getId() : null;
     }
     private static String norm(String s) { return s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ").trim(); }
     private static BigDecimal rounded(double value){return BigDecimal.valueOf(value).setScale(1,RoundingMode.HALF_UP);}
@@ -467,6 +489,8 @@ public class TemplateSourceResolver {
                 if(i.getCoInnovation()!=null)i.getCoInnovation().stream().sorted(BY_ENTRY_ORDER).forEach(c->lines.add(withUnit(c.getUser()!=null?c.getUser().getFullName():c.getCoInnovatorFullName(),
                         c.getCoInnovatorDepartmentName()!=null&&!c.getCoInnovatorDepartmentName().isBlank()?c.getCoInnovatorDepartmentName():c.getUser()==null?null:userValue(c.getUser(),"departmentName"))));
                 yield String.join("\n",lines);}
+            case "authorsInline"->{var names=new ArrayList<String>();if(i.getUser()!=null&&i.getUser().getFullName()!=null)names.add(i.getUser().getFullName());if(i.getCoInnovation()!=null)i.getCoInnovation().stream().sorted(BY_ENTRY_ORDER).forEach(c->names.add(c.getUser()!=null?c.getUser().getFullName():c.getCoInnovatorFullName()));yield String.join(", ",names);}
+            case "roundName"->i.getInnovationRound()==null?null:i.getInnovationRound().getName();
             case "status"->i.getStatus()==null?null:statusLabel(i.getStatus());
             case "result"->i.getStatus()==null?null:switch(i.getStatus()){case KHOA_APPROVED,TRUONG_APPROVED,FINAL_APPROVED->"Đạt";case KHOA_REJECTED,TRUONG_REJECTED->"Không đạt";default->null;};
             default->null;

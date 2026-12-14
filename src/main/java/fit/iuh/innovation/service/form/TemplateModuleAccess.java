@@ -29,8 +29,21 @@ public final class TemplateModuleAccess {
         return auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet());
     }
 
+    private static final ThreadLocal<Boolean> SYSTEM = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * Việc hệ thống tự làm thay người dùng (vd. chép Mẫu 3 từ thư viện vào đợt khi Khoa lập biên bản họp):
+     * bỏ qua kiểm tra quyền quản lý mẫu trong phạm vi {@code job}. Quyền gọi chức năng phải kiểm ở controller.
+     */
+    public static <T> T asSystem(java.util.function.Supplier<T> job) {
+        boolean previous = SYSTEM.get();
+        SYSTEM.set(true);
+        try { return job.get(); } finally { SYSTEM.set(previous); }
+    }
+
     /** Người đang đăng nhập được sửa / xoá mẫu có loại này không. */
     public static boolean canManage(String templateType) {
+        if (SYSTEM.get()) return true;
         var roles = authorities();
         if (roles.stream().anyMatch(SUPER::contains)) return true;
         return roles.contains(isEes(templateType) ? EES_ROLE : INNOVATION_ROLE);

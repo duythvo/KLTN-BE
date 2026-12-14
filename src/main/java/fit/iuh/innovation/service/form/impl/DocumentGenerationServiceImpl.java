@@ -115,6 +115,10 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         }
     }
 
+    /** Mẫu 3 (biên bản họp đơn vị): Khoa cùng khoa / QLKH cũng mở được file người khác lập. */
+    @lombok.experimental.NonFinal @org.springframework.beans.factory.annotation.Autowired(required = false) @org.springframework.context.annotation.Lazy
+    fit.iuh.innovation.service.form.UnitMinutesService unitMinutes;
+
     @Override
     @Transactional(readOnly = true)
     public GeneratedDocument readable(String documentId) {
@@ -122,7 +126,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                 .orElseThrow(() -> new AppException(ErrorCode.DOCUMENT_NOT_FOUND));
         String user = currentUser();
         if(doc.getInnovation()!=null) innovationAccess.requireRead(doc.getInnovation());
-        else if(!java.util.Objects.equals(doc.getGeneratedBy(),user)) throw new AppException(ErrorCode.UNAUTHORIZED);
+        else if(!java.util.Objects.equals(doc.getGeneratedBy(),user) && !(unitMinutes!=null && unitMinutes.canRead(doc))) throw new AppException(ErrorCode.UNAUTHORIZED);
         return doc;
     }
 

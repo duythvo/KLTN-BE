@@ -1,0 +1,31 @@
+package fit.iuh.innovation.controller.form;
+
+import fit.iuh.innovation.service.form.UnitMinutesService;
+import fit.iuh.shared.dto.response.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/** Mẫu 3 — biên bản họp đơn vị: Quản trị viên khoa (khoa mình) và Phòng QLKH (mọi khoa). */
+@RestController
+@RequestMapping("/api/unit-minutes")
+@RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA')")
+public class UnitMinutesController {
+    private final UnitMinutesService service;
+
+    @PostMapping("/template")
+    @Operation(summary = "Mẫu 3 của đợt", description = "Chưa có thì lấy Mẫu 3 mới nhất trong thư viện vào đợt; trả id biểu mẫu.")
+    public ApiResponse<String> template(@RequestParam String roundId) {
+        return ApiResponse.<String>builder().result(service.template(roundId)).build();
+    }
+
+    @GetMapping
+    @Operation(summary = "Biên bản họp đơn vị đã lập", description = "Khoa thấy biên bản của khoa mình; QLKH thấy tất cả.")
+    public ApiResponse<List<UnitMinutesService.View>> list(@RequestParam(required = false) String roundId) {
+        return ApiResponse.<List<UnitMinutesService.View>>builder().result(service.list(roundId)).build();
+    }
+}
