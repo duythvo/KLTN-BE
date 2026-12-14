@@ -82,18 +82,6 @@ class StorageRestoreServiceTest {
         assertEquals(ErrorCode.RESTORE_UPLOAD_INVALID, unsafe.getErrorCode());
     }
 
-    @Test void evaluationFilesInBackupAreNeitherCountedNorRestored() throws Exception {
-        var onlyEvaluation = assertThrows(AppException.class, () -> service.start(upload(zip(Map.of(
-                "storage/evaluations/p1/a.pdf", new byte[] {1}, "storage/templates/evaluation/forms/M01.docx", new byte[] {2},
-                "storage/signatures/u.png", new byte[] {3}))), Mode.OVERWRITE, true));
-        assertEquals(ErrorCode.RESTORE_EMPTY, onlyEvaluation.getErrorCode());
-        assertTrue(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("evaluations/p1/a.pdf"));
-        assertTrue(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("templates/evaluation/danh_gia_thang_chuan_v3.xlsx"));
-        assertTrue(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("signatures/u.png"));
-        assertFalse(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("templates/r1/mau1.docx"));
-        assertFalse(fit.iuh.shared.service.admin.BackupScope.isEvaluationKey("templates/evaluation-like.docx"));
-    }
-
     /** Chạy với MinIO thật: ADMIN_IT_MINIO_ACCESS / ADMIN_IT_MINIO_SECRET (/ ADMIN_IT_MINIO_ENDPOINT). */
     @Test @EnabledIfEnvironmentVariable(named = "ADMIN_IT_MINIO_ACCESS", matches = ".+")
     void modesAgainstRealMinio() throws Exception {

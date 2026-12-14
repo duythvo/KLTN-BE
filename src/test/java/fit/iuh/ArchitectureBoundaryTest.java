@@ -10,7 +10,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
  * Bộ kiểm thử kiến trúc (Architecture Tests) bằng ArchUnit.
- * Cưỡng chế ranh giới 3 phân hệ cấp cao: shared, innovation, evaluation.
+ * Cưỡng chế ranh giới phân hệ: shared không phụ thuộc innovation; phân hệ evaluation (EES) đã gỡ bỏ 2026-12-14.
  */
 @AnalyzeClasses(packages = "fit.iuh", importOptions = {ImportOption.DoNotIncludeTests.class})
 public class ArchitectureBoundaryTest {
@@ -26,20 +26,15 @@ public class ArchitectureBoundaryTest {
                     .should().dependOnClassesThat().resideInAPackage("..controller..");
 
     @ArchTest
-    public static final ArchRule shared_should_not_depend_on_innovation_or_evaluation =
+    public static final ArchRule shared_should_not_depend_on_innovation =
             noClasses().that().resideInAPackage("fit.iuh.shared..")
                     .should().dependOnClassesThat()
-                    .resideInAnyPackage("fit.iuh.innovation..", "fit.iuh.evaluation..");
+                    .resideInAPackage("fit.iuh.innovation..");
 
+    /** Phân hệ Đánh giá viên chức đã gỡ: không được có mã nào quay lại package này. */
     @ArchTest
-    public static final ArchRule innovation_should_not_depend_on_evaluation =
-            noClasses().that().resideInAPackage("fit.iuh.innovation..")
+    public static final ArchRule nothing_depends_on_removed_evaluation_module =
+            noClasses().that().resideInAPackage("fit.iuh..")
                     .should().dependOnClassesThat()
                     .resideInAPackage("fit.iuh.evaluation..");
-
-    @ArchTest
-    public static final ArchRule evaluation_should_not_depend_on_innovation_internals =
-            noClasses().that().resideInAPackage("fit.iuh.evaluation..")
-                    .should().dependOnClassesThat()
-                    .resideInAnyPackage("fit.iuh.innovation.controller..", "fit.iuh.innovation.service..impl..");
 }

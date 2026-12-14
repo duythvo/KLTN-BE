@@ -108,17 +108,10 @@ app:
   bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   seed-test-data: ${SEED_TEST_DATA:false}    # off by default; set to reseed test accounts (R__Seed_test_data)
   seed-demo-users: false   # Never in production
-  ees:
-    seed-default-templates: ${EES_SEED_DEFAULT_TEMPLATES:auto}
 
 admin:
   backup:
     command-prefix: ${BACKUP_COMMAND_PREFIX:}
-
-ees:
-  notification:
-    reminder-days: 3,1
-    reminder-cron: "0 0 8 * * *"
 
 # ── Monitoring & Actuator (port 8081, internal only) ───────────────────────────
 management:

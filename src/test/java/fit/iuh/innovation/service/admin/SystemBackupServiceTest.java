@@ -77,7 +77,7 @@ class SystemBackupServiceTest {
             assertEquals("storage/templates/a.docx", zip.getNextEntry().getName()); assertArrayEquals(new byte[] {0, 1, 2, 3}, zip.readAllBytes());
         }
     }
-    @Test void storageBackupKeepsOnlyInnovationFiles() throws Exception {
+    @Test void storageBackupKeepsEveryFile() throws Exception {
         Path storageRoot = root.resolve("files");
         for (String key : List.of("templates/r1/mau1.docx", "attachments/x.pdf", "decisions/d.pdf",
                 "evaluations/p1/dossier-scans/k/a.pdf", "templates/evaluation/forms/M01.docx", "signatures/u1.png")) {
@@ -91,30 +91,13 @@ class SystemBackupServiceTest {
         try (var zip = new ZipInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
             for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) names.add(e.getName());
         }
-        assertEquals(new java.util.TreeSet<>(List.of("storage/attachments/x.pdf", "storage/decisions/d.pdf", "storage/templates/r1/mau1.docx")), names);
+        assertEquals(new java.util.TreeSet<>(List.of("storage/attachments/x.pdf", "storage/decisions/d.pdf", "storage/evaluations/p1/dossier-scans/k/a.pdf",
+                "storage/signatures/u1.png", "storage/templates/evaluation/forms/M01.docx", "storage/templates/r1/mau1.docx")), names);
     }
 
-    @Test void databaseDumpSkipsEvaluationData() {
+    @Test void databaseDumpTakesTheWholeDatabase() {
         var command = PostgresBackupWriter.dumpArguments();
-        for (String table : fit.iuh.shared.service.admin.BackupScope.EVALUATION_TABLES)
-            assertTrue(command.contains("--exclude-table-data=" + table), table);
-        assertFalse(command.stream().anyMatch(a -> a.contains("ees_notifications")), "thông báo dùng chung, giữ lại");
-        assertFalse(command.stream().anyMatch(a -> a.startsWith("--exclude-table=")), "giữ cấu trúc bảng để CSDL khôi phục vẫn chạy được");
-    }
-
-    /** Bảng của mọi entity phân hệ Đánh giá phải nằm trong danh sách loại khỏi bản sao lưu (tránh quên khi thêm bảng mới). */
-    @Test void everyEvaluationEntityTableIsExcluded() throws Exception {
-        var scanner = new org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider(false);
-        scanner.addIncludeFilter(new org.springframework.core.type.filter.AnnotationTypeFilter(jakarta.persistence.Entity.class));
-        var missing = new java.util.ArrayList<String>();
-        for (var bean : scanner.findCandidateComponents("fit.iuh.evaluation")) {
-            var type = Class.forName(bean.getBeanClassName());
-            var table = type.getAnnotation(jakarta.persistence.Table.class);
-            String name = table != null && !table.name().isBlank() ? table.name()
-                    : type.getSimpleName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(java.util.Locale.ROOT);
-            if (!fit.iuh.shared.service.admin.BackupScope.EVALUATION_TABLES.contains(name)) missing.add(type.getSimpleName() + " → " + name);
-        }
-        assertEquals(List.of(), missing);
+        assertFalse(command.stream().anyMatch(a -> a.startsWith("--exclude-table")), String.join(" ", command));
     }
 
     @Test void secondJobAndDeletingRunningJobAreRejected() throws Exception {

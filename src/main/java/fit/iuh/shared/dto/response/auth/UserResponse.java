@@ -22,10 +22,6 @@ public class UserResponse {
     String departmentName;
     String departmentId;
     Boolean isActive;
-    Boolean isManager;
-    Boolean isPartyMember;
-    Boolean isEvaluationSubject;
     String signatureUrl;
-    java.time.LocalDate hireDate;
     Set<RoleResponse> roles;
 }

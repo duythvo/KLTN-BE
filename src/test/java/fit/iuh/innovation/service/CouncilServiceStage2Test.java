@@ -732,7 +732,6 @@ class CouncilServiceStage2Test {
     void roles_usedByCouncilEndpoints_exist() {
         // Smoke: các hằng vai trò dùng trong @PreAuthorize phải tồn tại
         assertEquals("TV_HOI_DONG", PredefinedRole.TV_HOI_DONG);
-        assertEquals("CHU_TICH_HD_TRUONG", PredefinedRole.CHU_TICH_HD_TRUONG);
         assertEquals("QUAN_TRI_VIEN_QLKH_HTQT", PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
         assertEquals(Set.of("CHU_TICH", "THU_KY", "UY_VIEN"),
                 Set.of(CouncilRole.CHU_TICH.name(), CouncilRole.THU_KY.name(), CouncilRole.UY_VIEN.name()));

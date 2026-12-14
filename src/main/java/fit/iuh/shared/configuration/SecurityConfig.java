@@ -33,15 +33,11 @@ public class SecurityConfig {
     @Bean
     static org.springframework.security.access.hierarchicalroles.RoleHierarchy roleHierarchy() {
         return org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl.withDefaultRolePrefix()
-                .role("ADMIN").implies("GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
-                        "ADMIN_TCHC")
+                .role("ADMIN").implies("GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT")
                 .build();
     }
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173}")
     private List<String> allowedOrigins;
-    /** Phân hệ Đánh giá & Thi đua đang bật (tạm ngưng mặc định — xem ees.enabled trong application.yaml). */
-    @org.springframework.beans.factory.annotation.Value("${ees.enabled:false}")
-    private boolean eesEnabled;
     private final String[] PUBLIC_ENDPOINTS = {
             "/auth/token", "/auth/introspect", "/auth/logout", "/auth/refresh"
     };
@@ -52,13 +48,6 @@ public class SecurityConfig {
     /** Tư cách thành viên hội đồng (sáng kiến / hội đồng trường) — nạp lười: chỉ hỏi DB khi người gọi không có vai trò của phân hệ. */
     @Autowired
     private org.springframework.beans.factory.ObjectProvider<fit.iuh.innovation.security.CouncilAccessEvaluator> councilAccess;
-    @Autowired
-    private org.springframework.beans.factory.ObjectProvider<fit.iuh.evaluation.policy.EvaluationAccessPolicy> evaluationAccess;
-
-    private static boolean isSignedIn(org.springframework.security.core.Authentication auth) {
-        return auth != null && auth.isAuthenticated()
-                && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
-    }
 
     private static boolean hasAnyRole(org.springframework.security.core.Authentication auth, String... roles) {
         if (auth == null || !auth.isAuthenticated()) return false;
@@ -90,17 +79,6 @@ public class SecurityConfig {
                                 .access((auth, ctx) -> new org.springframework.security.authorization.AuthorizationDecision(
                                         hasAnyRole(auth.get(), fit.iuh.shared.constant.PredefinedRole.INNOVATION_ROLES)
                                                 || councilAccess.getObject().hasAnyMembership()))
-                                // dùng chung: chuông thông báo, nút dữ liệu thử nghiệm, danh mục nguồn dữ liệu của trình soạn mẫu (QLKH cũng dùng)
-                                .requestMatchers("/api/ees/v1/notifications/**", "/api/ees/v1/form-templates/data-catalog")
-                                .authenticated()
-                                // phân hệ Đánh giá tạm ngưng (ees.enabled=false): chặn mọi API còn lại của phân hệ, kể cả ADMIN
-                                .requestMatchers("/api/ees/v1/dev/**")
-                                .access((auth, ctx) -> new org.springframework.security.authorization.AuthorizationDecision(
-                                        eesEnabled && isSignedIn(auth.get())))
-                                .requestMatchers("/api/ees/v1/**")
-                                .access((auth, ctx) -> new org.springframework.security.authorization.AuthorizationDecision(eesEnabled
-                                        && (hasAnyRole(auth.get(), fit.iuh.shared.constant.PredefinedRole.EVALUATION_ROLES)
-                                        || evaluationAccess.getObject().isCouncilMember())))
                                 .anyRequest()
                                 .authenticated()
                 )

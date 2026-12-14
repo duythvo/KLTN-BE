@@ -121,26 +121,9 @@ public enum ErrorCode {
     TEMPLATE_FIELD_OVERLAP(2062, "Trường mới chồng lấp với trường đã tồn tại", HttpStatus.BAD_REQUEST),
     TEMPLATE_RUN_NOT_FOUND(2063, "Run hoặc đoạn văn bản không tồn tại tại vị trí đã chỉ định", HttpStatus.BAD_REQUEST),
 
-    // ── Evaluation & Emulation error codes (3000+) ───────────────────────────
-    PERIOD_NOT_FOUND(3001, "Đợt đánh giá không tồn tại", HttpStatus.NOT_FOUND),
-    PERIOD_ALREADY_OPEN(3002, "Đã có đợt đánh giá đang mở", HttpStatus.BAD_REQUEST),
-    PERIOD_STATUS_INVALID(3003, "Chuyển trạng thái đợt đánh giá không hợp lệ", HttpStatus.BAD_REQUEST),
-    PERIOD_DEADLINE_EXCEEDED(3004, "Đã quá hạn chót nộp hồ sơ đánh giá", HttpStatus.BAD_REQUEST),
-    USER_NOT_FOUND(3005, "Không tìm thấy người dùng", HttpStatus.NOT_FOUND),
+    // ── Mã lỗi chung (3000+) ───────────────────────────────────────────────
     INVALID_REQUEST(3006, "Yêu cầu không hợp lệ", HttpStatus.BAD_REQUEST),
-    INTERNAL_SERVER_ERROR(3007, "Lỗi xử lý nội bộ hệ thống", HttpStatus.INTERNAL_SERVER_ERROR),
-    RULE_SET_NOT_FOUND(3008, "Không tìm thấy bộ quy tắc của đợt đánh giá", HttpStatus.NOT_FOUND),
-    UNIT_EVALUATION_NOT_FOUND(3009, "Không tìm thấy hồ sơ đánh giá chất lượng đơn vị", HttpStatus.NOT_FOUND),
-    EMULATION_DOSSIER_NOT_FOUND(3010, "Không tìm thấy hồ sơ thi đua của đơn vị", HttpStatus.NOT_FOUND),
-    CEILING_15_PERCENT_EXCEEDED(3011, "Vượt quá chỉ tiêu trần 15% CSTĐCS khi chưa có văn bản giải trình", HttpStatus.BAD_REQUEST),
-    RATING_CAP_VIOLATED(3012, "Mức tự xếp loại của đơn vị vượt quá trần do có nhân sự bị kỷ luật", HttpStatus.BAD_REQUEST),
-    PERIOD_ACADEMIC_YEAR_EXISTED(3013, "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại", HttpStatus.BAD_REQUEST),
-    DECISION_ALREADY_ISSUED(3014, "Đợt đánh giá này đã có quyết định khen thưởng được ban hành", HttpStatus.BAD_REQUEST),
-    COUNCIL_REVIEW_NOT_FOUND(3015, "Không tìm thấy kết quả thẩm định của Hội đồng cấp Trường", HttpStatus.NOT_FOUND),
-    EMULATION_DECISION_NOT_FOUND(3016, "Không tìm thấy quyết định khen thưởng của đợt đánh giá", HttpStatus.NOT_FOUND),
-    SCHOOL_CEILING_20_PERCENT_EXCEEDED(3017, "Tổng số lượng Chiến sĩ thi đua cơ sở vượt quá trần 20% toàn trường theo quy chế CV 882", HttpStatus.BAD_REQUEST),
-    /** Danh sách bình xét đã chốt: thay đổi điểm tháng cần Phòng TC-HC xác nhận rõ ràng (giao diện hỏi lại rồi gửi allowAfterFreeze=true). */
-    RATINGS_AFTER_LIST_FROZEN(3018, "Danh sách bình xét đã chốt — thay đổi điểm tháng cần xác nhận", HttpStatus.CONFLICT);
+    DATA_INTEGRITY_VIOLATION(3013, "Dữ liệu đã tồn tại hoặc vi phạm ràng buộc dữ liệu trên hệ thống", HttpStatus.BAD_REQUEST);
 
 
 

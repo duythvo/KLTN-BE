@@ -149,9 +149,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
         var auth = SecurityContextHolder.getContext().getAuthentication();
         boolean admin = auth.getAuthorities().stream().anyMatch(a ->
                 a.getAuthority().equals("ROLE_ADMIN"));
-        boolean staffFields = request.isManager() != null || request.isPartyMember() != null || request.isEvaluationSubject() != null
-                || request.hireDate() != null;
-        if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null || staffFields)) {
+        if (!admin && (!user.getPersonalId().equals(auth.getName()) || request.roles() != null)) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
@@ -171,10 +169,6 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
             syncUnitAdmin(user, currentNames.contains(PredefinedRole.QUAN_TRI_VIEN_KHOA));
         }
         userMapper.updateUser(user, request);
-        if (request.isManager() != null) user.setIsManager(request.isManager());
-        if (request.isPartyMember() != null) user.setIsPartyMember(request.isPartyMember());
-        if (request.hireDate() != null) user.setHireDate(request.hireDate());
-        if (request.isEvaluationSubject() != null) user.setIsEvaluationSubject(request.isEvaluationSubject());
 
         var saved = userRepository.save(user);
         audit.save(new AdminAuditEvent(auth.getName(), request.roles() == null ? "ACCOUNT_UPDATED" : "ACCOUNT_ROLES_UPDATED", userId));
@@ -223,7 +217,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
     }
 
     // Danh sách nhân sự chỉ cho vai trò quản lý / hội đồng (dùng ở picker thành viên); tài khoản thường không xem được.
-    @PreAuthorize("hasAnyRole('ADMIN','ADMIN_TCHC','QUAN_TRI_VIEN_KHOA',"
+    @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA',"
             + "'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Override
     @Transactional(readOnly = true) // mapper đọc roles (lazy) — open-in-view tắt nên phải có session

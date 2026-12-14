@@ -9,15 +9,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Mỗi module chỉ quản lý biểu mẫu của mình: mẫu đánh giá viên chức / thi đua (loại "EES:…") thuộc Phòng TC-HC,
- * mẫu sáng kiến thuộc Phòng QLKH-HTQT. Quản trị hệ thống làm được cả hai.
+ * Quyền quản lý biểu mẫu sáng kiến: Phòng QLKH-HTQT và quản trị hệ thống. Loại mẫu "EES:…" (phân hệ đánh giá viên chức,
+ * đã gỡ bỏ 2026-12-14) không còn tạo / sửa được.
  */
 public final class TemplateModuleAccess {
     private TemplateModuleAccess() {}
 
     public static final String EES_PREFIX = "EES:";
-    static final Set<String> SUPER = Set.of("ROLE_ADMIN");
-    static final String EES_ROLE = "ROLE_ADMIN_TCHC", INNOVATION_ROLE = "ROLE_QUAN_TRI_VIEN_QLKH_HTQT";
+    static final Set<String> MANAGERS = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_QLKH_HTQT");
 
     public static boolean isEes(String templateType) {
         return templateType != null && templateType.toUpperCase().startsWith(EES_PREFIX);
@@ -43,24 +42,15 @@ public final class TemplateModuleAccess {
 
     /** Người đang đăng nhập được sửa / xoá mẫu có loại này không. */
     public static boolean canManage(String templateType) {
+        if (isEes(templateType)) return false;
         if (SYSTEM.get()) return true;
-        var roles = authorities();
-        if (roles.stream().anyMatch(SUPER::contains)) return true;
-        return roles.contains(isEes(templateType) ? EES_ROLE : INNOVATION_ROLE);
+        return authorities().stream().anyMatch(MANAGERS::contains);
     }
 
     public static void require(String templateType) {
+        if (isEes(templateType))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Phân hệ đánh giá viên chức đã gỡ bỏ, không dùng loại biểu mẫu này.");
         if (!canManage(templateType))
-            throw new AppException(ErrorCode.UNAUTHORIZED, isEes(templateType)
-                    ? "Chỉ Phòng TC-HC được quản lý biểu mẫu đánh giá viên chức / thi đua."
-                    : "Chỉ Phòng QLKH-HTQT được quản lý biểu mẫu sáng kiến.");
-    }
-
-    /** Lưu phiên bản: không được đổi mẫu sang module khác. */
-    public static void requireSameModule(String before, String after) {
-        require(before);
-        require(after);
-        if (isEes(before) != isEes(after))
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Không đổi được biểu mẫu giữa module sáng kiến và đánh giá viên chức.");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Chỉ Phòng QLKH-HTQT được quản lý biểu mẫu sáng kiến.");
     }
 }

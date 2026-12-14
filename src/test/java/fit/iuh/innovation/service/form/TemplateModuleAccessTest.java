@@ -16,23 +16,22 @@ class TemplateModuleAccessTest {
 
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
-    @Test void eachModuleManagesOnlyItsOwnTemplates() {
-        as("ROLE_ADMIN_TCHC");
-        assertTrue(TemplateModuleAccess.canManage("EES:MAU_01"));
+    @Test void onlyQlkhAndAdminManageInnovationTemplates() {
+        as("ROLE_QUAN_TRI_VIEN_QLKH_HTQT");
+        assertTrue(TemplateModuleAccess.canManage("MAU_2"));
+        assertDoesNotThrow(() -> TemplateModuleAccess.require("MAU_1"));
+
+        as("ROLE_GIANG_VIEN");
         assertFalse(TemplateModuleAccess.canManage("MAU_1"));
         assertThrows(AppException.class, () -> TemplateModuleAccess.require(null));
 
-        as("ROLE_QUAN_TRI_VIEN_QLKH_HTQT");
-        assertTrue(TemplateModuleAccess.canManage("MAU_2"));
-        assertFalse(TemplateModuleAccess.canManage("ees:MAU_07_DON_VI"));
-
         as("ROLE_ADMIN");
-        assertTrue(TemplateModuleAccess.canManage("EES:MAU_01") && TemplateModuleAccess.canManage("MAU_1"));
+        assertTrue(TemplateModuleAccess.canManage("MAU_1"));
     }
 
-    @Test void aVersionCannotMoveATemplateToTheOtherModule() {
+    @Test void evaluationTemplateTypesAreRefused() {
         as("ROLE_ADMIN");
-        assertThrows(AppException.class, () -> TemplateModuleAccess.requireSameModule("EES:MAU_01", "MAU_1"));
-        assertDoesNotThrow(() -> TemplateModuleAccess.requireSameModule("EES:MAU_01", "EES:MAU_02"));
+        assertFalse(TemplateModuleAccess.canManage("EES:MAU_01"));
+        assertThrows(AppException.class, () -> TemplateModuleAccess.require("ees:MAU_07_DON_VI"));
     }
 }

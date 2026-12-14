@@ -60,8 +60,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                 {"GIANG_VIEN", "Giảng viên"},
                 {PredefinedRole.QUAN_TRI_VIEN_KHOA, "Quản trị viên khoa"},
                 // TV_HOI_DONG / TV_HOI_DONG_TRUONG / CHU_TICH_HD_TRUONG: không còn là vai trò tài khoản (2026-11-27)
-                {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"},
-                {"ADMIN_TCHC", "Quản trị viên Ban TCHC"}
+                {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"}
         };
 
         for (String[] r : defaultRoles) {
@@ -213,7 +212,7 @@ public class AdminUserInitializer implements CommandLineRunner {
 
         // Không tạo tài khoản 01002001 / 01003001 / 01004001: đó là CÙNG NGƯỜI với qtv_khoa / giangvien / tv_hoidong
         // ở trên (mỗi người chỉ một tài khoản). Tạo thêm sẽ thành 2 tài khoản cùng tên trong Khoa CNTT và danh sách
-        // duyệt hồ sơ hiện 2 dòng. Dữ liệu cũ đã gộp bằng sql/merge_duplicate_demo_accounts.sql (2026-11-20).
+        // duyệt hồ sơ hiện 2 dòng (dữ liệu cũ đã gộp 2026-11-20).
 
         // 01003002 - ThS. Trần Thị Giảng 2
         createOrUpdateUser(
@@ -271,7 +270,6 @@ public class AdminUserInitializer implements CommandLineRunner {
         if (userOpt.isEmpty()) {
             User newUser = User.builder()
                     .personalId(personalId)
-                    .isEvaluationSubject(!SYSTEM_ACCOUNTS.contains(personalId))
                     .fullName(fullName)
                     .email(email)
                     .phoneNumber(phone)
