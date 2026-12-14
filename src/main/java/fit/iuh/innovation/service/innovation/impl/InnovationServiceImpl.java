@@ -449,10 +449,12 @@ public class InnovationServiceImpl implements InnovationService {
             }
     }
 
-    /** Tác giả sửa được: bản nháp, hoặc đã nộp (chưa vào hội đồng) mà còn trong hạn nộp. */
+    /** Tác giả sửa được: bản nháp, hoặc đã nộp, chưa gán hội đồng và còn trong hạn nộp. */
     private boolean authorCanEdit(Innovation innovation) {
         if (innovation.getStatus() == InnovationStatus.DRAFT) return true;
+        // "không chấm điểm" vào hội đồng vẫn là SUBMITTED: đã gán hội đồng thì khoá
         return innovation.getStatus() == InnovationStatus.SUBMITTED && innovation.getInnovationRound() != null
+                && (innovation.getId() == null || !councilInnovationRepository.existsByInnovation_Id(innovation.getId()))
                 && InnovationSchedule.beforeSubmissionDeadline(innovation.getInnovationRound(), departmentOf(innovation.getUser()), today());
     }
 
