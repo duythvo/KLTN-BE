@@ -13,6 +13,7 @@ public interface InnovationService {
     InnovationResponse submitInnovation(String innovationId);
 
     PageResponse<InnovationResponse> getMyInnovations(Pageable pageable, String status, String keyword);
+    PageResponse<InnovationResponse> getMyInnovations(Pageable pageable, String status, String keyword, String roundId, String scoreType);
 
     InnovationResponse getInnovationById(String innovationId);
 

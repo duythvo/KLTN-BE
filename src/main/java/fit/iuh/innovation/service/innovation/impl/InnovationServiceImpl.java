@@ -163,8 +163,15 @@ public class InnovationServiceImpl implements InnovationService {
     @Cacheable(value = "innovations", key = "'my:' + T(org.springframework.security.core.context.SecurityContextHolder).getContext().getAuthentication().getName() + ':' + #status + ':' + #keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     @Transactional(readOnly = true)
     public PageResponse<InnovationResponse> getMyInnovations(Pageable pageable, String status, String keyword) {
+        return getMyInnovations(pageable, status, keyword, null, null);
+    }
+
+    /** Sáng kiến của tôi, lọc đợt / loại (SCORE, NO_SCORE) ở server để số đếm và trang khớp dữ liệu. */
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<InnovationResponse> getMyInnovations(Pageable pageable, String status, String keyword, String roundId, String scoreType) {
         User currentUser = getCurrentUser();
-        Page<Innovation> page = innovationRepository.searchMyInnovations(currentUser.getId(), status, keyword, pageable);
+        Page<Innovation> page = innovationRepository.searchMyInnovations(currentUser.getId(), roundId, scoreType, status, keyword, pageable);
         return PageResponse.from(page.map(innovationMapper::toInnovationResponse));
     }
 

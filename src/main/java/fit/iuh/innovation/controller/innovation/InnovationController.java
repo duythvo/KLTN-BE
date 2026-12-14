@@ -66,10 +66,12 @@ public class InnovationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String roundId,
+            @RequestParam(required = false) String scoreType) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)));
         return ApiResponse.<PageResponse<InnovationResponse>>builder()
-                .result(innovationService.getMyInnovations(pageable, status, keyword))
+                .result(innovationService.getMyInnovations(pageable, status, keyword, roundId, scoreType))
                 .build();
     }
 
