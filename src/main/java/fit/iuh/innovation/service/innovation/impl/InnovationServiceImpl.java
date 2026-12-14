@@ -372,7 +372,7 @@ public class InnovationServiceImpl implements InnovationService {
 
         // Tác giả chỉ được phép xóa khi sáng kiến ở trạng thái DRAFT
         if (!isAdmin && innovation.getStatus() != null && innovation.getStatus() != InnovationStatus.DRAFT) {
-            throw new AppException(ErrorCode.ROLE_NOT_ALLOWED);
+            throw new AppException(ErrorCode.ROLE_NOT_ALLOWED, "Sáng kiến đã nộp, không thể xoá.");
         }
         // Quản trị chỉ xóa hồ sơ chưa vào xét duyệt: Nháp/Đã nộp và chưa được gán vào hội đồng nào
         if (isAdmin && !isAuthor && (innovation.getStatus() != InnovationStatus.DRAFT && innovation.getStatus() != InnovationStatus.SUBMITTED

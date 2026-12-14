@@ -121,10 +121,13 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new AppException(ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
         // same error for unknown account and wrong password, so account ids cannot be probed
         var user = userRepository.findByPersonalId(request.personalId()).orElse(null);
-        if (user == null || user.isDisabled() || !passwordEncoder.matches(request.password(), user.getPassword())) {
+        boolean passwordOk = user != null && passwordEncoder.matches(request.password(), user.getPassword());
+        if (!passwordOk) {
             recordFailedLogin(request.personalId());
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
+            throw new AppException(ErrorCode.UNAUTHENTICATED, "Mã số cá nhân hoặc mật khẩu không đúng.");
         }
+        // chỉ người nhập đúng mật khẩu mới biết tài khoản đã bị khoá
+        if (user.isDisabled()) throw new AppException(ErrorCode.UNAUTHENTICATED, "Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.");
         redisCall(() -> redisTemplate.delete(failKey));
 
         var token = generateToken(user);
