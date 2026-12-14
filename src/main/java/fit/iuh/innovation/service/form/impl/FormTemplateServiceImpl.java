@@ -146,8 +146,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional
     public String announcementTemplate(String roundId, String templateType) {
-        if (!java.util.Set.of("MAU_4", "MAU_5").contains(templateType))
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ Mẫu 4 hoặc Mẫu 5.");
+        if (!java.util.Set.of("MAU_3", "MAU_4", "MAU_5").contains(templateType))
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ Mẫu 3, Mẫu 4 hoặc Mẫu 5.");
         innovationRoundRepository.findById(roundId).orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
         java.util.Comparator<FormTemplate> newest = java.util.Comparator.comparing(FormTemplate::getCreatedAt, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()));
         var own = formTemplateRepository.findByInnovationRoundId(roundId).stream()
@@ -158,8 +158,12 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 .filter(t -> templateType.equals(t.getTemplateType()))
                 .filter(t -> templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(t.getId()).map(TemplateEngines::isV3).orElse(false))
                 .max(newest)
-                .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND, "Thư viện chưa có " + ("MAU_4".equals(templateType) ? "Mẫu 4" : "Mẫu 5") + "."));
-        return cloneTemplateToRound(library.getId(), roundId).getId();
+                .orElseThrow(() -> new AppException(ErrorCode.TEMPLATE_NOT_FOUND, "Thư viện chưa có Mẫu " + templateType.substring(4) + "."));
+        // lấy mẫu thư viện vào đợt rồi bật dùng ngay; không qua quyền "quản lý mẫu" vì Khoa cũng lập Mẫu 3 (quyền gọi kiểm ở controller)
+        TemplateEngines.requireV3(templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(library.getId()).orElse(null));
+        String clonedId = fit.iuh.innovation.service.form.TemplateModuleAccess.asSystem(() -> markerTemplates.cloneTemplate(library.getId(), roundId)).id();
+        formTemplateRepository.findById(clonedId).ifPresent(t -> { t.setStatus(TemplateStatus.ACTIVE); formTemplateRepository.save(t); });
+        return clonedId;
     }
 
     /** Copies a v3 template (its Word files and field schema) into a round or the library. */

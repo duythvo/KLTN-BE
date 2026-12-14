@@ -171,7 +171,7 @@ public class MarkerTemplateValidator {
                 } else if ("user".equals(source.kind())) {
                     if (source.key() == null || !SOURCE_KEYS.get("user_data").contains(source.key())) fail("Thuộc tính người dùng không hợp lệ.");
                 } else if ("innovation".equals(source.kind())) {
-                    if (source.key() == null || !Set.of("innovationName", "isScore", "basicText", "status", "result", "authors", "authorsWithUnit", "authorName", "departmentName", "academicYear", "sequence").contains(source.key())) fail("Thuộc tính sáng kiến không hợp lệ.");
+                    if (source.key() == null || !Set.of("innovationName", "isScore", "basicText", "status", "result", "authors", "authorsWithUnit", "authorsInline", "roundName", "authorName", "departmentName", "academicYear", "sequence").contains(source.key())) fail("Thuộc tính sáng kiến không hợp lệ.");
                 } else if ("score".equals(source.kind()) && (source.key() == null || !Set.of("total", "criterion", "summary").contains(source.key()))) fail("Nguồn điểm không hợp lệ.");
             }
             return;
