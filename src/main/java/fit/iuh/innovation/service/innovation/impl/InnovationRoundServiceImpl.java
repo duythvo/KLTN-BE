@@ -78,14 +78,12 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 InnovationSchedule.canPublish(round, today));
     }
 
-    /** Không cho hai đợt (chưa vô hiệu) trùng tên trong cùng năm học hoặc chồng thời gian lên nhau. */
+    /** Không cho hai đợt (chưa vô hiệu) trùng tên trong cùng năm học. Đợt khác / năm học khác được chồng thời gian. */
     private void assertNoDuplicateRound(String excludeId, String name, String year, java.util.Date start, java.util.Date end) {
         // SQL thuần: không truyền null (Postgres không suy được kiểu tham số null) — "" nghĩa là không loại trừ / không năm học
         excludeId = excludeId == null ? "" : excludeId;
         if (name != null && !name.isBlank() && innovationRoundRepository.existsSameName(name, year == null ? "" : year, excludeId))
             throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_DUPLICATE_NAME);
-        if (start != null && end != null && innovationRoundRepository.existsOverlapping(start, end, excludeId))
-            throw new fit.iuh.shared.exception.AppException(fit.iuh.shared.exception.ErrorCode.INNOVATION_ROUND_DATES_OVERLAP);
     }
 
     @Override
