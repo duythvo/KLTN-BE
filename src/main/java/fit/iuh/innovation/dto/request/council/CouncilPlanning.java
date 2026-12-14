@@ -47,7 +47,13 @@ public final class CouncilPlanning {
     public record BatchCouncil(@NotBlank String name, @NotEmpty @Valid List<BatchMember> members, List<String> innovationIds) {}
     /** Tạo nhiều hội đồng cùng lúc (cùng cấp, cùng đợt, cùng lịch); sáng kiến gán theo phương án đã xem trước. */
     public record BatchRequest(@NotNull ReviewCouncilLevelEnum level, @NotBlank String roundId, String departmentId,
-                               Date startDate, Date endDate, @NotEmpty @Valid List<BatchCouncil> councils) {}
+                               Date startDate, Date endDate, @NotEmpty @Valid List<BatchCouncil> councils,
+                               /** Bài người dùng gỡ khỏi phương án ("chưa xếp"): không tự chia khi tạo, thêm sau ở trang hội đồng. */
+                               List<String> heldInnovationIds) {
+        public BatchRequest(ReviewCouncilLevelEnum level, String roundId, String departmentId, Date startDate, Date endDate, List<BatchCouncil> councils) {
+            this(level, roundId, departmentId, startDate, endDate, councils, null);
+        }
+    }
 
     /** Phân bổ sáng kiến chưa có hội đồng (và, nếu {@code rebalance}, các bài chưa ai chấm) vào các hội đồng đang hoạt động. */
     public record DistributeRequest(@NotNull ReviewCouncilLevelEnum level, @NotBlank String roundId, String departmentId, Boolean rebalance) {}

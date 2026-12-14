@@ -1460,8 +1460,9 @@ public class CouncilServiceImpl implements CouncilService {
             created.add(council);
         }
         if (!moves.isEmpty()) distribution.move(request.roundId(), request.level(), deptId, moves, getCurrentUser().getPersonalId());
-        // bài mới phát sinh sau khi xem trước: chia nốt cho đều
-        distribution.distribute(request.roundId(), request.level(), department == null ? null : department.getId(), false, getCurrentUser().getPersonalId());
+        // bài mới phát sinh sau khi xem trước: chia nốt cho đều; bài người dùng đã gỡ ("chưa xếp") thì giữ ngoài
+        distribution.distribute(request.roundId(), request.level(), department == null ? null : department.getId(), false, getCurrentUser().getPersonalId(),
+                false, request.heldInnovationIds() == null ? Set.of() : Set.copyOf(request.heldInnovationIds()));
         return councilResponses(created);
     }
 

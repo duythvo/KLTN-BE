@@ -27,6 +27,9 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     /** AI kiểm tra trùng (Phase 19): sửa biểu mẫu của sáng kiến đã nộp → kiểm tra lại. */
     @lombok.experimental.NonFinal @org.springframework.beans.factory.annotation.Autowired(required = false)
     org.springframework.context.ApplicationEventPublisher events;
+    /** Bài đã gán hội đồng (kể cả "không chấm điểm" vẫn SUBMITTED) thì không sửa hồ sơ nữa. */
+    @lombok.experimental.NonFinal @org.springframework.beans.factory.annotation.Autowired(required = false)
+    fit.iuh.innovation.repository.council.CouncilInnovationRepository councilInnovations;
 
     InnovationRepository innovationRepository;
     fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
@@ -62,6 +65,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         String authorDept = innovation.getUser() == null || innovation.getUser().getDepartment() == null ? null : innovation.getUser().getDepartment().getId();
         boolean submitted = innovation.getStatus() == InnovationStatus.SUBMITTED;
         if (innovation.getStatus() != InnovationStatus.DRAFT && !(submitted && innovation.getInnovationRound() != null
+                && (councilInnovations == null || !councilInnovations.existsByInnovation_Id(innovation.getId()))
                 && InnovationSchedule.beforeSubmissionDeadline(innovation.getInnovationRound(), authorDept, InnovationSchedule.today())))
             throw new fit.iuh.shared.exception.MarkerTemplateValidationException(submitted
                     ? "Đã quá hạn nộp, không thể chỉnh sửa hồ sơ đã nộp." : "Sáng kiến đã nộp, không thể chỉnh sửa hồ sơ.");

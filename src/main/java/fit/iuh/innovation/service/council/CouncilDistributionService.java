@@ -188,8 +188,15 @@ public class CouncilDistributionService {
 
     /** {@code notifyNew}: báo thành viên hội đồng khi nhận thêm bài mới (bài nộp trễ đưa vào hội đồng đang chấm). */
     public DistributeResponse distribute(String roundId, ReviewCouncilLevelEnum level, String departmentId, boolean rebalance, String actor, boolean notifyNew) {
+        return distribute(roundId, level, departmentId, rebalance, actor, notifyNew, java.util.Set.of());
+    }
+
+    /** {@code held}: bài chờ không được tự chia lần này (người dùng đã gỡ khỏi phương án). */
+    public DistributeResponse distribute(String roundId, ReviewCouncilLevelEnum level, String departmentId, boolean rebalance, String actor,
+                                         boolean notifyNew, java.util.Set<String> held) {
         boolean school = level == ReviewCouncilLevelEnum.TRUONG;
         List<Innovation> waiting = waiting(roundId, level, departmentId).stream()
+                .filter(i -> !held.contains(i.getId()))
                 .filter(i -> !assignments.existsElsewhere(i.getId(), level, roundId, "")).toList();
         Active state = active(roundId, level, departmentId, rebalance);
         List<Council> active = state.councils();
