@@ -216,9 +216,11 @@ public class InnovationServiceImpl implements InnovationService {
         if (!Objects.equals(innovation.getCreatedBy(), currentUser.getPersonalId())) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
-        // nộp rồi là khoá (Phase 19): chỉ sửa được bản nháp
-        if (innovation.getStatus() != InnovationStatus.DRAFT)
-            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Sáng kiến đã nộp, không thể chỉnh sửa.");
+        // nộp rồi vẫn sửa được khi chưa vào hội đồng và còn trong hạn nộp; quá hạn (kể cả đang nộp trễ) là khoá
+        boolean wasSubmitted = innovation.getStatus() == InnovationStatus.SUBMITTED;
+        if (!authorCanEdit(innovation))
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException(wasSubmitted
+                    ? "Đã quá hạn nộp, không thể chỉnh sửa sáng kiến đã nộp." : "Sáng kiến đã nộp, không thể chỉnh sửa.");
         if (!isValidAction(request.action())) throw new AppException(ErrorCode.INVALID_KEY);
         InnovationRound round = resolveRound(innovation.getInnovationRound(), request.innovationRoundId());
         InnovationSchedule.requireSubmission(round, departmentOf(innovation.getUser()), today());
@@ -226,7 +228,8 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.setInnovationName(request.innovationName().trim());
         innovation.setBasicText(request.basicText());
         if (request.isScore() != null) innovation.setScore(request.isScore());
-        boolean submitting = request.action() != null && request.action().equalsIgnoreCase("SUBMIT");
+        // bài đã nộp sửa xong vẫn là đã nộp (phải còn đủ biểu mẫu), không quay về nháp
+        boolean submitting = wasSubmitted || request.action() != null && request.action().equalsIgnoreCase("SUBMIT");
         if (submitting) requireForms(round, innovation.getId());
         innovation.setStatus(submitting ? InnovationStatus.SUBMITTED : InnovationStatus.DRAFT);
         innovation.setUpdateBy(currentUser.getPersonalId());
@@ -444,6 +447,22 @@ public class InnovationServiceImpl implements InnovationService {
                             e.getIssues().stream().map(issue -> t.getName() + ": " + issue).toList());
                 }
             }
+    }
+
+    /** Tác giả sửa được: bản nháp, hoặc đã nộp (chưa vào hội đồng) mà còn trong hạn nộp. */
+    private boolean authorCanEdit(Innovation innovation) {
+        if (innovation.getStatus() == InnovationStatus.DRAFT) return true;
+        return innovation.getStatus() == InnovationStatus.SUBMITTED && innovation.getInnovationRound() != null
+                && InnovationSchedule.beforeSubmissionDeadline(innovation.getInnovationRound(), departmentOf(innovation.getUser()), today());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean canEdit(String innovationId) {
+        Innovation innovation = innovationRepository.findById(innovationId)
+                .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_FOUND));
+        innovationAccess.requireRead(innovation);
+        return Objects.equals(innovation.getCreatedBy(), getCurrentUser().getPersonalId()) && authorCanEdit(innovation);
     }
 
     private boolean isValidAction(String action) {
