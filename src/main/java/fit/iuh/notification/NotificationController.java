@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 /** Chuông thông báo của người đang đăng nhập. */
 @RestController
-@RequestMapping("/api/ees/v1/notifications")
+@RequestMapping("/api/notifications")
 @RequiredArgsConstructor
 @PreAuthorize("isAuthenticated()")
 public class NotificationController {

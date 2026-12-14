@@ -5,7 +5,6 @@ import org.flywaydb.core.api.migration.Context;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.sql.Connection;
-import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,13 +18,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Dữ liệu test cho production (đánh giá viên chức + sáng kiến) — chỉ chạy khi SEED_TEST_DATA=true (thêm location db/seed).
+ * Dữ liệu test cho production (phân hệ sáng kiến) — chỉ chạy khi SEED_TEST_DATA=true (thêm location db/seed).
  * Repeatable, idempotent, KHÔNG sửa dữ liệu có sẵn:
  * <ul>
  *   <li>tài khoản: chỉ tạo khi mã nhân sự chưa tồn tại; mật khẩu chung từ SEED_TEST_PASSWORD (không nằm trong code);
  *       email đuôi {@code @test.iuh.edu.vn} để nhận biết / khoá sau khi test;</li>
  *   <li>khoa, vai trò: dùng bản có sẵn, thiếu thì tạo; </li>
- *   <li>không tạo đợt / điểm tháng (từ 2026-11-25): người test tạo đợt và TC-HC nạp file điểm tháng trên giao diện.</li>
  * </ul>
  * Đợt sáng kiến KHÔNG tạo ở đây: cần mẫu đơn Word trên kho file — Phòng QLKH tạo bằng wizard (bộ tiêu chí mặc định đã có sẵn).
  */
@@ -37,69 +35,47 @@ public class R__Seed_test_data extends BaseJavaMigration {
     /** Đổi số này khi sửa dữ liệu mẫu để Flyway chạy lại (vẫn không tạo trùng). */
     @Override
     public Integer getChecksum() {
-        return 2026112802;
+        return 2026121401;
     }
 
-    private record Person(String personalId, String fullName, String deptCode, List<String> roles,
-                          boolean manager, boolean partyMember, LocalDate hireDate,
-                          Map<Integer, String> monthOverrides) {}
+    private record Person(String personalId, String fullName, String deptCode, List<String> roles) {}
 
-    private static Person p(String id, String name, String dept, List<String> roles, boolean manager, boolean party) {
-        return p(id, name, dept, roles, manager, party, LocalDate.of(2018, 9, 1));
-    }
-
-    private static Person p(String id, String name, String dept, List<String> roles, boolean manager, boolean party, LocalDate hire) {
-        return new Person(id, name, dept, roles, manager, party, hire, Map.of());
+    private static Person p(String id, String name, String dept, List<String> roles) {
+        return new Person(id, name, dept, roles);
     }
 
     /**
-     * Bộ test 2026-11-27 (sau V2_58 dọn sạch): 1 khoa (CNTT) + TC-HC, QLKH, Ban Giám hiệu; chỉ giảng viên kê khai Mẫu 01.
-     * Khoa CNTT: 9 người kê khai (~7 đạt LĐTT → 1 suất CSTĐCS), đủ người lập hội đồng sáng kiến khoa (chủ tịch / thư ký / ủy viên).
-     * cthd, tvhd1–3 (BGH): giảng viên không kê khai, dùng để chọn vào hội đồng (thành viên / chủ tịch hội đồng là tạm thời theo hội đồng,
-     * không còn vai trò tài khoản riêng — 2026-11-27).
-     * Ghi chú cuối dòng: trường hợp dùng để test (xem docs/TEST-ACCOUNTS.md).
+     * Bộ test: khoa CNTT + QLKH, Ban Giám hiệu; đủ người lập hội đồng sáng kiến khoa / trường (chủ tịch / thư ký / ủy viên).
+     * cthd, tvhd1–3 (BGH): giảng viên dùng để chọn vào hội đồng (thành viên hội đồng là tạm thời theo hội đồng).
      */
     private static final List<Person> PEOPLE = List.of(
-            // ── phòng ban, Ban giám hiệu (không kê khai) ──
-            p("tchc.test", "Nguyễn Thị Thu Hà", "TCHC", List.of("ADMIN_TCHC"), false, false),                 // đợt, điểm tháng, lập HĐ trường, lịch sử
-            p("qlkh.test", "ThS. Võ Văn Khoa", "QLKH", List.of("QUAN_TRI_VIEN_QLKH_HTQT"), false, false),     // đợt sáng kiến, HĐ sáng kiến trường
-            p("cthd.test", "PGS.TS. Lê Minh Quang", "BGH", List.of("GIANG_VIEN"), true, false),
-            p("tvhd1.test", "TS. Phạm Thanh Tùng", "BGH", List.of("GIANG_VIEN"), true, false),
-            p("tvhd2.test", "TS. Đặng Thị Mai", "BGH", List.of("GIANG_VIEN"), true, false),
-            p("tvhd3.test", "TS. Lý Quốc Bảo", "BGH", List.of("GIANG_VIEN"), true, false),
+            // ── phòng QLKH, Ban giám hiệu ──
+            p("qlkh.test", "ThS. Võ Văn Khoa", "QLKH", List.of("QUAN_TRI_VIEN_QLKH_HTQT")),
+            p("cthd.test", "PGS.TS. Lê Minh Quang", "BGH", List.of("GIANG_VIEN")),
+            p("tvhd1.test", "TS. Phạm Thanh Tùng", "BGH", List.of("GIANG_VIEN")),
+            p("tvhd2.test", "TS. Đặng Thị Mai", "BGH", List.of("GIANG_VIEN")),
+            p("tvhd3.test", "TS. Lý Quốc Bảo", "BGH", List.of("GIANG_VIEN")),
             // ── Khoa Công nghệ thông tin ──
-            p("tk.cntt.test", "PGS.TS. Trần Văn Hùng", "CNTT", List.of("QUAN_TRI_VIEN_KHOA", "GIANG_VIEN"), true, true),   // trưởng đơn vị; quản lý + Đảng viên; CT HĐ sáng kiến khoa
-            p("gv1.cntt.test", "ThS. Bùi Quốc Anh", "CNTT", List.of("GIANG_VIEN"), false, false),                 // có sáng kiến công nhận → CSTĐCS
-            p("gv2.cntt.test", "ThS. Đỗ Thị Thanh Tâm", "CNTT", List.of("GIANG_VIEN"), true, true),         // quản lý + Đảng viên; đồng tác giả sáng kiến
-            p("gv3.cntt.test", "ThS. Ngô Minh Khang", "CNTT", List.of("GIANG_VIEN", "THU_KY"), false, false),                    // thư ký HĐ sáng kiến khoa; tự xếp loại xuất sắc
-            p("gv4.cntt.test", "ThS. Trịnh Thu Trang", "CNTT", List.of("GIANG_VIEN"), false, false),                             // file điểm: 1 tháng C → không LĐTT
-            p("gv5.cntt.test", "ThS. Vũ Hoàng Long", "CNTT", List.of("GIANG_VIEN"), false, false, LocalDate.of(2026, 2, 1)),     // mới tuyển dụng
-            p("gv6.cntt.test", "ThS. Phan Ngọc Ánh", "CNTT", List.of("GIANG_VIEN"), false, false),                               // file điểm: 1 tháng B → LĐTT, không CSTĐCS
-            p("gv7.cntt.test", "ThS. Hồ Thị Kim Yến", "CNTT", List.of("GIANG_VIEN"), false, false),                              // LĐTT; nộp sáng kiến mới
-            p("gv8.cntt.test", "ThS. Lâm Gia Huy", "CNTT", List.of("GIANG_VIEN"), false, false)                                  // LĐTT; nộp sáng kiến mới
+            p("tk.cntt.test", "PGS.TS. Trần Văn Hùng", "CNTT", List.of("QUAN_TRI_VIEN_KHOA", "GIANG_VIEN")),
+            p("gv1.cntt.test", "ThS. Bùi Quốc Anh", "CNTT", List.of("GIANG_VIEN")),
+            p("gv2.cntt.test", "ThS. Đỗ Thị Thanh Tâm", "CNTT", List.of("GIANG_VIEN")),
+            p("gv3.cntt.test", "ThS. Ngô Minh Khang", "CNTT", List.of("GIANG_VIEN", "THU_KY")),
+            p("gv4.cntt.test", "ThS. Trịnh Thu Trang", "CNTT", List.of("GIANG_VIEN")),
+            p("gv5.cntt.test", "ThS. Vũ Hoàng Long", "CNTT", List.of("GIANG_VIEN")),
+            p("gv6.cntt.test", "ThS. Phan Ngọc Ánh", "CNTT", List.of("GIANG_VIEN")),
+            p("gv7.cntt.test", "ThS. Hồ Thị Kim Yến", "CNTT", List.of("GIANG_VIEN")),
+            p("gv8.cntt.test", "ThS. Lâm Gia Huy", "CNTT", List.of("GIANG_VIEN"))
     );
 
     private static final Map<String, String> DEPT_NAMES = Map.of(
-            "TCHC", "Phòng Tổ chức - Hành chính", "BGH", "Ban Giám hiệu", "QLKH", "Phòng Quản lý khoa học & Hợp tác quốc tế",
+            "BGH", "Ban Giám hiệu", "QLKH", "Phòng Quản lý khoa học & Hợp tác quốc tế",
             "CNTT", "Khoa Công nghệ thông tin");
     private static final Map<String, String> ROLE_DESC = Map.ofEntries(
             Map.entry("GIANG_VIEN", "Giảng viên"), Map.entry("THU_KY", "Thư ký"),
             Map.entry("QUAN_TRI_VIEN_KHOA", "Quản trị viên khoa"),
-            Map.entry("ADMIN_TCHC", "Quản trị viên Ban TCHC"),
             Map.entry("QUAN_TRI_VIEN_QLKH_HTQT", "Quản trị viên phòng QLKH & HTQT"), Map.entry("ADMIN", "Quản trị viên hệ thống"));
 
-    /** Lịch sử danh hiệu các năm trước (hiện trên Mẫu 6, xét khen cao): [mã nhân sự, năm học, mã danh hiệu / xếp loại]. */
-    private static final List<String[]> HISTORY = List.of(
-            new String[]{"gv1.cntt.test", "2023-2024", "HOAN_THANH_TOT_NHIEM_VU"}, new String[]{"gv1.cntt.test", "2023-2024", "LAO_DONG_TIEN_TIEN"},
-            new String[]{"gv1.cntt.test", "2024-2025", "HOAN_THANH_XUAT_SAC_NHIEM_VU"}, new String[]{"gv1.cntt.test", "2024-2025", "LAO_DONG_TIEN_TIEN"},
-            new String[]{"gv3.cntt.test", "2023-2024", "HOAN_THANH_TOT_NHIEM_VU"}, new String[]{"gv3.cntt.test", "2023-2024", "LAO_DONG_TIEN_TIEN"},
-            new String[]{"gv3.cntt.test", "2024-2025", "HOAN_THANH_XUAT_SAC_NHIEM_VU"}, new String[]{"gv3.cntt.test", "2024-2025", "CHIEN_SI_THI_DUA_CO_SO"},
-            new String[]{"gv4.cntt.test", "2024-2025", "HOAN_THANH_TOT_NHIEM_VU"}, new String[]{"gv4.cntt.test", "2024-2025", "LAO_DONG_TIEN_TIEN"},
-            new String[]{"tk.cntt.test", "2024-2025", "HOAN_THANH_XUAT_SAC_NHIEM_VU"}, new String[]{"tk.cntt.test", "2024-2025", "CHIEN_SI_THI_DUA_CO_SO"});
-    /** Lịch sử tập thể: [mã khoa, năm học, mã danh hiệu]. */
-    private static final List<String[]> UNIT_HISTORY = List.of(
-            new String[]{"CNTT", "2023-2024", "TAP_THE_LAO_DONG_TIEN_TIEN"}, new String[]{"CNTT", "2024-2025", "TAP_THE_LAO_DONG_XUAT_SAC"});
-    /** Sáng kiến đã được Hội đồng trường công nhận (điều kiện CSTĐCS): gv1 tác giả, gv2 đồng tác giả, mỗi năm học test. */
+    /** Sáng kiến đã được Hội đồng trường công nhận: gv1 tác giả, gv2 đồng tác giả, mỗi năm học test. */
     private static final List<String> INNOVATION_YEARS = List.of("2025-2026", "2026-2027");
 
     @Override
@@ -120,19 +96,15 @@ public class R__Seed_test_data extends BaseJavaMigration {
         // tài khoản test: chưa có thì tạo; đã có (email test) thì đồng bộ vai trò / thuộc tính theo danh sách (không đổi mật khẩu)
         Map<String, String> ids = new java.util.HashMap<>();
         for (Person p : PEOPLE) {
-            boolean subject = "CNTT".equals(p.deptCode()); // phòng ban, BGH: không thuộc diện đánh giá (chỉ khoa CNTT test)
             String id = one(c, "SELECT user_id FROM users WHERE personal_id = ?", p.personalId());
             if (id == null) {
                 id = UUID.randomUUID().toString();
-                update(c, "INSERT INTO users(user_id, personal_id, full_name, email, password, department_id, is_manager, is_party_member, "
-                                + "is_hazardous_job, hire_date, disabled, token_version, is_evaluation_subject, created_at, updated_at) "
-                                + "VALUES (?, ?, ?, ?, ?, (SELECT department_id FROM departments WHERE department_code = ?), ?, ?, false, ?, false, 0, ?, ?, ?)",
-                        id, p.personalId(), p.fullName(), p.personalId().replace(".test", "") + MAIL, hash, p.deptCode(),
-                        p.manager(), p.partyMember(), Date.valueOf(p.hireDate()), subject, now, now);
+                update(c, "INSERT INTO users(user_id, personal_id, full_name, email, password, department_id, disabled, token_version, created_at, updated_at) "
+                                + "VALUES (?, ?, ?, ?, ?, (SELECT department_id FROM departments WHERE department_code = ?), false, 0, ?, ?)",
+                        id, p.personalId(), p.fullName(), p.personalId().replace(".test", "") + MAIL, hash, p.deptCode(), now, now);
             } else if (one(c, "SELECT user_id FROM users WHERE user_id = ? AND email LIKE ?", id, "%" + MAIL) != null) {
-                update(c, "UPDATE users SET department_id = (SELECT department_id FROM departments WHERE department_code = ?), is_manager = ?, "
-                                + "is_party_member = ?, hire_date = ?, is_evaluation_subject = ?, disabled = false, updated_at = ? WHERE user_id = ?",
-                        p.deptCode(), p.manager(), p.partyMember(), Date.valueOf(p.hireDate()), subject, now, id);
+                update(c, "UPDATE users SET department_id = (SELECT department_id FROM departments WHERE department_code = ?), "
+                                + "disabled = false, updated_at = ? WHERE user_id = ?", p.deptCode(), now, id);
                 update(c, "DELETE FROM user_roles WHERE user_id = ?", id);
             } else {
                 ids.put(p.personalId(), id);   // người thật trùng mã: không đụng
@@ -148,12 +120,9 @@ public class R__Seed_test_data extends BaseJavaMigration {
             ids.put(p.personalId(), id);
         }
 
-        // admin: một vai trò ADMIN (bao gồm mọi vai trò), không kê khai đánh giá
+        // admin: một vai trò ADMIN (bao gồm mọi vai trò)
         String admin = one(c, "SELECT u.user_id FROM users u JOIN user_roles r ON r.user_id = u.user_id WHERE u.personal_id = 'admin' AND r.role_name = 'ADMIN'");
-        if (admin != null) {
-            update(c, "DELETE FROM user_roles WHERE user_id = ? AND role_name <> 'ADMIN'", admin);
-            update(c, "UPDATE users SET is_evaluation_subject = false WHERE user_id = ?", admin);
-        }
+        if (admin != null) update(c, "DELETE FROM user_roles WHERE user_id = ? AND role_name <> 'ADMIN'", admin);
 
         // trưởng đơn vị theo danh sách: chỉ khi đang trống hoặc đang là tài khoản test, và người gán là tài khoản test
         String testUser = "SELECT user_id FROM users WHERE email LIKE '%" + MAIL + "'";
@@ -164,21 +133,7 @@ public class R__Seed_test_data extends BaseJavaMigration {
                         + " AND (head_user_id IS NULL OR head_user_id IN (" + testUser + "))",
                         ids.get(p.personalId()), p.deptCode(), ids.get(p.personalId()), ids.get(p.personalId()));
 
-        // lịch sử danh hiệu các năm trước (chỉ thêm khi chưa có)
-        for (String[] h : HISTORY) {
-            String userId = ids.get(h[0]);
-            if (userId == null || one(c, "SELECT id FROM ees_achievement_history WHERE user_id = ? AND academic_year = ? AND code = ?", userId, h[1], h[2]) != null)
-                continue;
-            history(c, now, userId, null, "PERSON", h[1], h[2]);
-        }
-        for (String[] h : UNIT_HISTORY) {
-            String deptId = one(c, "SELECT department_id FROM departments WHERE department_code = ?", h[0]);
-            if (deptId == null || one(c, "SELECT id FROM ees_achievement_history WHERE department_id = ? AND subject_type = 'UNIT' AND academic_year = ? AND code = ?", deptId, h[1], h[2]) != null)
-                continue;
-            history(c, now, null, deptId, "UNIT", h[1], h[2]);
-        }
-
-        // sáng kiến đã công nhận (bản ghi tối thiểu: đủ để điều kiện CSTĐCS nhận ra; không có file Word)
+        // sáng kiến đã công nhận (bản ghi tối thiểu, không có file Word)
         String author = ids.get("gv1.cntt.test"), coAuthor = ids.get("gv2.cntt.test");
         if (author != null)
             for (String year : INNOVATION_YEARS) {
@@ -199,20 +154,6 @@ public class R__Seed_test_data extends BaseJavaMigration {
                             UUID.randomUUID().toString(), innovationId, coAuthor, coAuthor, DEPT_NAMES.get("CNTT"));
             }
     }
-
-    private static void history(Connection c, Timestamp now, String userId, String deptId, String subject, String year, String code) throws SQLException {
-        String kind = code.startsWith("HOAN_THANH") || code.startsWith("KHONG_HOAN") ? "RATING" : "TITLE";
-        update(c, "INSERT INTO ees_achievement_history(id, academic_year, code, content, kind, subject_type, user_id, department_id, source, status, "
-                        + "issuing_authority, decision_number, decision_date, created_by, created_at, updated_at, reviewed_by, reviewed_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'TCHC_IMPORT', 'VERIFIED', 'Trường ĐHCN TPHCM', ?, ?, 'seed', ?, ?, 'seed', ?)",
-                UUID.randomUUID().toString(), year, code, LABELS.getOrDefault(code, code), kind, subject, userId, deptId,
-                "QĐ-TEST/" + year, Date.valueOf(LocalDate.of(Integer.parseInt(year.substring(5)), 8, 15)), now, now, now);
-    }
-
-    private static final Map<String, String> LABELS = Map.of(
-            "HOAN_THANH_XUAT_SAC_NHIEM_VU", "Hoàn thành xuất sắc nhiệm vụ", "HOAN_THANH_TOT_NHIEM_VU", "Hoàn thành tốt nhiệm vụ",
-            "LAO_DONG_TIEN_TIEN", "Lao động tiên tiến", "CHIEN_SI_THI_DUA_CO_SO", "Chiến sĩ thi đua cơ sở",
-            "TAP_THE_LAO_DONG_TIEN_TIEN", "Tập thể Lao động tiên tiến", "TAP_THE_LAO_DONG_XUAT_SAC", "Tập thể Lao động xuất sắc");
 
     private interface SqlAction { void run() throws SQLException; }
 

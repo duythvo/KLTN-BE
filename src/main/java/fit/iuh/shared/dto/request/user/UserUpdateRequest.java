@@ -7,12 +7,6 @@ public record UserUpdateRequest(
         @jakarta.validation.constraints.Email String email,
         String phoneNumber,
 
-        List<String> roles,
-
-        // admin only (evaluation module): null = unchanged
-        Boolean isManager,
-        Boolean isPartyMember,
-        Boolean isEvaluationSubject,
-        java.time.LocalDate hireDate
+        List<String> roles
 ) {
 }

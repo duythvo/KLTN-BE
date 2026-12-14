@@ -125,9 +125,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Override
     @Transactional(readOnly = true)
     public List<FormTemplateListResponse> getLibraryTemplates() {
-        // thư viện của module sáng kiến: mẫu đánh giá viên chức không lấy vào đợt sáng kiến được
         return formTemplateRepository.findByIsLibraryTemplateTrue().stream()
-                .filter(t -> !fit.iuh.innovation.service.form.TemplateModuleAccess.isEes(t.getTemplateType()))
                 .map(this::toListResponse)
                 .collect(Collectors.toList());
     }
@@ -172,8 +170,6 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     public FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId) {
         FormTemplate source = findTemplateOrThrow(templateId);
         fit.iuh.innovation.service.form.TemplateModuleAccess.require(source.getTemplateType());
-        if (fit.iuh.innovation.service.form.TemplateModuleAccess.isEes(source.getTemplateType()) && targetRoundId != null)
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Biểu mẫu đánh giá viên chức không gắn vào đợt sáng kiến.");
         TemplateEngines.requireV3(templateVersionRepository.findTopByFormTemplateIdOrderByVersionNumberDesc(templateId).orElse(null));
         String clonedId = markerTemplates.cloneTemplate(templateId, targetRoundId).id();
         // đợt đang hoạt động: mẫu lấy vào dùng được ngay, không phải kích hoạt riêng
@@ -205,7 +201,6 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         FormTemplate template = findTemplateOrThrow(templateId);
         fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
         fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(template.getInnovationRound());
-        requireNotUsedByEvaluation(template.getId());
 
         List<GeneratedDocument> genDocs = generatedDocumentRepository.findByFormTemplateId(template.getId());
         // deleting would also delete the Mẫu files of submitted innovations
@@ -237,27 +232,6 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     }
 
     // ── Private helpers ────────────────────────────────────────────────────────
-
-    /**
-     * Mẫu đợt đánh giá đã ghim hoặc bộ hồ sơ đã chốt đang dùng (2026-11-28): xóa sẽ làm hồ sơ không tạo được file — chặn.
-     * Mẫu sáng kiến không có trong hai bảng này nên không bị ảnh hưởng.
-     */
-    private void requireNotUsedByEvaluation(String templateId) {
-        if (jdbc == null) return;
-        List<String> periods = jdbc.queryForList("""
-                select distinct p.name from ees_period_templates t
-                join ees_evaluation_periods p on p.id = t.period_id
-                join template_version v on v.template_version_id = t.template_version_id
-                where v.form_template_id = ?
-                """, String.class, templateId);
-        if (!periods.isEmpty())
-            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Mẫu đang được đợt đánh giá dùng ("
-                    + String.join(", ", periods) + ") — không xóa được; muốn đổi mẫu thì tạo phiên bản mới.");
-        Integer frozen = jdbc.queryForObject("select count(*) from ees_dossier_snapshot where template_id = ?", Integer.class, templateId);
-        if (frozen != null && frozen > 0)
-            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Mẫu đã dùng cho bộ hồ sơ đã nộp (" + frozen
-                    + " tài liệu) — không xóa được.");
-    }
 
     private void deleteQuietly(String key) {
         if (key == null) return;

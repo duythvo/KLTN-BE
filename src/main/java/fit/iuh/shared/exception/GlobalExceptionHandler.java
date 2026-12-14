@@ -190,15 +190,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ApiResponse<?>> handlingDataIntegrityViolationException(DataIntegrityViolationException exception) {
         log.error("DataIntegrityViolationException: ", exception);
-        String msg = "Dữ liệu đã tồn tại hoặc vi phạm ràng buộc dữ liệu trên hệ thống";
-        if (exception.getMessage() != null && (exception.getMessage().contains("academic_year") || exception.getMessage().contains("idx_period_academic_year"))) {
-            msg = "Năm học này đã có đợt đánh giá tồn tại trên hệ thống, vui lòng kiểm tra lại";
-        }
+        String msg = ErrorCode.DATA_INTEGRITY_VIOLATION.getMessage();
         if (exception.getMessage() != null && exception.getMessage().contains("uk_review_score_member_innovation")) {
             msg = ErrorCode.INNOVATION_ALREADY_SCORING.getMessage(); // double-submit race past the exists-check
         }
         ApiResponse<?> apiResponse = ApiResponse.builder()
-                .code(ErrorCode.PERIOD_ACADEMIC_YEAR_EXISTED.getCode())
+                .code(ErrorCode.DATA_INTEGRITY_VIOLATION.getCode())
                 .message(msg)
                 .result(null)
                 .build();

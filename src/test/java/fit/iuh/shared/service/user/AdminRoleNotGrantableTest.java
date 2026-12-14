@@ -54,7 +54,7 @@ class AdminRoleNotGrantableTest {
     void clear() { SecurityContextHolder.clearContext(); }
 
     UserUpdateRequest withRoles(String... names) {
-        return new UserUpdateRequest(null, null, null, List.of(names), null, null, null, null, null);
+        return new UserUpdateRequest(null, null, null, List.of(names));
     }
 
     static Set<String> names(User u) { return u.getRoles().stream().map(Role::getName).collect(Collectors.toSet()); }

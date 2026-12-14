@@ -116,7 +116,7 @@ security:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
-  # dev only: phase-jump tools, /api/ees/v1/dev endpoints and demo accounts (admin/admin…). Never true on the server.
+  # dev only: test tools (phase jump). Never true on the server.
   test-tools:
     enabled: ${APP_TEST_TOOLS_ENABLED:false}
   # server: creates the account "admin" with this password on first start when set; unset it after logging in
@@ -125,26 +125,11 @@ app:
   seed-test-data: ${SEED_TEST_DATA:false}
   # dev only: demo accounts (admin/admin, Password123!) + demo period on startup — never in production
   seed-demo-users: ${SEED_DEMO_USERS:false}
-  ees:
-    # mỗi lần khởi động: chức năng chưa có mẫu V3 / mẫu thiếu file trên MinIO → dựng từ bộ biểu mẫu gốc
-    # (template/evaluation/defaults), tải lên MinIO, gắn vào chức năng. auto (mặc định) · replace · false
-    seed-default-templates: ${EES_SEED_DEFAULT_TEMPLATES:auto}
 
 # Backups run pg_dump; BACKUP_COMMAND_PREFIX (comma-separated) wraps it, e.g. in Docker when the machine has no pg_dump
 admin:
   backup:
     command-prefix: ${BACKUP_COMMAND_PREFIX:}
-
-# ── Thông báo & nhắc hạn (PHASE-09 Giai đoạn 4) ──────────────────────────────
-ees:
-  # Phân hệ Đánh giá & Thi đua viên chức: tạm ngưng từ 2026-12 (code giữ nguyên). false → chặn /api/ees/v1/** (trừ phần
-  # dùng chung: thông báo, danh mục dữ liệu trình soạn mẫu) và dừng job nhắc hạn / mở-đóng phòng bỏ phiếu. Bật lại: EES_ENABLED=true
-  enabled: ${EES_ENABLED:false}
-  notification:
-    # Nhắc hạn nộp hồ sơ cá nhân trước N ngày (mỗi mốc gửi một lần)
-    reminder-days: 3,1
-    # 8:00 sáng mỗi ngày, giờ Việt Nam
-    reminder-cron: "0 0 8 * * *"
 
 # ── AI kiểm tra trùng sáng kiến (Phase 19, repo KLTN-AI) ─────────────────────
 ai:

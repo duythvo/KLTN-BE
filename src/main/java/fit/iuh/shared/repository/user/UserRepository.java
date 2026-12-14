@@ -36,10 +36,6 @@ public interface UserRepository extends JpaRepository<User,String> {
                 .stream().anyMatch(u -> !u.getPersonalId().equals(personalId));
     }
 
-    /** Id trưởng đơn vị đã gán (departments.head_user_id) còn hoạt động — không nạp cả bảng user. */
-    @Query("select u.id from User u where u.disabled = false and u.department.headUserId = u.id")
-    List<String> findActiveUnitHeadIds();
-
     /** Tài khoản đang hoạt động kèm vai trò và đơn vị trong một truy vấn (tránh nạp vai trò từng người). */
     @EntityGraph(attributePaths = {"roles", "department"})
     @Query("select u from User u where u.disabled = false")
@@ -84,12 +80,6 @@ public interface UserRepository extends JpaRepository<User,String> {
 
     @EntityGraph(attributePaths = {"roles", "roles.permissions", "department"})
     Optional<User> findByPersonalId(String personalId);
-
-    /** Id những người thuộc diện đánh giá (= User.isEvaluatedStaff()) và đã có đơn vị — không nạp cả bảng user. */
-    @Query("select u.id from User u where u.disabled = false and (u.isEvaluationSubject is null or u.isEvaluationSubject = true) and u.department is not null"
-            + " and (not exists (select 1 from User x join x.roles r where x = u and r.name in ('ADMIN_TCHC', 'TV_HOI_DONG_TRUONG', 'CHU_TICH_HD_TRUONG', 'HOI_DONG_THI_DUA_TRUONG'))"
-            + " or exists (select 1 from User y join y.roles g where y = u and g.name = 'GIANG_VIEN'))")
-    List<String> findEvaluatedStaffIds();
 
     /** Tài khoản kèm vai trò theo UUID hoặc mã nhân sự (xét điều kiện thi đua cho cả khoa một lượt). */
     @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roles WHERE u.id IN :keys OR u.personalId IN :keys")

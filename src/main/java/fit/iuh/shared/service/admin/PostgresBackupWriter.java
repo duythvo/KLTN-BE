@@ -16,11 +16,9 @@ public class PostgresBackupWriter {
     private final BackupProperties config;
     private final Environment environment;
 
-    /** Tham số pg_dump: chỉ phân hệ Sáng kiến — bảng của Đánh giá giữ cấu trúc, bỏ dữ liệu ({@link BackupScope}). */
+    /** Tham số pg_dump: toàn bộ CSDL. */
     public static List<String> dumpArguments() {
-        var args = new java.util.ArrayList<>(List.of("--format=custom", "--no-owner", "--no-acl", "--no-password"));
-        BackupScope.EVALUATION_TABLES.stream().sorted().forEach(t -> args.add("--exclude-table-data=" + t));
-        return args;
+        return List.of("--format=custom", "--no-owner", "--no-acl", "--no-password");
     }
 
     public void write(Path destination) throws Exception {

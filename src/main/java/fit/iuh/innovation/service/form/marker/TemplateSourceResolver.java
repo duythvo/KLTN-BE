@@ -24,9 +24,6 @@ public class TemplateSourceResolver {
     private final EntityManager em;
     private final UserRepository users;
     private final ObjectMapper json;
-    /** "Dữ liệu hệ thống" of staff-evaluation templates (absent in slices / tests without the evaluation module). */
-    @org.springframework.beans.factory.annotation.Autowired(required = false) private SystemSourceProvider system;
-    void setSystemSourceProvider(SystemSourceProvider system) { this.system = system; }
     private static final Set<String> GLOBAL = Set.of("ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT");
     private static final Set<String> FACULTY = Set.of("QUAN_TRI_VIEN_KHOA");
     private static final Pattern TOKEN = Pattern.compile("\\{([^{}]+)\\}");
@@ -95,7 +92,7 @@ public class TemplateSourceResolver {
         Map<String,List<MarkerFieldSchema>> schemas=new HashMap<>();
         String root=templateId==null?"__new__":templateId;schemas.put(root,schema);
         for(var field:schema) {
-            if(isSystem(field)) { requireSystem().validate(field); continue; }
+            if(isSystem(field)) throw fail("Nguồn \"Dữ liệu hệ thống\" (đánh giá viên chức) không còn được hỗ trợ: "+field.name());
             if(field.columns()!=null&&field.columns().stream().anyMatch(TemplateSourceResolver::isSystem))
                 throw fail("Cột lấy dữ liệu hệ thống chỉ dùng trong bảng lấy danh sách hệ thống: "+field.name());
             boolean authorTable=field.source()!=null&&"authors".equals(field.source().kind());
@@ -149,37 +146,7 @@ public class TemplateSourceResolver {
         return new Catalog(templates, criteria);
     }
     static boolean isSystem(MarkerFieldSchema field) { return field.source() != null && "system".equals(field.source().kind()); }
-    private SystemSourceProvider requireSystem() {
-        if (system == null) throw fail("Dữ liệu hệ thống chưa sẵn sàng.");
-        return system;
-    }
-    /** Staff-evaluation template: every "system" field comes from the provider and is locked; the rest is what the user typed. */
-    private Resolved resolveSystem(List<MarkerFieldSchema> fields, Map<String,Object> input, SourceContext requested) {
-        Map<String,Object> values = new LinkedHashMap<>();
-        if (input != null) values.putAll(input);
-        // a value the caller already sent wins: the page's unsaved draft, the signer's name / date put in by the signing flow
-        // (the fill form drops its system values before asking again, so it always gets fresh data)
-        var wanted = fields.stream().filter(TemplateSourceResolver::isSystem).filter(f -> MarkerValueValidator.empty(values.get(f.name()))).toList();
-        if (wanted.isEmpty()) return new Resolved(values, requested, List.of(), List.of());
-        var result = requireSystem().resolve(wanted, requested == null ? new SourceContext(null, null, null, null) : requested);
-        List<Issue> issues = new ArrayList<>();
-        List<String> locked = new ArrayList<>();
-        for (var field : wanted) {
-            if (!result.values().containsKey(field.name())) continue; // data the calling page sends
-            Object value = result.values().get(field.name());
-            values.put(field.name(), value);
-            locked.add(field.name());
-            if (field.columns() != null) locked.add(field.name() + ".$rows");
-            if (MarkerValueValidator.empty(value) && !result.issues().containsKey(field.name()))
-                issues.add(new Issue(field.name(), "Thiếu dữ liệu nguồn: " + field.label(), Boolean.TRUE.equals(field.required())));
-        }
-        result.issues().forEach((path, message) -> issues.add(new Issue(path, message,
-                fields.stream().anyMatch(f -> f.name().equals(path) && Boolean.TRUE.equals(f.required())))));
-        return new Resolved(values, result.context(), issues, locked);
-    }
     public Resolved resolve(TemplateVersion version, Map<String,Object> input, SourceContext requested) {
-        if (fit.iuh.innovation.service.form.TemplateModuleAccess.isEes(version.getFormTemplate().getTemplateType()))
-            return resolveSystem(fields(version), input, requested);
         var user = actor();
         var fields = fields(version);
         SourceContext ctx = requested == null ? new SourceContext(null, null, null, null) : requested;

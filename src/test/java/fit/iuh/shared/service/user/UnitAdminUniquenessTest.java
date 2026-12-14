@@ -55,7 +55,7 @@ class UnitAdminUniquenessTest {
     void clear() { SecurityContextHolder.clearContext(); }
 
     UserUpdateRequest withRoles(String... names) {
-        return new UserUpdateRequest(null, null, null, List.of(names), null, null, null, null, null);
+        return new UserUpdateRequest(null, null, null, List.of(names));
     }
 
     @Test

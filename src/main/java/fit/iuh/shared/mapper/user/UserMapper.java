@@ -19,11 +19,6 @@ public interface UserMapper {
     UserResponse toUserResponse(User user);
 
     @Mapping(target = "roles", ignore = true)
-    // set by UserServiceImpl.updateUser, admins only
-    @Mapping(target = "isManager", ignore = true)
-    @Mapping(target = "isPartyMember", ignore = true)
-    @Mapping(target = "hireDate", ignore = true)
-    @Mapping(target = "isEvaluationSubject", ignore = true)
     @org.mapstruct.BeanMapping(nullValuePropertyMappingStrategy = org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(source = "fullName", target = "fullName")
     @Mapping(source = "email", target = "email")

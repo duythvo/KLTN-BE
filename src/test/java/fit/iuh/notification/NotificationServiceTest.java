@@ -31,7 +31,7 @@ class NotificationServiceTest {
     @InjectMocks NotificationServiceImpl service;
 
     private static NotificationService.Message msg(String user, String key) {
-        return new NotificationService.Message(user, "T", "C", Notification.Type.REMINDER_DEADLINE, "/x", key);
+        return new NotificationService.Message(user, "T", "C", Notification.Type.RESCORE_REQUESTED, "/x", key);
     }
 
     @BeforeEach

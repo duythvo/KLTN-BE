@@ -162,7 +162,7 @@ class CouncilServiceStage3Test {
     void getCouncil_deniesSchoolRoleWithoutActualMembership() {
         Council council=council("c1",CouncilStatus.NEW,ReviewCouncilLevelEnum.TRUONG,null);
         when(councilRepository.findDetailById("c1")).thenReturn(Optional.of(council));
-        loginAsUser(user("u4","gv4",dept("d2"),PredefinedRole.TV_HOI_DONG_TRUONG));
+        loginAsUser(user("u4","gv4",dept("d2"),PredefinedRole.GIANG_VIEN));
         assertEquals(ErrorCode.COUNCIL_ACCESS_DENIED,assertThrows(AppException.class,()->councilService.getCouncil("c1")).getErrorCode());
     }
 

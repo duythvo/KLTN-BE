@@ -43,7 +43,7 @@ public class SdtTemplateController {
     }
 
     @PostMapping(value = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ApiResponse<AnalysisResponse> analyze(@RequestPart("file") MultipartFile file) {
         byte[] bytes = read(file);
         var controls = inspector.inspect(bytes);
@@ -54,7 +54,7 @@ public class SdtTemplateController {
     }
 
     @PostMapping(value = "/tables/{index}/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ResponseEntity<byte[]> applyTable(@PathVariable int index, @RequestPart("file") MultipartFile file,
                                              @RequestPart(value = "spec", required = false) TableApplyRequest spec) {
         var result = transformer.apply(read(file), index, spec == null ? null : spec.tableKey(),
@@ -70,7 +70,7 @@ public class SdtTemplateController {
 
     /** Bảng cố định (bảng chấm điểm): mỗi ô chọn thành một biến riêng, các ô khác giữ nguyên. */
     @PostMapping(value = "/tables/{index}/cells", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ResponseEntity<byte[]> applyCells(@PathVariable int index, @RequestPart("file") MultipartFile file, @RequestPart("spec") CellsRequest spec) {
         var result = transformer.applyCells(read(file), index, spec == null ? null : spec.cells());
         return ResponseEntity.ok()
@@ -81,7 +81,7 @@ public class SdtTemplateController {
 
     /** Moves a text variable into a floating text box (or back inline) and returns the updated document. */
     @PostMapping(value = "/floating", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     public ResponseEntity<byte[]> floating(@RequestPart("file") MultipartFile file,
                                            @RequestPart("spec") FloatingFieldTransformer.FloatSpec spec) {
         return docx(floating.apply(read(file), spec));

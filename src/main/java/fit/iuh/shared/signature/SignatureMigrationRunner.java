@@ -21,12 +21,8 @@ public class SignatureMigrationRunner {
     private final JdbcTemplate jdbc;
 
     /** bảng, cột khoá, cột chữ ký — khớp các trường gắn SignatureImageConverter. */
-    static final List<String[]> COLUMNS = List.of(
-            new String[]{"users", "user_id", "signature_url"},
-            new String[]{"ees_personal_evaluations", "id", "signature_url"},
-            new String[]{"ees_personal_evaluations", "id", "leader_signature_url"},
-            new String[]{"ees_emulation_dossiers", "id", "leader_signature"},
-            new String[]{"template_sign_steps", "sign_step_id", "signature_image"});
+    static final List<String[]> COLUMNS = List.<String[]>of(
+            new String[]{"users", "user_id", "signature_url"});
 
     @EventListener(ApplicationReadyEvent.class)
     public void migrate() {

@@ -61,7 +61,7 @@ public class FormTemplateController {
     }
 
     @PutMapping("/{templateId}/toggle-library")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Toggle whether a template belongs to the system Template Library")
     ApiResponse<FormTemplateDetailResponse> toggleLibrary(
             @PathVariable String templateId,
@@ -72,7 +72,7 @@ public class FormTemplateController {
     }
 
     @GetMapping("/all")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "List every template (library and rounds) with its engine version")
     ApiResponse<List<FormTemplateListResponse>> getAllTemplates() {
         return ApiResponse.<List<FormTemplateListResponse>>builder()
@@ -89,7 +89,7 @@ public class FormTemplateController {
     }
 
     @PostMapping(value = {"/{templateId}/clone-to-round/{targetRoundId}", "/{templateId}/clone"})
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Clone a template (including file and fields) to a target draft round or as a library copy")
     ApiResponse<FormTemplateDetailResponse> cloneTemplateToRound(
             @PathVariable String templateId,
@@ -103,7 +103,7 @@ public class FormTemplateController {
      * Activate a template, making it available for users.
      */
     @PostMapping("/{templateId}/activate")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Activate a template")
     ApiResponse<Void> activateTemplate(@PathVariable String templateId) {
         formTemplateService.activateTemplate(templateId);
@@ -137,7 +137,7 @@ public class FormTemplateController {
      * Delete a template and its associated files.
      */
     @DeleteMapping("/{templateId}/rounds/{roundId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Remove a template from a round, keeping its library entry")
     ApiResponse<Void> removeTemplateFromRound(@PathVariable String templateId, @PathVariable String roundId) {
         formTemplateService.removeTemplateFromRound(templateId, roundId);
@@ -145,7 +145,7 @@ public class FormTemplateController {
     }
 
     @DeleteMapping("/{templateId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT', 'ADMIN_TCHC')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Delete a template")
     ApiResponse<Void> deleteTemplate(@PathVariable String templateId) {
         formTemplateService.deleteTemplate(templateId);
