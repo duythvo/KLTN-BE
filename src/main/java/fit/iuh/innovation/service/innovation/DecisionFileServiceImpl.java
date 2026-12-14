@@ -41,15 +41,8 @@ public class DecisionFileServiceImpl implements DecisionFileService {
     @CacheEvict(value = {"innovation-rounds", "innovation-round"}, allEntries = true)
     public String upload(String decisionId, MultipartFile file) {
         var d = decision(decisionId);
-        if (file == null || file.isEmpty()) throw invalid("Chọn file PDF quyết định.");
-        if (file.getSize() > properties.getMaxFileSize())
-            throw invalid("File PDF vượt quá " + properties.getMaxFileSize() / (1024 * 1024) + " MB.");
+        byte[] bytes = readPdf(file, properties.getMaxFileSize());
         String name = cleanName(file.getOriginalFilename());
-        if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) throw invalid("Chỉ nhận file .pdf.");
-        byte[] bytes;
-        try { bytes = file.getBytes(); } catch (IOException e) { throw invalid("Không đọc được file tải lên."); }
-        if (bytes.length < PDF_MAGIC.length || !Arrays.equals(Arrays.copyOf(bytes, PDF_MAGIC.length), PDF_MAGIC))
-            throw invalid("File không phải PDF hợp lệ.");
         String dir = "decisions/" + UUID.randomUUID();
         String key = storage.store(new ByteArrayInputStream(bytes), dir, name);
         String previous = d.getDecisionFilePath();
@@ -84,7 +77,19 @@ public class DecisionFileServiceImpl implements DecisionFileService {
         try { storage.delete(path); } catch (RuntimeException e) { log.warn("Không xóa được file quyết định cũ {}: {}", path, e.getMessage()); }
     }
 
-    private static String cleanName(String original) {
+    /** Đọc và kiểm tra file PDF tải lên (có, ≤ maxBytes, đuôi .pdf, chữ ký %PDF-) — dùng chung cho quyết định công bố. */
+    public static byte[] readPdf(MultipartFile file, long maxBytes) {
+        if (file == null || file.isEmpty()) throw invalid("Chọn file PDF quyết định.");
+        if (file.getSize() > maxBytes) throw invalid("File PDF vượt quá " + maxBytes / (1024 * 1024) + " MB.");
+        if (!cleanName(file.getOriginalFilename()).toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) throw invalid("Chỉ nhận file .pdf.");
+        byte[] bytes;
+        try { bytes = file.getBytes(); } catch (IOException e) { throw invalid("Không đọc được file tải lên."); }
+        if (bytes.length < PDF_MAGIC.length || !Arrays.equals(Arrays.copyOf(bytes, PDF_MAGIC.length), PDF_MAGIC))
+            throw invalid("File không phải PDF hợp lệ.");
+        return bytes;
+    }
+
+    public static String cleanName(String original) {
         String name = Objects.requireNonNullElse(original, "quyet-dinh.pdf").replace('\\', '/');
         name = name.substring(name.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "_").replace("..", "_").strip();
         if (name.isBlank()) name = "quyet-dinh.pdf";

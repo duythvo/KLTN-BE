@@ -72,7 +72,9 @@ public class Notification {
         /** AI kiểm tra trùng: sáng kiến Nghi trùng / Trùng cao với sáng kiến khác (tham khảo). */
         DUPLICATE_SUSPECTED,
         /** Sáng kiến: chia lại bài giữa các hội đồng — báo thành viên hội đồng mất bài / nhận thêm bài. */
-        INNOVATION_REASSIGNED
+        INNOVATION_REASSIGNED,
+        /** Sáng kiến được công nhận theo quyết định công bố. */
+        INNOVATION_RECOGNIZED
     }
 
     @Id

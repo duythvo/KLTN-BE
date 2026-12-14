@@ -225,12 +225,20 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
 
     boolean existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(String roundId, java.util.Collection<InnovationStatus> statuses);
 
-    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    /** Trường đã duyệt, chưa có quyết định công bố — QLKH chọn để công bố. */
     @Query("""
-        UPDATE Innovation i SET i.status=fit.iuh.innovation.entity.enums.InnovationStatus.FINAL_APPROVED
-        WHERE i.innovationRound.id=:roundId AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.TRUONG_APPROVED
+        SELECT i FROM Innovation i JOIN FETCH i.innovationRound r LEFT JOIN FETCH i.user u LEFT JOIN FETCH u.department
+        WHERE i.status=fit.iuh.innovation.entity.enums.InnovationStatus.TRUONG_APPROVED AND i.recognitionDecision IS NULL
+          AND (:roundId IS NULL OR r.id = :roundId)
+        ORDER BY r.startDate DESC, i.innovationName
         """)
-    int publishSchoolApproved(@Param("roundId") String roundId);
+    List<Innovation> findPendingRecognition(@Param("roundId") String roundId);
+
+    @Query("""
+        SELECT i FROM Innovation i LEFT JOIN FETCH i.user u LEFT JOIN FETCH u.department
+        WHERE i.recognitionDecision.id IN :ids ORDER BY i.innovationName
+        """)
+    List<Innovation> findByRecognitionDecisionIds(@Param("ids") java.util.Collection<String> ids);
 
     /** One tab of the faculty/school lists: given statuses, scored or tracking-only, optional faculty/round/keyword. */
     @Query("""

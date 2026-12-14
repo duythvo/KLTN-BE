@@ -79,5 +79,10 @@ public class Innovation {
     @JoinColumn(name = "user_id")
     User user;
 
+    /** Quyết định công bố đã công nhận sáng kiến (null: chưa công bố). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "recognition_decision_id")
+    RecognitionDecision recognitionDecision;
+
 
 }
