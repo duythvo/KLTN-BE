@@ -160,7 +160,7 @@ public class CouncilDistributionService {
 
     private List<User> candidates(boolean school, String departmentId) {
         Stream<User> all = school ? users.findActiveWithRoles().stream() : users.findByDepartment_Id(departmentId).stream();
-        // chỉ giảng viên, không tài khoản quản trị, không người đang lập hội đồng (CouncilEligibility)
+        // mọi giảng viên đang hoạt động, kể cả người đang lập hội đồng (CouncilEligibility)
         String creator = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication() == null ? null
                 : org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
         return all.filter(u -> CouncilEligibility.canSit(u, creator))
