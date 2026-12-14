@@ -100,6 +100,9 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%'))
+                            and (:roundId is null or :roundId = '' or i.innovation_round_id = cast(:roundId as varchar))
+                            and (:scoreType is null or :scoreType = '' or (cast(:scoreType as varchar) = 'SCORE' and i.is_score)
+                             or (cast(:scoreType as varchar) = 'NO_SCORE' and not i.is_score))
                         order by i.created_at desc
                         """,
                         countQuery = """
@@ -110,9 +113,14 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%'))
+                            and (:roundId is null or :roundId = '' or i.innovation_round_id = cast(:roundId as varchar))
+                            and (:scoreType is null or :scoreType = '' or (cast(:scoreType as varchar) = 'SCORE' and i.is_score)
+                             or (cast(:scoreType as varchar) = 'NO_SCORE' and not i.is_score))
                         """,
                         nativeQuery = true)
         Page<Innovation> searchMyInnovations(@Param("userId") String userId,
+                                                                                 @Param("roundId") String roundId,
+                                                                                 @Param("scoreType") String scoreType,
                                                                                  @Param("status") String status,
                                                                                  @Param("keyword") String keyword,
                                                                                  Pageable pageable);
