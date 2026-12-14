@@ -15,8 +15,8 @@ import java.time.LocalDate;
 
 /**
  * Daily round housekeeping:
- * - publication: once a round's ANNOUNCEMENT phase has started, innovations the school council approved
- *   (TRUONG_APPROVED) become recognized (FINAL_APPROVED);
+ * - school votes: once a round's ANNOUNCEMENT phase has started (or the round ended), pending school votes are settled.
+ *   Recognition (FINAL_APPROVED) is no longer automatic: QLKH publishes a recognition decision (RecognitionDecisionService);
  * - completion: ACTIVE rounds whose end date has passed become COMPLETE.
  * Both are idempotent, so running at startup catches days the server was down.
  */
@@ -34,21 +34,18 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
     @CacheEvict(value = {"innovations", "innovation", "innovation-rounds", "innovation-round", "councils"}, allEntries = true)
     public void runDaily() {
         LocalDate today = InnovationSchedule.today();
-        int published = 0, completed = 0;
+        int completed = 0;
         int reminded = councils.remindMissingScores(today);
         if (reminded > 0) log.info("Sent {} scoring reminders", reminded);
         int placed = councils.placeWaitingInnovations(today);
         if (placed > 0) log.info("Placed {} late submissions into open faculty councils", placed);
         int settled = councils.concludeExpiredKhoaCouncils(today);
         if (settled > 0) log.info("Settled {} innovations of faculty councils past their deadline", settled);
-        // publishSchoolApproved clears the persistence context: run it after the loop, or the next rounds are detached
-        java.util.List<String> toPublish = new java.util.ArrayList<>();
         for (InnovationRound round : rounds.findAll()) {
             boolean ended = round.getEndDate() != null && today.isAfter(InnovationSchedule.day(round.getEndDate()))
                     && (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE
                         || round.getInnovationRoundStatus() == InnovationRoundStatus.COMPLETE);
             if (announcementStarted(round, today) || ended) {
-                toPublish.add(round.getId());
                 // school voting is over: settle pending votes and close the school council (final results tab)
                 int votesSettled = councils.settleSchoolCouncils(round.getId());
                 if (votesSettled > 0) log.info("Settled {} school votes of round {}", votesSettled, round.getId());
@@ -60,9 +57,6 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
                 clearNotifications(round.getId());
             }
         }
-        rounds.flush(); // completed statuses are written before the publish query clears the context
-        for (String roundId : toPublish) published += innovations.publishSchoolApproved(roundId);
-        if (published > 0) log.info("Published {} school-approved innovations", published);
         if (completed > 0) log.info("Completed {} innovation rounds past their end date", completed);
     }
 

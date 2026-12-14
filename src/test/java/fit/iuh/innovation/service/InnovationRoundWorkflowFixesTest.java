@@ -95,8 +95,9 @@ class InnovationRoundWorkflowFixesTest {
     }
 
     @Test
-    void publicationStartsWithTheAnnouncementPhaseAndPastRoundsComplete() {
-        var lifecycle = new InnovationRoundLifecycleServiceImpl(rounds, innovations, org.mockito.Mockito.mock(fit.iuh.innovation.service.council.CouncilService.class),
+    void announcementSettlesSchoolVotesWithoutAutoRecognitionAndPastRoundsComplete() {
+        var councilService = org.mockito.Mockito.mock(fit.iuh.innovation.service.council.CouncilService.class);
+        var lifecycle = new InnovationRoundLifecycleServiceImpl(rounds, innovations, councilService,
                 org.mockito.Mockito.mock(fit.iuh.innovation.repository.council.CouncilRepository.class), org.mockito.Mockito.mock(fit.iuh.notification.NotificationService.class));
         var announcing = InnovationRoundTestFixtures.accepting();
         announcing.setId("announcing");
@@ -110,12 +111,12 @@ class InnovationRoundWorkflowFixesTest {
         var running = InnovationRoundTestFixtures.accepting(); // announcement still in the future
         running.setId("running");
         when(rounds.findAll()).thenReturn(List.of(announcing, running));
-        when(innovations.publishSchoolApproved("announcing")).thenReturn(2);
 
         lifecycle.runDaily();
 
-        verify(innovations).publishSchoolApproved("announcing");
-        verify(innovations, never()).publishSchoolApproved("running");
+        // công nhận chỉ qua quyết định công bố của QLKH: job không tự chuyển trạng thái sáng kiến
+        verify(councilService).settleSchoolCouncils("announcing");
+        verify(councilService, never()).settleSchoolCouncils("running");
         assertEquals(InnovationRoundStatus.COMPLETE, announcing.getInnovationRoundStatus());
         assertEquals(InnovationRoundStatus.ACTIVE, running.getInnovationRoundStatus());
     }

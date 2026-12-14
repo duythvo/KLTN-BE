@@ -20,6 +20,9 @@ public interface InnovationMapper {
     @org.mapstruct.Mapping(source="user.fullName",target="authorName")
     @org.mapstruct.Mapping(source="user.email",target="authorEmail")
     @org.mapstruct.Mapping(source="user.department.departmentName",target="departmentName")
+    @org.mapstruct.Mapping(source="recognitionDecision.id",target="recognitionDecisionId")
+    @org.mapstruct.Mapping(source="recognitionDecision.decisionNumber",target="recognitionDecisionNumber")
+    @org.mapstruct.Mapping(source="recognitionDecision.issuedDate",target="recognitionIssuedDate")
     InnovationResponse toInnovationResponse(Innovation innovation);
     @org.mapstruct.Mapping(source = "user.id", target = "userId")
     fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest toCoAuthor(fit.iuh.innovation.entity.CoInnovation author);
