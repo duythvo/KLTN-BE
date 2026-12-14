@@ -71,6 +71,21 @@ public final class InnovationSchedule {
         if (!types.containsAll(EnumSet.allOf(PhaseTypeEnum.class))) throw new AppException(ErrorCode.ROUND_PHASES_REQUIRED);
     }
 
+    /**
+     * Mỗi giai đoạn (Nộp, Chấm Khoa, Chấm Trường, Công bố) chỉ có một lần. Chỉ kiểm tra khi tạo / sửa danh sách giai đoạn,
+     * không đưa vào {@link #validate} để đợt cũ đã lỡ có giai đoạn trùng vẫn chạy được.
+     */
+    public static void requireDistinctPhases(List<InnovationPhaseRequest> phases) {
+        if (phases == null) return;
+        var seen = new java.util.HashSet<String>();
+        for (var p : phases) {
+            if (p == null || p.phaseTypeEnum() == null) continue;
+            String key = p.phaseTypeEnum() == PhaseTypeEnum.SCORING ? "SCORING_" + p.reviewCouncilLevel() : p.phaseTypeEnum().name();
+            if (!seen.add(key)) throw new AppException(ErrorCode.PHASE_SEQUENCE_INVALID,
+                    "Giai đoạn \"" + p.name() + "\" trùng loại với giai đoạn khác. Mỗi đợt chỉ có một giai đoạn Nộp hồ sơ, Chấm cấp Khoa, Chấm cấp Trường và Công bố.");
+        }
+    }
+
     public static boolean hasValidSchedule(InnovationRound round) {
         if (round == null || round.getInnovationPhases() == null) return false;
         var phases = round.getInnovationPhases().stream()
@@ -173,6 +188,20 @@ public final class InnovationSchedule {
         if (!isOpen(round, today) || !hasValidSchedule(round)) return false;
         Frame frame = facultyFrame(round);
         return own.submissionOpen(today) && frame != null && !today.isAfter(frame.end());
+    }
+
+    /**
+     * Còn trong hạn nộp (không tính nộp trễ): tác giả vẫn được sửa bài đã nộp. Lịch khoa: trong khoảng Nộp của khoa;
+     * lịch đợt: giai đoạn Nộp đang áp dụng chưa qua ngày kết thúc.
+     */
+    public static boolean beforeSubmissionDeadline(InnovationRound round, String departmentId, LocalDate today) {
+        if (!canSubmit(round, departmentId, today)) return false;
+        if (round.scheduleOf(departmentId) != null) return true;
+        return round.getInnovationPhases().stream()
+                .filter(p -> p.getPhaseType() == PhaseTypeEnum.SUBMISSION && p.getStartDate() != null && p.getEndDate() != null)
+                .filter(p -> !today.isBefore(day(p.getStartDate())))
+                .max(Comparator.comparing(p -> day(p.getStartDate())))
+                .map(p -> !today.isAfter(day(p.getEndDate()))).orElse(false);
     }
 
     public static void requireSubmission(InnovationRound round, String departmentId, LocalDate today) {

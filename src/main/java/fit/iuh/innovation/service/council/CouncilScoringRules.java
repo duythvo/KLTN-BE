@@ -70,7 +70,7 @@ public final class CouncilScoringRules {
     }
 
     public static void validateDefinition(Collection<ScoringCriteria> criteria) {
-        if (criteria == null || criteria.isEmpty()) throw invalid("Đợt chưa có bộ tiêu chí chấm điểm.");
+        if (criteria == null || criteria.isEmpty()) throw invalid("Chưa có tiêu chí chấm điểm.");
         long total = 0;
         for (ScoringCriteria c : criteria) {
             requireMaximum(c.getName(), c.getMaxScore());

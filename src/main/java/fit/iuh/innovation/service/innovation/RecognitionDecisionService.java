@@ -37,6 +37,9 @@ public class RecognitionDecisionService {
     private final FileStorageService storage;
     private final StorageProperties properties;
     private final NotificationService notifications;
+    /** Báo AI cập nhật kho đối chiếu (bài vừa được công nhận) — không có trong test đơn vị. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher events;
 
     public record Pending(String innovationId, String innovationName, String authorName, String departmentName,
                           String roundId, String roundName) {}
@@ -112,6 +115,7 @@ public class RecognitionDecisionService {
         }
         innovations.saveAll(picked);
         if (!messages.isEmpty()) notifications.send(messages);
+        if (events != null) picked.forEach(i -> events.publishEvent(new fit.iuh.innovation.ai.AiEvents.InnovationChanged(i.getId())));
         return view(decision, picked.stream().map(i -> new Item(i.getId(), i.getInnovationName(), author(i), department(i))).toList());
     }
 

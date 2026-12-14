@@ -19,6 +19,9 @@ public interface InnovationService {
 
     InnovationResponse updateInnovation(String innovationId, InnovationCreateRequest request);
 
+    /** Người đang đăng nhập (tác giả) còn sửa được hồ sơ: bản nháp, hoặc đã nộp mà còn trong hạn nộp. */
+    boolean canEdit(String innovationId);
+
     InnovationStatisticsResponse getStatistics();
 
     InnovationRoundResponse checkInnovationRound();

@@ -18,7 +18,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
     @Query("""
         SELECT i FROM Innovation i JOIN i.user u WHERE i.isScore=true AND i.status IN :statuses
           AND (:roundId IS NULL OR i.innovationRound.id=:roundId)
-          AND (:departmentId IS NULL OR u.department.id=:departmentId) AND (:owner IS NULL OR u.id=:owner)
+          AND (:departmentId IS NULL OR u.department.id=:departmentId) AND (:owner IS NULL OR u.id=:owner OR (i.status<>fit.iuh.innovation.entity.enums.InnovationStatus.DRAFT AND EXISTS (SELECT 1 FROM CoInnovation c WHERE c.innovation=i AND c.user.id=:owner)))
           AND (:keyword IS NULL OR LOWER(i.innovationName) LIKE LOWER(CONCAT('%',CAST(:keyword AS string),'%'))
                OR LOWER(u.fullName) LIKE LOWER(CONCAT('%',CAST(:keyword AS string),'%')))
         ORDER BY i.createdAt DESC,i.id
@@ -29,7 +29,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
         SELECT d.id,d.departmentName,i.status,i.isScore,COUNT(i) FROM Innovation i
         JOIN i.user u LEFT JOIN u.department d
         WHERE (:roundId IS NULL OR i.innovationRound.id=:roundId)
-          AND (:departmentId IS NULL OR d.id=:departmentId) AND (:owner IS NULL OR u.id=:owner)
+          AND (:departmentId IS NULL OR d.id=:departmentId) AND (:owner IS NULL OR u.id=:owner OR (i.status<>fit.iuh.innovation.entity.enums.InnovationStatus.DRAFT AND EXISTS (SELECT 1 FROM CoInnovation c WHERE c.innovation=i AND c.user.id=:owner)))
         GROUP BY d.id,d.departmentName,i.status,i.isScore
         """)
     List<Object[]> dashboardCounts(@Param("roundId") String roundId,@Param("departmentId") String departmentId,@Param("owner") String owner);
@@ -37,7 +37,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
         SELECT i.createdAt FROM Innovation i JOIN i.user u LEFT JOIN u.department d
         WHERE i.createdAt>=:since AND i.status<>fit.iuh.innovation.entity.enums.InnovationStatus.DRAFT
           AND (:roundId IS NULL OR i.innovationRound.id=:roundId)
-          AND (:departmentId IS NULL OR d.id=:departmentId) AND (:owner IS NULL OR u.id=:owner)
+          AND (:departmentId IS NULL OR d.id=:departmentId) AND (:owner IS NULL OR u.id=:owner OR (i.status<>fit.iuh.innovation.entity.enums.InnovationStatus.DRAFT AND EXISTS (SELECT 1 FROM CoInnovation c WHERE c.innovation=i AND c.user.id=:owner)))
         """)
     List<java.util.Date> dashboardCreatedSince(@Param("since") java.util.Date since,@Param("roundId") String roundId,
             @Param("departmentId") String departmentId,@Param("owner") String owner);
@@ -95,7 +95,8 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
         @Query(value = """
                         select i.*
                         from innovations i
-                        where i.user_id = :userId
+                        where (i.user_id = :userId
+                             or (i.status <> 'DRAFT' and exists (select 1 from co_innovation c where c.innovation_id = i.id and c.user_id = :userId)))
                             and (:status is null or :status = '' or i.status = cast(:status as varchar))
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
@@ -108,7 +109,8 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         countQuery = """
                         select count(*)
                         from innovations i
-                        where i.user_id = :userId
+                        where (i.user_id = :userId
+                             or (i.status <> 'DRAFT' and exists (select 1 from co_innovation c where c.innovation_id = i.id and c.user_id = :userId)))
                             and (:status is null or :status = '' or i.status = cast(:status as varchar))
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')

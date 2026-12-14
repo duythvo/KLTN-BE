@@ -58,10 +58,15 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                 && !template.getInnovationRound().getId().equals(innovation.getInnovationRound().getId())) {
             throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
         }
-        // nộp rồi là khoá (Phase 19): hồ sơ khoa đã nhận không đổi; muốn chắc không trùng thì kiểm tra AI trước khi nộp
-        if (innovation.getStatus() != InnovationStatus.DRAFT)
-            throw new fit.iuh.shared.exception.MarkerTemplateValidationException("Sáng kiến đã nộp, không thể chỉnh sửa hồ sơ.");
-        boolean draft = Boolean.TRUE.equals(request.getDraft()); // "Lưu nháp": cho phép thiếu ô
+        // nộp rồi chỉ sửa được khi chưa vào hội đồng và còn trong hạn nộp (không tính nộp trễ)
+        String authorDept = innovation.getUser() == null || innovation.getUser().getDepartment() == null ? null : innovation.getUser().getDepartment().getId();
+        boolean submitted = innovation.getStatus() == InnovationStatus.SUBMITTED;
+        if (innovation.getStatus() != InnovationStatus.DRAFT && !(submitted && innovation.getInnovationRound() != null
+                && InnovationSchedule.beforeSubmissionDeadline(innovation.getInnovationRound(), authorDept, InnovationSchedule.today())))
+            throw new fit.iuh.shared.exception.MarkerTemplateValidationException(submitted
+                    ? "Đã quá hạn nộp, không thể chỉnh sửa hồ sơ đã nộp." : "Sáng kiến đã nộp, không thể chỉnh sửa hồ sơ.");
+        // "Lưu nháp": cho phép thiếu ô; bài đã nộp thì biểu mẫu phải luôn đủ
+        boolean draft = !submitted && Boolean.TRUE.equals(request.getDraft());
         InnovationSchedule.requireSubmission(innovation.getInnovationRound(),
                 innovation.getUser() == null || innovation.getUser().getDepartment() == null ? null : innovation.getUser().getDepartment().getId(),
                 InnovationSchedule.today());

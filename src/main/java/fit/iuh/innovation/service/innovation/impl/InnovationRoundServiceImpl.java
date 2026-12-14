@@ -92,6 +92,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     public InnovationRoundCreationResponse createInnovationRound(InnovationRoundCreationRequest request) {
         validateRequestedCriteria(request);
         InnovationSchedule.validate(request.startDate(), request.endDate(), request.innovationPhaseRequests());
+        InnovationSchedule.requireDistinctPhases(request.innovationPhaseRequests());
         assertNoDuplicateRound(null, request.name(), request.academicYear(), request.startDate(), request.endDate());
         InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
         innovationRound.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
@@ -230,6 +231,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         InnovationSchedule.validate(
                 request.startDate() != null ? request.startDate() : round.getStartDate(),
                 request.endDate() != null ? request.endDate() : round.getEndDate(), effectivePhases);
+        if (request.innovationPhaseRequests() != null) InnovationSchedule.requireDistinctPhases(request.innovationPhaseRequests());
 
         assertNoDuplicateRound(round.getId(),
                 request.name() != null ? request.name() : round.getName(),

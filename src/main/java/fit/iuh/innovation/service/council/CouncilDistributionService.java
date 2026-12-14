@@ -112,8 +112,15 @@ public class CouncilDistributionService {
         for (int i = 0; i < slots.size(); i++) {
             var slot = slots.get(i);
             List<PlannedMember> members = new ArrayList<>();
-            for (int j = 0; j < slot.members().size(); j++) {
-                var p = slot.members().get(j);
+            // Chủ tịch / Thư ký đề xuất: người không có bài trong hội đồng, học hàm – học vị cao trước
+            Set<String> slotAuthors = result.bySlot().get(slot.key()).stream()
+                    .flatMap(pl -> items.get(pl.itemId()).authorIds().stream()).collect(Collectors.toSet());
+            List<CouncilPlanner.Person> ordered = new ArrayList<>(slot.members());
+            Map<String, String> names = selected.stream().collect(Collectors.toMap(User::getId, u -> Objects.toString(u.getFullName(), ""), (a, b) -> a));
+            ordered.sort(Comparator.comparingInt((CouncilPlanner.Person p) -> slotAuthors.contains(p.id()) ? 1 : 0)
+                    .thenComparingInt(p -> -titleRank(names.get(p.id()))));
+            for (int j = 0; j < ordered.size(); j++) {
+                var p = ordered.get(j);
                 User u = selected.stream().filter(x -> x.getId().equals(p.id())).findFirst().orElseThrow();
                 members.add(new PlannedMember(p.id(), u.getFullName(), u.getPersonalId(), p.departmentName(),
                         j == 0 ? CouncilRole.CHU_TICH : j == 1 ? CouncilRole.THU_KY : CouncilRole.UY_VIEN, sheets.getOrDefault(p.id(), 0)));
@@ -351,6 +358,16 @@ public class CouncilDistributionService {
                     if (u.getDepartment() != null) departments.add(u.getDepartment().getId());
                 });
         return new CouncilPlanner.Item(innovation.getId(), innovation.getInnovationName(), authors, departments);
+    }
+
+    /** Học hàm – học vị ghi ở đầu họ tên (GS. > PGS. > TS. > ThS.); không ghi = 0. */
+    static int titleRank(String fullName) {
+        String n = fullName == null ? "" : fullName.strip();
+        if (n.startsWith("GS.")) return 4;
+        if (n.startsWith("PGS.")) return 3;
+        if (n.startsWith("TS.")) return 2;
+        if (n.startsWith("ThS.")) return 1;
+        return 0;
     }
 
     static CouncilPlanner.Person person(User user) {
