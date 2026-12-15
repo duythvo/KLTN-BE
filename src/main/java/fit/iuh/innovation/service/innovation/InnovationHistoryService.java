@@ -47,7 +47,7 @@ public class InnovationHistoryService {
     static List<HistoryEvent> build(Innovation i, List<CouncilInnovation> links) {
         List<HistoryEvent> out = new ArrayList<>();
         if (i.getSubmittedAt() != null)
-            out.add(new HistoryEvent("draft", "Nộp sáng kiến", i.getSubmittedAt(), null, null, "success"));
+            out.add(new HistoryEvent("draft", "Nộp sáng kiến", i.getSubmittedAt(), null, i.isLateSubmitted() ? "Nộp trễ" : null, "success"));
         for (CouncilInnovation link : links) {
             Council c = link.getCouncil();
             if (c == null || c.getStatus() == CouncilStatus.CANCELLED) continue;
