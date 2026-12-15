@@ -22,6 +22,15 @@ import org.springframework.web.bind.annotation.*;
 public class InnovationRoundController {
 
     InnovationRoundService innovationRoundService;
+    fit.iuh.innovation.service.innovation.PhaseChangeNotifier phaseNotifier;
+
+    /** Sửa đợt rồi báo người liên quan nếu thời gian giai đoạn thật sự đổi. */
+    private <T> T notified(String roundId, java.util.function.Supplier<T> action) {
+        var before = phaseNotifier.snapshot(roundId);
+        T result = action.get();
+        phaseNotifier.notifyIfChanged(before);
+        return result;
+    }
 
     @GetMapping("/{id}/operation-window")
     public ApiResponse<fit.iuh.innovation.dto.response.InnovationOperationWindowResponse> getOperationWindow(@PathVariable String id) {
@@ -63,7 +72,7 @@ public class InnovationRoundController {
             @PathVariable String id,
             @RequestBody InnovationRoundCreationRequest request) {
         return ApiResponse.<InnovationRoundCreationResponse>builder()
-                .result(innovationRoundService.updateInnovationRound(id, request))
+                .result(notified(id, () -> innovationRoundService.updateInnovationRound(id, request)))
                 .build();
     }
 
@@ -86,7 +95,7 @@ public class InnovationRoundController {
     @io.swagger.v3.oas.annotations.Operation(summary = "Chuyển giai đoạn", description = "Kết thúc giai đoạn hiện tại hôm qua, bắt đầu giai đoạn kế tiếp hôm nay; chốt hội đồng của giai đoạn chấm vừa đóng.")
     public ApiResponse<InnovationRoundCreationResponse> advancePhase(@PathVariable String id) {
         return ApiResponse.<InnovationRoundCreationResponse>builder()
-                .result(innovationRoundService.advancePhase(id)).build();
+                .result(notified(id, () -> innovationRoundService.advancePhase(id))).build();
     }
 
     @DeleteMapping("/{id}")

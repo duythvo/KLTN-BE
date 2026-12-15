@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 public class InnovationController {
     InnovationService innovationService;
     fit.iuh.innovation.service.innovation.InnovationReviewService reviewService;
+    fit.iuh.innovation.service.form.InnovationDocumentRefresher documentRefresher;
     @GetMapping("/review-progress")
     public ApiResponse<java.util.List<fit.iuh.innovation.service.innovation.InnovationReviewService.Progress>> reviewProgress(@RequestParam java.util.List<String> ids){
         return ApiResponse.<java.util.List<fit.iuh.innovation.service.innovation.InnovationReviewService.Progress>>builder().result(reviewService.progress(ids)).build();
@@ -164,8 +165,11 @@ public class InnovationController {
     @PutMapping("/{innovationId}")
     public ApiResponse<InnovationResponse> updateInnovation(@PathVariable String innovationId,
                                                             @RequestBody @Valid InnovationCreateRequest request) {
+        InnovationResponse updated = innovationService.updateInnovation(innovationId, request);
+        // đổi đồng tác giả → tạo lại file biểu mẫu đã điền (chỉ khi hồ sơ còn sửa được)
+        if (innovationService.canEdit(innovationId)) documentRefresher.refreshIfAuthorsChanged(innovationId);
         return ApiResponse.<InnovationResponse>builder()
-                .result(innovationService.updateInnovation(innovationId, request))
+                .result(updated)
                 .build();
     }
 
