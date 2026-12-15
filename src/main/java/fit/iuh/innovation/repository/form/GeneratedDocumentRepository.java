@@ -31,6 +31,19 @@ public interface GeneratedDocumentRepository extends JpaRepository<GeneratedDocu
     List<GeneratedDocument> findByTemplateType(@org.springframework.data.repository.query.Param("type") String type,
                                                @org.springframework.data.repository.query.Param("roundId") String roundId);
 
+    /** Văn bản một loại mẫu của các sáng kiến thuộc khoa (null: mọi khoa) ở các trạng thái cho trước — danh sách trưởng đơn vị ký. */
+    @org.springframework.data.jpa.repository.Query("""
+        select d from GeneratedDocument d join fetch d.formTemplate t join fetch d.templateVersion v join fetch d.innovation i
+        left join fetch i.user u left join fetch u.department dep left join fetch i.innovationRound r
+        where t.templateType = :type and i.status in :statuses
+          and (:departmentId is null or dep.id = :departmentId) and (:roundId is null or r.id = :roundId)
+        order by i.updatedAt desc
+        """)
+    List<GeneratedDocument> findForUnitSigning(@org.springframework.data.repository.query.Param("type") String type,
+                                               @org.springframework.data.repository.query.Param("statuses") java.util.Collection<fit.iuh.innovation.entity.enums.InnovationStatus> statuses,
+                                               @org.springframework.data.repository.query.Param("departmentId") String departmentId,
+                                               @org.springframework.data.repository.query.Param("roundId") String roundId);
+
     /** Delete all generated documents for a template */
     void deleteByFormTemplateId(String formTemplateId);
 }

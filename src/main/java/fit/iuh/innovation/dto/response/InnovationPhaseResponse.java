@@ -16,5 +16,6 @@ public record InnovationPhaseResponse(
         Integer phaseOrder,
         boolean isDeadline,
         boolean deadline,
-        boolean allowLateSubmission
+        boolean allowLateSubmission,
+        Date lateSubmissionUntil
 ) {}

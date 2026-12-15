@@ -23,7 +23,10 @@ public class MarkerValueValidator {
     private void validate(List<MarkerFieldSchema> fields, Map<?,?> values, boolean missingIsError, boolean requireFilled, String prefix,List<String> issues) {
         for(var field:fields){
             Object value=values.get(field.name()); String key=prefix+field.name();
-            if(empty(value)) { if(requireFilled && Boolean.TRUE.equals(field.required()) || missingIsError) issues.add(key+": bắt buộc nhập"); continue; }
+            if(empty(value)) {
+                // ô ký trưởng đơn vị (bước 2) trống cho tới khi đơn vị ký — không bắt tác giả điền
+                if(fit.iuh.innovation.service.form.UnitSignatureService.isUnitSignature(field)) continue;
+                if(requireFilled && Boolean.TRUE.equals(field.required()) || missingIsError) issues.add(key+": bắt buộc nhập"); continue; }
             String text=String.valueOf(value);
             try {
                 switch(field.type()){

@@ -208,6 +208,25 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
         return DocumentGenerateResponse.builder().generatedDocumentId(document.getId()).templateVersionId(versionId)
                 .docxPresignedUrl("/api/documents/"+document.getId()+"/download").build();
     }
+    @Transactional
+    @Override
+    public void refill(GeneratedDocument document, Map<String,Object> extra) {
+        if (document.getTemplateVersion() == null || document.getInputValuesJson() == null)
+            throw new MarkerTemplateValidationException("Văn bản chưa có dữ liệu đã nhập.");
+        Map<String,Object> values=new java.util.LinkedHashMap<>(mapper.readValue(document.getInputValuesJson(),new tools.jackson.core.type.TypeReference<Map<String,Object>>(){}));
+        if (extra != null) values.putAll(extra);
+        var rendered=render(document.getFormTemplate().getId(),document.getTemplateVersion().getId(),values,"blank",contextOf(document),false,false);
+        String key=properties.getGeneratedDir()+"/marker/"+UUID.randomUUID()+"/output.docx";
+        String old=document.getDocxFilePath();
+        storage.store(new ByteArrayInputStream(rendered.output()),"",key);
+        if(TransactionSynchronizationManager.isSynchronizationActive())
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){@Override public void afterCompletion(int status){
+                if(status==STATUS_COMMITTED){ if(old!=null&&!old.equals(key)) cleanup(old); } else cleanup(key);
+            }});
+        document.setDocxFilePath(key);
+        document.setInputValuesJson(mapper.writeValueAsString(rendered.values()==null?Map.of():rendered.values()));
+        documents.save(document);
+    }
     private static String sha(byte[] data){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));}catch(Exception e){throw new IllegalStateException(e);}}
     private void cleanup(String key){try{storage.delete(key);}catch(RuntimeException e){log.warn("Could not clean failed marker output {}",key,e);}}
 }

@@ -50,6 +50,9 @@ public class InnovationPhase {
     String updatedBy;
     @Column(name = "allow_late_submission")
     boolean allowLateSubmission;
+    /** Nộp trễ được đến hết ngày này (chỉ khi allowLateSubmission); null với đợt cũ = không có khoảng trễ. */
+    @Column(name = "late_submission_until")
+    Date lateSubmissionUntil;
 
     @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne

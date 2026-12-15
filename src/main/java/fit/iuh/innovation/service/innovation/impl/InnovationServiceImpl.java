@@ -79,14 +79,20 @@ public class InnovationServiceImpl implements InnovationService {
         if (distribution == null || innovation.getStatus() != InnovationStatus.SUBMITTED || innovation.getInnovationRound() == null) return;
         String dept = departmentOf(innovation.getUser());
         var own = innovation.getInnovationRound().scheduleOf(dept);
-        if (own == null || !own.scoringOpen(today())) return;
+        // lịch khoa: khoa đang chấm; lịch đợt: đang trong khoảng nộp trễ chồng lên Chấm cấp Khoa
+        boolean scoring = own != null ? own.scoringOpen(today())
+                : InnovationSchedule.canScore(innovation.getInnovationRound(), fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA, today());
+        if (!scoring) return;
         var result = distribution.distribute(innovation.getInnovationRound().getId(), fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA,
                 dept, false, innovation.getCreatedBy(), true);
         log.info("Nộp trễ {}: đưa vào hội đồng khoa {} bài; {}", innovation.getId(), result.assigned(), result.warnings());
     }
 
     private void aiChanged(Innovation innovation) {
-        if (innovation.getStatus() == InnovationStatus.SUBMITTED && innovation.getSubmittedAt() == null) innovation.setSubmittedAt(new Date());
+        if (innovation.getStatus() == InnovationStatus.SUBMITTED && innovation.getSubmittedAt() == null) {
+            innovation.setSubmittedAt(new Date());
+            innovation.setLateSubmitted(InnovationSchedule.isLateSubmission(innovation.getInnovationRound(), departmentOf(innovation.getUser()), today()));
+        }
         if (events != null && innovation.getStatus() != InnovationStatus.DRAFT)
             events.publishEvent(new fit.iuh.innovation.ai.AiEvents.InnovationChanged(innovation.getId()));
     }

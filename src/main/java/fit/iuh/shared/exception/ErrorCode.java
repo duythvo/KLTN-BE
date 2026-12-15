@@ -98,7 +98,7 @@ public enum ErrorCode {
     PHASE_DETAILS_INVALID(2015, "Giai đoạn phải có tên, loại, thứ tự liên tiếp và cấp hội đồng khi chấm điểm", HttpStatus.BAD_REQUEST),
     PHASE_DATES_INVALID(2016, "Ngày giai đoạn phải đầy đủ, bắt đầu không sau kết thúc và nằm trong thời gian của đợt", HttpStatus.BAD_REQUEST),
     PHASE_DATES_OVERLAP(2017, "Giai đoạn kế tiếp phải bắt đầu sau ngày kết thúc giai đoạn trước", HttpStatus.BAD_REQUEST),
-    PHASE_DEADLINE_INVALID(2018, "Chỉ giai đoạn nộp hồ sơ được đặt deadline hoặc cho nộp quá hạn; chỉ được có một deadline và deadline không cho phép nộp quá hạn", HttpStatus.BAD_REQUEST),
+    PHASE_DEADLINE_INVALID(2018, "Chỉ giai đoạn nộp hồ sơ được đặt hạn chót hoặc cho nộp quá hạn; chỉ được có một hạn chót", HttpStatus.BAD_REQUEST),
     SUBMISSION_WINDOW_CLOSED(2019, "Đợt chưa mở, chưa đến thời gian nộp hoặc đã hết hạn nộp hồ sơ", HttpStatus.BAD_REQUEST),
     SCORING_WINDOW_CLOSED(2020, "Chỉ được tạo, sửa hoặc xóa phiếu chấm trong giai đoạn chấm điểm đúng cấp hội đồng; giai đoạn công bố đã khóa chấm điểm", HttpStatus.BAD_REQUEST),
     PHASE_SEQUENCE_INVALID(2021, "Thứ tự giai đoạn phải là nộp hồ sơ, chấm Khoa, chấm Trường, sau đó công bố", HttpStatus.BAD_REQUEST),

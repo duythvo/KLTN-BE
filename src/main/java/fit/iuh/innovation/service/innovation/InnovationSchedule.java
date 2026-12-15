@@ -60,11 +60,26 @@ public final class InnovationSchedule {
             if (stage < previousStage) throw new AppException(ErrorCode.PHASE_SEQUENCE_INVALID);
             previousStage = stage;
             if (phase.isDeadline()) deadlines++;
-            if (deadlines > 1 || (phase.isDeadline() && phase.allowLateSubmission())
+            // Hạn chót ràng buộc và nộp trễ được chọn cùng lúc (2026-12-15): khi đó hạn chót cứng là ngày "Nộp trễ đến".
+            if (deadlines > 1
                     || ((phase.isDeadline() || phase.allowLateSubmission()) && phase.phaseTypeEnum() != PhaseTypeEnum.SUBMISSION)) {
                 throw new AppException(ErrorCode.PHASE_DEADLINE_INVALID);
             }
             previousEnd = day(phase.endDate());
+        }
+        for (var phase : phases) {
+            if (!phase.allowLateSubmission() || phase.lateSubmissionUntil() == null) continue; // đợt cũ: không có ngày trễ
+            LocalDate late = day(phase.lateSubmissionUntil());
+            if (!late.isAfter(day(phase.endDate())) || late.isAfter(day(end)))
+                throw new AppException(ErrorCode.PHASE_DEADLINE_INVALID,
+                        "Ngày nộp trễ phải sau ngày kết thúc giai đoạn \"" + phase.name() + "\" và không sau ngày kết thúc đợt.");
+            for (var other : phases) {
+                if (other.startDate() == null || late.isBefore(day(other.startDate()))) continue;
+                if (other.phaseTypeEnum() == PhaseTypeEnum.ANNOUNCEMENT
+                        || (other.phaseTypeEnum() == PhaseTypeEnum.SCORING && other.reviewCouncilLevel() == ReviewCouncilLevelEnum.TRUONG))
+                    throw new AppException(ErrorCode.PHASE_DEADLINE_INVALID,
+                            "Ngày nộp trễ phải trước khi bắt đầu giai đoạn \"" + other.name() + "\".");
+            }
         }
         var types = EnumSet.noneOf(PhaseTypeEnum.class);
         phases.forEach(p -> types.add(p.phaseTypeEnum()));
@@ -86,12 +101,20 @@ public final class InnovationSchedule {
         }
     }
 
+    /** Khi tạo / sửa giai đoạn: bật nộp trễ thì phải nhập ngày "Nộp trễ đến" (đợt cũ thiếu ngày vẫn chạy được). */
+    public static void requireLateDates(List<InnovationPhaseRequest> phases) {
+        if (phases == null) return;
+        for (var p : phases)
+            if (p != null && p.allowLateSubmission() && p.lateSubmissionUntil() == null)
+                throw new AppException(ErrorCode.PHASE_DEADLINE_INVALID, "Nhập ngày \"Nộp trễ đến\" cho giai đoạn \"" + p.name() + "\".");
+    }
+
     public static boolean hasValidSchedule(InnovationRound round) {
         if (round == null || round.getInnovationPhases() == null) return false;
         var phases = round.getInnovationPhases().stream()
                 .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
-                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission()))
+                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission(), p.getLateSubmissionUntil()))
                 .toList();
         try {
             validate(round.getStartDate(), round.getEndDate(), phases);
@@ -122,18 +145,40 @@ public final class InnovationSchedule {
             return false;
         }
         var phases = round.getInnovationPhases();
-        // Late submission must never carry over into scoring or publication, including legacy schedules.
-        if (phases.stream().anyMatch(p -> p.getPhaseType() != null && p.getPhaseType() != PhaseTypeEnum.SUBMISSION
-                && p.getStartDate() != null && !today.isBefore(day(p.getStartDate())))) return false;
+        // Không bao giờ nộp khi Chấm cấp Trường hoặc Công bố đã bắt đầu.
+        if (phases.stream().anyMatch(p -> p.getStartDate() != null && !today.isBefore(day(p.getStartDate()))
+                && (p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT
+                    || (p.getPhaseType() == PhaseTypeEnum.SCORING && p.getReviewCouncilLevel() == ReviewCouncilLevelEnum.TRUONG)))) return false;
         boolean pastDeadline = phases.stream().anyMatch(p -> p.isDeadline() && p.getEndDate() != null
-                && today.isAfter(day(p.getEndDate())));
-        // The latest submission phase that has started governs late submission between phases.
-        var submission = phases.stream()
+                && today.isAfter(effectiveDeadline(p)));
+        // Giai đoạn Nộp mới nhất đã bắt đầu quyết định có được nộp (trong hạn hoặc trong khoảng nộp trễ).
+        var submission = currentSubmission(round, today);
+        if (submission == null || pastDeadline) return false;
+        if (!today.isAfter(day(submission.getEndDate()))) return true;
+        if (!submission.isAllowLateSubmission()) return false;
+        if (submission.getLateSubmissionUntil() != null) return !today.isAfter(day(submission.getLateSubmissionUntil()));
+        // đợt cũ không có ngày trễ: được trễ tới khi giai đoạn khác bắt đầu (luật trước 2026-12-15)
+        return phases.stream().noneMatch(p -> p.getPhaseType() != null && p.getPhaseType() != PhaseTypeEnum.SUBMISSION
+                && p.getStartDate() != null && !today.isBefore(day(p.getStartDate())));
+    }
+
+    /** Hạn chót cứng của giai đoạn: ngày "Nộp trễ đến" nếu bật nộp trễ, không thì ngày kết thúc. */
+    public static LocalDate effectiveDeadline(InnovationPhase p) {
+        return p.isAllowLateSubmission() && p.getLateSubmissionUntil() != null ? day(p.getLateSubmissionUntil()) : day(p.getEndDate());
+    }
+
+    private static InnovationPhase currentSubmission(InnovationRound round, LocalDate today) {
+        return round.getInnovationPhases().stream()
                 .filter(p -> p.getPhaseType() == PhaseTypeEnum.SUBMISSION && p.getStartDate() != null && p.getEndDate() != null)
                 .filter(p -> !today.isBefore(day(p.getStartDate())))
-                .max(Comparator.comparing(p -> day(p.getStartDate())));
-        boolean allowed = submission.map(p -> !today.isAfter(day(p.getEndDate())) || p.isAllowLateSubmission()).orElse(false);
-        return !pastDeadline && allowed;
+                .max(Comparator.comparing(p -> day(p.getStartDate()))).orElse(null);
+    }
+
+    /** Nộp hôm nay là nộp trễ: theo lịch đợt, đã qua ngày kết thúc giai đoạn Nộp đang áp dụng (khoa có lịch riêng: không tính trễ). */
+    public static boolean isLateSubmission(InnovationRound round, String departmentId, LocalDate today) {
+        if (round == null || round.getInnovationPhases() == null || round.scheduleOf(departmentId) != null) return false;
+        var submission = currentSubmission(round, today);
+        return submission != null && today.isAfter(day(submission.getEndDate()));
     }
 
     public static boolean canScore(InnovationRound round, ReviewCouncilLevelEnum level, LocalDate today) {
@@ -176,6 +221,11 @@ public final class InnovationSchedule {
             throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Giai đoạn Chấm phải bắt đầu sau khi mở Nộp, và hạn Nộp không được sau hạn Chấm.");
         Frame frame = facultyFrame(round);
         if (frame == null) throw new AppException(ErrorCode.COUNCIL_SCORING_PHASE_NOT_FOUND);
+        // "Sử dụng ngày kết thúc làm hạn chót ràng buộc cho các Khoa": hạn Nộp của khoa không được vượt hạn chót cứng của đợt
+        var deadline = round.getInnovationPhases().stream().filter(p -> p.isDeadline() && p.getEndDate() != null)
+                .map(InnovationSchedule::effectiveDeadline).min(Comparator.naturalOrder()).orElse(null);
+        if (deadline != null && submissionEnd.isAfter(deadline))
+            throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Hạn Nộp của khoa không được sau hạn chót của đợt (" + deadline + ").");
         if (submissionStart.isBefore(frame.start()) || scoringEnd.isAfter(frame.end()))
             throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Lịch khoa phải nằm trong khung của đợt (" + frame.start() + " → " + frame.end()
                     + "). Cần dài hơn: đề nghị Phòng QLKH gia hạn giai đoạn Chấm cấp Khoa của đợt.");

@@ -44,4 +44,11 @@ public interface MarkerDocumentService {
     org.springframework.core.io.Resource currentOutput(GeneratedDocument document);
     TemplateSourceResolver.Resolved resolve(String templateId,String versionId,Map<String,Object> values,fit.iuh.innovation.dto.request.form.SourceContext context);
     DocumentGenerateResponse generateForContext(String templateId,String versionId,Map<String,Object> values,String missingPolicy,fit.iuh.innovation.dto.request.form.SourceContext context);
+    /**
+     * Điền lại văn bản đã tạo với giá trị đã lưu + {@code extra} (vd. chữ ký trưởng đơn vị ở bước 2): giữ nguyên giá trị đã chốt,
+     * ghi file DOCX mới vào cùng bản ghi (giữ id), file cũ xoá sau khi commit. Người gọi tự kiểm tra quyền.
+     */
+    default void refill(fit.iuh.innovation.entity.GeneratedDocument document, Map<String,Object> extra) {
+        throw new UnsupportedOperationException();
+    }
 }

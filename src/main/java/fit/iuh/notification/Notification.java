@@ -31,7 +31,9 @@ public class Notification {
         /** Sáng kiến: chia lại bài giữa các hội đồng — báo thành viên hội đồng mất bài / nhận thêm bài. */
         INNOVATION_REASSIGNED,
         /** Sáng kiến được công nhận theo quyết định công bố. */
-        INNOVATION_RECOGNIZED
+        INNOVATION_RECOGNIZED,
+        /** Trưởng đơn vị (QTV khoa) đã ký xác nhận văn bản của sáng kiến (Mẫu 2). */
+        DOCUMENT_SIGNED
     }
 
     @Id

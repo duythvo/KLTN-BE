@@ -56,6 +56,11 @@ public class Innovation {
     @Column(name = "submitted_at")
     Date submittedAt;
 
+    /** Nộp sau ngày kết thúc giai đoạn Nộp (trong khoảng "Nộp trễ đến"). */
+    @Builder.Default
+    @Column(name = "late_submitted", nullable = false)
+    boolean lateSubmitted = false;
+
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<Attachment> attachments= new HashSet<>();
 

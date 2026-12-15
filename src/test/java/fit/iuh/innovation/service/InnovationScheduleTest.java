@@ -76,8 +76,7 @@ class InnovationScheduleTest {
     @Test void rejectsInvalidOrder() {
         rejects(ErrorCode.PHASE_DETAILS_INVALID, List.of(phase("2026-11-01", "2026-11-10", 2, PhaseTypeEnum.SUBMISSION, false, false)));
     }
-    @Test void rejectsConflictingAndDuplicateDeadlines() {
-        rejects(ErrorCode.PHASE_DEADLINE_INVALID, List.of(phase("2026-11-01", "2026-11-10", 1, PhaseTypeEnum.SUBMISSION, true, true)));
+    @Test void rejectsDuplicateDeadlines() {
         rejects(ErrorCode.PHASE_DEADLINE_INVALID, List.of(phase("2026-11-01", "2026-11-10", 1, PhaseTypeEnum.SUBMISSION, true, false),
                 phase("2026-11-11", "2026-11-20", 2, PhaseTypeEnum.SUBMISSION, true, false)));
     }
@@ -214,5 +213,60 @@ class InnovationScheduleTest {
                 phase("2026-11-11", "2026-11-15", 2, PhaseTypeEnum.SCORING, false, false),
                 new InnovationPhaseRequest("Chấm Trường", PhaseTypeEnum.SCORING, date("2026-11-16"), date("2026-11-20"), "", ReviewCouncilLevelEnum.TRUONG, 3, false, false),
                 phase("2026-11-21", "2026-11-30", 4, PhaseTypeEnum.ANNOUNCEMENT, false, false)));
+    }
+
+    // ── Nộp trễ có ngày "Nộp trễ đến" (2026-12-15) ─────────────────────────
+    private InnovationPhaseRequest submission(boolean deadline, String lateUntil) {
+        return new InnovationPhaseRequest("Nộp hồ sơ", PhaseTypeEnum.SUBMISSION, date("2026-11-01"), date("2026-11-10"), "Mô tả",
+                null, 1, deadline, lateUntil != null, lateUntil == null ? null : date(lateUntil));
+    }
+    private InnovationPhaseRequest scoring(String start, String end, int order, ReviewCouncilLevelEnum level) {
+        return new InnovationPhaseRequest("Chấm " + level, PhaseTypeEnum.SCORING, date(start), date(end), "Mô tả", level, order, false, false);
+    }
+    private List<InnovationPhaseRequest> lateSchedule(boolean deadline, String lateUntil) {
+        return List.of(submission(deadline, lateUntil),
+                scoring("2026-11-11", "2026-11-18", 2, ReviewCouncilLevelEnum.KHOA),
+                scoring("2026-11-19", "2026-11-24", 3, ReviewCouncilLevelEnum.TRUONG),
+                phase("2026-11-25", "2026-11-30", 4, PhaseTypeEnum.ANNOUNCEMENT, false, false));
+    }
+    private InnovationRound lateRound(boolean deadline, String lateUntil) {
+        var mapper = Mappers.getMapper(InnovationPhaseMapper.class);
+        var round = new InnovationRound();
+        round.setStartDate(date("2026-11-01"));
+        round.setEndDate(date("2026-11-30"));
+        round.setInnovationRoundStatus(InnovationRoundStatus.ACTIVE);
+        round.setInnovationPhases(new java.util.HashSet<>(mapper.toInnovationPhase(lateSchedule(deadline, lateUntil))));
+        return round;
+    }
+
+    @Test void lateUntilMayOverlapFacultyScoringButNotSchoolScoring() {
+        validate(lateSchedule(false, "2026-11-15"));
+        validate(lateSchedule(true, "2026-11-18")); // hạn chót + nộp trễ cùng lúc
+        rejects(ErrorCode.PHASE_DEADLINE_INVALID, lateSchedule(false, "2026-11-19"));
+        rejects(ErrorCode.PHASE_DEADLINE_INVALID, lateSchedule(false, "2026-11-10"));
+    }
+    @Test void enablingLateRequiresADateOnlyWhenEditing() {
+        var legacy = new InnovationPhaseRequest("Nộp", PhaseTypeEnum.SUBMISSION, date("2026-11-01"), date("2026-11-10"), "", null, 1, false, true);
+        assertThrows(AppException.class, () -> InnovationSchedule.requireLateDates(List.of(legacy)));
+        InnovationSchedule.requireLateDates(lateSchedule(false, "2026-11-15"));
+    }
+    @Test void lateWindowRunsIntoFacultyScoringUntilTheLateDate() {
+        var round = lateRound(false, "2026-11-15");
+        assertTrue(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-10")));
+        assertTrue(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-13")));
+        assertTrue(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-15")));
+        assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-16")));
+        assertFalse(InnovationSchedule.isLateSubmission(round, null, LocalDate.parse("2026-11-10")));
+        assertTrue(InnovationSchedule.isLateSubmission(round, null, LocalDate.parse("2026-11-13")));
+    }
+    @Test void deadlineWithLateIsAHardStopAtTheLateDate() {
+        var round = lateRound(true, "2026-11-12");
+        assertTrue(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-12")));
+        assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-13")));
+    }
+    @Test void noLateMeansSubmissionEndsWithThePhase() {
+        var round = lateRound(false, null);
+        assertTrue(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-10")));
+        assertFalse(InnovationSchedule.canSubmit(round, LocalDate.parse("2026-11-11")));
     }
 }

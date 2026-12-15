@@ -62,7 +62,8 @@ public interface InnovationRoundMapper {
                         phase.getPhaseOrder(),
                         phase.isDeadline(),
                         phase.isDeadline(),
-                        phase.isAllowLateSubmission()
+                        phase.isAllowLateSubmission(),
+                        phase.getLateSubmissionUntil()
                 ))
                 .toList();
     }

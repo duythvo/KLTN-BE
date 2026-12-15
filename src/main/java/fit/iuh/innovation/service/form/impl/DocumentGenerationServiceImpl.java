@@ -81,7 +81,15 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         var context=request.getContext();
         var sourceContext = context==null ? new fit.iuh.innovation.dto.request.form.SourceContext(innovation.getId(),null,null,null)
                 : new fit.iuh.innovation.dto.request.form.SourceContext(innovation.getId(),context.roundId(),context.departmentId(),context.rowBindings());
-        var generated = markerDocumentService.generate(template.getId(), version.getId(), request.getFormData(), "blank", innovation, sourceContext, !draft);
+        // ô ký của trưởng đơn vị (bước 2) không do tác giả điền — ký sau khi Khoa duyệt (UnitSignatureService)
+        java.util.Map<String, Object> formData = request.getFormData() == null ? null : new java.util.LinkedHashMap<>(request.getFormData());
+        if (formData != null && version.getFieldsV2Json() != null) {
+            try {
+                for (var f : objectMapper.readValue(version.getFieldsV2Json(), fit.iuh.innovation.dto.request.form.MarkerFieldSchema[].class))
+                    if (fit.iuh.innovation.service.form.UnitSignatureService.isUnitSignature(f)) formData.remove(f.name());
+            } catch (RuntimeException unreadable) { /* mẫu hỏng: để render báo lỗi như cũ */ }
+        }
+        var generated = markerDocumentService.generate(template.getId(), version.getId(), formData, "blank", innovation, sourceContext, !draft);
         // filling the same form again replaces the previous file of this innovation
         for (var old : generatedDocumentRepository.findByInnovationId(innovation.getId())) {
             if (old.getId().equals(generated.getId()) || old.getFormTemplate() == null || !old.getFormTemplate().getId().equals(template.getId())) continue;

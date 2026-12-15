@@ -53,23 +53,35 @@ public class RecognitionDecisionService {
 
     /** Sáng kiến Trường đã duyệt, chưa có quyết định công bố (lọc theo đợt nếu có). */
     @Transactional(readOnly = true)
-    public List<Pending> pending(String roundId) {
+    public List<Pending> pending(String roundId) { return pending(roundId, null); }
+
+    /** q: tìm theo tên sáng kiến, tác giả hoặc khoa (không phân biệt hoa thường). */
+    @Transactional(readOnly = true)
+    public List<Pending> pending(String roundId, String q) {
         return innovations.findPendingRecognition(blank(roundId) ? null : roundId).stream()
                 .map(i -> new Pending(i.getId(), i.getInnovationName(), author(i), department(i),
                         i.getInnovationRound() == null ? null : i.getInnovationRound().getId(),
                         i.getInnovationRound() == null ? null : i.getInnovationRound().getName()))
+                .filter(p -> matches(q, p.innovationName(), p.authorName(), p.departmentName()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public List<View> list(String roundId) {
+    public List<View> list(String roundId) { return list(roundId, null); }
+
+    /** q: tìm theo số quyết định hoặc tên / tác giả / khoa của sáng kiến trong quyết định. */
+    @Transactional(readOnly = true)
+    public List<View> list(String roundId, String q) {
         List<RecognitionDecision> list = decisions.findAllByRound(blank(roundId) ? null : roundId);
         if (list.isEmpty()) return List.of();
         Map<String, List<Item>> byDecision = new HashMap<>();
         for (Innovation i : innovations.findByRecognitionDecisionIds(list.stream().map(RecognitionDecision::getId).toList()))
             byDecision.computeIfAbsent(i.getRecognitionDecision().getId(), k -> new ArrayList<>())
                     .add(new Item(i.getId(), i.getInnovationName(), author(i), department(i)));
-        return list.stream().map(d -> view(d, byDecision.getOrDefault(d.getId(), List.of()))).toList();
+        return list.stream().map(d -> view(d, byDecision.getOrDefault(d.getId(), List.of())))
+                .filter(v -> matches(q, v.decisionNumber()) || v.innovations().stream()
+                        .anyMatch(i -> matches(q, i.innovationName(), i.authorName(), i.departmentName())))
+                .toList();
     }
 
     @Transactional
@@ -137,6 +149,13 @@ public class RecognitionDecisionService {
     }
 
     private static boolean blank(String s) { return s == null || s.isBlank(); }
+
+    private static boolean matches(String q, String... values) {
+        if (blank(q)) return true;
+        String needle = q.strip().toLowerCase(java.util.Locale.ROOT);
+        for (String v : values) if (v != null && v.toLowerCase(java.util.Locale.ROOT).contains(needle)) return true;
+        return false;
+    }
 
     private static AppException invalid(String message) { return new AppException(ErrorCode.INVALID_REQUEST, message); }
 

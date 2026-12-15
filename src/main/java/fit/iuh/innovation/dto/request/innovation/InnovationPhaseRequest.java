@@ -14,5 +14,13 @@ public record InnovationPhaseRequest (
         ReviewCouncilLevelEnum reviewCouncilLevel,
         Integer phaseOrer,
         boolean isDeadline,
-        boolean allowLateSubmission
-){}
+        boolean allowLateSubmission,
+        /** Nộp trễ đến hết ngày này; bắt buộc khi allowLateSubmission. */
+        Date lateSubmissionUntil
+){
+    public InnovationPhaseRequest(String name, PhaseTypeEnum phaseTypeEnum, Date startDate, Date endDate, String description,
+                                  ReviewCouncilLevelEnum reviewCouncilLevel, Integer phaseOrer, boolean isDeadline,
+                                  boolean allowLateSubmission) {
+        this(name, phaseTypeEnum, startDate, endDate, description, reviewCouncilLevel, phaseOrer, isDeadline, allowLateSubmission, null);
+    }
+}

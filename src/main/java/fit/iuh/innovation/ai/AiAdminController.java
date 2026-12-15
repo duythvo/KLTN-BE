@@ -11,7 +11,7 @@ import org.springframework.web.client.RestClientException;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** Trang "Đồng bộ AI" (QLKH / ADMIN): đồng bộ kho đối chiếu, chi phí tháng. */
+/** Trang "Kho đối chiếu AI" (QLKH / ADMIN): đồng bộ kho đối chiếu, chi phí tháng. */
 @RestController
 @RequestMapping("/api/ai")
 @RequiredArgsConstructor

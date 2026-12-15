@@ -93,6 +93,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         validateRequestedCriteria(request);
         InnovationSchedule.validate(request.startDate(), request.endDate(), request.innovationPhaseRequests());
         InnovationSchedule.requireDistinctPhases(request.innovationPhaseRequests());
+        InnovationSchedule.requireLateDates(request.innovationPhaseRequests());
         assertNoDuplicateRound(null, request.name(), request.academicYear(), request.startDate(), request.endDate());
         InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
         innovationRound.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
@@ -227,11 +228,14 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                     .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder())))
                     .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(),
                             p.getStartDate(), p.getEndDate(), p.getDescription(), p.getReviewCouncilLevel(),
-                            p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission())).toList();
+                            p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission(), p.getLateSubmissionUntil())).toList();
         InnovationSchedule.validate(
                 request.startDate() != null ? request.startDate() : round.getStartDate(),
                 request.endDate() != null ? request.endDate() : round.getEndDate(), effectivePhases);
-        if (request.innovationPhaseRequests() != null) InnovationSchedule.requireDistinctPhases(request.innovationPhaseRequests());
+        if (request.innovationPhaseRequests() != null) {
+            InnovationSchedule.requireDistinctPhases(request.innovationPhaseRequests());
+            InnovationSchedule.requireLateDates(request.innovationPhaseRequests());
+        }
 
         assertNoDuplicateRound(round.getId(),
                 request.name() != null ? request.name() : round.getName(),
@@ -347,7 +351,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         }
         var effectivePhases = requested != null ? requested : current.stream()
                 .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
-                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission()))
+                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission(), p.getLateSubmissionUntil()))
                 .toList();
         InnovationSchedule.validate(round.getStartDate(), newEnd, effectivePhases);
         assertCouncilsStillFitScoringPhases(round.getId(), effectivePhases);
@@ -360,6 +364,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             for (int i = 0; i < current.size(); i++) {
                 current.get(i).setStartDate(requested.get(i).startDate());
                 current.get(i).setEndDate(requested.get(i).endDate());
+                current.get(i).setLateSubmissionUntil(requested.get(i).allowLateSubmission() ? requested.get(i).lateSubmissionUntil() : null);
             }
             innovationPhaseRepository.saveAll(current);
         }
@@ -401,7 +406,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         nxt.setStartDate(dateOf(today));
         if (InnovationSchedule.day(nxt.getEndDate()).isBefore(today)) nxt.setEndDate(dateOf(today));
         var requests = phases.stream().map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
-                p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission())).toList();
+                p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission(), p.getLateSubmissionUntil())).toList();
         InnovationSchedule.validate(round.getStartDate(), round.getEndDate(), requests);
         // hội đồng của giai đoạn chấm vừa đóng: thu lịch làm việc về trong giai đoạn để job chốt theo phiếu đã có
         if (current >= 0 && phases.get(current).getPhaseType() == fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING) {
@@ -450,7 +455,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         var phases = innovationPhaseRepository.findByInnovationRound_Id(round.getId()).stream()
                 .sorted(Comparator.comparing(InnovationPhase::getPhaseOrder, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(p -> new InnovationPhaseRequest(p.getName(), p.getPhaseType(), p.getStartDate(), p.getEndDate(),
-                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission()))
+                        p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission(), p.getLateSubmissionUntil()))
                 .toList();
         InnovationSchedule.validate(round.getStartDate(), round.getEndDate(), phases);
         formTemplates.activateRoundTemplates(round.getId(), true);
