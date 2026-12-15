@@ -58,7 +58,10 @@ public class InnovationHistoryService {
                         i.isScore() ? c.getName() : c.getName() + " · chỉ theo dõi", "default"));
             // bài không chấm điểm: hội đồng không kết luận (Khoa duyệt thẳng — mốc "Khoa duyệt" bên dưới)
             if (i.isScore() && c.getStatus() == CouncilStatus.COMPLETED) {
-                Date at = c.getUpdatedAt() != null ? c.getUpdatedAt() : c.getFinishAt();
+                // giờ kết luận = phiếu chấm cuối cùng của bài trong hội đồng này; "cập nhật lần cuối" của hội đồng có thể
+                // đổi sau khi đã kết thúc (dời lịch…) làm mốc kết luận nhảy ra sau các mốc của cấp sau
+                Date at = lastScoreAt(i, c);
+                if (at == null) at = c.getUpdatedAt() != null ? c.getUpdatedAt() : c.getFinishAt();
                 if (at == null) continue;
                 boolean passed = (khoa ? PASSED_KHOA : PASSED_TRUONG).contains(i.getStatus());
                 boolean rejected = khoa ? i.getStatus() == InnovationStatus.KHOA_REJECTED : i.getStatus() == InnovationStatus.TRUONG_REJECTED;
@@ -82,5 +85,14 @@ public class InnovationHistoryService {
         }
         out.sort(Comparator.comparing(HistoryEvent::at));
         return out;
+    }
+
+    private static Date lastScoreAt(Innovation i, Council c) {
+        if (i.getReviewScores() == null) return null;
+        return i.getReviewScores().stream()
+                .filter(s -> s.getCouncilMember() != null && s.getCouncilMember().getCouncil() != null
+                        && Objects.equals(s.getCouncilMember().getCouncil().getId(), c.getId()))
+                .map(s -> s.getUpdatedAt() != null ? s.getUpdatedAt() : s.getCreatedAt())
+                .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
     }
 }
