@@ -370,6 +370,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         if (request.description() != null) round.setDescription(request.description());
         if (request.academicYear() != null) round.setAcedamicYear(request.academicYear());
         round.setEndDate(newEnd);
+        var oldFacultyEnd = facultyScoringEnd(current);
         if (requested != null) {
             for (int i = 0; i < current.size(); i++) {
                 current.get(i).setStartDate(requested.get(i).startDate());
@@ -382,6 +383,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             council.setStartDate(w.startDate()); council.setEndDate(w.endDate()); council.setFinishAt(w.finishAt());
             councilRepository.save(council);
         });
+        followFacultySchedules(round, oldFacultyEnd, facultyScoringEnd(current));
         return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.save(round));
     }
 
@@ -443,6 +445,43 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         return out;
     }
 
+    /** Ngày kết thúc giai đoạn Chấm cấp Khoa của đợt (khung lịch khoa); null nếu không có. */
+    private static java.time.LocalDate facultyScoringEnd(List<InnovationPhase> phases) {
+        return phases.stream().filter(p -> p.getPhaseType() == fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING
+                        && p.getReviewCouncilLevel() == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA && p.getEndDate() != null)
+                .map(p -> InnovationSchedule.day(p.getEndDate())).max(Comparator.naturalOrder()).orElse(null);
+    }
+
+    /**
+     * Lịch riêng của các khoa đi theo khi QLKH đổi hết Chấm cấp Khoa của đợt (khung lịch khoa):
+     * kéo dài — khoa đang kết thúc đúng ngày cũ lùi theo (khoa đặt sớm hơn / đã Kết thúc Chấm thì giữ);
+     * rút về (chuyển giai đoạn sớm) — mọi ngày của khoa thu về trong khung mới. Hội đồng khoa đang mở dời lịch theo khoa.
+     */
+    public void followFacultySchedules(InnovationRound round, java.time.LocalDate oldEnd, java.time.LocalDate newEnd) {
+        if (oldEnd == null || newEnd == null || oldEnd.equals(newEnd) || round.getDepartmentSchedules() == null) return;
+        for (var s : round.getDepartmentSchedules()) {
+            boolean changed = false;
+            if (newEnd.isAfter(oldEnd)) {
+                if (oldEnd.equals(s.getScoringEnd())) { s.setScoringEnd(newEnd); changed = true; }
+            } else {
+                if (s.getScoringEnd().isAfter(newEnd)) { s.setScoringEnd(newEnd); changed = true; }
+                if (s.getScoringStart().isAfter(newEnd)) { s.setScoringStart(newEnd); changed = true; }
+                if (s.getSubmissionEnd().isAfter(newEnd)) { s.setSubmissionEnd(newEnd); changed = true; }
+                if (s.getSubmissionStart().isAfter(newEnd)) { s.setSubmissionStart(newEnd); changed = true; }
+            }
+            if (!changed) continue;
+            s.setUpdatedAt(new Date());
+            var window = new fit.iuh.innovation.service.council.CouncilSchedule.Window(s.getScoringStart(), s.getScoringEnd());
+            for (Council c : councilRepository.findByInnovationRound_IdAndStatusIn(round.getId(), java.util.EnumSet.of(
+                    fit.iuh.innovation.entity.enums.CouncilStatus.NEW, fit.iuh.innovation.entity.enums.CouncilStatus.IN_PROGRESS))) {
+                if (c.getReviewCouncilLevelEnum() != fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA
+                        || c.getDepartment() == null || !c.getDepartment().getId().equals(s.departmentId())) continue;
+                c.setStartDate(window.startDate()); c.setEndDate(window.endDate()); c.setFinishAt(window.finishAt());
+                councilRepository.save(c);
+            }
+        }
+    }
+
     /**
      * QLKH chuyển đợt sang giai đoạn kế tiếp ngay hôm nay: giai đoạn hiện tại kết thúc hôm qua, giai đoạn kế tiếp bắt đầu hôm nay.
      * Đang ở khoảng trống giữa hai giai đoạn: mở sớm giai đoạn kế tiếp. Hội đồng của giai đoạn vừa đóng được chốt ngay (như job hằng ngày).
@@ -467,6 +506,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             for (int i = 0; i < phases.size(); i++) if (today.isBefore(InnovationSchedule.day(phases.get(i).getStartDate()))) { next = i; break; }
         }
         if (next < 0 || next >= phases.size()) throw extensionDenied("Đợt đang ở giai đoạn cuối, không còn giai đoạn để chuyển.");
+        var oldFacultyEnd = facultyScoringEnd(phases);
         if (current >= 0) {
             var cur = phases.get(current);
             var end = today.minusDays(1);
@@ -495,6 +535,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 councilRepository.save(c);
             }
         }
+        followFacultySchedules(round, oldFacultyEnd, facultyScoringEnd(phases));
         innovationPhaseRepository.saveAll(phases);
         innovationPhaseRepository.flush();
         if (lifecycle != null) lifecycle.runDaily();
