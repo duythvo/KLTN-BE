@@ -151,6 +151,11 @@ public class InnovationController {
                 .build();
     }
 
+    @GetMapping("/editable-submitted")
+    public ApiResponse<java.util.Set<String>> editableSubmitted() {
+        return ApiResponse.<java.util.Set<String>>builder().result(innovationService.editableSubmittedIds()).build();
+    }
+
     @GetMapping("/{innovationId}/editable")
     public ApiResponse<Boolean> canEdit(@PathVariable String innovationId) {
         return ApiResponse.<Boolean>builder().result(innovationService.canEdit(innovationId)).build();
