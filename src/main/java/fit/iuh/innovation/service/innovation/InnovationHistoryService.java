@@ -65,6 +65,11 @@ public class InnovationHistoryService {
                         at, null, null, passed ? "success" : "danger"));
             }
         }
+        if (!i.isScore() && i.getKhoaDecidedAt() != null && (PASSED_KHOA.contains(i.getStatus()) || i.getStatus() == InnovationStatus.KHOA_REJECTED)) {
+            boolean ok = i.getStatus() != InnovationStatus.KHOA_REJECTED;
+            out.add(new HistoryEvent("khoa", ok ? "Khoa duyệt" : "Khoa không duyệt", i.getKhoaDecidedAt(), i.getKhoaDecidedBy(),
+                    "Sáng kiến không chấm điểm", ok ? "success" : "danger"));
+        }
         RecognitionDecision d = i.getRecognitionDecision();
         if (d != null) {
             Date at = d.getCreatedAt() != null ? d.getCreatedAt()

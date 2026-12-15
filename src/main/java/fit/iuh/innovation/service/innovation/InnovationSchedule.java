@@ -181,7 +181,9 @@ public final class InnovationSchedule {
     public static boolean isLateSubmission(InnovationRound round, String departmentId, LocalDate today) {
         if (round == null || round.getInnovationPhases() == null) return false;
         var own = round.scheduleOf(departmentId);
-        if (own != null) return own.getScoringStart() != null && !today.isBefore(own.getScoringStart());
+        // mở Nộp và chuyển Chấm trong cùng một ngày: hôm đó vẫn là trong hạn
+        if (own != null) return own.getScoringStart() != null && !today.isBefore(own.getScoringStart())
+                && (own.getSubmissionStart() == null || own.getScoringStart().isAfter(own.getSubmissionStart()));
         var submission = currentSubmission(round, today);
         return submission != null && today.isAfter(day(submission.getEndDate()));
     }

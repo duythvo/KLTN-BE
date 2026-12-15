@@ -46,6 +46,8 @@ public class DepartmentScheduleService {
     private final UserRepository users;
     @org.springframework.beans.factory.annotation.Autowired @Lazy
     private fit.iuh.innovation.service.council.CouncilService councilService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UnassignedInnovationGuard unassignedGuard;
 
     public enum Stage { NOT_STARTED, SUBMISSION, SUBMISSION_AND_SCORING, SCORING, FINISHED }
 
@@ -136,6 +138,7 @@ public class DepartmentScheduleService {
     public FinishResult finishScoring(String roundId, String departmentId) {
         InnovationRound round = editableRound(roundId);
         DepartmentRoundSchedule s = ensure(round, departmentId);
+        if (unassignedGuard != null) unassignedGuard.requireNone(roundId, departmentId);
         LocalDate today = InnovationSchedule.today();
         // đóng cả Nộp lẫn Chấm từ hôm qua (giai đoạn đã sang "Đã kết thúc"); mở trong hôm nay thì lùi cả khoảng về hôm qua
         LocalDate end = today.minusDays(1);

@@ -46,6 +46,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private final InnovationPhaseMapper innovationPhaseMapper;
     private final InnovationDecisionRepository innovationDecisionRepository;
     private final CouncilRepository councilRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) @lombok.experimental.NonFinal
+    fit.iuh.innovation.service.innovation.UnassignedInnovationGuard unassignedGuard;
     private final CouncilInnovationRepository councilInnovationRepository;
     private final InnovationRepository innovationRepository;
     private final TemplateVersionRepository templateVersionRepository;
@@ -506,6 +508,9 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             for (int i = 0; i < phases.size(); i++) if (today.isBefore(InnovationSchedule.day(phases.get(i).getStartDate()))) { next = i; break; }
         }
         if (next < 0 || next >= phases.size()) throw extensionDenied("Đợt đang ở giai đoạn cuối, không còn giai đoạn để chuyển.");
+        if (current >= 0 && unassignedGuard != null && phases.get(current).getPhaseType() == fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING
+                && phases.get(current).getReviewCouncilLevel() == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA)
+            unassignedGuard.requireNone(roundId, null);
         var oldFacultyEnd = facultyScoringEnd(phases);
         if (current >= 0) {
             var cur = phases.get(current);

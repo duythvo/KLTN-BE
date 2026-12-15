@@ -103,7 +103,9 @@ public class RecognitionDecisionService {
         for (Innovation i : picked) {
             if (i.getInnovationRound() == null || !roundId.equals(i.getInnovationRound().getId()))
                 throw invalid("“" + i.getInnovationName() + "” không thuộc đợt này.");
-            if (i.getStatus() != InnovationStatus.TRUONG_APPROVED || i.getRecognitionDecision() != null)
+            boolean ready = i.getStatus() == InnovationStatus.TRUONG_APPROVED
+                    || (!i.isScore() && i.getStatus() == InnovationStatus.KHOA_APPROVED); // không chấm điểm: Khoa duyệt là đủ
+            if (!ready || i.getRecognitionDecision() != null)
                 throw invalid("“" + i.getInnovationName() + "” chưa được Trường duyệt hoặc đã công bố.");
         }
         byte[] bytes = DecisionFileServiceImpl.readPdf(file, properties.getMaxFileSize());

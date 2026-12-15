@@ -108,5 +108,6 @@ class DepartmentScheduleRulesTest {
     void submittingWhileTheFacultyIsScoringIsLate() {
         assertTrue(InnovationSchedule.isLateSubmission(withFaculty(-10, 1, -2, 3), "d1", today), "khoa đã sang Chấm: gia hạn nộp = nộp trễ");
         assertFalse(InnovationSchedule.isLateSubmission(withFaculty(-10, 1, 2, 5), "d1", today), "khoa còn trong Nộp: không trễ");
+        assertFalse(InnovationSchedule.isLateSubmission(withFaculty(0, 0, 0, 3), "d1", today), "mở Nộp và sang Chấm cùng ngày: không trễ");
     }
 }

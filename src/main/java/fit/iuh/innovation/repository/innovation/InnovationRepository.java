@@ -235,10 +235,12 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
 
     boolean existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(String roundId, java.util.Collection<InnovationStatus> statuses);
 
-    /** Trường đã duyệt, chưa có quyết định công bố — QLKH chọn để công bố. */
+    /** Trường đã duyệt (hoặc Khoa duyệt bài không chấm điểm), chưa có quyết định công bố — QLKH chọn để công bố. */
     @Query("""
         SELECT i FROM Innovation i JOIN FETCH i.innovationRound r LEFT JOIN FETCH i.user u LEFT JOIN FETCH u.department
-        WHERE i.status=fit.iuh.innovation.entity.enums.InnovationStatus.TRUONG_APPROVED AND i.recognitionDecision IS NULL
+        WHERE (i.status=fit.iuh.innovation.entity.enums.InnovationStatus.TRUONG_APPROVED
+               OR (i.isScore=false AND i.status=fit.iuh.innovation.entity.enums.InnovationStatus.KHOA_APPROVED))
+          AND i.recognitionDecision IS NULL
           AND (:roundId IS NULL OR r.id = :roundId)
         ORDER BY r.startDate DESC, i.innovationName
         """)

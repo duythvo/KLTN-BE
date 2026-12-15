@@ -61,6 +61,13 @@ public class Innovation {
     @Column(name = "late_submitted", nullable = false)
     boolean lateSubmitted = false;
 
+    /** Sáng kiến không chấm điểm: lúc / người (họ tên) Khoa duyệt thẳng hoặc không duyệt. */
+    @Column(name = "khoa_decided_at")
+    Date khoaDecidedAt;
+
+    @Column(name = "khoa_decided_by")
+    String khoaDecidedBy;
+
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<Attachment> attachments= new HashSet<>();
 
