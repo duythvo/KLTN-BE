@@ -16,7 +16,7 @@ class InnovationRoundAuthorizationTest {
     @Configuration @EnableMethodSecurity
     static class Config {
         @Bean InnovationRoundService service() { return mock(InnovationRoundService.class); }
-        @Bean InnovationRoundController controller(InnovationRoundService service) { return new InnovationRoundController(service); }
+        @Bean InnovationRoundController controller(InnovationRoundService service) { return new InnovationRoundController(service, mock(fit.iuh.innovation.service.innovation.PhaseChangeNotifier.class)); }
     }
     @Test void onlyRoundAdministratorsCanActivate() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {

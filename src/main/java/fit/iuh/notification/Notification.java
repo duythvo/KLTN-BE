@@ -20,6 +20,10 @@ import java.time.Instant;
 public class Notification {
 
     public enum Type {
+        /** Đợt / khoa đổi thời gian giai đoạn — báo người liên quan. */
+        PHASE_SCHEDULE_CHANGED,
+        /** QTV khoa đề nghị Phòng QLKH gia hạn giai đoạn của đợt. */
+        EXTENSION_REQUESTED,
         /** Sáng kiến: người quản lý hội đồng yêu cầu thành viên chấm lại phiếu bị lệch (kèm lý do). */
         RESCORE_REQUESTED,
         /** Sáng kiến: phiếu chấm vừa bị đánh dấu lệch — báo người tạo hội đồng để yêu cầu chấm lại hoặc chấp nhận. */
