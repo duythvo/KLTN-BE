@@ -226,11 +226,6 @@ public final class InnovationSchedule {
             throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Giai đoạn Chấm phải bắt đầu sau khi mở Nộp, và hạn Nộp không được sau hạn Chấm.");
         Frame frame = facultyFrame(round);
         if (frame == null) throw new AppException(ErrorCode.COUNCIL_SCORING_PHASE_NOT_FOUND);
-        // "Sử dụng ngày kết thúc làm hạn chót ràng buộc cho các Khoa": hạn Nộp của khoa không được vượt hạn chót cứng của đợt
-        var deadline = round.getInnovationPhases().stream().filter(p -> p.isDeadline() && p.getEndDate() != null)
-                .map(InnovationSchedule::effectiveDeadline).min(Comparator.naturalOrder()).orElse(null);
-        if (deadline != null && submissionEnd.isAfter(deadline))
-            throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Hạn Nộp của khoa không được sau hạn chót của đợt (" + deadline + ").");
         if (submissionStart.isBefore(frame.start()) || scoringEnd.isAfter(frame.end()))
             throw new AppException(ErrorCode.PHASE_DATES_INVALID, "Lịch khoa phải nằm trong khung của đợt (" + frame.start() + " → " + frame.end()
                     + "). Cần dài hơn: đề nghị Phòng QLKH gia hạn giai đoạn Chấm cấp Khoa của đợt.");
