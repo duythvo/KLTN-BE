@@ -150,6 +150,7 @@ public class PhaseChangeNotifier {
     private static String deptContent(DeptDates was, DeptDates now, InnovationRound round) {
         if (now == null) return "Khoa bỏ lịch riêng, quay về theo lịch của đợt.";
         StringBuilder sb = new StringBuilder();
+        if (was == null) sb.append("Khoa đặt lịch riêng (trước đây theo lịch đợt).\n");
         sb.append("Nộp sáng kiến: ").append(range(now.submissionStart(), now.submissionEnd()));
         if (was != null && !(Objects.equals(was.submissionStart(), now.submissionStart()) && Objects.equals(was.submissionEnd(), now.submissionEnd())))
             sb.append(" (trước ").append(range(was.submissionStart(), was.submissionEnd())).append(")");

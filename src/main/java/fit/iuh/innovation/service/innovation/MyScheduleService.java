@@ -76,15 +76,12 @@ public class MyScheduleService {
         }
         // hạn gần nhất: kết thúc của giai đoạn đang diễn ra, chưa có thì ngày bắt đầu của giai đoạn kế tiếp
         Deadline next = phases.stream().filter(Phase::current).min(Comparator.comparing(Phase::end))
-                .map(p -> new Deadline("Hết hạn " + lower(p.name()), p.end(), ChronoUnit.DAYS.between(today, p.end())))
+                .map(p -> new Deadline("Hạn " + p.name(), p.end(), ChronoUnit.DAYS.between(today, p.end())))
                 .or(() -> phases.stream().filter(p -> p.start() != null && p.start().isAfter(today)).min(Comparator.comparing(Phase::start))
-                        .map(p -> new Deadline("Bắt đầu " + lower(p.name()), p.start(), ChronoUnit.DAYS.between(today, p.start()))))
+                        .map(p -> new Deadline("Bắt đầu " + p.name(), p.start(), ChronoUnit.DAYS.between(today, p.start()))))
                 .orElse(null);
         return new RoundSchedule(round.getId(), round.getName(), deptName, own != null, today, phases, next,
                 InnovationSchedule.canSubmit(round, deptId, today));
     }
 
-    private static String lower(String s) {
-        return s == null || s.isEmpty() ? "" : Character.toLowerCase(s.charAt(0)) + s.substring(1);
-    }
 }
