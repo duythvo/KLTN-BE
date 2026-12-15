@@ -174,9 +174,14 @@ public final class InnovationSchedule {
                 .max(Comparator.comparing(p -> day(p.getStartDate()))).orElse(null);
     }
 
-    /** Nộp hôm nay là nộp trễ: theo lịch đợt, đã qua ngày kết thúc giai đoạn Nộp đang áp dụng (khoa có lịch riêng: không tính trễ). */
+    /**
+     * Nộp hôm nay là nộp trễ. Lịch đợt: đã qua ngày kết thúc giai đoạn Nộp đang áp dụng.
+     * Lịch khoa: khoa đã sang Chấm (nộp được là nhờ gia hạn, bài tự vào hội đồng đang chấm).
+     */
     public static boolean isLateSubmission(InnovationRound round, String departmentId, LocalDate today) {
-        if (round == null || round.getInnovationPhases() == null || round.scheduleOf(departmentId) != null) return false;
+        if (round == null || round.getInnovationPhases() == null) return false;
+        var own = round.scheduleOf(departmentId);
+        if (own != null) return own.getScoringStart() != null && !today.isBefore(own.getScoringStart());
         var submission = currentSubmission(round, today);
         return submission != null && today.isAfter(day(submission.getEndDate()));
     }

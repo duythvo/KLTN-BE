@@ -327,6 +327,10 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         List<InnovationPhaseRequest> requested = request.innovationPhaseRequests();
         if (requested != null) {
             if (requested.size() != current.size()) throw extensionDenied("Không được thêm hoặc bớt giai đoạn của đợt đang hoạt động.");
+            // kéo dài một giai đoạn làm chồng lên giai đoạn sau chưa bắt đầu: dời các giai đoạn sau lùi theo (cả ngày kết thúc đợt)
+            requested = cascadeNotStarted(current, requested, today);
+            Date lastEnd = requested.get(requested.size() - 1).endDate();
+            if (lastEnd != null && InnovationSchedule.day(lastEnd).isAfter(InnovationSchedule.day(newEnd))) newEnd = lastEnd;
             for (int i = 0; i < current.size(); i++) {
                 InnovationPhase old = current.get(i);
                 InnovationPhaseRequest next = requested.get(i);
@@ -339,6 +343,10 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 if (next.startDate() == null || next.endDate() == null
                         || InnovationSchedule.day(next.endDate()).isBefore(InnovationSchedule.day(old.getEndDate()))) {
                     throw extensionDenied("Không được rút ngắn giai đoạn \"" + old.getName() + "\".");
+                }
+                if (old.isAllowLateSubmission() && old.getLateSubmissionUntil() != null && (next.lateSubmissionUntil() == null
+                        || InnovationSchedule.day(next.lateSubmissionUntil()).isBefore(InnovationSchedule.day(old.getLateSubmissionUntil())))) {
+                    throw extensionDenied("Không được rút ngắn hạn nộp trễ của giai đoạn \"" + old.getName() + "\".");
                 }
                 var oldStart = InnovationSchedule.day(old.getStartDate());
                 var newStart = InnovationSchedule.day(next.startDate());
@@ -354,7 +362,9 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                         p.getDescription(), p.getReviewCouncilLevel(), p.getPhaseOrder(), p.isDeadline(), p.isAllowLateSubmission(), p.getLateSubmissionUntil()))
                 .toList();
         InnovationSchedule.validate(round.getStartDate(), newEnd, effectivePhases);
-        assertCouncilsStillFitScoringPhases(round.getId(), effectivePhases);
+        // hội đồng đang mở theo lịch đợt đi theo giai đoạn chấm mới (trước đây hội đồng vẫn chốt vào ngày cũ)
+        var councilWindows = followingCouncilWindows(round, current, effectivePhases);
+        assertCouncilsStillFitScoringPhases(round.getId(), effectivePhases, councilWindows);
 
         if (request.name() != null) round.setName(request.name());
         if (request.description() != null) round.setDescription(request.description());
@@ -368,7 +378,69 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             }
             innovationPhaseRepository.saveAll(current);
         }
+        councilWindows.forEach((council, w) -> {
+            council.setStartDate(w.startDate()); council.setEndDate(w.endDate()); council.setFinishAt(w.finishAt());
+            councilRepository.save(council);
+        });
         return innovationRoundMapper.toInnovationRoundCreationResponse(innovationRoundRepository.save(round));
+    }
+
+    /**
+     * Giai đoạn i kết thúc vào hoặc sau ngày bắt đầu giai đoạn i+1 chưa diễn ra: dời giai đoạn i+1 (và các giai đoạn sau nữa
+     * nếu lại chồng) lùi đúng số ngày bị chồng, giữ nguyên độ dài. Giai đoạn đã bắt đầu thì để nguyên (validate sẽ báo chồng ngày).
+     */
+    public static List<InnovationPhaseRequest> cascadeNotStarted(List<InnovationPhase> current, List<InnovationPhaseRequest> requested,
+                                                          java.time.LocalDate today) {
+        List<InnovationPhaseRequest> out = new java.util.ArrayList<>(requested);
+        for (int i = 1; i < out.size(); i++) {
+            var prev = out.get(i - 1);
+            var p = out.get(i);
+            if (prev.endDate() == null || p.startDate() == null || p.endDate() == null) continue;
+            var prevEnd = InnovationSchedule.day(prev.endDate());
+            var start = InnovationSchedule.day(p.startDate());
+            if (start.isAfter(prevEnd)) continue;
+            if (!today.isBefore(InnovationSchedule.day(current.get(i).getStartDate()))) continue; // đã bắt đầu
+            long days = java.time.temporal.ChronoUnit.DAYS.between(start, prevEnd) + 1;
+            out.set(i, new InnovationPhaseRequest(p.name(), p.phaseTypeEnum(), plusDays(p.startDate(), days), plusDays(p.endDate(), days),
+                    p.description(), p.reviewCouncilLevel(), p.phaseOrer(), p.isDeadline(), p.allowLateSubmission(),
+                    p.lateSubmissionUntil() == null ? null : plusDays(p.lateSubmissionUntil(), days)));
+        }
+        return out;
+    }
+
+    private static Date plusDays(Date date, long days) {
+        return dateOf(InnovationSchedule.day(date).plusDays(days));
+    }
+
+    /**
+     * Lịch mới của các hội đồng đang mở theo lịch đợt (bỏ hội đồng khoa có lịch riêng) khi giai đoạn chấm cùng cấp đổi ngày:
+     * hội đồng đang kết thúc cùng ngày với giai đoạn cũ thì kết thúc theo giai đoạn mới; bắt đầu không sớm hơn giai đoạn mới.
+     */
+    private java.util.Map<Council, fit.iuh.innovation.service.council.CouncilSchedule.Window> followingCouncilWindows(
+            InnovationRound round, List<InnovationPhase> current, List<InnovationPhaseRequest> next) {
+        java.util.Map<Council, fit.iuh.innovation.service.council.CouncilSchedule.Window> out = new java.util.LinkedHashMap<>();
+        if (next == null || next.size() != current.size()) return out;
+        for (Council c : councilRepository.findByInnovationRound_IdAndStatusIn(round.getId(), java.util.EnumSet.of(
+                fit.iuh.innovation.entity.enums.CouncilStatus.NEW, fit.iuh.innovation.entity.enums.CouncilStatus.IN_PROGRESS))) {
+            if (c.getStartDate() == null || c.getEndDate() == null) continue;
+            if (c.getReviewCouncilLevelEnum() == fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA && c.getDepartment() != null
+                    && round.scheduleOf(c.getDepartment().getId()) != null) continue; // khoa có lịch riêng: "Giai đoạn khoa" lo
+            for (int i = 0; i < current.size(); i++) {
+                var old = current.get(i);
+                if (old.getPhaseType() != fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING
+                        || old.getReviewCouncilLevel() != c.getReviewCouncilLevelEnum()) continue;
+                var oldEnd = InnovationSchedule.day(old.getEndDate());
+                var newStart = InnovationSchedule.day(next.get(i).startDate());
+                var newEnd = InnovationSchedule.day(next.get(i).endDate());
+                var start = InnovationSchedule.day(c.getStartDate());
+                var end = InnovationSchedule.day(c.getEndDate());
+                var s2 = start.isBefore(newStart) ? newStart : start;
+                var e2 = end.equals(oldEnd) || end.isAfter(newEnd) ? newEnd : end;
+                if (e2.isBefore(s2)) e2 = s2;
+                if (!s2.equals(start) || !e2.equals(end)) out.put(c, new fit.iuh.innovation.service.council.CouncilSchedule.Window(s2, e2));
+            }
+        }
+        return out;
     }
 
     /**
@@ -469,6 +541,12 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
      * của hội đồng là quyết định nghiệp vụ của người quản lý hội đồng.
      */
     private void assertCouncilsStillFitScoringPhases(String roundId, List<InnovationPhaseRequest> phases) {
+        assertCouncilsStillFitScoringPhases(roundId, phases, java.util.Map.of());
+    }
+
+    /** {@code adjusted}: lịch mới của các hội đồng sẽ được dời theo giai đoạn — kiểm tra theo lịch mới đó. */
+    private void assertCouncilsStillFitScoringPhases(String roundId, List<InnovationPhaseRequest> phases,
+                                                     java.util.Map<Council, fit.iuh.innovation.service.council.CouncilSchedule.Window> adjusted) {
         List<Council> conflicts = councilRepository.findByInnovationRound_IdAndStatusIn(roundId,
                         java.util.EnumSet.of(fit.iuh.innovation.entity.enums.CouncilStatus.NEW,
                                 fit.iuh.innovation.entity.enums.CouncilStatus.IN_PROGRESS))
@@ -478,7 +556,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                         && c.getInnovationRound() != null && c.getInnovationRound().scheduleOf(c.getDepartment().getId()) != null))
                 .filter(c -> !fit.iuh.innovation.service.council.CouncilSchedule.fitsPhaseRequests(
                         phases, c.getReviewCouncilLevelEnum(),
-                        fit.iuh.innovation.service.council.CouncilSchedule.windowOf(c)))
+                        adjusted.containsKey(c) ? adjusted.get(c) : fit.iuh.innovation.service.council.CouncilSchedule.windowOf(c)))
                 .toList();
         if (!conflicts.isEmpty()) {
             log.warn("Round {} phase change rejected, councils out of scoring phase: {}", roundId,

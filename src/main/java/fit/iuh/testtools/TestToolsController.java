@@ -72,10 +72,7 @@ public class TestToolsController {
             days[0] = ChronoUnit.DAYS.between(InnovationSchedule.today(), InnovationSchedule.day(target.getStartDate()));
             round.setStartDate(shift(round.getStartDate(), days[0]));
             round.setEndDate(shift(round.getEndDate(), days[0]));
-            for (InnovationPhase p : round.getInnovationPhases()) {
-                p.setStartDate(shift(p.getStartDate(), days[0]));
-                p.setEndDate(shift(p.getEndDate(), days[0]));
-            }
+            shiftPhasesAndFacultySchedules(round, days[0]);
             for (Council c : councils.findByInnovationRound_Id(roundId)) {
                 c.setStartDate(shift(c.getStartDate(), days[0]));
                 c.setEndDate(shift(c.getEndDate(), days[0]));
@@ -107,10 +104,7 @@ public class TestToolsController {
             days[0] = ChronoUnit.DAYS.between(InnovationSchedule.today().minusDays(1), InnovationSchedule.day(round.getEndDate()));
             round.setStartDate(shift(round.getStartDate(), days[0]));
             round.setEndDate(shift(round.getEndDate(), days[0]));
-            for (InnovationPhase p : round.getInnovationPhases()) {
-                p.setStartDate(shift(p.getStartDate(), days[0]));
-                p.setEndDate(shift(p.getEndDate(), days[0]));
-            }
+            shiftPhasesAndFacultySchedules(round, days[0]);
             for (Council c : councils.findByInnovationRound_Id(roundId)) {
                 c.setStartDate(shift(c.getStartDate(), days[0]));
                 c.setEndDate(shift(c.getEndDate(), days[0]));
@@ -121,6 +115,25 @@ public class TestToolsController {
         lifecycle.runDaily();
         return ApiResponse.<Object>builder().message("Đã kết thúc đợt (lịch dời " + days[0] + " ngày).")
                 .result(roundService.getOperationWindow(roundId)).build();
+    }
+
+    /** Giai đoạn (kể cả ngày "Nộp trễ đến") và lịch riêng của các khoa dời cùng số ngày với đợt. */
+    private static void shiftPhasesAndFacultySchedules(InnovationRound round, long days) {
+        for (InnovationPhase p : round.getInnovationPhases()) {
+            p.setStartDate(shift(p.getStartDate(), days));
+            p.setEndDate(shift(p.getEndDate(), days));
+            p.setLateSubmissionUntil(shift(p.getLateSubmissionUntil(), days));
+        }
+        if (round.getDepartmentSchedules() != null) round.getDepartmentSchedules().forEach(s -> {
+            s.setSubmissionStart(shiftDay(s.getSubmissionStart(), days));
+            s.setSubmissionEnd(shiftDay(s.getSubmissionEnd(), days));
+            s.setScoringStart(shiftDay(s.getScoringStart(), days));
+            s.setScoringEnd(shiftDay(s.getScoringEnd(), days));
+        });
+    }
+
+    private static java.time.LocalDate shiftDay(java.time.LocalDate day, long days) {
+        return day == null ? null : day.minusDays(days);
     }
 
     private static Date shift(Date date, long days) {

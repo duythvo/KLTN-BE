@@ -103,4 +103,10 @@ class DepartmentScheduleRulesTest {
         assertEquals(Stage.FINISHED, DepartmentScheduleService.stage(today.minusDays(9), today.minusDays(5), today.minusDays(4), today.minusDays(1), today));
         assertEquals(Stage.NOT_STARTED, DepartmentScheduleService.stage(today.plusDays(1), today.plusDays(2), today.plusDays(3), today.plusDays(4), today));
     }
+
+    @Test
+    void submittingWhileTheFacultyIsScoringIsLate() {
+        assertTrue(InnovationSchedule.isLateSubmission(withFaculty(-10, 1, -2, 3), "d1", today), "khoa đã sang Chấm: gia hạn nộp = nộp trễ");
+        assertFalse(InnovationSchedule.isLateSubmission(withFaculty(-10, 1, 2, 5), "d1", today), "khoa còn trong Nộp: không trễ");
+    }
 }
