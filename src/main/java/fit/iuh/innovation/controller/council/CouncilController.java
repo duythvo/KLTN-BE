@@ -105,10 +105,11 @@ public class CouncilController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Danh sách Hội đồng của tôi", description = "Lấy danh sách các Hội đồng thẩm định mà người dùng hiện tại được phân công là thành viên.")
     public ApiResponse<PageResponse<CouncilResponse>> getMyCouncils(@RequestParam(defaultValue = "0") int page,
-                                                                    @RequestParam(defaultValue = "10") int size, @RequestParam(required=false) String roundId, @RequestParam(required=false) ReviewCouncilLevelEnum level) {
+                                                                    @RequestParam(defaultValue = "10") int size, @RequestParam(required=false) String roundId, @RequestParam(required=false) ReviewCouncilLevelEnum level,
+                                                                    @RequestParam(required=false) String keyword, @RequestParam(required=false) fit.iuh.innovation.entity.enums.CouncilStatus status) {
         Pageable pageable = buildPageable(page, size);
         return ApiResponse.<PageResponse<CouncilResponse>>builder()
-                .result(councilService.getMyCouncils(pageable,roundId,level))
+                .result(councilService.getMyCouncils(pageable,roundId,level,keyword,status))
                 .build();
     }
 
@@ -183,7 +184,7 @@ public class CouncilController {
                                                                                        @RequestParam(defaultValue = "0") int page,
                                                                                        @RequestParam(defaultValue = "10") int size,
                                                                                        @RequestParam(required = false) String keyword,
-                                                                                       @RequestParam(required = false) fit.iuh.innovation.entity.enums.InnovationStatus status) {
+                                                                                       @RequestParam(required = false) java.util.List<fit.iuh.innovation.entity.enums.InnovationStatus> status) {
         Pageable pageable = buildPageable(page, size);
         return ApiResponse.<PageResponse<CouncilInnovationResponse>>builder()
                 .result(councilService.getCouncilInnovations(councilId, pageable, keyword, status))
@@ -193,11 +194,12 @@ public class CouncilController {
     @GetMapping("/results-summary")
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT','QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Kết quả các hội đồng đã đóng", description = "Số liệu từng hội đồng và bảng xếp hạng sáng kiến theo điểm, lọc theo cấp / đợt / khoa.")
-    public ApiResponse<fit.iuh.innovation.dto.response.council.CouncilResultsSummary> resultsSummary(@RequestParam String level,
+    public ApiResponse<fit.iuh.innovation.dto.response.council.CouncilResultsSummary.Paged> resultsSummary(@RequestParam String level,
             @RequestParam(required = false) String roundId, @RequestParam(required = false) String departmentId,
-            @RequestParam(required = false) String keyword, @RequestParam(required = false) String result) {
-        return ApiResponse.<fit.iuh.innovation.dto.response.council.CouncilResultsSummary>builder()
-                .result(councilService.resultsSummary(level, roundId, departmentId, keyword, result)).build();
+            @RequestParam(required = false) String keyword, @RequestParam(required = false) String result,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.<fit.iuh.innovation.dto.response.council.CouncilResultsSummary.Paged>builder()
+                .result(councilService.resultsSummary(level, roundId, departmentId, keyword, result).page(page, size)).build();
     }
 
     @GetMapping("/{councilId}/results")

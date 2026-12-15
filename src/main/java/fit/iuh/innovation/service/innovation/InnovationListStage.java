@@ -62,13 +62,16 @@ public enum InnovationListStage {
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_KEY, "Mục danh sách không hợp lệ: " + key));
     }
 
-    /** Statuses to query: the stage's statuses, narrowed to one status when a status filter is also given. */
+    /**
+     * Statuses to query: the stage's statuses, narrowed by a status filter when one is given. The filter may list
+     * several statuses separated by commas (one UI label can cover two statuses, e.g. "Chờ Trường duyệt").
+     */
     public List<InnovationStatus> query(String status) {
         if (status == null || status.isBlank()) return List.copyOf(statuses);
-        InnovationStatus requested;
-        try { requested = InnovationStatus.valueOf(status); }
-        catch (IllegalArgumentException e) { throw new AppException(ErrorCode.INVALID_KEY, "Trạng thái không hợp lệ: " + status); }
-        return statuses.contains(requested) ? List.of(requested) : List.of();
+        return Arrays.stream(status.split(",")).map(String::trim).filter(s -> !s.isEmpty()).map(s -> {
+            try { return InnovationStatus.valueOf(s); }
+            catch (IllegalArgumentException e) { throw new AppException(ErrorCode.INVALID_KEY, "Trạng thái không hợp lệ: " + s); }
+        }).filter(statuses::contains).distinct().toList();
     }
 
     private static Set<InnovationStatus> nonDraft() {

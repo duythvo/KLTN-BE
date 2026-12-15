@@ -25,7 +25,13 @@ public class UnitMinutesController {
 
     @GetMapping
     @Operation(summary = "Biên bản họp đơn vị đã lập", description = "Khoa thấy biên bản của khoa mình; QLKH thấy tất cả.")
-    public ApiResponse<List<UnitMinutesService.View>> list(@RequestParam(required = false) String roundId) {
-        return ApiResponse.<List<UnitMinutesService.View>>builder().result(service.list(roundId)).build();
+    public ApiResponse<fit.iuh.shared.dto.response.PageResponse<UnitMinutesService.View>> list(@RequestParam(required = false) String roundId,
+            @RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+        String term = q == null ? "" : q.trim().toLowerCase(java.util.Locale.ROOT);
+        var rows = service.list(roundId).stream().filter(v -> term.isEmpty()
+                || (v.fileName() != null && v.fileName().toLowerCase(java.util.Locale.ROOT).contains(term))
+                || (v.departmentName() != null && v.departmentName().toLowerCase(java.util.Locale.ROOT).contains(term))).toList();
+        return ApiResponse.<fit.iuh.shared.dto.response.PageResponse<UnitMinutesService.View>>builder()
+                .result(fit.iuh.shared.dto.response.PageResponse.slice(rows, page, size)).build();
     }
 }

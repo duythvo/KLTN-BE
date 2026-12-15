@@ -21,6 +21,8 @@ public interface CouncilService {
 
     PageResponse<CouncilResponse> getMyCouncils(Pageable pageable);
     PageResponse<CouncilResponse> getMyCouncils(Pageable pageable,String roundId,fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level);
+    PageResponse<CouncilResponse> getMyCouncils(Pageable pageable,String roundId,fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum level,
+                                                String keyword,fit.iuh.innovation.entity.enums.CouncilStatus status);
 
     CouncilResponse addMember(String councilId, CouncilMemberCreateRequest request);
 
@@ -38,7 +40,7 @@ public interface CouncilService {
     }
 
     PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword,
-                                                                  fit.iuh.innovation.entity.enums.InnovationStatus status);
+                                                                  java.util.Collection<fit.iuh.innovation.entity.enums.InnovationStatus> statuses);
 
     List<CouncilResultResponse> getCouncilResults(String councilId);
 

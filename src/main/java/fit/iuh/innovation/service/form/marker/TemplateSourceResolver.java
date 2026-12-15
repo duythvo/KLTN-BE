@@ -463,6 +463,6 @@ public class TemplateSourceResolver {
             default->null;
         };
     }
-    private String statusLabel(InnovationStatus s){return switch(s){case DRAFT->"Bản nháp";case SUBMITTED->"Đã nộp";case PENDING_KHOA_REVIEW->"Chờ khoa duyệt";case KHOA_APPROVED->"Khoa đã duyệt";case KHOA_REJECTED->"Khoa từ chối";case PENDING_TRUONG_REVIEW->"Chờ trường duyệt";case TRUONG_APPROVED->"Trường đã duyệt";case TRUONG_REJECTED->"Trường từ chối";case FINAL_APPROVED->"Đã công bố";};}
+    private String statusLabel(InnovationStatus s){return switch(s){case DRAFT->"Bản nháp";case SUBMITTED->"Đã nộp";case PENDING_KHOA_REVIEW->"Chờ Khoa duyệt";case KHOA_APPROVED,PENDING_TRUONG_REVIEW->"Chờ Trường duyệt";case KHOA_REJECTED->"Khoa từ chối";case TRUONG_APPROVED->"Chờ công nhận";case TRUONG_REJECTED->"Trường từ chối";case FINAL_APPROVED->"Đã công nhận";};}
     private static MarkerTemplateValidationException fail(String message){return new MarkerTemplateValidationException(message);}
 }

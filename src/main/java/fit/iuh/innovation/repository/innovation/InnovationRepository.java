@@ -97,7 +97,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         from innovations i
                         where (i.user_id = :userId
                              or (i.status <> 'DRAFT' and exists (select 1 from co_innovation c where c.innovation_id = i.id and c.user_id = :userId)))
-                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:status is null or :status = '' or i.status = any(string_to_array(cast(:status as varchar), ',')))
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%'))
@@ -111,7 +111,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         from innovations i
                         where (i.user_id = :userId
                              or (i.status <> 'DRAFT' and exists (select 1 from co_innovation c where c.innovation_id = i.id and c.user_id = :userId)))
-                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:status is null or :status = '' or i.status = any(string_to_array(cast(:status as varchar), ',')))
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
                              or coalesce(i.basic_text, '') ilike concat('%', :keyword, '%'))
@@ -169,7 +169,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         join users u on i.user_id = u.user_id
                         where u.department_id = :departmentId
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
-                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:status is null or :status = '' or i.status = any(string_to_array(cast(:status as varchar), ',')))
                             and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
@@ -183,7 +183,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         join users u on i.user_id = u.user_id
                         where u.department_id = :departmentId
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
-                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:status is null or :status = '' or i.status = any(string_to_array(cast(:status as varchar), ',')))
                             and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
@@ -203,7 +203,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         left join users u on i.user_id = u.user_id
                         where (:departmentId is null or :departmentId = '' or u.department_id = :departmentId)
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
-                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:status is null or :status = '' or i.status = any(string_to_array(cast(:status as varchar), ',')))
                             and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')
@@ -217,7 +217,7 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
                         left join users u on i.user_id = u.user_id
                         where (:departmentId is null or :departmentId = '' or u.department_id = :departmentId)
                             and (:roundId is null or :roundId = '' or i.innovation_round_id = :roundId)
-                            and (:status is null or :status = '' or i.status = cast(:status as varchar))
+                            and (:status is null or :status = '' or i.status = any(string_to_array(cast(:status as varchar), ',')))
                             and i.status <> 'DRAFT'
                             and (:keyword is null or :keyword = ''
                              or i.innovation_name ilike concat('%', :keyword, '%')

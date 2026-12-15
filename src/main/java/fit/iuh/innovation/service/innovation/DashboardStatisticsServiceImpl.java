@@ -77,9 +77,9 @@ public class DashboardStatisticsServiceImpl implements DashboardStatisticsServic
         long rejected=count(scored,InnovationStatus.KHOA_REJECTED,InnovationStatus.TRUONG_REJECTED);
         // Nhãn trùng nhãn trạng thái sáng kiến ở FE (features/innovations/status.ts)
         List<DashboardStatisticsResponse.Stage> stages=List.of(
-                stage("khoa","Chờ khoa duyệt",khoa,InnovationStatus.SUBMITTED,InnovationStatus.PENDING_KHOA_REVIEW),
-                stage("truong","Chờ trường duyệt",truong,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW),
-                stage("truong-approved","Trường đạt – chờ công bố",awaitingPublication,InnovationStatus.TRUONG_APPROVED),
+                stage("khoa","Chờ Khoa duyệt",khoa,InnovationStatus.SUBMITTED,InnovationStatus.PENDING_KHOA_REVIEW),
+                stage("truong","Chờ Trường duyệt",truong,InnovationStatus.KHOA_APPROVED,InnovationStatus.PENDING_TRUONG_REVIEW),
+                stage("truong-approved","Chờ công nhận",awaitingPublication,InnovationStatus.TRUONG_APPROVED),
                 stage("recognized","Đã công nhận",approved,InnovationStatus.FINAL_APPROVED),
                 stage("khoa-rejected","Khoa từ chối",count(scored,InnovationStatus.KHOA_REJECTED),InnovationStatus.KHOA_REJECTED),
                 stage("truong-rejected","Trường từ chối",count(scored,InnovationStatus.TRUONG_REJECTED),InnovationStatus.TRUONG_REJECTED));

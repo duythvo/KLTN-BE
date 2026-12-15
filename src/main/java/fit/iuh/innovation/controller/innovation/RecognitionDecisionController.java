@@ -2,6 +2,7 @@ package fit.iuh.innovation.controller.innovation;
 
 import fit.iuh.innovation.service.innovation.RecognitionDecisionService;
 import fit.iuh.shared.dto.response.ApiResponse;
+import fit.iuh.shared.dto.response.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -27,17 +28,21 @@ public class RecognitionDecisionController {
     @GetMapping("/pending")
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Sáng kiến Trường đã duyệt, chờ quyết định công bố")
-    public ApiResponse<List<RecognitionDecisionService.Pending>> pending(@RequestParam(required = false) String roundId,
-                                                                    @RequestParam(required = false) String q) {
-        return ApiResponse.<List<RecognitionDecisionService.Pending>>builder().result(service.pending(roundId, q)).build();
+    public ApiResponse<PageResponse<RecognitionDecisionService.Pending>> pending(@RequestParam(required = false) String roundId,
+                                                                    @RequestParam(required = false) String q,
+                                                                    @RequestParam(defaultValue = "0") int page,
+                                                                    @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.<PageResponse<RecognitionDecisionService.Pending>>builder().result(PageResponse.slice(service.pending(roundId, q), page, size)).build();
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Các quyết định công bố đã ban hành")
-    public ApiResponse<List<RecognitionDecisionService.View>> list(@RequestParam(required = false) String roundId,
-                                                              @RequestParam(required = false) String q) {
-        return ApiResponse.<List<RecognitionDecisionService.View>>builder().result(service.list(roundId, q)).build();
+    public ApiResponse<PageResponse<RecognitionDecisionService.View>> list(@RequestParam(required = false) String roundId,
+                                                              @RequestParam(required = false) String q,
+                                                              @RequestParam(defaultValue = "0") int page,
+                                                              @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.<PageResponse<RecognitionDecisionService.View>>builder().result(PageResponse.slice(service.list(roundId, q), page, size)).build();
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

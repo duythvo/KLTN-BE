@@ -56,11 +56,11 @@ public interface CouncilInnovationRepository extends JpaRepository<CouncilInnova
            LEFT JOIN FETCH u.department d
            WHERE ci.council.id = :councilId
              AND (:keyword IS NULL OR :keyword = '' OR i.innovationName ILIKE CONCAT('%', :keyword, '%'))
-             AND (:status IS NULL OR i.status = :status)
+             AND i.status IN :statuses
            """)
     Page<CouncilInnovation> searchByCouncilId(@Param("councilId") String councilId,
                                               @Param("keyword") String keyword,
-                                              @Param("status") fit.iuh.innovation.entity.enums.InnovationStatus status,
+                                              @Param("statuses") java.util.Collection<fit.iuh.innovation.entity.enums.InnovationStatus> statuses,
                                               Pageable pageable);
 
     boolean existsByCouncil_IdAndInnovation_Id(String councilId, String innovationId);

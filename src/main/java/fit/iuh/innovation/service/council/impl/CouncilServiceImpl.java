@@ -247,8 +247,14 @@ public class CouncilServiceImpl implements CouncilService {
 
     @Override @Transactional(readOnly = true)
     public PageResponse<CouncilResponse> getMyCouncils(Pageable pageable,String roundId,ReviewCouncilLevelEnum level) {
+        return getMyCouncils(pageable,roundId,level,null,null);
+    }
+
+    @Override @Transactional(readOnly = true)
+    public PageResponse<CouncilResponse> getMyCouncils(Pageable pageable,String roundId,ReviewCouncilLevelEnum level,String keyword,CouncilStatus status) {
         User currentUser = getCurrentUser();
-        Page<Council> page = councilRepository.findOwnFiltered(currentUser.getId(), roundId, level, pageable);
+        String term = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        Page<Council> page = councilRepository.searchOwn(currentUser.getId(), roundId, level, term, status, pageable);
         List<CouncilResponse> responses = councilResponses(page.getContent());
 
         return PageResponse.<CouncilResponse>builder()
@@ -505,12 +511,13 @@ public class CouncilServiceImpl implements CouncilService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword, InnovationStatus status) {
+    public PageResponse<CouncilInnovationResponse> getCouncilInnovations(String councilId, Pageable pageable, String keyword, java.util.Collection<InnovationStatus> statuses) {
         Council council = councilRepository.findById(councilId)
                 .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
         assertCanView(council);
 
-        Page<CouncilInnovation> page = councilInnovationRepository.searchByCouncilId(councilId, sanitizeKeyword(keyword), status, pageable);
+        Page<CouncilInnovation> page = councilInnovationRepository.searchByCouncilId(councilId, sanitizeKeyword(keyword),
+                statuses == null || statuses.isEmpty() ? java.util.EnumSet.allOf(InnovationStatus.class) : statuses, pageable);
 
         // Batch load điểm của cả hội đồng (1 query) thay vì N+1 theo từng dòng
         User viewer = getCurrentUser();
