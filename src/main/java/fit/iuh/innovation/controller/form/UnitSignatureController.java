@@ -2,6 +2,7 @@ package fit.iuh.innovation.controller.form;
 
 import fit.iuh.innovation.service.form.UnitSignatureService;
 import fit.iuh.shared.dto.response.ApiResponse;
+import fit.iuh.shared.dto.response.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,10 +22,12 @@ public class UnitSignatureController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA')")
     @Operation(summary = "Mẫu 2 chờ ký (signed=false) hoặc đã ký (signed=true) của đơn vị")
-    public ApiResponse<List<UnitSignatureService.Row>> list(@RequestParam(defaultValue = "false") boolean signed,
+    public ApiResponse<PageResponse<UnitSignatureService.Row>> list(@RequestParam(defaultValue = "false") boolean signed,
                                                             @RequestParam(required = false) String roundId,
-                                                            @RequestParam(required = false) String q) {
-        return ApiResponse.<List<UnitSignatureService.Row>>builder().result(service.list(signed, roundId, q)).build();
+                                                            @RequestParam(required = false) String q,
+                                                            @RequestParam(defaultValue = "0") int page,
+                                                            @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.<PageResponse<UnitSignatureService.Row>>builder().result(PageResponse.slice(service.list(signed, roundId, q), page, size)).build();
     }
 
     @PostMapping("/sign")

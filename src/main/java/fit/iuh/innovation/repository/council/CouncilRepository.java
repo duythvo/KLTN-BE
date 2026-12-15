@@ -52,6 +52,13 @@ public interface CouncilRepository extends JpaRepository<Council, String> {
     @Query("SELECT DISTINCT c FROM Council c JOIN c.councilMembers m WHERE m.user.id=:userId AND (:roundId IS NULL OR c.innovationRound.id=:roundId) AND (:level IS NULL OR c.reviewCouncilLevelEnum=:level) ORDER BY c.createdAt DESC NULLS LAST")
     Page<Council> findOwnFiltered(@Param("userId") String userId,@Param("roundId") String roundId,@Param("level") ReviewCouncilLevelEnum level,Pageable pageable);
 
+    /** Hội đồng của tôi có tìm theo tên/mã và lọc trạng thái (null = mọi trạng thái). */
+    @Query("SELECT DISTINCT c FROM Council c JOIN c.councilMembers m WHERE m.user.id=:userId AND (:roundId IS NULL OR c.innovationRound.id=:roundId) AND (:level IS NULL OR c.reviewCouncilLevelEnum=:level)"
+            + " AND (:keyword IS NULL OR LOWER(c.name) LIKE LOWER(CONCAT('%',:keyword,'%')) OR LOWER(COALESCE(c.code,'')) LIKE LOWER(CONCAT('%',:keyword,'%')))"
+            + " AND (:status IS NULL OR c.status=:status) ORDER BY c.createdAt DESC NULLS LAST")
+    Page<Council> searchOwn(@Param("userId") String userId,@Param("roundId") String roundId,@Param("level") ReviewCouncilLevelEnum level,
+                            @Param("keyword") String keyword,@Param("status") fit.iuh.innovation.entity.enums.CouncilStatus status,Pageable pageable);
+
     @Query("""
            SELECT DISTINCT c FROM Council c
            JOIN c.councilMembers cm
