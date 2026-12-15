@@ -337,7 +337,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 InnovationPhase old = current.get(i);
                 InnovationPhaseRequest next = requested.get(i);
                 if (!java.util.Objects.equals(old.getName(), next.name()) || old.getPhaseType() != next.phaseTypeEnum()
-                        || old.getReviewCouncilLevel() != next.reviewCouncilLevel()
+                        // cấp hội đồng chỉ có nghĩa với giai đoạn chấm (Nộp / Công bố có thể lưu trống hoặc KHOA tuỳ nơi tạo)
+                        || (old.getPhaseType() == fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING && old.getReviewCouncilLevel() != next.reviewCouncilLevel())
                         || !java.util.Objects.equals(old.getPhaseOrder(), next.phaseOrer())
                         || old.isDeadline() != next.isDeadline() || old.isAllowLateSubmission() != next.allowLateSubmission()) {
                     throw extensionDenied("Chỉ được đổi ngày của giai đoạn \"" + old.getName() + "\".");

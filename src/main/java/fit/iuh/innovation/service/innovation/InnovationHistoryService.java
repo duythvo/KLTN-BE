@@ -54,8 +54,10 @@ public class InnovationHistoryService {
             boolean khoa = c.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA;
             String step = khoa ? "khoa" : "truong";
             if (link.getAssignedAt() != null)
-                out.add(new HistoryEvent(step, "Xếp vào " + (khoa ? "Hội đồng Khoa" : "Hội đồng Trường"), link.getAssignedAt(), null, c.getName(), "default"));
-            if (c.getStatus() == CouncilStatus.COMPLETED) {
+                out.add(new HistoryEvent(step, "Xếp vào " + (khoa ? "Hội đồng Khoa" : "Hội đồng Trường"), link.getAssignedAt(), null,
+                        i.isScore() ? c.getName() : c.getName() + " · chỉ theo dõi", "default"));
+            // bài không chấm điểm: hội đồng không kết luận (Khoa duyệt thẳng — mốc "Khoa duyệt" bên dưới)
+            if (i.isScore() && c.getStatus() == CouncilStatus.COMPLETED) {
                 Date at = c.getUpdatedAt() != null ? c.getUpdatedAt() : c.getFinishAt();
                 if (at == null) continue;
                 boolean passed = (khoa ? PASSED_KHOA : PASSED_TRUONG).contains(i.getStatus());

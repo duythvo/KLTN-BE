@@ -70,7 +70,7 @@ class PhaseScheduleFeedbackTest {
     @Test
     @SuppressWarnings("unchecked")
     void historyHasPhaseMilestonesInOrder() throws Exception {
-        var innovation = Innovation.builder().id("i1").status(InnovationStatus.PENDING_TRUONG_REVIEW).submittedAt(d("2026-12-02")).build();
+        var innovation = Innovation.builder().id("i1").isScore(true).status(InnovationStatus.PENDING_TRUONG_REVIEW).submittedAt(d("2026-12-02")).build();
         var khoa = Council.builder().id("c1").name("HĐ Khoa CNTT").reviewCouncilLevelEnum(ReviewCouncilLevelEnum.KHOA)
                 .status(CouncilStatus.COMPLETED).build();
         khoa.setUpdatedAt(d("2026-12-20"));
