@@ -22,6 +22,9 @@ public interface InnovationService {
     /** Người đang đăng nhập (tác giả) còn sửa được hồ sơ: bản nháp, hoặc đã nộp mà còn trong hạn nộp. */
     boolean canEdit(String innovationId);
 
+    /** Id các bài đã nộp của người đang đăng nhập còn sửa được (còn hạn nộp, chưa gán hội đồng) — để danh sách chỉ hiện nút Sửa đúng bài. */
+    java.util.Set<String> editableSubmittedIds();
+
     InnovationStatisticsResponse getStatistics();
 
     InnovationRoundResponse checkInnovationRound();

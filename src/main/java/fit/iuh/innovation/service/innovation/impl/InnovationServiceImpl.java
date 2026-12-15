@@ -467,6 +467,16 @@ public class InnovationServiceImpl implements InnovationService {
         return Objects.equals(innovation.getCreatedBy(), getCurrentUser().getPersonalId()) && authorCanEdit(innovation);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Set<String> editableSubmittedIds() {
+        User currentUser = getCurrentUser();
+        return innovationRepository.searchMyInnovations(currentUser.getId(), null, null, InnovationStatus.SUBMITTED.name(), null,
+                        org.springframework.data.domain.PageRequest.of(0, 100)).stream()
+                .filter(i -> Objects.equals(i.getCreatedBy(), currentUser.getPersonalId()) && authorCanEdit(i))
+                .map(Innovation::getId).collect(java.util.stream.Collectors.toSet());
+    }
+
     private boolean isValidAction(String action) {
         return action == null || action.equalsIgnoreCase("DRAFT") || action.equalsIgnoreCase("SUBMIT");
     }
