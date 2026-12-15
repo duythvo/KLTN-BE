@@ -49,6 +49,7 @@ public class DuplicateCheckService {
     private final TemplateSourceResolver templates;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
+    private final fit.iuh.innovation.service.innovation.InnovationAccess access;
 
     // shortcut: hàng chờ trong RAM — khởi động lại thì mất; đồng bộ đêm (bước 5) kiểm tra lại sáng kiến chưa có kết quả
     private final Map<String, Instant> pending = new ConcurrentHashMap<>();
@@ -154,35 +155,56 @@ public class DuplicateCheckService {
         }
     }
 
+    static final int SHOWN = 3;
+    private static final Set<InnovationStatus> NOT_LISTED = EnumSet.of(InnovationStatus.DRAFT, InnovationStatus.KHOA_REJECTED, InnovationStatus.TRUONG_REJECTED);
+
     /**
-     * Gắn cho từng ứng viên theo người xem: mine (người xem là tác giả/đồng tác giả bài kia), sameAuthor (hai bài chung tác giả),
-     * otherStatus (bài kia bị Khoa / Trường từ chối).
+     * Kết quả lưu lúc kiểm tra có thể đã cũ → lọc theo trạng thái hiện tại rồi giữ SHOWN bài: bỏ bài đã xoá, nháp, bị Khoa / Trường
+     * từ chối, chưa công nhận mà đợt đã công bố. Gắn theo người xem: recognized, sameRound, mine, sameAuthor, canCompare
+     * (bài cùng đợt chưa công nhận: chỉ tác giả bài đó hoặc người có quyền đọc nó — không phải tác giả bài đang xem — mới so sánh;
+     * không so được thì bỏ cả tên khoa, chỉ còn tên bài).
      */
     @SuppressWarnings("unchecked")
-    public Map<String, Object> annotate(String innovationId, Map<String, Object> r, fit.iuh.shared.entity.User viewer) {
-        if (r == null || !(r.get("candidates") instanceof List<?> list) || list.isEmpty()) return r;
+    public Map<String, Object> annotate(String innovationId, Map<String, Object> r) {
+        if (r == null || !(r.get("candidates") instanceof List<?> list)) return r;
         return tx.execute(s -> {
+            var viewer = access.viewer();
             Innovation idea = innovations.findById(innovationId).orElse(null);
+            boolean viewerIsAuthor = CouncilScoringRules.isAuthor(idea, viewer);
             List<String> ids = list.stream().map(x -> Objects.toString(((Map<String, Object>) x).get("documentId"), null)).filter(Objects::nonNull).toList();
             Map<String, Innovation> others = new HashMap<>();
             innovations.findAllById(ids).forEach(i -> others.put(i.getId(), i));
+            LocalDate today = InnovationSchedule.today();
             Map<String, Object> out = new LinkedHashMap<>(r);
-            out.put("candidates", list.stream().map(x -> {
-                Map<String, Object> m = new LinkedHashMap<>((Map<String, Object>) x);
+            out.put("candidates", list.stream().map(x -> new LinkedHashMap<>((Map<String, Object>) x))
+                    .filter(m -> listed(others.get(Objects.toString(m.get("documentId"), "")), today)).limit(SHOWN).map(m -> {
                 Innovation other = others.get(Objects.toString(m.get("documentId"), ""));
-                m.put("mine", CouncilScoringRules.isAuthor(other, viewer));
+                boolean recognized = other.getStatus() == InnovationStatus.FINAL_APPROVED;
+                boolean mine = CouncilScoringRules.isAuthor(other, viewer);
+                boolean canCompare = recognized || mine || (!viewerIsAuthor && access.canRead(other, viewer));
+                m.put("recognized", recognized);
+                m.put("sameRound", !recognized);
+                m.put("mine", mine);
                 m.put("sameAuthor", shareAuthor(idea, other));
-                m.put("otherStatus", other != null && (other.getStatus() == InnovationStatus.KHOA_REJECTED
-                        || other.getStatus() == InnovationStatus.TRUONG_REJECTED) ? other.getStatus().name() : null);
-                return m;
+                m.put("canCompare", canCompare);
+                if (!canCompare) m.remove("departmentName");
+                return (Map<String, Object>) m;
             }).toList());
             return out;
         });
     }
 
-    /** Người dùng là tác giả / đồng tác giả của sáng kiến (gọi được ngoài transaction). */
-    public boolean isAuthorOf(String innovationId, fit.iuh.shared.entity.User user) {
-        return Boolean.TRUE.equals(tx.execute(s -> innovations.findById(innovationId).map(i -> CouncilScoringRules.isAuthor(i, user)).orElse(false)));
+    /** Còn được hiện trong danh sách tương tự: đã công nhận, hoặc đã nộp chưa bị từ chối và đợt chưa công bố. */
+    static boolean listed(Innovation other, LocalDate today) {
+        if (other == null) return false;
+        if (other.getStatus() == InnovationStatus.FINAL_APPROVED) return true;
+        return !NOT_LISTED.contains(other.getStatus()) && !InternalAiController.expired(other.getInnovationRound(), today);
+    }
+
+    /** Bản nháp chỉ so được với bài đã công nhận hoặc bài của chính người xem (bài cùng đợt của người khác: không xem nội dung). */
+    public boolean draftComparable(String otherId) {
+        return Boolean.TRUE.equals(tx.execute(s -> innovations.findById(otherId).map(o -> o.getStatus() == InnovationStatus.FINAL_APPROVED
+                || CouncilScoringRules.isAuthor(o, access.viewer())).orElse(false)));
     }
 
     /** Hai sáng kiến có chung tác giả chính hoặc đồng tác giả. */

@@ -34,8 +34,6 @@ public class InternalAiController {
 
     private final InnovationRoundRepository rounds;
 
-    /** Sáng kiến chưa công nhận được giữ trong kho thêm chừng này ngày sau khi đợt công bố, rồi AI tự xoá ở lần đồng bộ kế tiếp. */
-    static final int KEEP_DAYS_AFTER_PUBLISH = 30;
 
     public InternalAiController(@Value("${ai.inbound-key:}") String key, DuplicateCheckRepository ids,
                                 InnovationRepository innovations, DuplicateCheckService service, InnovationRoundRepository rounds) {
@@ -55,21 +53,21 @@ public class InternalAiController {
         return r.getEndDate() == null ? null : InnovationSchedule.day(r.getEndDate()).plusDays(1);
     }
 
-    /** Đợt đã công bố quá hạn giữ → sáng kiến chưa công nhận của đợt không còn trong kho. */
+    /** Đợt đã công bố (kết thúc) → sáng kiến chưa công nhận của đợt rời kho đối chiếu ở lần đồng bộ 2:00 của ngày công bố. */
     static boolean expired(InnovationRound r, LocalDate today) {
         LocalDate published = r == null ? null : publishedOn(r);
-        return published != null && today.isAfter(published.plusDays(KEEP_DAYS_AFTER_PUBLISH));
+        return published != null && !today.isBefore(published);
     }
 
-    /** Đợt đã công bố quá KEEP_DAYS_AFTER_PUBLISH ngày (luôn có phần tử giả để mệnh đề "not in" hợp lệ). */
     private List<String> expiredRounds() {
         LocalDate today = InnovationSchedule.today();
-        List<String> out = new ArrayList<>(List.of("-"));
+        List<String> out = new ArrayList<>();
         for (InnovationRound r : rounds.findAll()) if (expired(r, today)) out.add(r.getId());
         return out;
     }
 
-    public record Page(List<Map<String, Object>> items, long total, int page) {}
+    /** endedRounds: đợt đã công bố — AI không tính bài chưa công nhận của các đợt này vào chốt chặn xoá hàng loạt. */
+    public record Page(List<Map<String, Object>> items, long total, int page, List<String> endedRounds) {}
 
     @GetMapping("/innovations")
     @Transactional(readOnly = true)
@@ -77,8 +75,11 @@ public class InternalAiController {
                             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "100") int size) {
         if (key.length < 32 || !MessageDigest.isEqual(key, given.getBytes(StandardCharsets.UTF_8)))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        var slice = ids.innovationIds(InnovationStatus.DRAFT, InnovationStatus.FINAL_APPROVED, expiredRounds(), PageRequest.of(Math.max(0, page), Math.min(200, Math.max(1, size))));
+        List<String> ended = expiredRounds();
+        List<String> notIn = new ArrayList<>(ended);
+        notIn.add("-"); // "not in" cần danh sách không rỗng
+        var slice = ids.innovationIds(InnovationStatus.DRAFT, InnovationStatus.FINAL_APPROVED, notIn, PageRequest.of(Math.max(0, page), Math.min(200, Math.max(1, size))));
         var items = innovations.findAllById(slice.getContent()).stream().map(service::payload).toList();
-        return new Page(items, slice.getTotalElements(), page);
+        return new Page(items, slice.getTotalElements(), page, ended);
     }
 }

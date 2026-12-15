@@ -15,11 +15,12 @@ public class InnovationAccess {
     private final CouncilInnovationRepository assignments;
     public User viewer(){return users.findByPersonalId(SecurityContextHolder.getContext().getAuthentication().getName()).orElseThrow(()->new AppException(ErrorCode.USER_NOT_EXISTED));}
     public void requireRead(Innovation idea){
-        User user=viewer();
+        if(!canRead(idea,viewer()))throw new AppException(ErrorCode.UNAUTHORIZED);
+    }
+    public boolean canRead(Innovation idea,User user){
         var roles=user.getRoles().stream().map(r->r.getName()).collect(java.util.stream.Collectors.toSet());
-        if(roles.stream().anyMatch(Set.of("ADMIN","QUAN_TRI_VIEN_QLKH_HTQT")::contains)||CouncilScoringRules.isAuthor(idea,user))return;
-        if(roles.stream().anyMatch(Set.of("QUAN_TRI_VIEN_KHOA")::contains)&&user.getDepartment()!=null&&idea.getUser()!=null&&idea.getUser().getDepartment()!=null&&user.getDepartment().getId().equals(idea.getUser().getDepartment().getId()))return;
-        if(assignments.hasReader(idea.getId(),user.getId()))return;
-        throw new AppException(ErrorCode.UNAUTHORIZED);
+        if(roles.stream().anyMatch(Set.of("ADMIN","QUAN_TRI_VIEN_QLKH_HTQT")::contains)||CouncilScoringRules.isAuthor(idea,user))return true;
+        if(roles.stream().anyMatch(Set.of("QUAN_TRI_VIEN_KHOA")::contains)&&user.getDepartment()!=null&&idea.getUser()!=null&&idea.getUser().getDepartment()!=null&&user.getDepartment().getId().equals(idea.getUser().getDepartment().getId()))return true;
+        return assignments.hasReader(idea.getId(),user.getId());
     }
 }
