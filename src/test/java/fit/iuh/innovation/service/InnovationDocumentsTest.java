@@ -41,6 +41,7 @@ class InnovationDocumentsTest {
     @Mock GeneratedDocumentRepository documents;
     @Mock FileStorageService storage;
     @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
+    @Mock fit.iuh.innovation.repository.council.CouncilInnovationRepository councilInnovations;
     @InjectMocks DocumentGenerationServiceImpl service;
 
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
@@ -98,11 +99,14 @@ class InnovationDocumentsTest {
         verifyNoInteractions(markerDocuments);
     }
 
-    /** Nộp rồi là khoá: hồ sơ đã nộp không điền lại được, kể cả khi còn trong giai đoạn nộp. */
-    @Test void submittedInnovationIsLocked() {
+    /** Bài đã nộp chỉ sửa được khi còn hạn nộp và chưa gán hội đồng (2026-12-14): đã vào hội đồng thì khoá. */
+    @Test void submittedInnovationIsLockedOnceAssignedToACouncil() {
         login("author", "GIANG_VIEN", "USER");
         var mau1 = template("t1");
-        ready(innovation(InnovationStatus.SUBMITTED, InnovationRoundTestFixtures.accepting()), mau1);
+        var innovation = innovation(InnovationStatus.SUBMITTED, InnovationRoundTestFixtures.accepting());
+        ready(innovation, mau1);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "councilInnovations", councilInnovations);
+        when(councilInnovations.existsByInnovation_Id(innovation.getId())).thenReturn(true);
         assertThrows(fit.iuh.shared.exception.MarkerTemplateValidationException.class, () -> service.generateDocument(request("t1")));
         verifyNoInteractions(markerDocuments);
     }
