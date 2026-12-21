@@ -13,11 +13,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Daily round housekeeping: - school votes: once a round's ANNOUNCEMENT phase has started (or the
- * round ended), pending school votes are settled. Recognition (FINAL_APPROVED) is no longer
- * automatic: QLKH publishes a recognition decision (RecognitionDecisionService); - completion:
- * ACTIVE rounds whose end date has passed become COMPLETE. Both are idempotent, so running at
- * startup catches days the server was down.
+ * Việc hằng ngày của đợt:
+ *
+ * <ul>
+ *   <li>biểu quyết cấp Trường: khi giai đoạn Công bố bắt đầu (hoặc đợt kết thúc), chốt các hội đồng
+ *       Trường còn treo. Công nhận (FINAL_APPROVED) không còn tự động: QLKH ban hành quyết định
+ *       công nhận ({@link RecognitionDecisionService});
+ *   <li>kết thúc: đợt đang hoạt động đã qua ngày kết thúc chuyển sang Hoàn tất.
+ * </ul>
+ *
+ * Cả hai idempotent, nên chạy lúc khởi động bù được những ngày server tắt.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,6 +44,7 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
                 "councils"
             },
             allEntries = true)
+    /** Chạy việc hằng ngày cho mọi đợt (xem mô tả lớp). */
     public void runDaily() {
         LocalDate today = InnovationSchedule.today();
         int completed = 0;

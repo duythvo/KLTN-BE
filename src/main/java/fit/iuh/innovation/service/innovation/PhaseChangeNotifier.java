@@ -45,8 +45,10 @@ public class PhaseChangeNotifier {
         }
     }
 
+    /** Ngày của một giai đoạn. */
     public record PhaseDates(String name, LocalDate start, LocalDate end) {}
 
+    /** Lịch riêng của một khoa. */
     public record DeptDates(
             String name,
             LocalDate submissionStart,
@@ -54,6 +56,7 @@ public class PhaseChangeNotifier {
             LocalDate scoringStart,
             LocalDate scoringEnd) {}
 
+    /** Chụp lịch hiện tại của đợt (gọi trước khi sửa). */
     @Transactional(readOnly = true)
     public Snapshot snapshot(String roundId) {
         if (roundId == null) return Snapshot.empty(null);

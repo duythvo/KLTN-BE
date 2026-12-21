@@ -15,15 +15,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Cài đặt {@link ScoringRuleSetService}. Khi khởi động, tạo bộ mặc định (đọc từ {@code
+ * scoring/default-142.json}) nếu chưa có. Các thao tác ghi khóa thư viện để tránh hai bộ mặc định
+ * cùng lúc.
+ */
 @Service
 @Order(2)
 @RequiredArgsConstructor
 public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRuleSetService {
+    /** Id cố định của bộ mặc định tạo sẵn. */
     public static final String DEFAULT_ID = "14200000-0000-4000-8000-000000000001";
+
     private final InnovationDecisionRepository decisions;
     private final ScoringCriteriaMapper mapper;
     private final ObjectMapper json;
 
+    /** Lỗi cấu hình bộ quy tắc không hợp lệ. */
     private AppException invalid(String message) {
         return new AppException(ErrorCode.INVALID_KEY, message);
     }
@@ -100,6 +108,7 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
                 .build();
     }
 
+    /** Chuẩn hóa để tìm kiếm không dấu, không phân biệt hoa thường. */
     private static String plain(String text) {
         if (text == null) return "";
         return java.text.Normalizer.normalize(text.trim(), java.text.Normalizer.Form.NFD)
@@ -119,12 +128,14 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
         return view(defaultEntity());
     }
 
+    /** Bộ mặc định hiện tại. */
     private InnovationDecision defaultEntity() {
         return decisions
                 .findFirstByLibraryTemplateTrueAndDefaultRuleTrueAndArchivedFalse()
                 .orElseThrow(() -> invalid("Chưa có bộ quy tắc mặc định."));
     }
 
+    /** Bộ trong thư viện theo id (báo lỗi nếu không phải bộ thư viện). */
     private InnovationDecision library(String id) {
         return decisions
                 .findById(id)
@@ -132,10 +143,12 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
                 .orElseThrow(() -> invalid("Không tìm thấy bộ quy tắc."));
     }
 
+    /** Bộ đã được đợt nào dùng hoặc đã được sao chép. */
     private boolean used(InnovationDecision d) {
         return !d.getInnovationRounds().isEmpty() || decisions.existsBySourceDecisionId(d.getId());
     }
 
+    /** Chuyển quyết định sang dữ liệu hiển thị. */
     private RuleSet view(InnovationDecision d) {
         return new RuleSet(
                 d.getId(),
@@ -153,6 +166,7 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
                 CouncilScoringRules.criterionDeviationPct(d));
     }
 
+    /** Tiêu chí của quyết định theo thứ tự hiển thị. */
     public static List<ScoringCriteria> ordered(InnovationDecision d) {
         return d == null
                 ? List.of()
@@ -310,6 +324,7 @@ public class ScoringRuleSetServiceImpl implements CommandLineRunner, ScoringRule
         CouncilScoringRules.validateDefinition(target.getScoringCriteria());
     }
 
+    /** Dựng lại yêu cầu cấu hình từ một quyết định có sẵn (để chép bộ mặc định cho đợt). */
     private InnovationDecisionRequest requestOf(InnovationDecision d) {
         return new InnovationDecisionRequest(
                 d.getDecisionNumber(),

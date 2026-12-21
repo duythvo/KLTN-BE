@@ -16,18 +16,39 @@ import java.util.Date;
 import java.util.EnumSet;
 import java.util.List;
 
-/** API dates represent calendar days, serialized as UTC dates, with inclusive end days. */
+/**
+ * Quy tắc lịch của đợt sáng kiến: kiểm tra giai đoạn, và hôm nay đợt có cho nộp / chấm / công bố
+ * không.
+ *
+ * <p>Quy ước ngày: ngày trong API là ngày lịch (lưu dạng 0 giờ UTC), tính cả ngày đầu và ngày cuối;
+ * "hôm nay" tính theo giờ Việt Nam. Thứ tự giai đoạn bắt buộc: Nộp → Chấm cấp Khoa → Chấm cấp
+ * Trường → Công bố. Khoa có lịch riêng (từ 2026-12-12) thì Nộp / Chấm cấp Khoa theo lịch của khoa,
+ * nằm trong khung của đợt ({@link #facultyFrame}).
+ */
 public final class InnovationSchedule {
     private InnovationSchedule() {}
 
+    /** Ngày hôm nay theo giờ Việt Nam. */
     public static LocalDate today() {
         return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
     }
 
+    /** Ngày lịch của một {@link Date} (đọc theo UTC, đúng quy ước lưu ngày). */
     public static LocalDate day(Date date) {
         return java.time.Instant.ofEpochMilli(date.getTime()).atZone(ZoneOffset.UTC).toLocalDate();
     }
 
+    /**
+     * Kiểm tra lịch đợt và danh sách giai đoạn.
+     *
+     * <p>Ràng buộc: đợt kết thúc sau ngày bắt đầu; mỗi giai đoạn có tên, loại, thứ tự liên tiếp từ
+     * 1 (giai đoạn Chấm phải có cấp); nằm trong đợt, không chồng ngày, đúng thứ tự loại; có đủ cả 4
+     * loại; tối đa một hạn chót và hạn chót / nộp trễ chỉ đặt ở giai đoạn Nộp; ngày nộp trễ sau
+     * ngày kết thúc giai đoạn, không sau ngày kết thúc đợt và trước khi Chấm cấp Trường / Công bố
+     * bắt đầu.
+     *
+     * @throws AppException mã lỗi tương ứng ràng buộc bị vi phạm
+     */
     public static void validate(Date start, Date end, List<InnovationPhaseRequest> phases) {
         if (start == null || end == null || !day(end).isAfter(day(start))) {
             throw new AppException(ErrorCode.ROUND_DATES_INVALID);
@@ -142,6 +163,7 @@ public final class InnovationSchedule {
                         "Nhập ngày \"Nộp trễ đến\" cho giai đoạn \"" + p.name() + "\".");
     }
 
+    /** Lịch đã lưu của đợt có hợp lệ theo {@link #validate} không. */
     public static boolean hasValidSchedule(InnovationRound round) {
         if (round == null || round.getInnovationPhases() == null) return false;
         var phases =
@@ -172,6 +194,7 @@ public final class InnovationSchedule {
         }
     }
 
+    /** Đợt Nháp có lịch hợp lệ và hôm nay là ngày bắt đầu: job tự kích hoạt. */
     public static boolean shouldActivateToday(InnovationRound round, LocalDate today) {
         return round != null
                 && round.getInnovationRoundStatus() == InnovationRoundStatus.DRAFT
@@ -180,6 +203,7 @@ public final class InnovationSchedule {
                 && hasValidSchedule(round);
     }
 
+    /** Đợt đang hoạt động và hôm nay nằm trong khoảng ngày của đợt. */
     public static boolean isOpen(InnovationRound round, LocalDate today) {
         return round != null
                 && round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE
@@ -189,10 +213,16 @@ public final class InnovationSchedule {
                 && !today.isAfter(day(round.getEndDate()));
     }
 
+    /** Chặn nộp khi đợt không cho nộp hôm nay (theo lịch đợt). */
     public static void requireSubmission(InnovationRound round, LocalDate today) {
         if (!canSubmit(round, today)) throw new AppException(ErrorCode.SUBMISSION_WINDOW_CLOSED);
     }
 
+    /**
+     * Hôm nay có nộp được theo lịch đợt không: đang trong giai đoạn Nộp mới nhất đã bắt đầu, hoặc
+     * trong khoảng nộp trễ; không bao giờ nộp khi Chấm cấp Trường / Công bố đã bắt đầu hoặc đã qua
+     * hạn chót.
+     */
     public static boolean canSubmit(InnovationRound round, LocalDate today) {
         if (!isOpen(round, today) || !hasValidSchedule(round)) {
             return false;
@@ -241,6 +271,7 @@ public final class InnovationSchedule {
                 : day(p.getEndDate());
     }
 
+    /** Giai đoạn Nộp đang áp dụng: giai đoạn Nộp bắt đầu gần nhất tính đến hôm nay. */
     private static InnovationPhase currentSubmission(InnovationRound round, LocalDate today) {
         return round.getInnovationPhases().stream()
                 .filter(
@@ -271,6 +302,10 @@ public final class InnovationSchedule {
         return submission != null && today.isAfter(day(submission.getEndDate()));
     }
 
+    /**
+     * Hôm nay hội đồng cấp {@code level} có chấm được theo lịch đợt không: đang trong giai đoạn
+     * Chấm cùng cấp và Công bố chưa bắt đầu.
+     */
     public static boolean canScore(
             InnovationRound round, ReviewCouncilLevelEnum level, LocalDate today) {
         if (!isOpen(round, today) || level == null || !hasValidSchedule(round)) return false;
@@ -292,6 +327,7 @@ public final class InnovationSchedule {
                                         && !today.isAfter(day(p.getEndDate())));
     }
 
+    /** Chặn chấm khi ngoài giai đoạn Chấm theo lịch đợt. */
     public static void requireScoring(
             InnovationRound round, ReviewCouncilLevelEnum level, LocalDate today) {
         if (!canScore(round, level, today)) throw new AppException(ErrorCode.SCORING_WINDOW_CLOSED);
@@ -302,6 +338,9 @@ public final class InnovationSchedule {
     /** Khung QLKH cho lịch khoa: từ đầu giai đoạn Nộp sớm nhất đến hết giai đoạn Chấm cấp Khoa. */
     public record Frame(LocalDate start, LocalDate end) {}
 
+    /**
+     * Khung cho lịch khoa: từ đầu giai đoạn Nộp sớm nhất đến hết Chấm cấp Khoa; null nếu đợt thiếu.
+     */
     public static Frame facultyFrame(InnovationRound round) {
         if (round == null || round.getInnovationPhases() == null) return null;
         LocalDate start =
@@ -394,6 +433,7 @@ public final class InnovationSchedule {
                 .orElse(false);
     }
 
+    /** Chặn nộp khi khoa {@code departmentId} không nộp được hôm nay (xét lịch khoa). */
     public static void requireSubmission(
             InnovationRound round, String departmentId, LocalDate today) {
         if (!canSubmit(round, departmentId, today))
@@ -424,6 +464,7 @@ public final class InnovationSchedule {
         return own.scoringOpen(today);
     }
 
+    /** Chặn chấm khi ngoài giai đoạn Chấm (có xét lịch riêng của khoa). */
     public static void requireScoring(
             InnovationRound round,
             ReviewCouncilLevelEnum level,
@@ -433,6 +474,7 @@ public final class InnovationSchedule {
             throw new AppException(ErrorCode.SCORING_WINDOW_CLOSED);
     }
 
+    /** Hôm nay đang trong giai đoạn Công bố của đợt. */
     public static boolean canPublish(InnovationRound round, LocalDate today) {
         if (!isOpen(round, today) || !hasValidSchedule(round)) return false;
         return round.getInnovationPhases().stream()
@@ -443,6 +485,7 @@ public final class InnovationSchedule {
                                         && !today.isAfter(day(p.getEndDate())));
     }
 
+    /** Chặn thao tác công bố khi ngoài giai đoạn Công bố. */
     public static void requirePublication(InnovationRound round, LocalDate today) {
         if (!canPublish(round, today)) throw new AppException(ErrorCode.PUBLICATION_WINDOW_CLOSED);
     }

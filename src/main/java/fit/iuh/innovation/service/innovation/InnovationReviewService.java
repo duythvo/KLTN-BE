@@ -9,7 +9,12 @@ import fit.iuh.shared.exception.*;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Kết quả xét duyệt của một sáng kiến cho trang chi tiết: theo từng hội đồng đã chấm, gồm phiếu
+ * từng thành viên, điểm trung bình, tiến độ và người xem có được chấm / bỏ phiếu không.
+ */
 public interface InnovationReviewService {
+    /** Phiếu của một thành viên hội đồng. */
     public record Member(
             String memberId,
             String userId,
@@ -28,6 +33,10 @@ public interface InnovationReviewService {
     /** action: RESCORE_REQUESTED | DEVIATION_ACCEPTED; reason chỉ có ở lần gần nhất. */
     public record DeviationEvent(String action, Date at, String reason) {}
 
+    /**
+     * Kết quả của một hội đồng đối với sáng kiến. {@code provisional}: chưa chốt, điểm có thể còn
+     * thay đổi.
+     */
     public record Group(
             String councilId,
             String councilName,
@@ -49,6 +58,7 @@ public interface InnovationReviewService {
              */
             boolean voting) {}
 
+    /** Tiến độ chấm của sáng kiến ở hội đồng hiện tại (dùng cho cột "Điểm" trong danh sách). */
     public record Progress(
             String innovationId,
             String councilName,
@@ -57,7 +67,9 @@ public interface InnovationReviewService {
             Double averageScore,
             boolean provisional) {}
 
+    /** Tiến độ chấm của nhiều sáng kiến (tối đa 100, kiểm tra quyền xem từng bài). */
     List<Progress> progress(List<String> ids);
 
+    /** Kết quả xét duyệt theo từng hội đồng của một sáng kiến (kiểm tra quyền xem). */
     List<Group> reviews(String id);
 }

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 public class InnovationRoundActivationScheduler {
     private final InnovationRoundLifecycleService lifecycle;
 
+    /** Chạy việc hằng ngày của các đợt (tên giữ lại từ khi còn tự kích hoạt đợt theo ngày). */
     @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Ho_Chi_Minh")
     @EventListener(ApplicationReadyEvent.class)
     public void activateDueRounds() {

@@ -13,6 +13,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Cài đặt {@link InnovationReviewService}. Tác giả không thấy lịch sử xử lý phiếu lệch; người xem
+ * chỉ được chấm khi là thành viên hợp lệ, bài có chấm điểm, hội đồng còn mở và đang trong lịch
+ * chấm.
+ */
 @Service
 @RequiredArgsConstructor
 public class InnovationReviewServiceImpl implements InnovationReviewService {

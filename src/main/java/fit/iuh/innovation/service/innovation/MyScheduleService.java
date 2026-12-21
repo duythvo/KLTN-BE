@@ -27,6 +27,10 @@ public class MyScheduleService {
     private final InnovationRoundRepository rounds;
     private final UserRepository users;
 
+    /**
+     * Một giai đoạn trên lịch: {@code faculty} = lấy theo lịch riêng của khoa; {@code current} /
+     * {@code done} so với hôm nay.
+     */
     public record Phase(
             String name,
             String type,
@@ -38,8 +42,10 @@ public class MyScheduleService {
             boolean done,
             boolean faculty) {}
 
+    /** Hạn gần nhất sắp tới và số ngày còn lại. */
     public record Deadline(String label, LocalDate date, long daysLeft) {}
 
+    /** Lịch của một đợt đang hoạt động nhìn từ người dùng. */
     public record RoundSchedule(
             String roundId,
             String roundName,
@@ -50,6 +56,7 @@ public class MyScheduleService {
             Deadline nextDeadline,
             boolean submissionOpen) {}
 
+    /** Lịch các đợt đang hoạt động của người đang đăng nhập. */
     @Transactional(readOnly = true)
     public List<RoundSchedule> mine() {
         User me =

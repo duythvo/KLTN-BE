@@ -16,6 +16,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Cài đặt {@link DashboardStatisticsService}; các truy vấn được gom theo lô. */
 @Service
 @RequiredArgsConstructor
 public class DashboardStatisticsServiceImpl implements DashboardStatisticsService {
@@ -61,7 +62,7 @@ public class DashboardStatisticsServiceImpl implements DashboardStatisticsServic
                     || status == InnovationStatus.PENDING_KHOA_REVIEW) counts[2] += count;
             else counts[0] += count;
         }
-        // Reuse scoring rules for provisional faculty outcomes; all loads are batched.
+        // Dùng lại quy tắc chấm để tính kết quả tạm cấp Khoa; mọi truy vấn đều theo lô.
         var pending = assignments.findPendingForDashboard(roundId, departmentId, owner);
         Map<String, List<ReviewScore>> scoreGroups = Map.of();
         if (!pending.isEmpty()) {
@@ -208,8 +209,16 @@ public class DashboardStatisticsServiceImpl implements DashboardStatisticsServic
                 .toList();
     }
 
+    /**
+     * Phạm vi đã xác định: lọc theo khoa ({@code departmentId}) hoặc theo người sở hữu ({@code
+     * owner}).
+     */
     private record Scope(String departmentId, String owner) {}
 
+    /**
+     * Xác định và kiểm tra phạm vi xem; quản trị khoa chỉ xem được khoa mình, Admin không thuộc
+     * khoa nào thì phạm vi Khoa chuyển thành toàn trường.
+     */
     private Scope scope(String departmentId, String scope) {
         var user =
                 users.findByPersonalId(
@@ -291,10 +300,12 @@ public class DashboardStatisticsServiceImpl implements DashboardStatisticsServic
                         .map(mapper::toInnovationResponse));
     }
 
+    /** Tổng số sáng kiến của các trạng thái cho trước. */
     private static long count(Map<InnovationStatus, Long> data, InnovationStatus... statuses) {
         return Arrays.stream(statuses).mapToLong(s -> data.getOrDefault(s, 0L)).sum();
     }
 
+    /** Một ô số liệu theo giai đoạn: khóa, nhãn, số lượng và các trạng thái thuộc giai đoạn. */
     private static DashboardStatisticsResponse.Stage stage(
             String key, String label, long count, InnovationStatus... statuses) {
         return new DashboardStatisticsResponse.Stage(

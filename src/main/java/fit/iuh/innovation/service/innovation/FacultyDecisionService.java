@@ -26,12 +26,17 @@ public class FacultyDecisionService {
     private final InnovationRepository innovations;
     private final UserRepository users;
 
+    /** Số sáng kiến đã được quyết định. */
     public record Result(int decided) {}
 
     @Transactional
     @CacheEvict(
             value = {"innovations", "innovation"},
             allEntries = true)
+    /**
+     * Quản trị khoa duyệt / không duyệt hàng loạt sáng kiến không chấm điểm của khoa mình (Admin
+     * được mọi khoa).
+     */
     public Result decide(List<String> innovationIds, boolean approve) {
         Set<String> ids = new LinkedHashSet<>(innovationIds == null ? List.of() : innovationIds);
         ids.removeIf(id -> id == null || id.isBlank());

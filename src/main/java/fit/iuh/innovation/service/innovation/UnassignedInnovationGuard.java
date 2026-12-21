@@ -46,6 +46,9 @@ public class UnassignedInnovationGuard {
                 .toList();
     }
 
+    /**
+     * Chặn khi khoa còn sáng kiến có chấm điểm đã nộp mà chưa vào hội đồng khoa (null = mọi khoa).
+     */
     public void requireNone(String roundId, String departmentId) {
         var left = unassigned(roundId, departmentId);
         if (left.isEmpty()) return;

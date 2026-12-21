@@ -44,6 +44,7 @@ public class InnovationHistoryService {
     public record HistoryEvent(
             String step, String label, Date at, String actor, String note, String tone) {}
 
+    /** Các mốc của một sáng kiến theo thời gian (kiểm tra quyền xem). */
     @Transactional(readOnly = true)
     public List<HistoryEvent> history(String innovationId) {
         innovationService.getInnovationById(innovationId); // cùng luật quyền xem với trang chi tiết

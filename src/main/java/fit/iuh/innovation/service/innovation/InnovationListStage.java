@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The tabs of the faculty and school innovation lists. Within one scope the tabs are disjoint and
- * together cover every non-draft innovation, so an innovation is listed in exactly one tab of a
- * page. Drafts are private to their author and never listed here.
+ * Các tab của danh sách sáng kiến cấp Khoa và cấp Trường. Trong cùng phạm vi, các tab không giao
+ * nhau và phủ mọi sáng kiến khác nháp, nên mỗi sáng kiến nằm đúng một tab của một trang. Bản nháp
+ * chỉ tác giả thấy, không bao giờ xuất hiện ở đây.
  */
 public enum InnovationListStage {
     // Danh sách Khoa
@@ -58,6 +58,7 @@ public enum InnovationListStage {
             EnumSet.of(InnovationStatus.KHOA_REJECTED, InnovationStatus.TRUONG_REJECTED)),
     SCHOOL_TRACKING(Scope.SCHOOL, "tracking", false, nonDraft());
 
+    /** Phạm vi danh sách: cấp Khoa (khoa của người xem) hoặc cấp Trường. */
     public enum Scope {
         FACULTY,
         SCHOOL
@@ -75,31 +76,41 @@ public enum InnovationListStage {
         this.statuses = statuses;
     }
 
+    /** Phạm vi của tab. */
     public Scope scope() {
         return scope;
     }
 
+    /** Khóa tab dùng trên URL / API. */
     public String key() {
         return key;
     }
 
-    /** true: only innovations that are scored; false: only "tracking only" innovations. */
+    /** true: chỉ sáng kiến có chấm điểm; false: chỉ sáng kiến "chỉ theo dõi". */
     public boolean scored() {
         return scored;
     }
 
+    /** Các trạng thái thuộc tab. */
     public Set<InnovationStatus> statuses() {
         return statuses;
     }
 
+    /** Sáng kiến (trạng thái, có chấm điểm) có thuộc tab này không. */
     public boolean contains(InnovationStatus status, boolean isScore) {
         return status != InnovationStatus.DRAFT && isScore == scored && statuses.contains(status);
     }
 
+    /** Các tab của một phạm vi. */
     public static List<InnovationListStage> of(Scope scope) {
         return Arrays.stream(values()).filter(s -> s.scope == scope).toList();
     }
 
+    /**
+     * Tab theo khóa trong phạm vi.
+     *
+     * @throws AppException {@code INVALID_KEY} khi khóa không tồn tại
+     */
     public static InnovationListStage of(Scope scope, String key) {
         return of(scope).stream()
                 .filter(s -> s.key.equals(key))
@@ -112,9 +123,9 @@ public enum InnovationListStage {
     }
 
     /**
-     * Statuses to query: the stage's statuses, narrowed by a status filter when one is given. The
-     * filter may list several statuses separated by commas (one UI label can cover two statuses,
-     * e.g. "Chờ Trường duyệt").
+     * Trạng thái cần truy vấn: trạng thái của tab, thu hẹp theo bộ lọc nếu có. Bộ lọc có thể gồm
+     * nhiều trạng thái cách nhau dấu phẩy (một nhãn trên giao diện có thể ứng với hai trạng thái,
+     * vd. "Chờ Trường duyệt").
      */
     public List<InnovationStatus> query(String status) {
         if (status == null || status.isBlank()) return List.copyOf(statuses);

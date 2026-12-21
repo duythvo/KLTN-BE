@@ -8,6 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
  * với quyết định nguồn.
  */
 public interface DecisionFileService {
+    /** File PDF và tên hiển thị khi tải về. */
     public record StoredFile(Resource resource, String name) {}
 
     String upload(String decisionId, MultipartFile file);

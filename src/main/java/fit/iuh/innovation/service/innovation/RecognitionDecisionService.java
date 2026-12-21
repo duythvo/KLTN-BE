@@ -42,6 +42,7 @@ public class RecognitionDecisionService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher events;
 
+    /** Sáng kiến Trường đã duyệt, đang chờ có quyết định công nhận. */
     public record Pending(
             String innovationId,
             String innovationName,
@@ -50,9 +51,11 @@ public class RecognitionDecisionService {
             String roundId,
             String roundName) {}
 
+    /** Một sáng kiến trong quyết định công nhận. */
     public record Item(
             String innovationId, String innovationName, String authorName, String departmentName) {}
 
+    /** Một quyết định công nhận đã ban hành và các sáng kiến của nó. */
     public record View(
             String id,
             String roundId,
@@ -64,6 +67,7 @@ public class RecognitionDecisionService {
             Date createdAt,
             List<Item> innovations) {}
 
+    /** File PDF quyết định để tải về. */
     public record StoredFile(org.springframework.core.io.Resource resource, String name) {}
 
     /** Sáng kiến Trường đã duyệt, chưa có quyết định công bố (lọc theo đợt nếu có). */
@@ -93,6 +97,7 @@ public class RecognitionDecisionService {
                 .toList();
     }
 
+    /** Các quyết định công nhận (lọc theo đợt nếu có). */
     @Transactional(readOnly = true)
     public List<View> list(String roundId) {
         return list(roundId, null);
@@ -130,6 +135,13 @@ public class RecognitionDecisionService {
     @CacheEvict(
             value = {"innovations", "innovation", "innovation-rounds", "innovation-round"},
             allEntries = true)
+    /**
+     * Ban hành quyết định công nhận: các sáng kiến được chọn chuyển sang "Đã công nhận".
+     *
+     * <p>Kiểm tra: có số quyết định (≤ 100 ký tự, không trùng trong năm), ngày ký không sau hôm
+     * nay, có file PDF, ít nhất một sáng kiến; mỗi sáng kiến thuộc đợt, đủ điều kiện và chưa có
+     * quyết định. Báo tác giả / đồng tác giả và cập nhật kho đối chiếu AI.
+     */
     public View publish(
             String roundId,
             String decisionNumber,
@@ -238,6 +250,7 @@ public class RecognitionDecisionService {
                         .toList());
     }
 
+    /** File PDF của một quyết định công nhận. */
     @Transactional(readOnly = true)
     public StoredFile download(String id) {
         RecognitionDecision d =

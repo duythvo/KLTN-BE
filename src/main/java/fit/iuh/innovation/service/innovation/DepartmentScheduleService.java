@@ -51,6 +51,7 @@ public class DepartmentScheduleService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private UnassignedInnovationGuard unassignedGuard;
 
+    /** Giai đoạn hiện tại của khoa trong đợt (tính theo lịch khoa và hôm nay). */
     public enum Stage {
         NOT_STARTED,
         SUBMISSION,
@@ -59,6 +60,10 @@ public class DepartmentScheduleService {
         FINISHED
     }
 
+    /**
+     * Lịch của một khoa: {@code custom} = khoa có lịch riêng; khung QLKH ({@code
+     * frameStart..frameEnd}); số hội đồng khoa đang hoạt động.
+     */
     public record View(
             String departmentId,
             String departmentName,
@@ -72,18 +77,24 @@ public class DepartmentScheduleService {
             LocalDate frameEnd,
             int activeCouncils) {}
 
+    /** Bốn mốc lịch khoa: mở / đóng Nộp, mở / đóng Chấm. */
     public record Request(
             LocalDate submissionStart,
             LocalDate submissionEnd,
             LocalDate scoringStart,
             LocalDate scoringEnd) {}
 
+    /** Gia hạn: ngày kết thúc Nộp / Chấm mới (không gửi thì giữ nguyên). */
     public record ExtendRequest(LocalDate submissionEnd, LocalDate scoringEnd) {}
 
+    /** Kết quả kết thúc Chấm: lịch mới và số sáng kiến đã chốt. */
     public record FinishResult(View schedule, int settled) {}
 
     // ── đọc ──────────────────────────────────────────────────────────────────
 
+    /**
+     * Lịch của các khoa trong đợt: Admin / QLKH thấy mọi khoa, quản trị khoa chỉ thấy khoa mình.
+     */
     @Transactional(readOnly = true)
     public List<View> list(String roundId) {
         InnovationRound round = round(roundId);
@@ -100,6 +111,7 @@ public class DepartmentScheduleService {
                 .toList();
     }
 
+    /** Lịch của một khoa (chỉ khoa mình nếu không phải Admin / QLKH). */
     @Transactional(readOnly = true)
     public View get(String roundId, String departmentId) {
         InnovationRound round = round(roundId);
@@ -112,6 +124,7 @@ public class DepartmentScheduleService {
     @CacheEvict(
             value = {"innovation-rounds", "innovation-round", "councils"},
             allEntries = true)
+    /** Đặt / sửa lịch riêng của khoa (đợt phải đang hoạt động, lịch nằm trong khung QLKH). */
     public View save(String roundId, String departmentId, Request request) {
         InnovationRound round = editableRound(roundId);
         Department dept = department(departmentId);
@@ -248,6 +261,7 @@ public class DepartmentScheduleService {
 
     // ── nội bộ ───────────────────────────────────────────────────────────────
 
+    /** Lịch riêng của khoa; chưa có thì tạo từ lịch đợt làm điểm xuất phát. */
     private DepartmentRoundSchedule ensure(InnovationRound round, String departmentId) {
         DepartmentRoundSchedule s = round.scheduleOf(departmentId);
         if (s != null) return s;
@@ -379,6 +393,7 @@ public class DepartmentScheduleService {
                 activeCouncils(round.getId(), dept.getId()).size());
     }
 
+    /** Giai đoạn của khoa vào ngày {@code today}; Nộp và Chấm có thể chồng nhau khi gia hạn nộp. */
     public static Stage stage(
             LocalDate subStart,
             LocalDate subEnd,
@@ -397,11 +412,13 @@ public class DepartmentScheduleService {
                 : today.isAfter(scoreEnd) ? Stage.FINISHED : Stage.SUBMISSION;
     }
 
+    /** Đợt theo id. */
     private InnovationRound round(String roundId) {
         return rounds.findById(roundId)
                 .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
     }
 
+    /** Đợt theo id, chỉ nhận đợt đang hoạt động. */
     private InnovationRound editableRound(String roundId) {
         InnovationRound round = round(roundId);
         if (round.getInnovationRoundStatus() != InnovationRoundStatus.ACTIVE)
@@ -411,6 +428,7 @@ public class DepartmentScheduleService {
         return round;
     }
 
+    /** Khoa theo id; quản trị khoa chỉ thao tác trên khoa mình. */
     private Department department(String departmentId) {
         Department dept =
                 departments
@@ -427,12 +445,14 @@ public class DepartmentScheduleService {
         return dept;
     }
 
+    /** Người dùng đang đăng nhập. */
     private User actor() {
         String id = SecurityContextHolder.getContext().getAuthentication().getName();
         return users.findByPersonalId(id)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
     }
 
+    /** Admin hoặc Phòng QLKH (quản lý lịch mọi khoa). */
     private static boolean global(User user) {
         return user.getRoles() != null
                 && user.getRoles().stream()

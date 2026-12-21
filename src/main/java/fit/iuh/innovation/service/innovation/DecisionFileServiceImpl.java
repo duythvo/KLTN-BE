@@ -45,6 +45,7 @@ public class DecisionFileServiceImpl implements DecisionFileService {
     @CacheEvict(
             value = {"innovation-rounds", "innovation-round"},
             allEntries = true)
+    /** Tải lên file PDF quyết định (thay file cũ nếu có). Trả về tên file đã lưu. */
     public String upload(String decisionId, MultipartFile file) {
         var d = decision(decisionId);
         byte[] bytes = readPdf(file, properties.getMaxFileSize());
@@ -63,6 +64,7 @@ public class DecisionFileServiceImpl implements DecisionFileService {
     @CacheEvict(
             value = {"innovation-rounds", "innovation-round"},
             allEntries = true)
+    /** Gỡ file PDF khỏi quyết định. */
     public void remove(String decisionId) {
         var d = decision(decisionId);
         String previous = d.getDecisionFilePath();
@@ -72,6 +74,7 @@ public class DecisionFileServiceImpl implements DecisionFileService {
         releaseIfUnused(previous, d.getId());
     }
 
+    /** File PDF của quyết định để tải về. */
     @Transactional(readOnly = true)
     public StoredFile download(String decisionId) {
         var d = decision(decisionId);
@@ -117,6 +120,7 @@ public class DecisionFileServiceImpl implements DecisionFileService {
         return bytes;
     }
 
+    /** Tên file an toàn để lưu / tải về (bỏ đường dẫn và ký tự không hợp lệ). */
     public static String cleanName(String original) {
         String name = Objects.requireNonNullElse(original, "quyet-dinh.pdf").replace('\\', '/');
         name =
