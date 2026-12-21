@@ -10,8 +10,9 @@ import java.util.*;
 public interface NotificationService {
     /** Một thông báo cần gửi. {@code dedupKey} khác null thì mỗi key chỉ gửi một lần. */
     /**
-     * Một thông báo cần gửi. {@code dedupKey}: khóa chống gửi trùng (null = không chống trùng);
-     * khóa được so trên toàn bộ thông báo, không theo từng người nhận.
+     * Một thông báo cần gửi. {@code dedupKey}: khóa chống gửi trùng (null = không chống trùng).
+     * Khóa là duy nhất trên toàn bảng (uk_notification_dedup), không theo từng người nhận: gửi cùng
+     * một việc cho nhiều người thì khóa phải chứa userId, nếu không chỉ người đầu tiên nhận được.
      */
     public record Message(
             String userId,

@@ -698,7 +698,9 @@ public class CouncilDistributionService {
                                                                 "reassign-out:"
                                                                         + council.getId()
                                                                         + ":"
-                                                                        + stamp))));
+                                                                        + stamp
+                                                                        + ":"
+                                                                        + m.getUser().getId()))));
         gained.forEach(
                 (council, n) ->
                         council.getCouncilMembers().stream()
@@ -721,7 +723,9 @@ public class CouncilDistributionService {
                                                                 "reassign-in:"
                                                                         + council.getId()
                                                                         + ":"
-                                                                        + stamp))));
+                                                                        + stamp
+                                                                        + ":"
+                                                                        + m.getUser().getId()))));
         if (!messages.isEmpty()) notifications.send(messages);
     }
 

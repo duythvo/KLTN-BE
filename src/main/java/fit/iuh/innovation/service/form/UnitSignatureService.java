@@ -189,7 +189,7 @@ public class UnitSignatureService {
                                                             + ".",
                                                     Notification.Type.DOCUMENT_SIGNED,
                                                     "/innovations/" + idea.getId(),
-                                                    "unit-signed:" + doc.getId())));
+                                                    "unit-signed:" + doc.getId() + ":" + userId)));
         }
         if (!messages.isEmpty()) notifications.send(messages);
         return new SignResult(ids.size());

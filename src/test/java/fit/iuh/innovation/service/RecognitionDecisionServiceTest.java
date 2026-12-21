@@ -130,4 +130,35 @@ class RecognitionDecisionServiceTest {
                 AppException.class, () -> service.publish("r1", "1/QĐ", today, List.of("a"), pdf));
         verify(decisions, never()).save(any());
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void publishNotifiesTheAuthorAndEveryCoAuthorWithTheirOwnKey() {
+        var author = fit.iuh.shared.entity.User.builder().id("u-author").build();
+        var coAuthor = fit.iuh.shared.entity.User.builder().id("u-co").build();
+        Innovation a = idea("a", InnovationStatus.TRUONG_APPROVED);
+        a.setUser(author);
+        a.setCoInnovation(
+                new java.util.HashSet<>(
+                        java.util.Set.of(
+                                fit.iuh.innovation.entity.CoInnovation.builder()
+                                        .user(coAuthor)
+                                        .build())));
+        when(innovations.findAllById(any())).thenReturn(List.of(a));
+
+        service.publish("r1", "9/QĐ", InnovationSchedule.today(), List.of("a"), pdf);
+
+        var sent = org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(notifications).send(sent.capture());
+        List<NotificationService.Message> messages = List.copyOf(sent.getValue());
+        assertEquals(
+                java.util.Set.of("u-author", "u-co"),
+                messages.stream()
+                        .map(NotificationService.Message::userId)
+                        .collect(java.util.stream.Collectors.toSet()));
+        // khóa chống trùng là duy nhất toàn bảng: mỗi người nhận phải có khóa riêng
+        assertEquals(
+                messages.size(),
+                messages.stream().map(NotificationService.Message::dedupKey).distinct().count());
+    }
 }

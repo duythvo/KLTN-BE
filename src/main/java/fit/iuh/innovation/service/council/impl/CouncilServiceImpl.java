@@ -609,7 +609,12 @@ public class CouncilServiceImpl implements CouncilService {
                                                 fit.iuh.notification.Notification.Type
                                                         .INNOVATION_REASSIGNED,
                                                 "/councils/" + council.getId(),
-                                                "assign-in:" + council.getId() + ":" + stamp))
+                                                "assign-in:"
+                                                        + council.getId()
+                                                        + ":"
+                                                        + stamp
+                                                        + ":"
+                                                        + m.getUser().getId()))
                         .toList();
         if (notifications != null && !news.isEmpty()) notifications.send(news);
         // tác giả ngồi trong hội đồng: chỉ cảnh báo (authorMembers > 0), không chặn

@@ -227,7 +227,7 @@ public class RecognitionDecisionService {
                                                     + ".",
                                             Notification.Type.INNOVATION_RECOGNIZED,
                                             "/innovations/" + i.getId(),
-                                            "recognized:" + i.getId())));
+                                            "recognized:" + i.getId() + ":" + userId)));
         }
         innovations.saveAll(picked);
         if (!messages.isEmpty()) notifications.send(messages);
