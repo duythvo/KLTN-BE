@@ -1,12 +1,11 @@
 package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.Date;
 
 @Getter
 @Setter
@@ -18,12 +17,13 @@ import java.util.Date;
 @Table(
         name = "council_innovations",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_council_innovation", columnNames = {"council_id", "innovation_id"})
+            @UniqueConstraint(
+                    name = "uk_council_innovation",
+                    columnNames = {"council_id", "innovation_id"})
         },
         indexes = {
-                @Index(name = "idx_council_innovation", columnList = "council_id, innovation_id")
-        }
-)
+            @Index(name = "idx_council_innovation", columnList = "council_id, innovation_id")
+        })
 @EntityListeners(AuditingEntityListener.class)
 public class CouncilInnovation {
     @Id

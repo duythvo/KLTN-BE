@@ -1,12 +1,10 @@
 package fit.iuh.shared.dto.response.auth;
 
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import tools.jackson.databind.annotation.JsonDeserialize;
-
-import java.util.Set;
 
 @Builder
 @Data

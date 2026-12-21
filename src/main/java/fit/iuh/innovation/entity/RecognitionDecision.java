@@ -1,13 +1,15 @@
 package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.time.LocalDate;
-import java.util.Date;
-
-/** Quyết định công bố (công nhận) sáng kiến: một quyết định áp cho nhiều sáng kiến Trường đã duyệt của một đợt. */
+/**
+ * Quyết định công bố (công nhận) sáng kiến: một quyết định áp cho nhiều sáng kiến Trường đã duyệt
+ * của một đợt.
+ */
 @Getter
 @Setter
 @Builder

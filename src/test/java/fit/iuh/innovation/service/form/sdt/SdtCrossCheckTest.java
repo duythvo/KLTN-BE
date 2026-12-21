@@ -1,20 +1,20 @@
 package fit.iuh.innovation.service.form.sdt;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
 import fit.iuh.innovation.service.form.marker.MarkerTemplateValidator;
 import fit.iuh.innovation.service.form.marker.MarkerValueValidator;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import tools.jackson.databind.ObjectMapper;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.*;
-
 /**
  * Cross-checks between the frontend editor and the backend engine (run on demand):
+ *
  * <pre>
  *   -Dv3.export=&lt;input.docx&gt;   writes analysis.json + table-applied.docx next to the input (browser test fixtures)
  *   -Dv3.check=&lt;dir&gt;           validates and fills dir/compiled.docx with dir/metadata.json captured from the browser
@@ -37,8 +37,14 @@ class SdtCrossCheckTest {
         analysis.put("controls", List.of());
         analysis.put("problems", inspector.problems(controls));
         Files.writeString(input.resolveSibling("analysis.json"), JSON.writeValueAsString(analysis));
-        var data = tables.stream().filter(TableClassifier.TableAnalysis::dataTable).findFirst().orElseThrow();
-        var applied = new TableFieldTransformer(classifier).apply(docx, data.index(), data.tableKey(), null);
+        var data =
+                tables.stream()
+                        .filter(TableClassifier.TableAnalysis::dataTable)
+                        .findFirst()
+                        .orElseThrow();
+        var applied =
+                new TableFieldTransformer(classifier)
+                        .apply(docx, data.index(), data.tableKey(), null);
         Files.write(input.resolveSibling("table-applied.docx"), applied.docx());
     }
 
@@ -49,7 +55,8 @@ class SdtCrossCheckTest {
         byte[] compiled = Files.readAllBytes(dir.resolve("compiled.docx"));
         var metadata = JSON.readTree(Files.readAllBytes(dir.resolve("metadata.json")));
         assertEquals("v3", metadata.get("engineVersion").asText());
-        var fields = Arrays.asList(JSON.treeToValue(metadata.get("fields"), MarkerFieldSchema[].class));
+        var fields =
+                Arrays.asList(JSON.treeToValue(metadata.get("fields"), MarkerFieldSchema[].class));
         var validator = new SdtTemplateValidator(new MarkerTemplateValidator(), inspector);
         var normalized = validator.validate(compiled, compiled, fields);
 
@@ -59,12 +66,24 @@ class SdtCrossCheckTest {
                 case "signature", "image" -> values.put(f.name(), SdtFillServiceTest.png());
                 case "table" -> {
                     Map<String, Object> row = new HashMap<>();
-                    f.columns().forEach(c -> row.put(c.name(), c.type().equals("number") ? "1" : "Giá trị " + c.name()));
+                    f.columns()
+                            .forEach(
+                                    c ->
+                                            row.put(
+                                                    c.name(),
+                                                    c.type().equals("number")
+                                                            ? "1"
+                                                            : "Giá trị " + c.name()));
                     values.put(f.name(), List.of(row, row));
                 }
                 case "date" -> values.put(f.name(), "2026-11-08");
                 case "radio", "select" -> values.put(f.name(), f.optionKeys().getFirst());
-                case "checkbox" -> values.put(f.name(), f.optionKeys() == null ? Boolean.TRUE : List.of(f.optionKeys().getFirst()));
+                case "checkbox" ->
+                        values.put(
+                                f.name(),
+                                f.optionKeys() == null
+                                        ? Boolean.TRUE
+                                        : List.of(f.optionKeys().getFirst()));
                 case "number", "currency" -> values.put(f.name(), "1234");
                 default -> values.put(f.name(), "Giá trị " + f.name());
             }
@@ -75,10 +94,21 @@ class SdtCrossCheckTest {
         assertTrue(inspector.inspect(out).isEmpty());
         String text = DocxXml.text(DocxXml.open(out).doc(DocxXml.DOCUMENT).getDocumentElement());
         for (var f : normalized)
-            if (!Set.of("signature", "image", "table", "radio", "checkbox", "date", "number", "currency").contains(f.type()))
+            if (!Set.of(
+                            "signature",
+                            "image",
+                            "table",
+                            "radio",
+                            "checkbox",
+                            "date",
+                            "number",
+                            "currency")
+                    .contains(f.type()))
                 assertTrue(text.contains("Giá trị " + f.name()), "thiếu giá trị " + f.name());
         // "ngày … tháng … năm …" lines: one date variable, one control per part (dd / MM / yyyy)
         if (normalized.stream().anyMatch(f -> f.name().startsWith("ngay_ky")))
-            assertTrue(text.replaceAll("\\s+", " ").contains("ngày 08 tháng 11 năm 2026"), "ngày ký điền từng phần: " + text);
+            assertTrue(
+                    text.replaceAll("\\s+", " ").contains("ngày 08 tháng 11 năm 2026"),
+                    "ngày ký điền từng phần: " + text);
     }
 }

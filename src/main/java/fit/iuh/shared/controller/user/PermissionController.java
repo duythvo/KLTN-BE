@@ -32,9 +32,10 @@ public class PermissionController {
     }
 
     @GetMapping
-    ApiResponse<PageResponse<PermissionResponse>> getAll(@RequestParam(required = false) String keyword,
-                                                         @RequestParam(defaultValue = "0") int page,
-                                                         @RequestParam(defaultValue = "10") int size) {
+    ApiResponse<PageResponse<PermissionResponse>> getAll(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         return ApiResponse.<PageResponse<PermissionResponse>>builder()
                 .result(permissionService.getAllPermission(keyword, pageable))

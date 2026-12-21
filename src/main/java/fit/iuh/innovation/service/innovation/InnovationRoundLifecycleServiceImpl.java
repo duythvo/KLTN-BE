@@ -5,20 +5,19 @@ import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-
 /**
- * Daily round housekeeping:
- * - school votes: once a round's ANNOUNCEMENT phase has started (or the round ended), pending school votes are settled.
- *   Recognition (FINAL_APPROVED) is no longer automatic: QLKH publishes a recognition decision (RecognitionDecisionService);
- * - completion: ACTIVE rounds whose end date has passed become COMPLETE.
- * Both are idempotent, so running at startup catches days the server was down.
+ * Daily round housekeeping: - school votes: once a round's ANNOUNCEMENT phase has started (or the
+ * round ended), pending school votes are settled. Recognition (FINAL_APPROVED) is no longer
+ * automatic: QLKH publishes a recognition decision (RecognitionDecisionService); - completion:
+ * ACTIVE rounds whose end date has passed become COMPLETE. Both are idempotent, so running at
+ * startup catches days the server was down.
  */
 @Service
 @RequiredArgsConstructor
@@ -31,7 +30,15 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
     private final fit.iuh.notification.NotificationService notifications;
 
     @Transactional
-    @CacheEvict(value = {"innovations", "innovation", "innovation-rounds", "innovation-round", "councils"}, allEntries = true)
+    @CacheEvict(
+            value = {
+                "innovations",
+                "innovation",
+                "innovation-rounds",
+                "innovation-round",
+                "councils"
+            },
+            allEntries = true)
     public void runDaily() {
         LocalDate today = InnovationSchedule.today();
         int completed = 0;
@@ -40,15 +47,21 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
         int placed = councils.placeWaitingInnovations(today);
         if (placed > 0) log.info("Placed {} late submissions into open faculty councils", placed);
         int settled = councils.concludeExpiredKhoaCouncils(today);
-        if (settled > 0) log.info("Settled {} innovations of faculty councils past their deadline", settled);
+        if (settled > 0)
+            log.info("Settled {} innovations of faculty councils past their deadline", settled);
         for (InnovationRound round : rounds.findAll()) {
-            boolean ended = round.getEndDate() != null && today.isAfter(InnovationSchedule.day(round.getEndDate()))
-                    && (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE
-                        || round.getInnovationRoundStatus() == InnovationRoundStatus.COMPLETE);
+            boolean ended =
+                    round.getEndDate() != null
+                            && today.isAfter(InnovationSchedule.day(round.getEndDate()))
+                            && (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE
+                                    || round.getInnovationRoundStatus()
+                                            == InnovationRoundStatus.COMPLETE);
             if (announcementStarted(round, today) || ended) {
-                // school voting is over: settle pending votes and close the school council (final results tab)
+                // school voting is over: settle pending votes and close the school council (final
+                // results tab)
                 int votesSettled = councils.settleSchoolCouncils(round.getId());
-                if (votesSettled > 0) log.info("Settled {} school votes of round {}", votesSettled, round.getId());
+                if (votesSettled > 0)
+                    log.info("Settled {} school votes of round {}", votesSettled, round.getId());
             }
             if (round.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE && ended) {
                 round.setInnovationRoundStatus(InnovationRoundStatus.COMPLETE);
@@ -57,17 +70,25 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
                 clearNotifications(round.getId());
             }
         }
-        if (completed > 0) log.info("Completed {} innovation rounds past their end date", completed);
+        if (completed > 0)
+            log.info("Completed {} innovation rounds past their end date", completed);
     }
 
     /** Đợt xong: thông báo nghi trùng / yêu cầu chấm lại của đợt không còn việc gì để làm. */
     private void clearNotifications(String roundId) {
         var links = new java.util.ArrayList<String>();
         innovations.findIdsByRoundId(roundId).forEach(id -> links.add("/innovations/" + id));
-        councilRepository.findByInnovationRound_Id(roundId).forEach(c -> links.add("/councils/" + c.getId()));
-        int n = notifications.deleteByLinks(java.util.EnumSet.of(fit.iuh.notification.Notification.Type.DUPLICATE_SUSPECTED,
-                fit.iuh.notification.Notification.Type.RESCORE_REQUESTED, fit.iuh.notification.Notification.Type.SCORE_DEVIATION_FLAGGED,
-                fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON), links);
+        councilRepository
+                .findByInnovationRound_Id(roundId)
+                .forEach(c -> links.add("/councils/" + c.getId()));
+        int n =
+                notifications.deleteByLinks(
+                        java.util.EnumSet.of(
+                                fit.iuh.notification.Notification.Type.DUPLICATE_SUSPECTED,
+                                fit.iuh.notification.Notification.Type.RESCORE_REQUESTED,
+                                fit.iuh.notification.Notification.Type.SCORE_DEVIATION_FLAGGED,
+                                fit.iuh.notification.Notification.Type.SCORING_DEADLINE_SOON),
+                        links);
         if (n > 0) log.info("Round {} completed: removed {} notifications", roundId, n);
     }
 
@@ -75,7 +96,12 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
         if (round.getInnovationRoundStatus() == InnovationRoundStatus.DRAFT
                 || round.getInnovationRoundStatus() == InnovationRoundStatus.DISABLED
                 || round.getInnovationPhases() == null) return false;
-        return round.getInnovationPhases().stream().anyMatch(p -> p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT
-                && p.getStartDate() != null && !today.isBefore(InnovationSchedule.day(p.getStartDate())));
+        return round.getInnovationPhases().stream()
+                .anyMatch(
+                        p ->
+                                p.getPhaseType() == PhaseTypeEnum.ANNOUNCEMENT
+                                        && p.getStartDate() != null
+                                        && !today.isBefore(
+                                                InnovationSchedule.day(p.getStartDate())));
     }
 }

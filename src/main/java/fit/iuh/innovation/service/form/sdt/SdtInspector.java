@@ -1,17 +1,18 @@
 package fit.iuh.innovation.service.form.sdt;
 
+import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
+
+import java.util.*;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
-import java.util.*;
-
-import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
-
 /**
- * Lists KLTN variables stored as content controls ({@code w:tag="kltn:..."}) in body, headers and footers.
+ * Lists KLTN variables stored as content controls ({@code w:tag="kltn:..."}) in body, headers and
+ * footers.
  *
- * Tag grammar:
+ * <p>Tag grammar:
+ *
  * <pre>
  *   kltn:&lt;key&gt;                 scalar variable (text, date, select, signature, image…)
  *   kltn:&lt;key&gt;:&lt;option&gt;        one option of a checkbox / radio group
@@ -23,12 +24,30 @@ import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
 @Component
 public class SdtInspector {
 
-    public enum Kind { SCALAR, OPTION, TABLE, COLUMN, REPEAT }
+    public enum Kind {
+        SCALAR,
+        OPTION,
+        TABLE,
+        COLUMN,
+        REPEAT
+    }
 
-    public record SdtInfo(String part, String tag, Kind kind, String key, String option, String tableKey,
-                          String column, String alias, String controlType, String scope, Element element) {}
+    public record SdtInfo(
+            String part,
+            String tag,
+            Kind kind,
+            String key,
+            String option,
+            String tableKey,
+            String column,
+            String alias,
+            String controlType,
+            String scope,
+            Element element) {}
 
-    public List<SdtInfo> inspect(byte[] docx) { return inspect(DocxXml.open(docx)); }
+    public List<SdtInfo> inspect(byte[] docx) {
+        return inspect(DocxXml.open(docx));
+    }
 
     public List<SdtInfo> inspect(DocxXml pkg) {
         List<SdtInfo> out = new ArrayList<>();
@@ -44,8 +63,9 @@ public class SdtInspector {
     }
 
     /**
-     * Structural problems: malformed keys, column controls outside their prototype row, several prototype
-     * rows for one table. A scalar variable MAY appear several times (e.g. full name in header and signature).
+     * Structural problems: malformed keys, column controls outside their prototype row, several
+     * prototype rows for one table. A scalar variable MAY appear several times (e.g. full name in
+     * header and signature).
      */
     public List<String> problems(List<SdtInfo> controls) {
         List<String> issues = new ArrayList<>();
@@ -58,14 +78,22 @@ public class SdtInspector {
                 }
                 case TABLE -> tables.merge(c.tableKey(), 1, Integer::sum);
                 case COLUMN -> {
-                    if (controls.stream().noneMatch(t -> t.kind() == Kind.TABLE && t.tableKey().equals(c.tableKey())))
+                    if (controls.stream()
+                            .noneMatch(
+                                    t ->
+                                            t.kind() == Kind.TABLE
+                                                    && t.tableKey().equals(c.tableKey())))
                         issues.add("Biến cột " + c.tag() + " nằm ngoài dòng mẫu của bảng.");
                 }
-                default -> { }
+                default -> {}
             }
-            if (c.key() != null && !VariableKeys.isValidKey(c.key())) issues.add("Tên biến không hợp lệ: " + c.tag());
+            if (c.key() != null && !VariableKeys.isValidKey(c.key()))
+                issues.add("Tên biến không hợp lệ: " + c.tag());
         }
-        tables.forEach((k, n) -> { if (n > 1) issues.add("Bảng có nhiều dòng mẫu: " + k); });
+        tables.forEach(
+                (k, n) -> {
+                    if (n > 1) issues.add("Bảng có nhiều dòng mẫu: " + k);
+                });
         return issues;
     }
 
@@ -96,14 +124,28 @@ public class SdtInspector {
             kind = Kind.SCALAR;
             key = body;
         }
-        return new SdtInfo(part, tag, kind, key, option, tableKey, column, alias, controlType(pr), scope(sdt), sdt);
+        return new SdtInfo(
+                part,
+                tag,
+                kind,
+                key,
+                option,
+                tableKey,
+                column,
+                alias,
+                controlType(pr),
+                scope(sdt),
+                sdt);
     }
 
     public static String groupKey(Element element) {
-        for (Node node = element.getParentNode(); node instanceof Element parent; node = parent.getParentNode()) {
+        for (Node node = element.getParentNode();
+                node instanceof Element parent;
+                node = parent.getParentNode()) {
             if (!is(parent, "sdt")) continue;
             String tag = val(child(child(parent, "sdtPr"), "tag"));
-            if (tag != null && tag.startsWith("kltn:repeat:")) return tag.substring("kltn:repeat:".length());
+            if (tag != null && tag.startsWith("kltn:repeat:"))
+                return tag.substring("kltn:repeat:".length());
         }
         return null;
     }
@@ -114,23 +156,33 @@ public class SdtInspector {
             String ns = c.getNamespaceURI(), local = c.getLocalName();
             if (W14.equals(ns) && "checkbox".equals(local)) return "checkbox";
             if (W15.equals(ns) && "repeatingSection".equals(local)) return "repeatingSection";
-            if (W15.equals(ns) && "repeatingSectionItem".equals(local)) return "repeatingSectionItem";
-            if (W.equals(ns)) switch (local) {
-                case "text": return "text";
-                case "date": return "date";
-                case "dropDownList": return "dropDownList";
-                case "comboBox": return "comboBox";
-                case "picture": return "picture";
-                case "richText": return "richText";
-                default: break;
-            }
+            if (W15.equals(ns) && "repeatingSectionItem".equals(local))
+                return "repeatingSectionItem";
+            if (W.equals(ns))
+                switch (local) {
+                    case "text":
+                        return "text";
+                    case "date":
+                        return "date";
+                    case "dropDownList":
+                        return "dropDownList";
+                    case "comboBox":
+                        return "comboBox";
+                    case "picture":
+                        return "picture";
+                    case "richText":
+                        return "richText";
+                    default:
+                        break;
+                }
         }
         return "richText";
     }
 
     static String scope(Element sdt) {
         Node parent = sdt.getParentNode();
-        while (parent instanceof Element p && (is(p, "sdtContent") || is(p, "customXml") || is(p, "smartTag"))) {
+        while (parent instanceof Element p
+                && (is(p, "sdtContent") || is(p, "customXml") || is(p, "smartTag"))) {
             parent = p.getParentNode();
             if (parent instanceof Element ps && is(ps, "sdt")) parent = ps.getParentNode();
         }

@@ -1,12 +1,11 @@
 package fit.iuh.shared.entity;
 
 import jakarta.persistence.*;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 @AllArgsConstructor
@@ -29,7 +28,10 @@ public class Department {
     @Column(name = "department_code")
     String departmentCode;
 
-    /** Trưởng đơn vị (users.user_id) — người duy nhất được tự rà soát và duyệt hồ sơ tự đánh giá của chính mình. */
+    /**
+     * Trưởng đơn vị (users.user_id) — người duy nhất được tự rà soát và duyệt hồ sơ tự đánh giá của
+     * chính mình.
+     */
     @Column(name = "head_user_id")
     String headUserId;
 

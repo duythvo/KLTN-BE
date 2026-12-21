@@ -8,9 +8,9 @@ public record ScoringCriteriaResponse(
         Integer maxScore,
         List<SubCriteriaResponse> subCriteria,
         String scoringMode,
-        Integer sortOrder
-) {
-    public ScoringCriteriaResponse(String id,String name,Integer max,List<SubCriteriaResponse> children) {
-        this(id,name,max,children,"SUM",0);
+        Integer sortOrder) {
+    public ScoringCriteriaResponse(
+            String id, String name, Integer max, List<SubCriteriaResponse> children) {
+        this(id, name, max, children, "SUM", 0);
     }
 }

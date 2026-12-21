@@ -1,19 +1,18 @@
 package fit.iuh.innovation.entity;
-import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
-import fit.iuh.innovation.entity.enums.CouncilStatus;
-import fit.iuh.shared.entity.Department;
 
+import fit.iuh.innovation.entity.enums.CouncilStatus;
+import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
+import fit.iuh.shared.entity.Department;
 import jakarta.persistence.*;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.Date;
-import java.util.HashSet;
-import java.util.Set;
 
 @Getter
 @Setter
@@ -25,10 +24,11 @@ import java.util.Set;
 @Table(
         name = "councils",
         indexes = {
-                @Index(name = "idx_council_round_dept", columnList = "round_id, department_id, review_council_level"),
-                @Index(name = "idx_council_code", columnList = "code")
-        }
-)
+            @Index(
+                    name = "idx_council_round_dept",
+                    columnList = "round_id, department_id, review_council_level"),
+            @Index(name = "idx_council_code", columnList = "code")
+        })
 @EntityListeners(AuditingEntityListener.class)
 public class Council {
     @Id
@@ -43,16 +43,16 @@ public class Council {
     String name;
 
     /**
-     * Mốc kết thúc (instant) — giữ để tương thích API/filter "active" cũ.
-     * Khi có endDate, finishAt luôn được đồng bộ = cuối ngày endDate (UTC).
+     * Mốc kết thúc (instant) — giữ để tương thích API/filter "active" cũ. Khi có endDate, finishAt
+     * luôn được đồng bộ = cuối ngày endDate (UTC).
      */
     @Column(name = "finish_at")
     Date finishAt;
 
     /**
-     * Ngày bắt đầu làm việc/chấm điểm (ngày lịch, lưu 00:00 UTC, bao gồm).
-     * Bất biến: scoringPhase.startDate <= startDate <= endDate <= scoringPhase.endDate.
-     * NULL chỉ với hội đồng cũ tạo trước khi có ràng buộc lịch.
+     * Ngày bắt đầu làm việc/chấm điểm (ngày lịch, lưu 00:00 UTC, bao gồm). Bất biến:
+     * scoringPhase.startDate <= startDate <= endDate <= scoringPhase.endDate. NULL chỉ với hội đồng
+     * cũ tạo trước khi có ràng buộc lịch.
      */
     @Column(name = "start_date")
     Date startDate;

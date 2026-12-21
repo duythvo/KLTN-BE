@@ -1,14 +1,18 @@
 package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
-import lombok.*;
 import java.time.Instant;
+import lombok.*;
 
 @Entity
-@Getter @Setter @NoArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
 public class AdminAuditEvent {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
+
     private Instant createdAt = Instant.now();
     private String actor;
     private String action;

@@ -1,7 +1,6 @@
 package fit.iuh.innovation.dto.request.innovation;
 
 import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
-
 import java.util.Date;
 import java.util.List;
 
@@ -13,5 +12,4 @@ public record InnovationRoundCreationRequest(
         String academicYear,
         InnovationRoundStatus innovationRoundStatus,
         InnovationDecisionRequest innovationDecisionRequest,
-        List<InnovationPhaseRequest> innovationPhaseRequests
-){}
+        List<InnovationPhaseRequest> innovationPhaseRequests) {}

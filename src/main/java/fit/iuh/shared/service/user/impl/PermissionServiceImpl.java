@@ -34,9 +34,14 @@ public class PermissionServiceImpl implements fit.iuh.shared.service.user.Permis
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "permissions", key = "#keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
+    @Cacheable(
+            value = "permissions",
+            key = "#keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<PermissionResponse> getAllPermission(String keyword, Pageable pageable) {
-        var page = permissionRepository.searchPermissions(keyword, pageable).map(permissionMapper::toPermissionResponse);
+        var page =
+                permissionRepository
+                        .searchPermissions(keyword, pageable)
+                        .map(permissionMapper::toPermissionResponse);
         return PageResponse.from(page);
     }
 

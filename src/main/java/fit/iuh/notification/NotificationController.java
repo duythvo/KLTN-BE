@@ -14,9 +14,12 @@ public class NotificationController {
     private final NotificationService notifications;
 
     @GetMapping
-    public ApiResponse<NotificationService.PageDto> mine(@RequestParam(defaultValue = "0") int page,
-                                                         @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.<NotificationService.PageDto>builder().result(notifications.mine(page, size)).build();
+    public ApiResponse<NotificationService.PageDto> mine(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.<NotificationService.PageDto>builder()
+                .result(notifications.mine(page, size))
+                .build();
     }
 
     @GetMapping("/unread-count")
@@ -26,7 +29,9 @@ public class NotificationController {
 
     @PutMapping("/{id}/read")
     public ApiResponse<NotificationService.NotificationDto> markRead(@PathVariable String id) {
-        return ApiResponse.<NotificationService.NotificationDto>builder().result(notifications.markRead(id)).build();
+        return ApiResponse.<NotificationService.NotificationDto>builder()
+                .result(notifications.markRead(id))
+                .build();
     }
 
     @PutMapping("/read-all")

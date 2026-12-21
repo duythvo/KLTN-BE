@@ -14,10 +14,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import org.springframework.data.domain.Pageable;
 
 @Service
 @RequiredArgsConstructor
@@ -32,10 +31,11 @@ public class DepartmentServiceImpl implements DepartmentService {
     public DepartmentResponse createDepartment(DepartmentRequest request) {
         validateDepartmentUniqueness(request.departmentName(), request.departmentCode(), null);
 
-        Department department = Department.builder()
-                .departmentName(request.departmentName())
-                .departmentCode(request.departmentCode())
-                .build();
+        Department department =
+                Department.builder()
+                        .departmentName(request.departmentName())
+                        .departmentCode(request.departmentCode())
+                        .build();
 
         return toResponse(departmentRepository.save(department));
     }
@@ -44,10 +44,13 @@ public class DepartmentServiceImpl implements DepartmentService {
     @Transactional
     @CacheEvict(value = "departments", allEntries = true)
     public DepartmentResponse updateDepartment(String departmentId, DepartmentRequest request) {
-        Department department = departmentRepository.findById(departmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
+        Department department =
+                departmentRepository
+                        .findById(departmentId)
+                        .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
 
-        validateDepartmentUniqueness(request.departmentName(), request.departmentCode(), departmentId);
+        validateDepartmentUniqueness(
+                request.departmentName(), request.departmentCode(), departmentId);
 
         department.setDepartmentName(request.departmentName());
         department.setDepartmentCode(request.departmentCode());
@@ -69,27 +72,42 @@ public class DepartmentServiceImpl implements DepartmentService {
     @Transactional(readOnly = true)
     @Cacheable(value = "departments", key = "'detail:' + #departmentId")
     public DepartmentResponse getDepartment(String departmentId) {
-        Department department = departmentRepository.findById(departmentId)
-                .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
+        Department department =
+                departmentRepository
+                        .findById(departmentId)
+                        .orElseThrow(() -> new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED));
         return toResponse(department);
     }
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "departments", key = "'list:' + #keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
+    @Cacheable(
+            value = "departments",
+            key = "'list:' + #keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<DepartmentResponse> getDepartments(String keyword, Pageable pageable) {
         var page = departmentRepository.searchDepartments(keyword, pageable).map(this::toResponse);
         return PageResponse.from(page);
     }
 
-    private void validateDepartmentUniqueness(String departmentName, String departmentCode, String departmentId) {
-        boolean duplicateName = departmentRepository.existsByDepartmentName(departmentName)
-                && departmentRepository.findAll().stream().anyMatch(department -> !department.getId().equals(departmentId)
-                && departmentName.equalsIgnoreCase(department.getDepartmentName()));
+    private void validateDepartmentUniqueness(
+            String departmentName, String departmentCode, String departmentId) {
+        boolean duplicateName =
+                departmentRepository.existsByDepartmentName(departmentName)
+                        && departmentRepository.findAll().stream()
+                                .anyMatch(
+                                        department ->
+                                                !department.getId().equals(departmentId)
+                                                        && departmentName.equalsIgnoreCase(
+                                                                department.getDepartmentName()));
 
-        boolean duplicateCode = departmentRepository.existsByDepartmentCode(departmentCode)
-                && departmentRepository.findAll().stream().anyMatch(department -> !department.getId().equals(departmentId)
-                && departmentCode.equalsIgnoreCase(department.getDepartmentCode()));
+        boolean duplicateCode =
+                departmentRepository.existsByDepartmentCode(departmentCode)
+                        && departmentRepository.findAll().stream()
+                                .anyMatch(
+                                        department ->
+                                                !department.getId().equals(departmentId)
+                                                        && departmentCode.equalsIgnoreCase(
+                                                                department.getDepartmentCode()));
 
         if (duplicateName || duplicateCode) {
             throw new AppException(ErrorCode.DEPARTMENT_EXISTED);
@@ -104,8 +122,11 @@ public class DepartmentServiceImpl implements DepartmentService {
                 department.getUsers() == null ? 0L : department.getUsers().size(),
                 0L,
                 department.getHeadUserId(),
-                department.getHeadUserId() == null ? null
-                        : userRepository.findById(department.getHeadUserId()).map(User::getFullName).orElse(null)
-        );
+                department.getHeadUserId() == null
+                        ? null
+                        : userRepository
+                                .findById(department.getHeadUserId())
+                                .map(User::getFullName)
+                                .orElse(null));
     }
 }

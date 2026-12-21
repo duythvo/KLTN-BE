@@ -17,18 +17,23 @@ public final class VariableKeys {
 
     private VariableKeys() {}
 
-    public static String slug(String text) { return slug(text, DEFAULT_MAX_WORDS); }
+    public static String slug(String text) {
+        return slug(text, DEFAULT_MAX_WORDS);
+    }
 
     public static String slug(String text, int maxWords) {
         if (text == null) return "bien";
-        String ascii = Normalizer.normalize(text, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .replace('đ', 'd').replace('Đ', 'D')
-                .toLowerCase(Locale.ROOT);
-        String joined = Arrays.stream(ascii.split("[^a-z0-9]+"))
-                .filter(s -> !s.isBlank())
-                .limit(Math.max(1, maxWords))
-                .collect(Collectors.joining("_"));
+        String ascii =
+                Normalizer.normalize(text, Normalizer.Form.NFD)
+                        .replaceAll("\\p{M}", "")
+                        .replace('đ', 'd')
+                        .replace('Đ', 'D')
+                        .toLowerCase(Locale.ROOT);
+        String joined =
+                Arrays.stream(ascii.split("[^a-z0-9]+"))
+                        .filter(s -> !s.isBlank())
+                        .limit(Math.max(1, maxWords))
+                        .collect(Collectors.joining("_"));
         if (joined.isEmpty()) return "bien";
         return Character.isDigit(joined.charAt(0)) ? "field_" + joined : joined;
     }

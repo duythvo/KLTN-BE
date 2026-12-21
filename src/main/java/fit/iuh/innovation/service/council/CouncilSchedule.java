@@ -9,7 +9,6 @@ import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
-
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -24,9 +23,9 @@ import java.util.Objects;
  * <p>Bất biến: tồn tại một giai đoạn SCORING của đợt, cùng cấp hội đồng (KHOA/TRUONG), sao cho
  * {@code phase.startDate <= council.startDate <= council.endDate <= phase.endDate}.
  *
- * <p>Ngày được hiểu là ngày lịch (UTC, bao gồm cả 2 đầu) — cùng quy ước với {@link InnovationSchedule}.
- * Giai đoạn được tra cứu theo (đợt, loại SCORING, cấp) thay vì lưu FK, vì khi sửa đợt
- * các bản ghi giai đoạn bị xóa và tạo lại (FK sẽ gãy).
+ * <p>Ngày được hiểu là ngày lịch (UTC, bao gồm cả 2 đầu) — cùng quy ước với {@link
+ * InnovationSchedule}. Giai đoạn được tra cứu theo (đợt, loại SCORING, cấp) thay vì lưu FK, vì khi
+ * sửa đợt các bản ghi giai đoạn bị xóa và tạo lại (FK sẽ gãy).
  */
 public final class CouncilSchedule {
     private CouncilSchedule() {}
@@ -63,34 +62,55 @@ public final class CouncilSchedule {
     /**
      * Xác định lịch làm việc hợp lệ cho hội đồng.
      *
-     * @param requestedStart  startDate người dùng gửi (có thể null)
-     * @param requestedEnd    endDate người dùng gửi (có thể null)
-     * @param legacyFinishAt  finishAt (API cũ) — dùng làm endDate nếu endDate không gửi
-     * @param current         lịch hiện tại (khi cập nhật), null khi tạo mới / hội đồng cũ chưa có lịch
+     * @param requestedStart startDate người dùng gửi (có thể null)
+     * @param requestedEnd endDate người dùng gửi (có thể null)
+     * @param legacyFinishAt finishAt (API cũ) — dùng làm endDate nếu endDate không gửi
+     * @param current lịch hiện tại (khi cập nhật), null khi tạo mới / hội đồng cũ chưa có lịch
      * @return lịch đã chuẩn hóa, luôn thỏa bất biến
      */
-    public static Window resolve(InnovationRound round, ReviewCouncilLevelEnum level,
-                                 Date requestedStart, Date requestedEnd, Date legacyFinishAt,
-                                 Window current, LocalDate today) {
-        return resolve(round, level, null, requestedStart, requestedEnd, legacyFinishAt, current, today);
+    public static Window resolve(
+            InnovationRound round,
+            ReviewCouncilLevelEnum level,
+            Date requestedStart,
+            Date requestedEnd,
+            Date legacyFinishAt,
+            Window current,
+            LocalDate today) {
+        return resolve(
+                round, level, null, requestedStart, requestedEnd, legacyFinishAt, current, today);
     }
 
-    /** Như trên; hội đồng Khoa của khoa có lịch riêng thì lịch hội đồng nằm trong cửa sổ Chấm của khoa. */
-    public static Window resolve(InnovationRound round, ReviewCouncilLevelEnum level, String departmentId,
-                                 Date requestedStart, Date requestedEnd, Date legacyFinishAt,
-                                 Window current, LocalDate today) {
+    /**
+     * Như trên; hội đồng Khoa của khoa có lịch riêng thì lịch hội đồng nằm trong cửa sổ Chấm của
+     * khoa.
+     */
+    public static Window resolve(
+            InnovationRound round,
+            ReviewCouncilLevelEnum level,
+            String departmentId,
+            Date requestedStart,
+            Date requestedEnd,
+            Date legacyFinishAt,
+            Window current,
+            LocalDate today) {
         List<Span> phases = scoringSpans(round, level, departmentId);
         if (phases.isEmpty()) {
             throw new AppException(ErrorCode.COUNCIL_SCORING_PHASE_NOT_FOUND);
         }
 
-        LocalDate start = requestedStart != null ? day(requestedStart)
-                : current != null ? current.start() : null;
-        LocalDate end = requestedEnd != null ? day(requestedEnd)
-                : legacyFinishAt != null ? day(legacyFinishAt)
-                : current != null ? current.end() : null;
+        LocalDate start =
+                requestedStart != null
+                        ? day(requestedStart)
+                        : current != null ? current.start() : null;
+        LocalDate end =
+                requestedEnd != null
+                        ? day(requestedEnd)
+                        : legacyFinishAt != null
+                                ? day(legacyFinishAt)
+                                : current != null ? current.end() : null;
 
-        // Thiếu 1 hoặc 2 đầu → mặc định theo giai đoạn chấm phù hợp nhất (tương thích client cũ chỉ gửi finishAt)
+        // Thiếu 1 hoặc 2 đầu → mặc định theo giai đoạn chấm phù hợp nhất (tương thích client cũ chỉ
+        // gửi finishAt)
         if (start == null || end == null) {
             Span phase = pickDefaultPhase(phases, start, end, today);
             if (start == null) start = phase.start();
@@ -114,23 +134,31 @@ public final class CouncilSchedule {
     // ── Kiểm tra khi đợt sáng kiến đổi giai đoạn (gia hạn / rút ngắn) ───────────
 
     /** Lịch của hội đồng có còn nằm trong giai đoạn chấm (theo danh sách phase mới) hay không. */
-    public static boolean fitsPhaseRequests(Collection<InnovationPhaseRequest> phases,
-                                            ReviewCouncilLevelEnum level, Window window) {
+    public static boolean fitsPhaseRequests(
+            Collection<InnovationPhaseRequest> phases,
+            ReviewCouncilLevelEnum level,
+            Window window) {
         if (phases == null || level == null || window == null) {
             return window == null; // hội đồng cũ chưa có lịch: không ràng buộc
         }
-        List<Span> spans = phases.stream()
-                .filter(Objects::nonNull)
-                .filter(p -> p.phaseTypeEnum() == PhaseTypeEnum.SCORING && p.reviewCouncilLevel() == level)
-                .filter(p -> p.startDate() != null && p.endDate() != null)
-                .map(p -> new Span(day(p.startDate()), day(p.endDate())))
-                .toList();
+        List<Span> spans =
+                phases.stream()
+                        .filter(Objects::nonNull)
+                        .filter(
+                                p ->
+                                        p.phaseTypeEnum() == PhaseTypeEnum.SCORING
+                                                && p.reviewCouncilLevel() == level)
+                        .filter(p -> p.startDate() != null && p.endDate() != null)
+                        .map(p -> new Span(day(p.startDate()), day(p.endDate())))
+                        .toList();
         return fitsAny(spans, window);
     }
 
     // ── Kiểm tra ngày làm việc khi chấm điểm ──────────────────────────────────
 
-    /** Hôm nay có nằm trong lịch làm việc của hội đồng không (hội đồng cũ chưa có lịch → luôn true). */
+    /**
+     * Hôm nay có nằm trong lịch làm việc của hội đồng không (hội đồng cũ chưa có lịch → luôn true).
+     */
     public static boolean isWorkingDay(Council council, LocalDate today) {
         Window w = windowOf(council);
         return w == null || (!today.isBefore(w.start()) && !today.isAfter(w.end()));
@@ -152,14 +180,21 @@ public final class CouncilSchedule {
 
     // ── Internal ───────────────────────────────────────────────────────────
 
-    private static List<Span> scoringSpans(InnovationRound round, ReviewCouncilLevelEnum level, String departmentId) {
-        var own = level == ReviewCouncilLevelEnum.KHOA && round != null ? round.scheduleOf(departmentId) : null;
+    private static List<Span> scoringSpans(
+            InnovationRound round, ReviewCouncilLevelEnum level, String departmentId) {
+        var own =
+                level == ReviewCouncilLevelEnum.KHOA && round != null
+                        ? round.scheduleOf(departmentId)
+                        : null;
         if (own != null) return List.of(new Span(own.getScoringStart(), own.getScoringEnd()));
         if (round == null || level == null || round.getInnovationPhases() == null) {
             return List.of();
         }
         return round.getInnovationPhases().stream()
-                .filter(p -> p.getPhaseType() == PhaseTypeEnum.SCORING && p.getReviewCouncilLevel() == level)
+                .filter(
+                        p ->
+                                p.getPhaseType() == PhaseTypeEnum.SCORING
+                                        && p.getReviewCouncilLevel() == level)
                 .filter(p -> p.getStartDate() != null && p.getEndDate() != null)
                 .sorted(Comparator.comparing(InnovationPhase::getStartDate))
                 .map(p -> new Span(day(p.getStartDate()), day(p.getEndDate())))
@@ -171,10 +206,11 @@ public final class CouncilSchedule {
     }
 
     /**
-     * Chọn giai đoạn mặc định: giai đoạn chứa đầu mút đã biết; nếu không có,
-     * giai đoạn đầu tiên chưa kết thúc tính đến hôm nay; cuối cùng là giai đoạn sau cùng.
+     * Chọn giai đoạn mặc định: giai đoạn chứa đầu mút đã biết; nếu không có, giai đoạn đầu tiên
+     * chưa kết thúc tính đến hôm nay; cuối cùng là giai đoạn sau cùng.
      */
-    private static Span pickDefaultPhase(List<Span> phases, LocalDate knownStart, LocalDate knownEnd, LocalDate today) {
+    private static Span pickDefaultPhase(
+            List<Span> phases, LocalDate knownStart, LocalDate knownEnd, LocalDate today) {
         LocalDate anchor = knownStart != null ? knownStart : knownEnd;
         if (anchor != null) {
             for (Span p : phases) {

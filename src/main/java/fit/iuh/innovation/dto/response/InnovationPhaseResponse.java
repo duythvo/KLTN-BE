@@ -2,7 +2,6 @@ package fit.iuh.innovation.dto.response;
 
 import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
-
 import java.util.Date;
 
 public record InnovationPhaseResponse(
@@ -17,5 +16,4 @@ public record InnovationPhaseResponse(
         boolean isDeadline,
         boolean deadline,
         boolean allowLateSubmission,
-        Date lateSubmissionUntil
-) {}
+        Date lateSubmissionUntil) {}

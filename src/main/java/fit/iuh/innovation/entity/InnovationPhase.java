@@ -1,13 +1,12 @@
 package fit.iuh.innovation.entity;
-import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
-import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 
+import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
+import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
 import jakarta.persistence.*;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.Date;
 
 @Getter
 @Setter
@@ -23,34 +22,49 @@ public class InnovationPhase {
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "innovation_phase_id")
     String id;
+
     String name;
+
     @Column(name = "start_date")
     Date startDate;
+
     @Column(name = "end_date")
     Date endDate;
 
     @Enumerated(EnumType.STRING)
     ReviewCouncilLevelEnum reviewCouncilLevel;
+
     @Enumerated(EnumType.STRING)
     PhaseTypeEnum phaseType;
 
     @Column(name = "description", columnDefinition = "TEXT")
     String description;
+
     @Column(name = "phase_order")
     Integer phaseOrder;
+
     @Column(name = "is_deadline")
     boolean isDeadline;
+
     @Column(name = "created_at")
     Date createdAt;
+
     @Column(name = "updated_at")
     Date updatedAt;
+
     @Column(name = "Created_by")
     String createdBy;
+
     @Column(name = "updated_by")
     String updatedBy;
+
     @Column(name = "allow_late_submission")
     boolean allowLateSubmission;
-    /** Nộp trễ được đến hết ngày này (chỉ khi allowLateSubmission); null với đợt cũ = không có khoảng trễ. */
+
+    /**
+     * Nộp trễ được đến hết ngày này (chỉ khi allowLateSubmission); null với đợt cũ = không có
+     * khoảng trễ.
+     */
     @Column(name = "late_submission_until")
     Date lateSubmissionUntil;
 

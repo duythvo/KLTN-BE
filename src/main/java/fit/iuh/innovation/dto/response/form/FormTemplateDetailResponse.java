@@ -1,14 +1,11 @@
 package fit.iuh.innovation.dto.response.form;
 
 import fit.iuh.innovation.entity.enums.TemplateStatus;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.util.Date;
-
-/**
- * Response DTO for a form template with all its configured fields.
- */
+/** Response DTO for a form template with all its configured fields. */
 @Data
 @Builder
 @NoArgsConstructor

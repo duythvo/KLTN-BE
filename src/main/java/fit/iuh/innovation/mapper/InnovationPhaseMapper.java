@@ -1,14 +1,12 @@
 package fit.iuh.innovation.mapper;
-import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 
 import fit.iuh.innovation.dto.request.innovation.InnovationPhaseRequest;
 import fit.iuh.innovation.dto.response.InnovationPhaseResponse;
 import fit.iuh.innovation.entity.InnovationPhase;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-
 import java.util.Collection;
 import java.util.List;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 @Mapper(componentModel = "spring")
 public interface InnovationPhaseMapper {

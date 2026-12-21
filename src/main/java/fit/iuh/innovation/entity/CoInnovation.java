@@ -1,14 +1,10 @@
 package fit.iuh.innovation.entity;
-import fit.iuh.shared.entity.User;
 
+import fit.iuh.shared.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.Date;
 
 @Getter
 @Setter
@@ -41,8 +37,10 @@ public class CoInnovation {
     @Column(name = "contact_info")
     String contactInfo;
 
-    /** Thứ tự người dùng nhập (0, 1, 2…) — bảng tác giả trong mẫu in theo đúng thứ tự này. null: dữ liệu cũ (xếp sau). */
+    /**
+     * Thứ tự người dùng nhập (0, 1, 2…) — bảng tác giả trong mẫu in theo đúng thứ tự này. null: dữ
+     * liệu cũ (xếp sau).
+     */
     @Column(name = "sort_order")
     Integer sortOrder;
-
 }

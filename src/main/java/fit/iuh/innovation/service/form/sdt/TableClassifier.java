@@ -1,24 +1,24 @@
 package fit.iuh.innovation.service.form.sdt;
 
+import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
+
+import java.util.*;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-
-import java.util.*;
-
-import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
 
 /**
  * Detects "data tables" in the document body and resolves their leaf header columns.
  *
  * <ul>
- *   <li>A data table has all four OUTER borders set (table borders, then table style chain incl. the
- *       default table style, then the edge cells' tcBorders). Layout tables used for national motto /
- *       signature blocks never have a full outer border and are ignored.</li>
+ *   <li>A data table has all four OUTER borders set (table borders, then table style chain incl.
+ *       the default table style, then the edge cells' tcBorders). Layout tables used for national
+ *       motto / signature blocks never have a full outer border and are ignored.
  *   <li>Only top-level body tables are counted (not nested tables, not headers/footers), so indices
- *       match what the user sees in the document body.</li>
- *   <li>Multi-row headers ("Thông tin" spanning "Họ tên | Năm sinh | Quê quán") resolve to the lowest
- *       header row; vertically merged header cells (STT spanning 2 rows) take the restart cell text.</li>
+ *       match what the user sees in the document body.
+ *   <li>Multi-row headers ("Thông tin" spanning "Họ tên | Năm sinh | Quê quán") resolve to the
+ *       lowest header row; vertically merged header cells (STT spanning 2 rows) take the restart
+ *       cell text.
  * </ul>
  */
 @Component
@@ -26,18 +26,44 @@ public class TableClassifier {
     private static final String[] SIDES = {"top", "left", "bottom", "right"};
     private static final int MAX_HEADER_ROWS = 3;
 
-    public record Column(int gridStart,int gridSpan,String label,String key,Integer rowOffset) {
-        public Column(int gridStart,int gridSpan,String label,String key){this(gridStart,gridSpan,label,key,0);}
+    public record Column(int gridStart, int gridSpan, String label, String key, Integer rowOffset) {
+        public Column(int gridStart, int gridSpan, String label, String key) {
+            this(gridStart, gridSpan, label, key, 0);
+        }
     }
 
-    public record TableAnalysis(int index, String tableKey, boolean dataTable, String borderSource,
-                                int rowCount, int gridColumns, int headerRows, Integer templateRow,
-                                List<Column> columns, boolean scanned, List<String> warnings, int templateRowCount, List<CellView> cells) {}
+    public record TableAnalysis(
+            int index,
+            String tableKey,
+            boolean dataTable,
+            String borderSource,
+            int rowCount,
+            int gridColumns,
+            int headerRows,
+            Integer templateRow,
+            List<Column> columns,
+            boolean scanned,
+            List<String> warnings,
+            int templateRowCount,
+            List<CellView> cells) {}
 
-    public record CellView(int row, int gridStart, int gridSpan, int rowSpan, boolean continuation,
-                           Integer originRow, String text, String label, String key, String variableKey, boolean suggested, boolean nested) {}
+    public record CellView(
+            int row,
+            int gridStart,
+            int gridSpan,
+            int rowSpan,
+            boolean continuation,
+            Integer originRow,
+            String text,
+            String label,
+            String key,
+            String variableKey,
+            boolean suggested,
+            boolean nested) {}
 
-    /** Cell placed on the table grid. {@code origin} is the restart cell for vMerge continuations. */
+    /**
+     * Cell placed on the table grid. {@code origin} is the restart cell for vMerge continuations.
+     */
     record Cell(Element tc, int row, int gridStart, int span, boolean vContinue, Cell origin) {
         String label() {
             return normalise(text((origin != null ? origin : this).tc()));
@@ -46,7 +72,9 @@ public class TableClassifier {
 
     record Row(Element tr, List<Cell> cells, String tableTag) {}
 
-    public List<TableAnalysis> analyze(byte[] docx) { return analyze(DocxXml.open(docx)); }
+    public List<TableAnalysis> analyze(byte[] docx) {
+        return analyze(DocxXml.open(docx));
+    }
 
     public List<TableAnalysis> analyze(DocxXml pkg) {
         Document doc = pkg.doc(DOCUMENT);
@@ -56,10 +84,16 @@ public class TableClassifier {
         Set<String> usedKeys = new HashSet<>();
         for (var t : tables) {
             var rows = rows(t);
-            String tag = rows.stream().map(Row::tableTag).filter(Objects::nonNull).findFirst().orElse(null);
+            String tag =
+                    rows.stream()
+                            .map(Row::tableTag)
+                            .filter(Objects::nonNull)
+                            .findFirst()
+                            .orElse(null);
             if (tag != null) usedKeys.add(tag.substring(VariableKeys.TABLE_TAG_PREFIX.length()));
         }
-        for (int i = 0; i < tables.size(); i++) out.add(analyzeTable(i, tables.get(i), styles, usedKeys));
+        for (int i = 0; i < tables.size(); i++)
+            out.add(analyzeTable(i, tables.get(i), styles, usedKeys));
         return out;
     }
 
@@ -68,7 +102,8 @@ public class TableClassifier {
         int gridColumns = gridColumns(tbl, rows);
         String borderSource = outerBorderSource(tbl, rows, styles);
         boolean data = borderSource != null && !rows.isEmpty();
-        String scannedTag = rows.stream().map(Row::tableTag).filter(Objects::nonNull).findFirst().orElse(null);
+        String scannedTag =
+                rows.stream().map(Row::tableTag).filter(Objects::nonNull).findFirst().orElse(null);
         String key;
         if (scannedTag != null) key = scannedTag.substring(VariableKeys.TABLE_TAG_PREFIX.length());
         else {
@@ -80,73 +115,181 @@ public class TableClassifier {
         List<Column> headers = rows.isEmpty() ? List.of() : columns(rows, headerRows);
         Integer template = headerRows < rows.size() ? headerRows : null;
         if (scannedTag != null) {
-            for (int n=0;n<rows.size();n++) if (scannedTag.equals(rows.get(n).tableTag())) {template=n;break;}
+            for (int n = 0; n < rows.size(); n++)
+                if (scannedTag.equals(rows.get(n).tableTag())) {
+                    template = n;
+                    break;
+                }
         }
         int count = template == null ? 1 : groupSize(rows, template);
         if (scannedTag != null && template != null) {
-            count=0;while(template+count<rows.size()&&scannedTag.equals(rows.get(template+count).tableTag()))count++;
+            count = 0;
+            while (template + count < rows.size()
+                    && scannedTag.equals(rows.get(template + count).tableTag())) count++;
         }
         var cells = cellViews(rows, headers, key, template);
         List<Column> columns;
         if (scannedTag != null) columns = keepScannedKeys(rows, headers, key);
         else if (template == null) columns = headers;
         else {
-            int first=template,last=template+count;
-            columns=cells.stream().filter(c->c.row()>=first&&c.row()<last&&c.suggested())
-                    .map(c->new Column(c.gridStart(),c.gridSpan(),c.label(),c.key(),c.row()-first)).toList();
+            int first = template, last = template + count;
+            columns =
+                    cells.stream()
+                            .filter(c -> c.row() >= first && c.row() < last && c.suggested())
+                            .map(
+                                    c ->
+                                            new Column(
+                                                    c.gridStart(),
+                                                    c.gridSpan(),
+                                                    c.label(),
+                                                    c.key(),
+                                                    c.row() - first))
+                            .toList();
         }
-        if (scannedTag!=null) warnings.add("Mẫu đã quét: ô giữ nguyên chỉ giữ nội dung hiện có. Muốn khôi phục chữ đã thay, hãy dùng lại Word gốc.");
-        if (data && template == null) warnings.add("Bảng chưa có dòng dữ liệu mẫu; hệ thống sẽ thêm một dòng khi quét.");
-        if (cells.stream().anyMatch(CellView::nested)) warnings.add("Bảng có ô chứa bảng lồng; chưa hỗ trợ quét cụm chứa ô này.");
-        if (template != null && count > 1) warnings.add("Đã gợi ý cụm "+count+" hàng theo ô gộp dọc. Kiểm tra phạm vi và các ô tạo biến trước khi áp dụng.");
-        if (template != null && count == 1 && rows.size()>template+1 && scannedTag==null)
-            warnings.add("Chưa xác định chắc cụm nhiều hàng; mặc định một hàng. Hãy chỉnh phạm vi nếu một bản ghi có nhiều hàng.");
-        return new TableAnalysis(index, key, data, borderSource, rows.size(), gridColumns, headerRows, template,
-                columns, scannedTag != null, warnings, count, cells);
+        if (scannedTag != null)
+            warnings.add(
+                    "Mẫu đã quét: ô giữ nguyên chỉ giữ nội dung hiện có. Muốn khôi phục chữ đã thay, hãy dùng lại Word gốc.");
+        if (data && template == null)
+            warnings.add("Bảng chưa có dòng dữ liệu mẫu; hệ thống sẽ thêm một dòng khi quét.");
+        if (cells.stream().anyMatch(CellView::nested))
+            warnings.add("Bảng có ô chứa bảng lồng; chưa hỗ trợ quét cụm chứa ô này.");
+        if (template != null && count > 1)
+            warnings.add(
+                    "Đã gợi ý cụm "
+                            + count
+                            + " hàng theo ô gộp dọc. Kiểm tra phạm vi và các ô tạo biến trước khi áp dụng.");
+        if (template != null && count == 1 && rows.size() > template + 1 && scannedTag == null)
+            warnings.add(
+                    "Chưa xác định chắc cụm nhiều hàng; mặc định một hàng. Hãy chỉnh phạm vi nếu một bản ghi có nhiều hàng.");
+        return new TableAnalysis(
+                index,
+                key,
+                data,
+                borderSource,
+                rows.size(),
+                gridColumns,
+                headerRows,
+                template,
+                columns,
+                scannedTag != null,
+                warnings,
+                count,
+                cells);
     }
 
     /** Extend only over merges originating inside this record, stopping before the next record. */
-    static int groupSize(List<Row> rows,int start) {
-        int end=start;
-        while(end+1<rows.size()) {
-            int last=end;
-            boolean continues=rows.get(end+1).cells().stream().anyMatch(c->c.vContinue()&&c.origin()!=null&&c.origin().row()>=start&&c.origin().row()<=last);
-            if(!continues)break;
+    static int groupSize(List<Row> rows, int start) {
+        int end = start;
+        while (end + 1 < rows.size()) {
+            int last = end;
+            boolean continues =
+                    rows.get(end + 1).cells().stream()
+                            .anyMatch(
+                                    c ->
+                                            c.vContinue()
+                                                    && c.origin() != null
+                                                    && c.origin().row() >= start
+                                                    && c.origin().row() <= last);
+            if (!continues) break;
             end++;
         }
-        return end-start+1;
+        return end - start + 1;
     }
 
-    private static List<CellView> cellViews(List<Row> rows,List<Column> headers,String tableKey,Integer template) {
-        List<CellView> out=new ArrayList<>();Set<String> keys=new HashSet<>();
-        String prefix=VariableKeys.TAG_PREFIX+tableKey+".";
-        Map<Element,Integer> spans=new IdentityHashMap<>();
-        for(var row:rows)for(var cell:row.cells())if(cell.vContinue()&&cell.origin()!=null)
-            spans.merge(cell.origin().tc(),cell.row()-cell.origin().row()+1,Math::max);
-        for(var row:rows)for(var cell:row.cells()) {
-            String content=normalise(text(cell.tc()));
-            String header=headers.stream().filter(c->c.gridStart()<=cell.gridStart()&&cell.gridStart()<c.gridStart()+c.gridSpan()).map(Column::label).findFirst().orElse("");
-            String rowLabel="";
-            for(var before:row.cells())if(before.gridStart()<cell.gridStart()&&!before.vContinue()&&!normalise(text(before.tc())).isBlank())rowLabel=normalise(text(before.tc()));
-            int span=spans.getOrDefault(cell.tc(),1);
-            String label=cell.row()==(template==null?-1:template)||span>1 ? header : rowLabel.isBlank()?"":header+" - "+rowLabel;
-            var previous=row.cells().stream().filter(c->c.gridStart()+c.span()==cell.gridStart()&&!c.vContinue()&&spans.getOrDefault(c.tc(),1)==1).findFirst().orElse(null);
-            if(span==1&&previous!=null&&!normalise(text(previous.tc())).isBlank()&&row.cells().stream().anyMatch(c->spans.getOrDefault(c.tc(),1)>1))label=header+" - "+normalise(text(previous.tc()));
-            String variable=null;
-            var tags=cell.tc().getElementsByTagNameNS(W,"tag");
-            for(int n=0;n<tags.getLength();n++) {
-                String tag=val((Element)tags.item(n));
-                if(tag!=null&&tag.startsWith(prefix)&&VariableKeys.isValidKey(tag.substring(prefix.length()))) {
-                    variable=tag.substring(prefix.length());
-                    String alias=val(child((Element)tags.item(n).getParentNode(),"alias"));if(alias!=null)label=alias;break;
+    private static List<CellView> cellViews(
+            List<Row> rows, List<Column> headers, String tableKey, Integer template) {
+        List<CellView> out = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
+        String prefix = VariableKeys.TAG_PREFIX + tableKey + ".";
+        Map<Element, Integer> spans = new IdentityHashMap<>();
+        for (var row : rows)
+            for (var cell : row.cells())
+                if (cell.vContinue() && cell.origin() != null)
+                    spans.merge(
+                            cell.origin().tc(), cell.row() - cell.origin().row() + 1, Math::max);
+        for (var row : rows)
+            for (var cell : row.cells()) {
+                String content = normalise(text(cell.tc()));
+                String header =
+                        headers.stream()
+                                .filter(
+                                        c ->
+                                                c.gridStart() <= cell.gridStart()
+                                                        && cell.gridStart()
+                                                                < c.gridStart() + c.gridSpan())
+                                .map(Column::label)
+                                .findFirst()
+                                .orElse("");
+                String rowLabel = "";
+                for (var before : row.cells())
+                    if (before.gridStart() < cell.gridStart()
+                            && !before.vContinue()
+                            && !normalise(text(before.tc())).isBlank())
+                        rowLabel = normalise(text(before.tc()));
+                int span = spans.getOrDefault(cell.tc(), 1);
+                String label =
+                        cell.row() == (template == null ? -1 : template) || span > 1
+                                ? header
+                                : rowLabel.isBlank() ? "" : header + " - " + rowLabel;
+                var previous =
+                        row.cells().stream()
+                                .filter(
+                                        c ->
+                                                c.gridStart() + c.span() == cell.gridStart()
+                                                        && !c.vContinue()
+                                                        && spans.getOrDefault(c.tc(), 1) == 1)
+                                .findFirst()
+                                .orElse(null);
+                if (span == 1
+                        && previous != null
+                        && !normalise(text(previous.tc())).isBlank()
+                        && row.cells().stream().anyMatch(c -> spans.getOrDefault(c.tc(), 1) > 1))
+                    label = header + " - " + normalise(text(previous.tc()));
+                String variable = null;
+                var tags = cell.tc().getElementsByTagNameNS(W, "tag");
+                for (int n = 0; n < tags.getLength(); n++) {
+                    String tag = val((Element) tags.item(n));
+                    if (tag != null
+                            && tag.startsWith(prefix)
+                            && VariableKeys.isValidKey(tag.substring(prefix.length()))) {
+                        variable = tag.substring(prefix.length());
+                        String alias = val(child((Element) tags.item(n).getParentNode(), "alias"));
+                        if (alias != null) label = alias;
+                        break;
+                    }
                 }
+                String key =
+                        variable == null
+                                ? VariableKeys.unique(
+                                        label.isBlank()
+                                                ? "o_"
+                                                        + (cell.row() + 1)
+                                                        + "_"
+                                                        + (cell.gridStart() + 1)
+                                                : VariableKeys.slug(label),
+                                        keys)
+                                : variable;
+                if (template != null && cell.row() >= template) keys.add(key);
+                boolean nested = cell.tc().getElementsByTagNameNS(W, "tbl").getLength() > 0;
+                boolean suggested =
+                        !nested
+                                && !cell.vContinue()
+                                && (variable != null || content.isBlank() && !label.isBlank());
+                out.add(
+                        new CellView(
+                                cell.row(),
+                                cell.gridStart(),
+                                cell.span(),
+                                span,
+                                cell.vContinue(),
+                                cell.origin() == null ? null : cell.origin().row(),
+                                content,
+                                label,
+                                key,
+                                variable,
+                                suggested,
+                                nested));
             }
-            String key=variable==null?VariableKeys.unique(label.isBlank()?"o_"+(cell.row()+1)+"_"+(cell.gridStart()+1):VariableKeys.slug(label),keys):variable;
-            if(template!=null&&cell.row()>=template)keys.add(key);
-            boolean nested=cell.tc().getElementsByTagNameNS(W,"tbl").getLength()>0;
-            boolean suggested=!nested&&!cell.vContinue()&&(variable!=null||content.isBlank()&&!label.isBlank());
-            out.add(new CellView(cell.row(),cell.gridStart(),cell.span(),span,cell.vContinue(),cell.origin()==null?null:cell.origin().row(),content,label,key,variable,suggested,nested));
-        }
         return out;
     }
 
@@ -163,7 +306,9 @@ public class TableClassifier {
     private static void collectBlockTables(Element container, List<Element> out) {
         for (var c : children(container)) {
             if (is(c, "tbl")) out.add(c);
-            else if (is(c, "sdt")) collectBlockTables(child(c, "sdtContent") == null ? c : child(c, "sdtContent"), out);
+            else if (is(c, "sdt"))
+                collectBlockTables(
+                        child(c, "sdtContent") == null ? c : child(c, "sdtContent"), out);
             else if (is(c, "customXml") || is(c, "sdtContent")) collectBlockTables(c, out);
         }
     }
@@ -187,7 +332,13 @@ public class TableClassifier {
                 Cell origin = null;
                 if (cont) {
                     var above = lastByGrid.get(g);
-                    origin = above == null || above.row()!=r-1 || above.span()!=span || child(child(above.tc(),"tcPr"),"vMerge")==null ? null : (above.origin() != null ? above.origin() : above);
+                    origin =
+                            above == null
+                                            || above.row() != r - 1
+                                            || above.span() != span
+                                            || child(child(above.tc(), "tcPr"), "vMerge") == null
+                                    ? null
+                                    : (above.origin() != null ? above.origin() : above);
                 }
                 var cell = new Cell(tc, r, g, span, cont, origin);
                 cells.add(cell);
@@ -204,7 +355,8 @@ public class TableClassifier {
             if (is(c, "tr")) out.add(new Row(c, List.of(), tag));
             else if (is(c, "sdt")) {
                 String own = sdtTag(c);
-                String effective = own != null && own.startsWith(VariableKeys.TABLE_TAG_PREFIX) ? own : tag;
+                String effective =
+                        own != null && own.startsWith(VariableKeys.TABLE_TAG_PREFIX) ? own : tag;
                 var content = child(c, "sdtContent");
                 if (content != null) collectRows(content, effective, out);
             } else if (is(c, "customXml")) collectRows(c, tag, out);
@@ -220,7 +372,8 @@ public class TableClassifier {
     private static void collectCells(Element parent, List<Element> out) {
         for (var c : children(parent)) {
             if (is(c, "tc")) out.add(c);
-            else if (is(c, "sdt") && child(c, "sdtContent") != null) collectCells(child(c, "sdtContent"), out);
+            else if (is(c, "sdt") && child(c, "sdtContent") != null)
+                collectCells(child(c, "sdtContent"), out);
             else if (is(c, "customXml")) collectCells(c, out);
         }
     }
@@ -232,8 +385,16 @@ public class TableClassifier {
     private static int gridColumns(Element tbl, List<Row> rows) {
         var grid = child(tbl, "tblGrid");
         int declared = grid == null ? 0 : children(grid, "gridCol").size();
-        int used = rows.stream().mapToInt(r -> r.cells().isEmpty() ? 0
-                : r.cells().getLast().gridStart() + r.cells().getLast().span()).max().orElse(0);
+        int used =
+                rows.stream()
+                        .mapToInt(
+                                r ->
+                                        r.cells().isEmpty()
+                                                ? 0
+                                                : r.cells().getLast().gridStart()
+                                                        + r.cells().getLast().span())
+                        .max()
+                        .orElse(0);
         return Math.max(declared, used);
     }
 
@@ -250,19 +411,25 @@ public class TableClassifier {
         if (rows.size() == 1) return 1;
         for (int h = 1; h <= Math.min(MAX_HEADER_ROWS, rows.size() - 1); h++) {
             var bottom = rows.get(h - 1);
-            boolean leaf = !bottom.cells().isEmpty() && bottom.cells().stream().allMatch(c -> c.span() == 1);
+            boolean leaf =
+                    !bottom.cells().isEmpty()
+                            && bottom.cells().stream().allMatch(c -> c.span() == 1);
             boolean nextContinues = rows.get(h).cells().stream().anyMatch(Cell::vContinue);
             if (leaf && !nextContinues) return h;
         }
-        // Every row is header (no data row yet): accept the whole table when its last row is a leaf row.
+        // Every row is header (no data row yet): accept the whole table when its last row is a leaf
+        // row.
         var last = rows.getLast();
-        if (rows.size() <= MAX_HEADER_ROWS && !last.cells().isEmpty() && last.cells().stream().allMatch(c -> c.span() == 1))
-            return rows.size();
+        if (rows.size() <= MAX_HEADER_ROWS
+                && !last.cells().isEmpty()
+                && last.cells().stream().allMatch(c -> c.span() == 1)) return rows.size();
         return 1;
     }
 
     private static int extendOverVerticalMerges(List<Row> rows, int h) {
-        while (h < rows.size() - 1 && h < MAX_HEADER_ROWS && rows.get(h).cells().stream().anyMatch(Cell::vContinue)) h++;
+        while (h < rows.size() - 1
+                && h < MAX_HEADER_ROWS
+                && rows.get(h).cells().stream().anyMatch(Cell::vContinue)) h++;
         return h;
     }
 
@@ -278,40 +445,59 @@ public class TableClassifier {
             String base = label.isEmpty() ? "cot_" + i : VariableKeys.slug(label);
             String key = VariableKeys.unique(base, keys);
             keys.add(key);
-            out.add(new Column(cell.gridStart(), cell.span(), label.isEmpty() ? "Cột " + i : label, key));
+            out.add(
+                    new Column(
+                            cell.gridStart(),
+                            cell.span(),
+                            label.isEmpty() ? "Cột " + i : label,
+                            key));
         }
         return out;
     }
 
     /**
-     * Re-scanning a table must not reset its columns: a column that already has a variable in the prototype row keeps
-     * that variable's key (the author may have renamed it), so its label, type and "required" settings still apply.
+     * Re-scanning a table must not reset its columns: a column that already has a variable in the
+     * prototype row keeps that variable's key (the author may have renamed it), so its label, type
+     * and "required" settings still apply.
      */
     static List<Column> keepScannedKeys(List<Row> rows, List<Column> columns, String tableKey) {
-        String prefix=VariableKeys.TAG_PREFIX+tableKey+".";
-        List<Column> result=new ArrayList<>();Set<String> seen=new HashSet<>();int offset=0;
-        for(var row:rows) {
-            if(row.tableTag()==null)continue;
-            for(var cell:row.cells()) {
-                var tags=cell.tc().getElementsByTagNameNS(W,"tag");
-                for(int n=0;n<tags.getLength();n++) {
-                    var tag=(Element)tags.item(n);String value=val(tag);
-                    if(value==null||!value.startsWith(prefix))continue;
-                    String key=value.substring(prefix.length());if(!VariableKeys.isValidKey(key)||!seen.add(key))continue;
-                    String alias=val(child((Element)tag.getParentNode(),"alias"));
-                    String label=alias!=null?alias:columns.stream().filter(c->c.gridStart()==cell.gridStart()).map(Column::label).findFirst().orElse(key);
-                    result.add(new Column(cell.gridStart(),cell.span(),label,key,offset));
+        String prefix = VariableKeys.TAG_PREFIX + tableKey + ".";
+        List<Column> result = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        int offset = 0;
+        for (var row : rows) {
+            if (row.tableTag() == null) continue;
+            for (var cell : row.cells()) {
+                var tags = cell.tc().getElementsByTagNameNS(W, "tag");
+                for (int n = 0; n < tags.getLength(); n++) {
+                    var tag = (Element) tags.item(n);
+                    String value = val(tag);
+                    if (value == null || !value.startsWith(prefix)) continue;
+                    String key = value.substring(prefix.length());
+                    if (!VariableKeys.isValidKey(key) || !seen.add(key)) continue;
+                    String alias = val(child((Element) tag.getParentNode(), "alias"));
+                    String label =
+                            alias != null
+                                    ? alias
+                                    : columns.stream()
+                                            .filter(c -> c.gridStart() == cell.gridStart())
+                                            .map(Column::label)
+                                            .findFirst()
+                                            .orElse(key);
+                    result.add(new Column(cell.gridStart(), cell.span(), label, key, offset));
                 }
             }
             offset++;
         }
-        return result.isEmpty()?columns:result;
+        return result.isEmpty() ? columns : result;
     }
 
     private static String labelAbove(List<Row> rows, int from, int gridStart) {
         for (int r = from - 1; r >= 0; r--)
             for (var c : rows.get(r).cells())
-                if (c.gridStart() <= gridStart && gridStart < c.gridStart() + c.span() && !c.label().isEmpty()) return c.label();
+                if (c.gridStart() <= gridStart
+                        && gridStart < c.gridStart() + c.span()
+                        && !c.label().isEmpty()) return c.label();
         return "";
     }
 
@@ -357,14 +543,29 @@ public class TableClassifier {
 
     private static boolean edgeCellsBordered(List<Row> rows, String sideName) {
         if (rows.isEmpty()) return false;
-        List<Cell> edge = switch (sideName) {
-            case "top" -> rows.getFirst().cells();
-            case "bottom" -> rows.getLast().cells();
-            case "left" -> rows.stream().filter(r -> !r.cells().isEmpty()).map(r -> r.cells().getFirst()).toList();
-            default -> rows.stream().filter(r -> !r.cells().isEmpty()).map(r -> r.cells().getLast()).toList();
-        };
-        return !edge.isEmpty() && edge.stream().allMatch(c ->
-                Boolean.TRUE.equals(side(child(child(c.tc(), "tcPr"), "tcBorders"), sideName)));
+        List<Cell> edge =
+                switch (sideName) {
+                    case "top" -> rows.getFirst().cells();
+                    case "bottom" -> rows.getLast().cells();
+                    case "left" ->
+                            rows.stream()
+                                    .filter(r -> !r.cells().isEmpty())
+                                    .map(r -> r.cells().getFirst())
+                                    .toList();
+                    default ->
+                            rows.stream()
+                                    .filter(r -> !r.cells().isEmpty())
+                                    .map(r -> r.cells().getLast())
+                                    .toList();
+                };
+        return !edge.isEmpty()
+                && edge.stream()
+                        .allMatch(
+                                c ->
+                                        Boolean.TRUE.equals(
+                                                side(
+                                                        child(child(c.tc(), "tcPr"), "tcBorders"),
+                                                        sideName)));
     }
 
     // ---------------------------------------------------------------- utils
@@ -400,7 +601,9 @@ public class TableClassifier {
             return s;
         }
 
-        String defaultStyleId() { return defaultId; }
+        String defaultStyleId() {
+            return defaultId;
+        }
 
         /** Merged outer borders for the style chain; null when nothing is declared. */
         Element borders(String styleId) {

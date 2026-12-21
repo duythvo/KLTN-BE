@@ -9,7 +9,6 @@ import fit.iuh.shared.dto.request.auth.RefreshRequest;
 import fit.iuh.shared.dto.response.auth.AuthenticationResponse;
 import fit.iuh.shared.dto.response.auth.IntrospectResponse;
 import fit.iuh.shared.entity.User;
-
 import java.text.ParseException;
 
 public interface AuthenticationService {
@@ -19,7 +18,8 @@ public interface AuthenticationService {
 
     void logout(LogoutRequest request) throws ParseException, JOSEException;
 
-    AuthenticationResponse refreshToken(RefreshRequest request) throws ParseException, JOSEException;
+    AuthenticationResponse refreshToken(RefreshRequest request)
+            throws ParseException, JOSEException;
 
     String generateToken(User user);
 

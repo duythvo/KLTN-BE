@@ -1,17 +1,16 @@
 package fit.iuh.innovation.entity;
+
 import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.shared.entity.User;
-
 import jakarta.persistence.*;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.Date;
-import java.util.HashSet;
-import java.util.Set;
 
 @Getter
 @Setter
@@ -33,8 +32,7 @@ public class Innovation {
     @Enumerated(EnumType.STRING)
     InnovationStatus status;
 
-    @Builder.Default
-    boolean isScore = false;
+    @Builder.Default boolean isScore = false;
 
     @Column(name = "created_by")
     String createdBy;
@@ -69,16 +67,16 @@ public class Innovation {
     String khoaDecidedBy;
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Attachment> attachments= new HashSet<>();
+    Set<Attachment> attachments = new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     @org.hibernate.annotations.BatchSize(size = 100)
     @OrderBy("sortOrder ASC, id ASC")
-    Set<CoInnovation> coInnovation= new HashSet<>();
+    Set<CoInnovation> coInnovation = new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<ReviewScore> reviewScores= new HashSet<>();
+    Set<ReviewScore> reviewScores = new HashSet<>();
 
     @OneToMany(mappedBy = "innovation", cascade = CascadeType.ALL, orphanRemoval = true)
     Set<GeneratedDocument> generatedDocuments = new HashSet<>();
@@ -95,6 +93,4 @@ public class Innovation {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recognition_decision_id")
     RecognitionDecision recognitionDecision;
-
-
 }

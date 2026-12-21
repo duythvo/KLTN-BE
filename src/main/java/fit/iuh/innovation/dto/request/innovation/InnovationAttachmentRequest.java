@@ -1,9 +1,4 @@
 package fit.iuh.innovation.dto.request.innovation;
 
-
-public record InnovationAttachmentRequest (
-    String fileName,
-    String pathUrl,
-    String type,
-    Long fileSize
-){}
+public record InnovationAttachmentRequest(
+        String fileName, String pathUrl, String type, Long fileSize) {}

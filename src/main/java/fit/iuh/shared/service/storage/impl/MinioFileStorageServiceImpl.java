@@ -6,6 +6,11 @@ import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.service.storage.FileStorageService;
 import io.minio.*;
 import io.minio.http.Method;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,12 +18,6 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Path;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @ConditionalOnProperty(name = "storage.provider", havingValue = "minio", matchIfMissing = true)
@@ -55,34 +54,44 @@ public class MinioFileStorageServiceImpl implements FileStorageService {
             log.info("Stored object in MinIO: {} ({} bytes)", objectKey, bytes.length);
             return objectKey;
         } catch (Exception e) {
-            log.error("MinIO upload failed for key '{}': {} [Endpoint: {}]. Ensure MinIO container is running (docker-compose up -d minio) or set storage.provider=local in application.yaml.",
-                    objectKey, e.getMessage(), minioProperties.getEndpoint(), e);
+            log.error(
+                    "MinIO upload failed for key '{}': {} [Endpoint: {}]. Ensure MinIO container is running (docker-compose up -d minio) or set storage.provider=local in application.yaml.",
+                    objectKey,
+                    e.getMessage(),
+                    minioProperties.getEndpoint(),
+                    e);
             throw new AppException(ErrorCode.MINIO_UPLOAD_FAILED);
         }
     }
 
     private void ensureBucketExistsInternal() {
         try {
-            boolean exists = minioClient.bucketExists(
-                    BucketExistsArgs.builder().bucket(minioProperties.getBucketName()).build());
+            boolean exists =
+                    minioClient.bucketExists(
+                            BucketExistsArgs.builder()
+                                    .bucket(minioProperties.getBucketName())
+                                    .build());
             if (!exists) {
                 minioClient.makeBucket(
                         MakeBucketArgs.builder().bucket(minioProperties.getBucketName()).build());
                 log.info("Created missing MinIO bucket: {}", minioProperties.getBucketName());
             }
         } catch (Exception e) {
-            log.warn("Could not check/create MinIO bucket '{}': {}", minioProperties.getBucketName(), e.getMessage());
+            log.warn(
+                    "Could not check/create MinIO bucket '{}': {}",
+                    minioProperties.getBucketName(),
+                    e.getMessage());
         }
     }
 
-
     @Override
     public Resource loadAsResource(String relativePath) {
-        try (GetObjectResponse response = minioClient.getObject(
-                GetObjectArgs.builder()
-                        .bucket(minioProperties.getBucketName())
-                        .object(relativePath)
-                        .build())) {
+        try (GetObjectResponse response =
+                minioClient.getObject(
+                        GetObjectArgs.builder()
+                                .bucket(minioProperties.getBucketName())
+                                .object(relativePath)
+                                .build())) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             byte[] chunk = new byte[8192];
             int read;
@@ -91,8 +100,10 @@ public class MinioFileStorageServiceImpl implements FileStorageService {
             }
             return new ByteArrayResource(buffer.toByteArray());
         } catch (io.minio.errors.ErrorResponseException e) {
-            // file chưa có (vd. mẫu biểu chưa gắn) là trường hợp bình thường, nơi gọi tự xử lý — không in stack trace
-            if ("NoSuchKey".equals(e.errorResponse().code())) log.warn("MinIO object not found: {}", relativePath);
+            // file chưa có (vd. mẫu biểu chưa gắn) là trường hợp bình thường, nơi gọi tự xử lý —
+            // không in stack trace
+            if ("NoSuchKey".equals(e.errorResponse().code()))
+                log.warn("MinIO object not found: {}", relativePath);
             else log.error("MinIO download failed: {}", relativePath, e);
             throw new AppException(ErrorCode.MINIO_OBJECT_NOT_FOUND);
         } catch (Exception e) {

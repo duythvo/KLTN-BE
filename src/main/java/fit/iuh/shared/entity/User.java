@@ -1,15 +1,13 @@
 package fit.iuh.shared.entity;
 
 import jakarta.persistence.*;
+import java.util.Date;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-
-import java.util.Date;
-import java.util.Set;
 
 @Getter
 @Setter
@@ -21,10 +19,9 @@ import java.util.Set;
 @Table(
         name = "users",
         indexes = {
-                @Index(name = "idx_users_personal_id", columnList = "personal_id"),
-                @Index(name = "idx_users_email", columnList = "email")
-        }
-)
+            @Index(name = "idx_users_personal_id", columnList = "personal_id"),
+            @Index(name = "idx_users_email", columnList = "email")
+        })
 @EntityListeners(AuditingEntityListener.class)
 public class User {
     @Id
@@ -65,16 +62,17 @@ public class User {
     @JoinTable(
             name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id", referencedColumnName = "user_id"),
-            inverseJoinColumns = @JoinColumn(name = "role_name", referencedColumnName = "name")
-    )
+            inverseJoinColumns = @JoinColumn(name = "role_name", referencedColumnName = "name"))
     Set<Role> roles;
 
     @ManyToOne
     @JoinColumn(name = "department_id")
     Department department;
 
-    @jakarta.persistence.Convert(converter = fit.iuh.shared.signature.SignatureImageConverter.class) // DB giữ khoá file, entity vẫn là data URL
+    @jakarta.persistence.Convert(
+            converter =
+                    fit.iuh.shared.signature.SignatureImageConverter
+                            .class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_url", columnDefinition = "text")
     String signatureUrl;
-
 }

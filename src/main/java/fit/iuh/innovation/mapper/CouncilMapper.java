@@ -1,8 +1,4 @@
 package fit.iuh.innovation.mapper;
-import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
-import fit.iuh.shared.entity.Role;
-import fit.iuh.shared.entity.Department;
-import fit.iuh.shared.entity.User;
 
 import fit.iuh.innovation.dto.response.council.CouncilInnovationResponse;
 import fit.iuh.innovation.dto.response.council.CouncilMemberResponse;
@@ -10,11 +6,10 @@ import fit.iuh.innovation.dto.response.council.CouncilResponse;
 import fit.iuh.innovation.entity.Council;
 import fit.iuh.innovation.entity.CouncilInnovation;
 import fit.iuh.innovation.entity.CouncilMember;
+import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
-
-import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface CouncilMapper {
@@ -26,7 +21,10 @@ public interface CouncilMapper {
     @Mapping(target = "roundId", source = "innovationRound.id")
     @Mapping(target = "roundName", source = "innovationRound.name")
     @Mapping(target = "members", source = "councilMembers")
-    @Mapping(target = "assignedInnovationsCount", source = "councilInnovations", qualifiedByName = "countInnovations")
+    @Mapping(
+            target = "assignedInnovationsCount",
+            source = "councilInnovations",
+            qualifiedByName = "countInnovations")
     CouncilResponse toCouncilResponse(Council council);
 
     List<CouncilResponse> toCouncilResponseList(List<Council> councils);
@@ -46,7 +44,10 @@ public interface CouncilMapper {
     @Mapping(target = "innovationName", source = "innovation.innovationName")
     @Mapping(target = "status", source = "innovation.status")
     @Mapping(target = "isScore", source = "innovation.score")
-    @Mapping(target = "coAuthorCount", expression = "java(councilInnovation.getInnovation().getCoInnovation() == null ? 0 : councilInnovation.getInnovation().getCoInnovation().size())")
+    @Mapping(
+            target = "coAuthorCount",
+            expression =
+                    "java(councilInnovation.getInnovation().getCoInnovation() == null ? 0 : councilInnovation.getInnovation().getCoInnovation().size())")
     @Mapping(target = "authorName", source = "innovation.user.fullName")
     @Mapping(target = "departmentName", source = "innovation.user.department.departmentName")
     @Mapping(target = "assignedAt", source = "assignedAt")
@@ -59,7 +60,8 @@ public interface CouncilMapper {
     @Mapping(target = "pendingDeviations", ignore = true)
     CouncilInnovationResponse toCouncilInnovationResponse(CouncilInnovation councilInnovation);
 
-    List<CouncilInnovationResponse> toCouncilInnovationResponseList(List<CouncilInnovation> councilInnovations);
+    List<CouncilInnovationResponse> toCouncilInnovationResponseList(
+            List<CouncilInnovation> councilInnovations);
 
     @Named("countInnovations")
     default int countInnovations(java.util.Set<CouncilInnovation> councilInnovations) {

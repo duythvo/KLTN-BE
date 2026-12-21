@@ -4,16 +4,21 @@ import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import fit.iuh.shared.exception.MarkerTemplateValidationException;
 
-/** Round templates may only be added, edited or removed while the round is a draft; an active round keeps its templates. */
+/**
+ * Round templates may only be added, edited or removed while the round is a draft; an active round
+ * keeps its templates.
+ */
 public final class TemplateRoundGuard {
     private TemplateRoundGuard() {}
 
     /**
-     * Mẫu 3 (biên bản họp đơn vị) và Mẫu 4 / Mẫu 5 (danh sách công bố) là văn bản lập trong lúc đợt chạy,
-     * không phải hồ sơ người nộp điền: thêm / sửa được ở mọi trạng thái đợt.
+     * Mẫu 3 (biên bản họp đơn vị) và Mẫu 4 / Mẫu 5 (danh sách công bố) là văn bản lập trong lúc đợt
+     * chạy, không phải hồ sơ người nộp điền: thêm / sửa được ở mọi trạng thái đợt.
      */
     public static void requireEditable(InnovationRound round, String templateType) {
-        if ("MAU_3".equals(templateType) || "MAU_4".equals(templateType) || "MAU_5".equals(templateType)) return;
+        if ("MAU_3".equals(templateType)
+                || "MAU_4".equals(templateType)
+                || "MAU_5".equals(templateType)) return;
         requireEditable(round);
     }
 
@@ -21,7 +26,8 @@ public final class TemplateRoundGuard {
         if (round == null) return; // library template
         var status = round.getInnovationRoundStatus();
         if (status != InnovationRoundStatus.DRAFT) {
-            throw new MarkerTemplateValidationException("Chỉ thêm, sửa hoặc xóa mẫu khi đợt còn ở trạng thái Nháp. Đợt đang hoạt động giữ nguyên mẫu đã kích hoạt.");
+            throw new MarkerTemplateValidationException(
+                    "Chỉ thêm, sửa hoặc xóa mẫu khi đợt còn ở trạng thái Nháp. Đợt đang hoạt động giữ nguyên mẫu đã kích hoạt.");
         }
     }
 }

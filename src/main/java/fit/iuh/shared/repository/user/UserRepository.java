@@ -1,22 +1,23 @@
 package fit.iuh.shared.repository.user;
 
 import fit.iuh.shared.entity.User;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
-import java.util.Optional;
-import org.springframework.data.repository.query.Param;
-
 @Repository
-public interface UserRepository extends JpaRepository<User,String> {
+public interface UserRepository extends JpaRepository<User, String> {
     @EntityGraph(attributePaths = "department")
-    // active lecturers; an empty keyword lists them all (alphabetically) so the picker can show a list on focus
-    @Query("select distinct u from User u join u.roles r where u.disabled = false and r.name = 'GIANG_VIEN' and (lower(u.fullName) like lower(concat('%', :keyword, '%')) or lower(u.personalId) like lower(concat('%', :keyword, '%'))) order by u.fullName")
+    // active lecturers; an empty keyword lists them all (alphabetically) so the picker can show a
+    // list on focus
+    @Query(
+            "select distinct u from User u join u.roles r where u.disabled = false and r.name = 'GIANG_VIEN' and (lower(u.fullName) like lower(concat('%', :keyword, '%')) or lower(u.personalId) like lower(concat('%', :keyword, '%'))) order by u.fullName")
     List<User> findCoauthorOptions(@Param("keyword") String keyword, Pageable pageable);
 
     boolean existsByPersonalId(String personalId);
@@ -30,20 +31,32 @@ public interface UserRepository extends JpaRepository<User,String> {
     /** Mọi người có vai trò trong đơn vị. */
     List<User> findAllByDepartment_IdAndRoles_Name(String departmentId, String roleName);
 
-    /** Khoa đã có người khác (không phải personalId) giữ vai trò Quản trị viên khoa — mỗi khoa chỉ 1 người. */
+    /**
+     * Khoa đã có người khác (không phải personalId) giữ vai trò Quản trị viên khoa — mỗi khoa chỉ 1
+     * người.
+     */
     default boolean unitAdminTakenByOther(String departmentId, String personalId) {
-        return departmentId != null && findAllByDepartment_IdAndRoles_Name(departmentId, fit.iuh.shared.constant.PredefinedRole.QUAN_TRI_VIEN_KHOA)
-                .stream().anyMatch(u -> !u.getPersonalId().equals(personalId));
+        return departmentId != null
+                && findAllByDepartment_IdAndRoles_Name(
+                                departmentId,
+                                fit.iuh.shared.constant.PredefinedRole.QUAN_TRI_VIEN_KHOA)
+                        .stream()
+                        .anyMatch(u -> !u.getPersonalId().equals(personalId));
     }
 
-    /** Tài khoản đang hoạt động kèm vai trò và đơn vị trong một truy vấn (tránh nạp vai trò từng người). */
+    /**
+     * Tài khoản đang hoạt động kèm vai trò và đơn vị trong một truy vấn (tránh nạp vai trò từng
+     * người).
+     */
     @EntityGraph(attributePaths = {"roles", "department"})
     @Query("select u from User u where u.disabled = false")
     List<User> findActiveWithRoles();
 
     List<User> findByRoles_Name(String roleName);
 
-        @Query(value = """
+    @Query(
+            value =
+                    """
                         select distinct u.*
                         from users u
                         left join user_roles ur on ur.user_id = u.user_id
@@ -57,7 +70,8 @@ public interface UserRepository extends JpaRepository<User,String> {
                             and (:roleName is null or :roleName = '' or r.name = :roleName)
                         order by u.created_at desc
                         """,
-                        countQuery = """
+            countQuery =
+                    """
                         select count(distinct u.user_id)
                         from users u
                         left join user_roles ur on ur.user_id = u.user_id
@@ -70,18 +84,23 @@ public interface UserRepository extends JpaRepository<User,String> {
                             and (:departmentId is null or :departmentId = '' or u.department_id = :departmentId)
                             and (:roleName is null or :roleName = '' or r.name = :roleName)
                         """,
-                        nativeQuery = true)
-        Page<User> searchUsers(@Param("keyword") String keyword,
-                                                     @Param("departmentId") String departmentId,
-                                                     @Param("roleName") String roleName,
-                                                     Pageable pageable);
+            nativeQuery = true)
+    Page<User> searchUsers(
+            @Param("keyword") String keyword,
+            @Param("departmentId") String departmentId,
+            @Param("roleName") String roleName,
+            Pageable pageable);
 
-    //List<User> findByUsernameContainingIgnoreCaseOrPhoneNumberContaining(String username, String phoneNumber);
+    // List<User> findByUsernameContainingIgnoreCaseOrPhoneNumberContaining(String username, String
+    // phoneNumber);
 
     @EntityGraph(attributePaths = {"roles", "roles.permissions", "department"})
     Optional<User> findByPersonalId(String personalId);
 
-    /** Tài khoản kèm vai trò theo UUID hoặc mã nhân sự (xét điều kiện thi đua cho cả khoa một lượt). */
-    @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roles WHERE u.id IN :keys OR u.personalId IN :keys")
+    /**
+     * Tài khoản kèm vai trò theo UUID hoặc mã nhân sự (xét điều kiện thi đua cho cả khoa một lượt).
+     */
+    @Query(
+            "SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roles WHERE u.id IN :keys OR u.personalId IN :keys")
     List<User> findWithRolesByIdOrPersonalIdIn(@Param("keys") java.util.Collection<String> keys);
 }

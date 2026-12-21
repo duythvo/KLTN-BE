@@ -1,18 +1,23 @@
 package fit.iuh.innovation.ai;
 
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.Instant;
-import java.time.LocalDate;
-
 /** Kết quả AI kiểm tra trùng mới nhất của một sáng kiến (tham khảo, không chặn nghiệp vụ). */
-@Getter @Setter
+@Getter
+@Setter
 @Entity
 @Table(name = "innovation_duplicate_checks")
 public class DuplicateCheck {
-    public enum Status { PENDING, DONE, FAILED, LIMITED }
+    public enum Status {
+        PENDING,
+        DONE,
+        FAILED,
+        LIMITED
+    }
 
     @Id
     @Column(name = "innovation_id")

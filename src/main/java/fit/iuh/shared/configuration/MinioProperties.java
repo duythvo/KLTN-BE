@@ -6,8 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Typed configuration properties for MinIO object storage.
- * Reads from application.yaml under the "minio" prefix.
+ * Typed configuration properties for MinIO object storage. Reads from application.yaml under the
+ * "minio" prefix.
  *
  * <pre>
  * minio:

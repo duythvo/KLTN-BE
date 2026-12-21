@@ -2,36 +2,53 @@ package fit.iuh.innovation.service.council;
 
 import fit.iuh.innovation.entity.ScoringCriteria;
 import fit.iuh.innovation.entity.SubCriteria;
-import tools.jackson.databind.JsonNode;
-
 import java.util.*;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Phát hiện phiếu chấm lệch của một sáng kiến trong một hội đồng.
  *
- * <p>Mỗi phiếu j được so với <b>trung vị</b> phiếu của cả hội đồng cho sáng kiến đó: {@code d_j = x_j − median(x)}.
- * Trung vị bền với ngoại lệ — một người chấm quá tay không kéo lệch mốc so sánh (khác với trung bình), nên chỉ phiếu
- * ngoại lệ bị đánh dấu, các phiếu đồng thuận thì không. Phiếu bị đánh dấu lệch khi:
+ * <p>Mỗi phiếu j được so với <b>trung vị</b> phiếu của cả hội đồng cho sáng kiến đó: {@code d_j =
+ * x_j − median(x)}. Trung vị bền với ngoại lệ — một người chấm quá tay không kéo lệch mốc so sánh
+ * (khác với trung bình), nên chỉ phiếu ngoại lệ bị đánh dấu, các phiếu đồng thuận thì không. Phiếu
+ * bị đánh dấu lệch khi:
+ *
  * <ul>
- *   <li>{@code |d_j| ≥ ngưỡng tổng} (QLKH đặt trong bộ quy tắc, mặc định 15/100), hoặc</li>
- *   <li>có tiêu chí c mà {@code |c_j − median_c| ≥ ngưỡng % × điểm tối đa của c} (mặc định 40%).</li>
+ *   <li>{@code |d_j| ≥ ngưỡng tổng} (QLKH đặt trong bộ quy tắc, mặc định 15/100), hoặc
+ *   <li>có tiêu chí c mà {@code |c_j − median_c| ≥ ngưỡng % × điểm tối đa của c} (mặc định 40%).
  * </ul>
- * Kèm thông tin (không tự đánh dấu): phiếu có làm lật kết quả Đạt/Không đạt không — bỏ phiếu j ra thì trung bình
- * đổi phía so với ngưỡng đạt. Cần ít nhất 2 phiếu; với đúng 2 phiếu không có đa số để so, nên mỗi phiếu được so trực tiếp
- * với phiếu kia: lệch nhau quá ngưỡng thì cả hai bị đánh dấu.
+ *
+ * Kèm thông tin (không tự đánh dấu): phiếu có làm lật kết quả Đạt/Không đạt không — bỏ phiếu j ra
+ * thì trung bình đổi phía so với ngưỡng đạt. Cần ít nhất 2 phiếu; với đúng 2 phiếu không có đa số
+ * để so, nên mỗi phiếu được so trực tiếp với phiếu kia: lệch nhau quá ngưỡng thì cả hai bị đánh
+ * dấu.
  */
 public final class ScoreDeviationRules {
     private ScoreDeviationRules() {}
 
     /** Một phiếu: tổng điểm và điểm từng tiêu chí cha (id tiêu chí → điểm). */
     public record Sheet(String id, int total, Map<String, Integer> criteria) {}
+
     /** Định nghĩa tối thiểu của tiêu chí cha để so lệch. */
     public record Criterion(String id, String name, int maxScore) {}
-    public record CriterionGap(String criterionId, String name, int score, double median, double gap, int maxScore) {}
-    public record Finding(String sheetId, boolean flagged, double deviation, double median,
-                          List<CriterionGap> criteria, boolean flipsResult) {}
 
-    public static List<Finding> analyse(List<Sheet> sheets, List<Criterion> criteria, int threshold, int criterionPct, int passingScore) {
+    public record CriterionGap(
+            String criterionId, String name, int score, double median, double gap, int maxScore) {}
+
+    public record Finding(
+            String sheetId,
+            boolean flagged,
+            double deviation,
+            double median,
+            List<CriterionGap> criteria,
+            boolean flipsResult) {}
+
+    public static List<Finding> analyse(
+            List<Sheet> sheets,
+            List<Criterion> criteria,
+            int threshold,
+            int criterionPct,
+            int passingScore) {
         if (sheets == null || sheets.size() < 2) return List.of();
         double average = sheets.stream().mapToInt(Sheet::total).average().orElse(0);
         boolean passesAll = average >= passingScore;
@@ -48,15 +65,20 @@ public final class ScoreDeviationRules {
             for (Criterion c : criteria == null ? List.<Criterion>of() : criteria) {
                 Integer mine = sheet.criteria() == null ? null : sheet.criteria().get(c.id());
                 if (mine == null || c.maxScore() <= 0) continue;
-                List<Double> theirs = reference.stream().map(s -> s.criteria() == null ? null : s.criteria().get(c.id()))
-                        .filter(Objects::nonNull).map(Integer::doubleValue).toList();
+                List<Double> theirs =
+                        reference.stream()
+                                .map(s -> s.criteria() == null ? null : s.criteria().get(c.id()))
+                                .filter(Objects::nonNull)
+                                .map(Integer::doubleValue)
+                                .toList();
                 if (theirs.isEmpty()) continue;
                 double m = median(theirs);
                 double gap = mine - m;
                 if (Math.abs(gap) * 100 >= (double) criterionPct * c.maxScore())
                     gaps.add(new CriterionGap(c.id(), c.name(), mine, m, gap, c.maxScore()));
             }
-            double averageWithout = others.stream().mapToInt(Sheet::total).average().orElse(average);
+            double averageWithout =
+                    others.stream().mapToInt(Sheet::total).average().orElse(average);
             boolean flips = (averageWithout >= passingScore) != passesAll;
             boolean flagged = Math.abs(deviation) >= threshold || !gaps.isEmpty();
             out.add(new Finding(sheet.id(), flagged, deviation, median, List.copyOf(gaps), flips));
@@ -72,10 +94,17 @@ public final class ScoreDeviationRules {
         return n % 2 == 1 ? sorted.get(n / 2) : (sorted.get(n / 2 - 1) + sorted.get(n / 2)) / 2.0;
     }
 
-    /** Điểm từng tiêu chí cha của một phiếu (nội dung đã được {@link CouncilScoringRules#total} kiểm tra). */
-    public static Map<String, Integer> criterionPoints(Collection<ScoringCriteria> definition, JsonNode content) {
+    /**
+     * Điểm từng tiêu chí cha của một phiếu (nội dung đã được {@link CouncilScoringRules#total} kiểm
+     * tra).
+     */
+    public static Map<String, Integer> criterionPoints(
+            Collection<ScoringCriteria> definition, JsonNode content) {
         Map<String, Integer> out = new HashMap<>();
-        if (definition == null || content == null || content.get("criteriaScores") == null || !content.get("criteriaScores").isArray()) return out;
+        if (definition == null
+                || content == null
+                || content.get("criteriaScores") == null
+                || !content.get("criteriaScores").isArray()) return out;
         Map<String, JsonNode> byId = new HashMap<>();
         for (JsonNode node : content.get("criteriaScores")) {
             JsonNode id = node.get("id");
@@ -88,12 +117,17 @@ public final class ScoreDeviationRules {
             if ("LEVEL".equals(CouncilScoringRules.mode(c))) {
                 JsonNode selected = entry.get("selectedLevelId");
                 if (selected == null || !selected.isString()) continue;
-                points = c.getSubCriteria().stream().filter(s -> Objects.equals(s.getId(), selected.asString()))
-                        .mapToInt(SubCriteria::getMaxScore).findFirst().orElse(0);
+                points =
+                        c.getSubCriteria().stream()
+                                .filter(s -> Objects.equals(s.getId(), selected.asString()))
+                                .mapToInt(SubCriteria::getMaxScore)
+                                .findFirst()
+                                .orElse(0);
             } else if (c.getSubCriteria() == null || c.getSubCriteria().isEmpty()) {
                 JsonNode score = entry.get("score");
                 points = score != null && score.isIntegralNumber() ? score.intValue() : 0;
-            } else if (entry.get("subCriteriaScores") != null && entry.get("subCriteriaScores").isArray()) {
+            } else if (entry.get("subCriteriaScores") != null
+                    && entry.get("subCriteriaScores").isArray()) {
                 for (JsonNode child : entry.get("subCriteriaScores")) {
                     JsonNode score = child.get("score");
                     if (score != null && score.isIntegralNumber()) points += score.intValue();

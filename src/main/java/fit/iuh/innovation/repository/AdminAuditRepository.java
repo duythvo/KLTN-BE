@@ -9,14 +9,17 @@ import org.springframework.data.repository.query.Param;
 
 public interface AdminAuditRepository extends JpaRepository<AdminAuditEvent, String> {
     /** Lịch sử chấm lại / chấp nhận lệch theo phiếu (target = scoreId), cũ → mới. */
-    java.util.List<AdminAuditEvent> findByTargetInAndActionInOrderByCreatedAtAsc(java.util.Collection<String> targets, java.util.Collection<String> actions);
+    java.util.List<AdminAuditEvent> findByTargetInAndActionInOrderByCreatedAtAsc(
+            java.util.Collection<String> targets, java.util.Collection<String> actions);
 
     /** keyword and action are never null ("" matches everything). */
-    @Query("""
+    @Query(
+            """
             select e from AdminAuditEvent e
             where (:action = '' or e.action = :action)
               and (lower(coalesce(e.actor, '')) like lower(concat('%', :keyword, '%'))
                    or lower(coalesce(e.target, '')) like lower(concat('%', :keyword, '%')))
             """)
-    Page<AdminAuditEvent> search(@Param("action") String action, @Param("keyword") String keyword, Pageable pageable);
+    Page<AdminAuditEvent> search(
+            @Param("action") String action, @Param("keyword") String keyword, Pageable pageable);
 }

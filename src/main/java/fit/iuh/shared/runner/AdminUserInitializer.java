@@ -7,6 +7,7 @@ import fit.iuh.shared.entity.User;
 import fit.iuh.shared.repository.department.DepartmentRepository;
 import fit.iuh.shared.repository.user.RoleRepository;
 import fit.iuh.shared.repository.user.UserRepository;
+import java.util.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -16,10 +17,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
-
 /**
- * Runner to ensure that all standard roles, default departments, and demo user accounts exist upon startup.
+ * Runner to ensure that all standard roles, default departments, and demo user accounts exist upon
+ * startup.
  */
 @Component
 @org.springframework.context.annotation.Profile("!demo")
@@ -32,11 +32,13 @@ public class AdminUserInitializer implements CommandLineRunner {
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
 
-    // demo accounts (admin/admin, password123…) only where the dev tools are on; never in production
+    // demo accounts (admin/admin, password123…) only where the dev tools are on; never in
+    // production
     @org.springframework.beans.factory.annotation.Value("${app.seed-demo-users:false}")
     private boolean seedDemoUsers;
 
-    // production: the first "admin" account is created from this env value (BOOTSTRAP_ADMIN_PASSWORD) when set
+    // production: the first "admin" account is created from this env value
+    // (BOOTSTRAP_ADMIN_PASSWORD) when set
     @org.springframework.beans.factory.annotation.Value("${app.bootstrap-admin-password:}")
     private String bootstrapAdminPassword;
 
@@ -45,9 +47,12 @@ public class AdminUserInitializer implements CommandLineRunner {
     public void run(String... args) {
         try {
             initRoles();
-            // khoa / phòng do admin quản lý (bộ test: R__Seed_test_data) — chỉ tự tạo danh sách mặc định ở chế độ demo
-            if (seedDemoUsers) { initDepartments(); initUsers(); }
-            else initBootstrapAdmin();
+            // khoa / phòng do admin quản lý (bộ test: R__Seed_test_data) — chỉ tự tạo danh sách mặc
+            // định ở chế độ demo
+            if (seedDemoUsers) {
+                initDepartments();
+                initUsers();
+            } else initBootstrapAdmin();
         } catch (Exception e) {
             log.error("Failed to initialize user accounts or roles: {}", e.getMessage(), e);
         }
@@ -55,22 +60,20 @@ public class AdminUserInitializer implements CommandLineRunner {
 
     private void initRoles() {
         String[][] defaultRoles = {
-                {PredefinedRole.ADMIN_ROLE, "System administrator"},
-                {PredefinedRole.THU_KY, "Thư ký"},
-                {"GIANG_VIEN", "Giảng viên"},
-                {PredefinedRole.QUAN_TRI_VIEN_KHOA, "Quản trị viên khoa"},
-                // TV_HOI_DONG / TV_HOI_DONG_TRUONG / CHU_TICH_HD_TRUONG: không còn là vai trò tài khoản (2026-11-27)
-                {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"}
+            {PredefinedRole.ADMIN_ROLE, "System administrator"},
+            {PredefinedRole.THU_KY, "Thư ký"},
+            {"GIANG_VIEN", "Giảng viên"},
+            {PredefinedRole.QUAN_TRI_VIEN_KHOA, "Quản trị viên khoa"},
+            // TV_HOI_DONG / TV_HOI_DONG_TRUONG / CHU_TICH_HD_TRUONG: không còn là vai trò tài khoản
+            // (2026-11-27)
+            {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"}
         };
 
         for (String[] r : defaultRoles) {
             String roleName = r[0];
             String roleDesc = r[1];
             if (!roleRepository.existsById(roleName)) {
-                Role role = Role.builder()
-                        .name(roleName)
-                        .description(roleDesc)
-                        .build();
+                Role role = Role.builder().name(roleName).description(roleDesc).build();
                 roleRepository.save(role);
                 log.info("Initialized role: {}", roleName);
             }
@@ -79,26 +82,24 @@ public class AdminUserInitializer implements CommandLineRunner {
 
     private void initDepartments() {
         String[][] defaultDepartments = {
-                {"CNTT", "Khoa Công nghệ thông tin"},
-                {"DDT", "Khoa Điện - Điện tử"},
-                {"CK", "Khoa Cơ khí"},
-                {"QTKD", "Khoa Quản trị kinh doanh"},
-                {"TCNH", "Khoa Tài chính - Ngân hàng"},
-                {"NN", "Khoa Ngoại ngữ"},
-                {"HOA", "Khoa Công nghệ Hóa học"},
-                {"BGH", "Ban Giám hiệu"},
-                {"PDT", "Phòng Đào tạo"},
-                {"TCHC", "Phòng Tổ chức - Hành chính"}
+            {"CNTT", "Khoa Công nghệ thông tin"},
+            {"DDT", "Khoa Điện - Điện tử"},
+            {"CK", "Khoa Cơ khí"},
+            {"QTKD", "Khoa Quản trị kinh doanh"},
+            {"TCNH", "Khoa Tài chính - Ngân hàng"},
+            {"NN", "Khoa Ngoại ngữ"},
+            {"HOA", "Khoa Công nghệ Hóa học"},
+            {"BGH", "Ban Giám hiệu"},
+            {"PDT", "Phòng Đào tạo"},
+            {"TCHC", "Phòng Tổ chức - Hành chính"}
         };
 
         for (String[] d : defaultDepartments) {
             String code = d[0];
             String name = d[1];
             if (!departmentRepository.existsByDepartmentCode(code)) {
-                Department department = Department.builder()
-                        .departmentCode(code)
-                        .departmentName(name)
-                        .build();
+                Department department =
+                        Department.builder().departmentCode(code).departmentName(name).build();
                 departmentRepository.save(department);
                 log.info("Initialized department: {} - {}", code, name);
             }
@@ -107,16 +108,23 @@ public class AdminUserInitializer implements CommandLineRunner {
 
     private void initBootstrapAdmin() {
         if (bootstrapAdminPassword == null || bootstrapAdminPassword.isBlank()) return;
-        createOrUpdateUser("admin", bootstrapAdminPassword, "Quản Trị Viên Hệ Thống", "admin@iuh.edu.vn", "",
+        createOrUpdateUser(
+                "admin",
+                bootstrapAdminPassword,
+                "Quản Trị Viên Hệ Thống",
+                "admin@iuh.edu.vn",
+                "",
                 departmentRepository.findByDepartmentCode("CNTT").orElse(null),
-                getRolesByName(PredefinedRole.ADMIN_ROLE), new BCryptPasswordEncoder(10));
+                getRolesByName(PredefinedRole.ADMIN_ROLE),
+                new BCryptPasswordEncoder(10));
     }
 
     private void initUsers() {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         Department cnttDept = departmentRepository.findByDepartmentCode("CNTT").orElse(null);
 
-        // tài khoản quản trị chỉ cần ADMIN (ADMIN bao gồm mọi vai trò); không gắn vai trò khoa để khỏi chiếm chỗ QTV khoa
+        // tài khoản quản trị chỉ cần ADMIN (ADMIN bao gồm mọi vai trò); không gắn vai trò khoa để
+        // khỏi chiếm chỗ QTV khoa
         Set<Role> allRolesSet = getRolesByName(PredefinedRole.ADMIN_ROLE);
 
         // 1. Super Admin (Full quyền)
@@ -128,8 +136,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000001",
                 cnttDept,
                 allRolesSet,
-                passwordEncoder
-        );
+                passwordEncoder);
 
         // 2. Giảng viên (Giảng viên)
         Set<Role> gvRoles = getRolesByName("GIANG_VIEN");
@@ -141,8 +148,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000002",
                 cnttDept,
                 gvRoles,
-                passwordEncoder
-        );
+                passwordEncoder);
 
         // 3. Thành viên Hội đồng Khoa
         Set<Role> tvhdRoles = getRolesByName(PredefinedRole.TV_HOI_DONG, "GIANG_VIEN");
@@ -154,13 +160,17 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000003",
                 cnttDept,
                 tvhdRoles,
-                passwordEncoder
-        );
+                passwordEncoder);
 
         // 4. Quản trị viên Khoa & Trưởng Khoa
-        Set<Role> qtvKhoaRoles = cnttDept != null && userRepository.unitAdminTakenByOther(cnttDept.getId(), "qtv_khoa")
-                ? getRolesByName("GIANG_VIEN") // mỗi khoa 1 QTV khoa: khoa đã có người giữ thì tài khoản mẫu chỉ là giảng viên
-                : getRolesByName(PredefinedRole.QUAN_TRI_VIEN_KHOA, "GIANG_VIEN");
+        Set<Role> qtvKhoaRoles =
+                cnttDept != null
+                                && userRepository.unitAdminTakenByOther(
+                                        cnttDept.getId(), "qtv_khoa")
+                        ? getRolesByName(
+                                "GIANG_VIEN") // mỗi khoa 1 QTV khoa: khoa đã có người giữ thì tài
+                        // khoản mẫu chỉ là giảng viên
+                        : getRolesByName(PredefinedRole.QUAN_TRI_VIEN_KHOA, "GIANG_VIEN");
         createOrUpdateUser(
                 "qtv_khoa",
                 "password123",
@@ -169,8 +179,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000004",
                 cnttDept,
                 qtvKhoaRoles,
-                passwordEncoder
-        );
+                passwordEncoder);
 
         // 5. Quản trị viên QLKH & HTQT
         Set<Role> qlkhRoles = getRolesByName(PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
@@ -182,8 +191,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000005",
                 cnttDept,
                 qlkhRoles,
-                passwordEncoder
-        );
+                passwordEncoder);
 
         // 6. Quản trị viên hệ thống (cũng cấp Full quyền)
         createOrUpdateUser(
@@ -194,8 +202,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000000",
                 cnttDept,
                 allRolesSet,
-                passwordEncoder
-        );
+                passwordEncoder);
 
         // 7. Seed Personas from Manual Test Cases (Table 1.1)
         // 00000001 - Quản Trị Viên Hệ Thống
@@ -207,11 +214,12 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000010",
                 cnttDept,
                 allRolesSet,
-                passwordEncoder
-        );
+                passwordEncoder);
 
-        // Không tạo tài khoản 01002001 / 01003001 / 01004001: đó là CÙNG NGƯỜI với qtv_khoa / giangvien / tv_hoidong
-        // ở trên (mỗi người chỉ một tài khoản). Tạo thêm sẽ thành 2 tài khoản cùng tên trong Khoa CNTT và danh sách
+        // Không tạo tài khoản 01002001 / 01003001 / 01004001: đó là CÙNG NGƯỜI với qtv_khoa /
+        // giangvien / tv_hoidong
+        // ở trên (mỗi người chỉ một tài khoản). Tạo thêm sẽ thành 2 tài khoản cùng tên trong Khoa
+        // CNTT và danh sách
         // duyệt hồ sơ hiện 2 dòng (dữ liệu cũ đã gộp 2026-11-20).
 
         // 01003002 - ThS. Trần Thị Giảng 2
@@ -223,15 +231,19 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000013",
                 cnttDept,
                 gvRoles,
-                passwordEncoder
-        );
+                passwordEncoder);
 
         // 02001001 - CN. Phạm Hành Chính (Phòng Đào tạo)
-        Department pdtDept = departmentRepository.findByDepartmentCode("PDT")
-                .orElseGet(() -> departmentRepository.save(Department.builder()
-                        .departmentCode("PDT")
-                        .departmentName("Phòng Đào tạo")
-                        .build()));
+        Department pdtDept =
+                departmentRepository
+                        .findByDepartmentCode("PDT")
+                        .orElseGet(
+                                () ->
+                                        departmentRepository.save(
+                                                Department.builder()
+                                                        .departmentCode("PDT")
+                                                        .departmentName("Phòng Đào tạo")
+                                                        .build()));
         Set<Role> userRoles = getRolesByName(PredefinedRole.GIANG_VIEN);
         createOrUpdateUser(
                 "02001001",
@@ -241,11 +253,13 @@ public class AdminUserInitializer implements CommandLineRunner {
                 "0900000014",
                 pdtDept,
                 userRoles,
-                passwordEncoder
-        );
+                passwordEncoder);
     }
 
-    /** Tài khoản hệ thống: không thuộc diện đánh giá viên chức (không kê khai, không tính vào số liệu đơn vị). */
+    /**
+     * Tài khoản hệ thống: không thuộc diện đánh giá viên chức (không kê khai, không tính vào số
+     * liệu đơn vị).
+     */
     private static final Set<String> SYSTEM_ACCOUNTS = Set.of("admin", "superadmin", "00000001");
 
     private Set<Role> getRolesByName(String... names) {
@@ -264,26 +278,28 @@ public class AdminUserInitializer implements CommandLineRunner {
             String phone,
             Department department,
             Set<Role> roles,
-            PasswordEncoder passwordEncoder
-    ) {
+            PasswordEncoder passwordEncoder) {
         var userOpt = userRepository.findByPersonalId(personalId);
         if (userOpt.isEmpty()) {
-            User newUser = User.builder()
-                    .personalId(personalId)
-                    .fullName(fullName)
-                    .email(email)
-                    .phoneNumber(phone)
-                    .password(passwordEncoder.encode(rawPassword))
-                    .roles(roles)
-                    .department(SYSTEM_ACCOUNTS.contains(personalId) ? null : department)
-                    .createdAt(new Date())
-                    .updatedAt(new Date())
-                    .build();
+            User newUser =
+                    User.builder()
+                            .personalId(personalId)
+                            .fullName(fullName)
+                            .email(email)
+                            .phoneNumber(phone)
+                            .password(passwordEncoder.encode(rawPassword))
+                            .roles(roles)
+                            .department(SYSTEM_ACCOUNTS.contains(personalId) ? null : department)
+                            .createdAt(new Date())
+                            .updatedAt(new Date())
+                            .build();
 
             userRepository.saveAndFlush(newUser);
             log.info("Created initial account '{}'", personalId);
         } else {
-            log.debug("Initial account '{}' already exists; keeping administrator-managed settings", personalId);
+            log.debug(
+                    "Initial account '{}' already exists; keeping administrator-managed settings",
+                    personalId);
         }
     }
 }

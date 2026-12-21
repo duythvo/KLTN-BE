@@ -5,6 +5,4 @@ public record CouncilResultResponse(
         String innovationName,
         Double averageScore,
         Long scoreCount,
-        Integer totalScore
-) {
-}
+        Integer totalScore) {}

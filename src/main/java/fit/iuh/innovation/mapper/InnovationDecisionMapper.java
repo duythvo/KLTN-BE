@@ -12,10 +12,6 @@ public interface InnovationDecisionMapper {
     @Mapping(target = "innovation_decision_id", source = "id")
     InnovationDecisionResponse toResponse(InnovationDecision entity);
 
-    @Mapping(
-            target = "scoringCriteria",
-            source = "scoringCriteriaRequests"
-    )
+    @Mapping(target = "scoringCriteria", source = "scoringCriteriaRequests")
     InnovationDecision toInnovationDecision(InnovationDecisionRequest request);
-
 }

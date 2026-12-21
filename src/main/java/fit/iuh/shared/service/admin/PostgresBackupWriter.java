@@ -1,17 +1,18 @@
 package fit.iuh.shared.service.admin;
 
 import fit.iuh.shared.configuration.BackupProperties;
-import lombok.RequiredArgsConstructor;
-import org.springframework.core.env.Environment;
-import org.springframework.stereotype.Component;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
 
-@Component @RequiredArgsConstructor
+@Component
+@RequiredArgsConstructor
 public class PostgresBackupWriter {
     private final BackupProperties config;
     private final Environment environment;
@@ -23,7 +24,8 @@ public class PostgresBackupWriter {
 
     public void write(Path destination) throws Exception {
         String jdbc = environment.getRequiredProperty("spring.datasource.url");
-        if (!jdbc.startsWith("jdbc:postgresql://")) throw new IllegalStateException("PostgreSQL URL required");
+        if (!jdbc.startsWith("jdbc:postgresql://"))
+            throw new IllegalStateException("PostgreSQL URL required");
         URI uri = URI.create(jdbc.substring(5));
         var command = new java.util.ArrayList<>(config.getCommandPrefix());
         command.add(config.getPgDump());
@@ -32,7 +34,9 @@ public class PostgresBackupWriter {
         var env = builder.environment();
         env.put("PGHOST", uri.getHost());
         env.put("PGPORT", String.valueOf(uri.getPort() < 0 ? 5432 : uri.getPort()));
-        env.put("PGDATABASE", URLDecoder.decode(uri.getPath().substring(1), StandardCharsets.UTF_8));
+        env.put(
+                "PGDATABASE",
+                URLDecoder.decode(uri.getPath().substring(1), StandardCharsets.UTF_8));
         env.put("PGUSER", environment.getRequiredProperty("spring.datasource.username"));
         env.put("PGPASSWORD", environment.getRequiredProperty("spring.datasource.password"));
         env.put("PGCONNECT_TIMEOUT", "15");
@@ -45,11 +49,16 @@ public class PostgresBackupWriter {
         Path errors = Files.createTempFile(destination.getParent(), "pg-dump-", ".log");
         Process process = null;
         try {
-            process = builder.redirectError(errors.toFile()).redirectOutput(destination.toFile()).start();
+            process =
+                    builder.redirectError(errors.toFile())
+                            .redirectOutput(destination.toFile())
+                            .start();
             if (!process.waitFor(config.getTimeoutSeconds(), TimeUnit.SECONDS)) {
                 throw new IllegalStateException("pg_dump timed out");
             }
-            if (process.exitValue() != 0 || !Files.isRegularFile(destination) || Files.size(destination) < 5) {
+            if (process.exitValue() != 0
+                    || !Files.isRegularFile(destination)
+                    || Files.size(destination) < 5) {
                 throw new IllegalStateException("pg_dump failed, exit=" + process.exitValue());
             }
             try (var input = Files.newInputStream(destination)) {

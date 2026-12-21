@@ -1,11 +1,10 @@
 package fit.iuh.shared.configuration;
 
+import java.util.concurrent.Executor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-
-import java.util.concurrent.Executor;
 
 /**
  * Bật xử lý bất đồng bộ (@Async). Hiện dùng cho module Thông báo: gửi thông báo sau khi transaction

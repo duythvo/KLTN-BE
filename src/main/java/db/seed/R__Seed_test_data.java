@@ -1,9 +1,5 @@
 package db.seed;
 
-import org.flywaydb.core.api.migration.BaseJavaMigration;
-import org.flywaydb.core.api.migration.Context;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -16,16 +12,22 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.flywaydb.core.api.migration.BaseJavaMigration;
+import org.flywaydb.core.api.migration.Context;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
- * Dữ liệu test cho production (phân hệ sáng kiến) — chỉ chạy khi SEED_TEST_DATA=true (thêm location db/seed).
- * Repeatable, idempotent, KHÔNG sửa dữ liệu có sẵn:
+ * Dữ liệu test cho production (phân hệ sáng kiến) — chỉ chạy khi SEED_TEST_DATA=true (thêm location
+ * db/seed). Repeatable, idempotent, KHÔNG sửa dữ liệu có sẵn:
+ *
  * <ul>
- *   <li>tài khoản: chỉ tạo khi mã nhân sự chưa tồn tại; mật khẩu chung từ SEED_TEST_PASSWORD (không nằm trong code);
- *       email đuôi {@code @test.iuh.edu.vn} để nhận biết / khoá sau khi test;</li>
- *   <li>khoa, vai trò: dùng bản có sẵn, thiếu thì tạo; </li>
+ *   <li>tài khoản: chỉ tạo khi mã nhân sự chưa tồn tại; mật khẩu chung từ SEED_TEST_PASSWORD (không
+ *       nằm trong code); email đuôi {@code @test.iuh.edu.vn} để nhận biết / khoá sau khi test;
+ *   <li>khoa, vai trò: dùng bản có sẵn, thiếu thì tạo;
  * </ul>
- * Đợt sáng kiến KHÔNG tạo ở đây: cần mẫu đơn Word trên kho file — Phòng QLKH tạo bằng wizard (bộ tiêu chí mặc định đã có sẵn).
+ *
+ * Đợt sáng kiến KHÔNG tạo ở đây: cần mẫu đơn Word trên kho file — Phòng QLKH tạo bằng wizard (bộ
+ * tiêu chí mặc định đã có sẵn).
  */
 public class R__Seed_test_data extends BaseJavaMigration {
 
@@ -38,127 +40,230 @@ public class R__Seed_test_data extends BaseJavaMigration {
         return 2026121401;
     }
 
-    private record Person(String personalId, String fullName, String deptCode, List<String> roles) {}
+    private record Person(
+            String personalId, String fullName, String deptCode, List<String> roles) {}
 
     private static Person p(String id, String name, String dept, List<String> roles) {
         return new Person(id, name, dept, roles);
     }
 
     /**
-     * Bộ test: khoa CNTT + QLKH, Ban Giám hiệu; đủ người lập hội đồng sáng kiến khoa / trường (chủ tịch / thư ký / ủy viên).
-     * cthd, tvhd1–3 (BGH): giảng viên dùng để chọn vào hội đồng (thành viên hội đồng là tạm thời theo hội đồng).
+     * Bộ test: khoa CNTT + QLKH, Ban Giám hiệu; đủ người lập hội đồng sáng kiến khoa / trường (chủ
+     * tịch / thư ký / ủy viên). cthd, tvhd1–3 (BGH): giảng viên dùng để chọn vào hội đồng (thành
+     * viên hội đồng là tạm thời theo hội đồng).
      */
-    private static final List<Person> PEOPLE = List.of(
-            // ── phòng QLKH, Ban giám hiệu ──
-            p("qlkh.test", "ThS. Võ Văn Khoa", "QLKH", List.of("QUAN_TRI_VIEN_QLKH_HTQT")),
-            p("cthd.test", "PGS.TS. Lê Minh Quang", "BGH", List.of("GIANG_VIEN")),
-            p("tvhd1.test", "TS. Phạm Thanh Tùng", "BGH", List.of("GIANG_VIEN")),
-            p("tvhd2.test", "TS. Đặng Thị Mai", "BGH", List.of("GIANG_VIEN")),
-            p("tvhd3.test", "TS. Lý Quốc Bảo", "BGH", List.of("GIANG_VIEN")),
-            // ── Khoa Công nghệ thông tin ──
-            p("tk.cntt.test", "PGS.TS. Trần Văn Hùng", "CNTT", List.of("QUAN_TRI_VIEN_KHOA", "GIANG_VIEN")),
-            p("gv1.cntt.test", "ThS. Bùi Quốc Anh", "CNTT", List.of("GIANG_VIEN")),
-            p("gv2.cntt.test", "ThS. Đỗ Thị Thanh Tâm", "CNTT", List.of("GIANG_VIEN")),
-            p("gv3.cntt.test", "ThS. Ngô Minh Khang", "CNTT", List.of("GIANG_VIEN", "THU_KY")),
-            p("gv4.cntt.test", "ThS. Trịnh Thu Trang", "CNTT", List.of("GIANG_VIEN")),
-            p("gv5.cntt.test", "ThS. Vũ Hoàng Long", "CNTT", List.of("GIANG_VIEN")),
-            p("gv6.cntt.test", "ThS. Phan Ngọc Ánh", "CNTT", List.of("GIANG_VIEN")),
-            p("gv7.cntt.test", "ThS. Hồ Thị Kim Yến", "CNTT", List.of("GIANG_VIEN")),
-            p("gv8.cntt.test", "ThS. Lâm Gia Huy", "CNTT", List.of("GIANG_VIEN"))
-    );
+    private static final List<Person> PEOPLE =
+            List.of(
+                    // ── phòng QLKH, Ban giám hiệu ──
+                    p("qlkh.test", "ThS. Võ Văn Khoa", "QLKH", List.of("QUAN_TRI_VIEN_QLKH_HTQT")),
+                    p("cthd.test", "PGS.TS. Lê Minh Quang", "BGH", List.of("GIANG_VIEN")),
+                    p("tvhd1.test", "TS. Phạm Thanh Tùng", "BGH", List.of("GIANG_VIEN")),
+                    p("tvhd2.test", "TS. Đặng Thị Mai", "BGH", List.of("GIANG_VIEN")),
+                    p("tvhd3.test", "TS. Lý Quốc Bảo", "BGH", List.of("GIANG_VIEN")),
+                    // ── Khoa Công nghệ thông tin ──
+                    p(
+                            "tk.cntt.test",
+                            "PGS.TS. Trần Văn Hùng",
+                            "CNTT",
+                            List.of("QUAN_TRI_VIEN_KHOA", "GIANG_VIEN")),
+                    p("gv1.cntt.test", "ThS. Bùi Quốc Anh", "CNTT", List.of("GIANG_VIEN")),
+                    p("gv2.cntt.test", "ThS. Đỗ Thị Thanh Tâm", "CNTT", List.of("GIANG_VIEN")),
+                    p(
+                            "gv3.cntt.test",
+                            "ThS. Ngô Minh Khang",
+                            "CNTT",
+                            List.of("GIANG_VIEN", "THU_KY")),
+                    p("gv4.cntt.test", "ThS. Trịnh Thu Trang", "CNTT", List.of("GIANG_VIEN")),
+                    p("gv5.cntt.test", "ThS. Vũ Hoàng Long", "CNTT", List.of("GIANG_VIEN")),
+                    p("gv6.cntt.test", "ThS. Phan Ngọc Ánh", "CNTT", List.of("GIANG_VIEN")),
+                    p("gv7.cntt.test", "ThS. Hồ Thị Kim Yến", "CNTT", List.of("GIANG_VIEN")),
+                    p("gv8.cntt.test", "ThS. Lâm Gia Huy", "CNTT", List.of("GIANG_VIEN")));
 
-    private static final Map<String, String> DEPT_NAMES = Map.of(
-            "BGH", "Ban Giám hiệu", "QLKH", "Phòng Quản lý khoa học & Hợp tác quốc tế",
-            "CNTT", "Khoa Công nghệ thông tin");
-    private static final Map<String, String> ROLE_DESC = Map.ofEntries(
-            Map.entry("GIANG_VIEN", "Giảng viên"), Map.entry("THU_KY", "Thư ký"),
-            Map.entry("QUAN_TRI_VIEN_KHOA", "Quản trị viên khoa"),
-            Map.entry("QUAN_TRI_VIEN_QLKH_HTQT", "Quản trị viên phòng QLKH & HTQT"), Map.entry("ADMIN", "Quản trị viên hệ thống"));
+    private static final Map<String, String> DEPT_NAMES =
+            Map.of(
+                    "BGH",
+                    "Ban Giám hiệu",
+                    "QLKH",
+                    "Phòng Quản lý khoa học & Hợp tác quốc tế",
+                    "CNTT",
+                    "Khoa Công nghệ thông tin");
+    private static final Map<String, String> ROLE_DESC =
+            Map.ofEntries(
+                    Map.entry("GIANG_VIEN", "Giảng viên"),
+                    Map.entry("THU_KY", "Thư ký"),
+                    Map.entry("QUAN_TRI_VIEN_KHOA", "Quản trị viên khoa"),
+                    Map.entry("QUAN_TRI_VIEN_QLKH_HTQT", "Quản trị viên phòng QLKH & HTQT"),
+                    Map.entry("ADMIN", "Quản trị viên hệ thống"));
 
-    /** Sáng kiến đã được Hội đồng trường công nhận: gv1 tác giả, gv2 đồng tác giả, mỗi năm học test. */
+    /**
+     * Sáng kiến đã được Hội đồng trường công nhận: gv1 tác giả, gv2 đồng tác giả, mỗi năm học test.
+     */
     private static final List<String> INNOVATION_YEARS = List.of("2025-2026", "2026-2027");
 
     @Override
     public void migrate(Context context) throws Exception {
         String password = System.getenv("SEED_TEST_PASSWORD");
         if (password == null || password.isBlank())
-            throw new IllegalStateException("SEED_TEST_DATA=true nhưng chưa đặt SEED_TEST_PASSWORD (mật khẩu chung cho tài khoản test).");
+            throw new IllegalStateException(
+                    "SEED_TEST_DATA=true nhưng chưa đặt SEED_TEST_PASSWORD (mật khẩu chung cho tài khoản test).");
         Connection c = context.getConnection();
         String hash = new BCryptPasswordEncoder(10).encode(password);
         Timestamp now = Timestamp.valueOf(LocalDateTime.now(VN));
 
         for (var r : ROLE_DESC.entrySet())
-            update(c, "INSERT INTO roles(name, description) VALUES (?, ?) ON CONFLICT (name) DO NOTHING", r.getKey(), r.getValue());
+            update(
+                    c,
+                    "INSERT INTO roles(name, description) VALUES (?, ?) ON CONFLICT (name) DO NOTHING",
+                    r.getKey(),
+                    r.getValue());
         for (var d : DEPT_NAMES.entrySet())
-            update(c, "INSERT INTO departments(department_id, department_code, department_name) VALUES (?, ?, ?) ON CONFLICT (department_code) DO NOTHING",
-                    UUID.randomUUID().toString(), d.getKey(), d.getValue());
+            update(
+                    c,
+                    "INSERT INTO departments(department_id, department_code, department_name) VALUES (?, ?, ?) ON CONFLICT (department_code) DO NOTHING",
+                    UUID.randomUUID().toString(),
+                    d.getKey(),
+                    d.getValue());
 
-        // tài khoản test: chưa có thì tạo; đã có (email test) thì đồng bộ vai trò / thuộc tính theo danh sách (không đổi mật khẩu)
+        // tài khoản test: chưa có thì tạo; đã có (email test) thì đồng bộ vai trò / thuộc tính theo
+        // danh sách (không đổi mật khẩu)
         Map<String, String> ids = new java.util.HashMap<>();
         for (Person p : PEOPLE) {
             String id = one(c, "SELECT user_id FROM users WHERE personal_id = ?", p.personalId());
             if (id == null) {
                 id = UUID.randomUUID().toString();
-                update(c, "INSERT INTO users(user_id, personal_id, full_name, email, password, department_id, disabled, token_version, created_at, updated_at) "
+                update(
+                        c,
+                        "INSERT INTO users(user_id, personal_id, full_name, email, password, department_id, disabled, token_version, created_at, updated_at) "
                                 + "VALUES (?, ?, ?, ?, ?, (SELECT department_id FROM departments WHERE department_code = ?), false, 0, ?, ?)",
-                        id, p.personalId(), p.fullName(), p.personalId().replace(".test", "") + MAIL, hash, p.deptCode(), now, now);
-            } else if (one(c, "SELECT user_id FROM users WHERE user_id = ? AND email LIKE ?", id, "%" + MAIL) != null) {
-                update(c, "UPDATE users SET department_id = (SELECT department_id FROM departments WHERE department_code = ?), "
-                                + "disabled = false, updated_at = ? WHERE user_id = ?", p.deptCode(), now, id);
+                        id,
+                        p.personalId(),
+                        p.fullName(),
+                        p.personalId().replace(".test", "") + MAIL,
+                        hash,
+                        p.deptCode(),
+                        now,
+                        now);
+            } else if (one(
+                            c,
+                            "SELECT user_id FROM users WHERE user_id = ? AND email LIKE ?",
+                            id,
+                            "%" + MAIL)
+                    != null) {
+                update(
+                        c,
+                        "UPDATE users SET department_id = (SELECT department_id FROM departments WHERE department_code = ?), "
+                                + "disabled = false, updated_at = ? WHERE user_id = ?",
+                        p.deptCode(),
+                        now,
+                        id);
                 update(c, "DELETE FROM user_roles WHERE user_id = ?", id);
             } else {
-                ids.put(p.personalId(), id);   // người thật trùng mã: không đụng
+                ids.put(p.personalId(), id); // người thật trùng mã: không đụng
                 continue;
             }
             for (String role : p.roles()) {
                 // mỗi khoa 1 Quản trị viên khoa: khoa đã có người khác giữ thì không gán thêm
-                if ("QUAN_TRI_VIEN_KHOA".equals(role) && one(c, "SELECT r.user_id FROM user_roles r JOIN users u ON u.user_id = r.user_id "
-                        + "WHERE r.role_name = 'QUAN_TRI_VIEN_KHOA' AND r.user_id <> ? AND u.department_id = "
-                        + "(SELECT department_id FROM departments WHERE department_code = ?) LIMIT 1", id, p.deptCode()) != null) continue;
-                update(c, "INSERT INTO user_roles(user_id, role_name) VALUES (?, ?) ON CONFLICT DO NOTHING", id, role);
+                if ("QUAN_TRI_VIEN_KHOA".equals(role)
+                        && one(
+                                        c,
+                                        "SELECT r.user_id FROM user_roles r JOIN users u ON u.user_id = r.user_id "
+                                                + "WHERE r.role_name = 'QUAN_TRI_VIEN_KHOA' AND r.user_id <> ? AND u.department_id = "
+                                                + "(SELECT department_id FROM departments WHERE department_code = ?) LIMIT 1",
+                                        id,
+                                        p.deptCode())
+                                != null) continue;
+                update(
+                        c,
+                        "INSERT INTO user_roles(user_id, role_name) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                        id,
+                        role);
             }
             ids.put(p.personalId(), id);
         }
 
         // admin: một vai trò ADMIN (bao gồm mọi vai trò)
-        String admin = one(c, "SELECT u.user_id FROM users u JOIN user_roles r ON r.user_id = u.user_id WHERE u.personal_id = 'admin' AND r.role_name = 'ADMIN'");
-        if (admin != null) update(c, "DELETE FROM user_roles WHERE user_id = ? AND role_name <> 'ADMIN'", admin);
+        String admin =
+                one(
+                        c,
+                        "SELECT u.user_id FROM users u JOIN user_roles r ON r.user_id = u.user_id WHERE u.personal_id = 'admin' AND r.role_name = 'ADMIN'");
+        if (admin != null)
+            update(c, "DELETE FROM user_roles WHERE user_id = ? AND role_name <> 'ADMIN'", admin);
 
-        // trưởng đơn vị theo danh sách: chỉ khi đang trống hoặc đang là tài khoản test, và người gán là tài khoản test
+        // trưởng đơn vị theo danh sách: chỉ khi đang trống hoặc đang là tài khoản test, và người
+        // gán là tài khoản test
         String testUser = "SELECT user_id FROM users WHERE email LIKE '%" + MAIL + "'";
         for (Person p : PEOPLE)
             if (p.roles().contains("QUAN_TRI_VIEN_KHOA"))
-                update(c, "UPDATE departments SET head_user_id = ? WHERE department_code = ? AND ? IN (" + testUser + ")"
-                        + " AND ? IN (SELECT user_id FROM user_roles WHERE role_name = 'QUAN_TRI_VIEN_KHOA')"   // trưởng đơn vị = QTV khoa
-                        + " AND (head_user_id IS NULL OR head_user_id IN (" + testUser + "))",
-                        ids.get(p.personalId()), p.deptCode(), ids.get(p.personalId()), ids.get(p.personalId()));
+                update(
+                        c,
+                        "UPDATE departments SET head_user_id = ? WHERE department_code = ? AND ? IN ("
+                                + testUser
+                                + ")"
+                                + " AND ? IN (SELECT user_id FROM user_roles WHERE role_name = 'QUAN_TRI_VIEN_KHOA')" // trưởng đơn vị = QTV khoa
+                                + " AND (head_user_id IS NULL OR head_user_id IN ("
+                                + testUser
+                                + "))",
+                        ids.get(p.personalId()),
+                        p.deptCode(),
+                        ids.get(p.personalId()),
+                        ids.get(p.personalId()));
 
         // sáng kiến đã công nhận (bản ghi tối thiểu, không có file Word)
         String author = ids.get("gv1.cntt.test"), coAuthor = ids.get("gv2.cntt.test");
         if (author != null)
             for (String year : INNOVATION_YEARS) {
                 String name = "[Test] Ứng dụng AI hỗ trợ chấm bài thực hành " + year;
-                if (one(c, "SELECT id FROM innovations WHERE innovation_name = ?", name) != null) continue;
-                String roundId = UUID.randomUUID().toString(), innovationId = UUID.randomUUID().toString();
+                if (one(c, "SELECT id FROM innovations WHERE innovation_name = ?", name) != null)
+                    continue;
+                String roundId = UUID.randomUUID().toString(),
+                        innovationId = UUID.randomUUID().toString();
                 int y = Integer.parseInt(year.substring(0, 4));
-                update(c, "INSERT INTO innovation_rounds(id, name, acedamic_year, innovation_round_status, start_date, end_date, description, created_by, created_at, updated_at, innovation_decision_id) "
+                update(
+                        c,
+                        "INSERT INTO innovation_rounds(id, name, acedamic_year, innovation_round_status, start_date, end_date, description, created_by, created_at, updated_at, innovation_decision_id) "
                                 + "VALUES (?, ?, ?, 'COMPLETE', ?, ?, ?, 'seed', ?, ?, (SELECT innovation_decision_id FROM innovation_decision ORDER BY default_rule DESC NULLS LAST LIMIT 1))",
-                        roundId, "[Test] Đợt sáng kiến " + year, year, ts(LocalDate.of(y, 9, 1), 0), ts(LocalDate.of(y + 1, 5, 31), 0),
-                        "Dữ liệu test: đợt đã kết thúc, có một sáng kiến được công nhận.", now, now);
-                update(c, "INSERT INTO innovations(id, innovation_name, basic_text, status, is_score, innovation_round_id, user_id, created_by, created_at, updated_at) "
+                        roundId,
+                        "[Test] Đợt sáng kiến " + year,
+                        year,
+                        ts(LocalDate.of(y, 9, 1), 0),
+                        ts(LocalDate.of(y + 1, 5, 31), 0),
+                        "Dữ liệu test: đợt đã kết thúc, có một sáng kiến được công nhận.",
+                        now,
+                        now);
+                update(
+                        c,
+                        "INSERT INTO innovations(id, innovation_name, basic_text, status, is_score, innovation_round_id, user_id, created_by, created_at, updated_at) "
                                 + "VALUES (?, ?, ?, 'FINAL_APPROVED', false, ?, ?, 'seed', ?, ?)",
-                        innovationId, name, "Sáng kiến mẫu đã được Hội đồng sáng kiến Nhà trường công nhận.", roundId, author, now, now);
+                        innovationId,
+                        name,
+                        "Sáng kiến mẫu đã được Hội đồng sáng kiến Nhà trường công nhận.",
+                        roundId,
+                        author,
+                        now,
+                        now);
                 if (coAuthor != null)
-                    update(c, "INSERT INTO co_innovation(id, innovation_id, user_id, co_innovator_full_name, co_innovator_department_name) "
+                    update(
+                            c,
+                            "INSERT INTO co_innovation(id, innovation_id, user_id, co_innovator_full_name, co_innovator_department_name) "
                                     + "VALUES (?, ?, ?, (SELECT full_name FROM users WHERE user_id = ?), ?)",
-                            UUID.randomUUID().toString(), innovationId, coAuthor, coAuthor, DEPT_NAMES.get("CNTT"));
+                            UUID.randomUUID().toString(),
+                            innovationId,
+                            coAuthor,
+                            coAuthor,
+                            DEPT_NAMES.get("CNTT"));
             }
     }
 
-    private interface SqlAction { void run() throws SQLException; }
+    private interface SqlAction {
+        void run() throws SQLException;
+    }
 
     private static void uncheck(SqlAction a) {
-        try { a.run(); } catch (SQLException e) { throw new IllegalStateException(e); }
+        try {
+            a.run();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Timestamp ts(LocalDate d, int hour) {

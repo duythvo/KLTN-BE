@@ -6,11 +6,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Configuration properties for file storage.
- * Reads from application.yaml under the "storage" prefix.
- * <p>
- * On development (Windows): base-path = ./storage (relative to project root)
- * On production (Linux):    base-path = /opt/kltn-storage or another mount point
+ * Configuration properties for file storage. Reads from application.yaml under the "storage"
+ * prefix.
+ *
+ * <p>On development (Windows): base-path = ./storage (relative to project root) On production
+ * (Linux): base-path = /opt/kltn-storage or another mount point
  */
 @Getter
 @Setter

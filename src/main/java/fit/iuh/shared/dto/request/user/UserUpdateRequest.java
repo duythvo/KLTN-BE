@@ -6,7 +6,4 @@ public record UserUpdateRequest(
         String fullName,
         @jakarta.validation.constraints.Email String email,
         String phoneNumber,
-
-        List<String> roles
-) {
-}
+        List<String> roles) {}

@@ -1,11 +1,10 @@
 package fit.iuh.innovation.service.form.sdt;
 
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
+import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
 
 import java.security.SecureRandom;
-
-import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
 /** Creates Word-compatible content controls (w:sdt). */
 final class SdtBuilder {
@@ -18,7 +17,8 @@ final class SdtBuilder {
     }
 
     /** Inline plain-text control: {@code <w:sdt>…<w:r><w:t>[key]</w:t></w:r></w:sdt>}. */
-    static Element inlineText(Document d, String tag, String alias, String placeholder, Element runProperties) {
+    static Element inlineText(
+            Document d, String tag, String alias, String placeholder, Element runProperties) {
         var sdt = el(d, "sdt");
         var pr = el(d, "sdtPr");
         if (runProperties != null) pr.appendChild(runProperties.cloneNode(true));
@@ -33,7 +33,9 @@ final class SdtBuilder {
         return sdt;
     }
 
-    /** Row-level control wrapping a table row; marks the repeating prototype row of a data table. */
+    /**
+     * Row-level control wrapping a table row; marks the repeating prototype row of a data table.
+     */
     static Element rowWrapper(Document d, String tag, String alias) {
         var sdt = el(d, "sdt");
         var pr = el(d, "sdtPr");

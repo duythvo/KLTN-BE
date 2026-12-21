@@ -1,12 +1,14 @@
 package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.util.Date;
-
-/** Một lần ký vào ô chữ ký của văn bản đã tạo (vd. trưởng đơn vị ký "Xác nhận của đơn vị" ở Mẫu 2) — cũng là lịch sử ký. */
+/**
+ * Một lần ký vào ô chữ ký của văn bản đã tạo (vd. trưởng đơn vị ký "Xác nhận của đơn vị" ở Mẫu 2) —
+ * cũng là lịch sử ký.
+ */
 @Getter
 @Setter
 @Builder
@@ -16,7 +18,10 @@ import java.util.Date;
 @Entity
 @Table(name = "document_signature")
 public class DocumentSignature {
-    public enum Method { PROFILE, DRAWN }
+    public enum Method {
+        PROFILE,
+        DRAWN
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

@@ -1,36 +1,56 @@
 package fit.iuh.innovation.ai;
 
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import java.util.Map;
-
-/** Gọi KLTN-AI (mạng nội bộ, header X-Internal-Key). Lỗi ném ra để bên gọi quyết định (lưu FAILED / trả 502). */
+/**
+ * Gọi KLTN-AI (mạng nội bộ, header X-Internal-Key). Lỗi ném ra để bên gọi quyết định (lưu FAILED /
+ * trả 502).
+ */
 @Component
 public class AiClient {
     private final boolean enabled;
     private final RestClient http;
 
-    public AiClient(@Value("${ai.enabled:false}") boolean enabled, @Value("${ai.base-url:http://localhost:8000}") String baseUrl,
-                    @Value("${ai.internal-key:}") String key, @Value("${ai.timeout-seconds:60}") int timeoutSeconds) {
+    public AiClient(
+            @Value("${ai.enabled:false}") boolean enabled,
+            @Value("${ai.base-url:http://localhost:8000}") String baseUrl,
+            @Value("${ai.internal-key:}") String key,
+            @Value("${ai.timeout-seconds:60}") int timeoutSeconds) {
         this.enabled = enabled && !key.isBlank();
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5_000);
         factory.setReadTimeout(timeoutSeconds * 1_000);
-        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).defaultHeader("X-Internal-Key", key).build();
+        this.http =
+                RestClient.builder()
+                        .baseUrl(baseUrl)
+                        .requestFactory(factory)
+                        .defaultHeader("X-Internal-Key", key)
+                        .build();
     }
 
-    public boolean enabled() { return enabled; }
+    public boolean enabled() {
+        return enabled;
+    }
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> check(Map<String, Object> payload) {
-        return http.post().uri("/innovations/{id}/check", payload.get("id")).body(payload).retrieve().body(Map.class);
+        return http.post()
+                .uri("/innovations/{id}/check", payload.get("id"))
+                .body(payload)
+                .retrieve()
+                .body(Map.class);
     }
 
     public Map<String, Object> checkDraft(Map<String, Object> payload) {
-        return http.post().uri("/innovations/{id}/check-draft", payload.get("id")).body(payload).retrieve().body(Map.class);
+        return http.post()
+                .uri("/innovations/{id}/check-draft", payload.get("id"))
+                .body(payload)
+                .retrieve()
+                .body(Map.class);
     }
 
     public void delete(String innovationId) {
@@ -39,9 +59,15 @@ public class AiClient {
 
     /** AI kéo lại toàn bộ kho từ BE (chạy nền phía AI; 409 nếu đang chạy). */
     @SuppressWarnings("unchecked")
-    /** force: cho xoá hàng loạt khỏi kho (lượt trước bị chặn vì định xoá quá 20% kho, người dùng đã xác nhận). */
+    /**
+     * force: cho xoá hàng loạt khỏi kho (lượt trước bị chặn vì định xoá quá 20% kho, người dùng đã
+     * xác nhận).
+     */
     public Map<String, Object> syncRun(boolean force) {
-        return http.post().uri(u -> u.path("/sync/run").queryParam("force", force).build()).retrieve().body(Map.class);
+        return http.post()
+                .uri(u -> u.path("/sync/run").queryParam("force", force).build())
+                .retrieve()
+                .body(Map.class);
     }
 
     @SuppressWarnings("unchecked")
@@ -56,12 +82,22 @@ public class AiClient {
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> compare(String a, String b) {
-        return http.get().uri(u -> u.path("/pairs/compare").queryParam("a", a).queryParam("b", b).build()).retrieve().body(Map.class);
+        return http.get()
+                .uri(u -> u.path("/pairs/compare").queryParam("a", a).queryParam("b", b).build())
+                .retrieve()
+                .body(Map.class);
     }
 
-    /** doc: nội dung bản nháp (như checkDraft); other: sáng kiến trong kết quả kiểm tra nháp. 404 nếu other không thuộc kho của bản nháp. */
+    /**
+     * doc: nội dung bản nháp (như checkDraft); other: sáng kiến trong kết quả kiểm tra nháp. 404
+     * nếu other không thuộc kho của bản nháp.
+     */
     @SuppressWarnings("unchecked")
     public Map<String, Object> compareDraft(Map<String, Object> doc, String other) {
-        return http.post().uri("/pairs/compare-draft").body(Map.of("doc", doc, "other", other)).retrieve().body(Map.class);
+        return http.post()
+                .uri("/pairs/compare-draft")
+                .body(Map.of("doc", doc, "other", other))
+                .retrieve()
+                .body(Map.class);
     }
 }

@@ -3,30 +3,61 @@ package fit.iuh.innovation.service.innovation;
 import fit.iuh.innovation.dto.response.ScoringCriteriaResponse;
 import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.entity.enums.*;
-import fit.iuh.innovation.mapper.ScoringCriteriaMapper;
-import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.council.*;
 import fit.iuh.innovation.service.council.*;
 import fit.iuh.shared.exception.*;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
 import java.util.*;
-import java.util.stream.Collectors;
+import tools.jackson.databind.JsonNode;
 
 public interface InnovationReviewService {
-    public record Member(String memberId,String userId,String name,String role,boolean eligible,boolean submitted,Integer score,Boolean approved,String comment,JsonNode content,Date updatedAt,
-                         /** Yêu cầu chấm lại / chấp nhận phiếu lệch (cũ → mới); rỗng với tác giả. */ List<DeviationEvent> deviationEvents){}
+    public record Member(
+            String memberId,
+            String userId,
+            String name,
+            String role,
+            boolean eligible,
+            boolean submitted,
+            Integer score,
+            Boolean approved,
+            String comment,
+            JsonNode content,
+            Date updatedAt,
+            /** Yêu cầu chấm lại / chấp nhận phiếu lệch (cũ → mới); rỗng với tác giả. */
+            List<DeviationEvent> deviationEvents) {}
 
     /** action: RESCORE_REQUESTED | DEVIATION_ACCEPTED; reason chỉ có ở lần gần nhất. */
-    public record DeviationEvent(String action,Date at,String reason){}
+    public record DeviationEvent(String action, Date at, String reason) {}
 
-    public record Group(String councilId,String councilName,String level,String status,int passingScore,Double averageScore,int eligibleCount,int submittedCount,boolean provisional,int yes,int no,boolean canScore,boolean canVote,List<ScoringCriteriaResponse> criteria,List<Member> members,
-                        /** Hội đồng Trường bỏ phiếu cũ (true) hay chấm điểm (false — mặc định từ 2026-12-08). */ boolean voting){}
+    public record Group(
+            String councilId,
+            String councilName,
+            String level,
+            String status,
+            int passingScore,
+            Double averageScore,
+            int eligibleCount,
+            int submittedCount,
+            boolean provisional,
+            int yes,
+            int no,
+            boolean canScore,
+            boolean canVote,
+            List<ScoringCriteriaResponse> criteria,
+            List<Member> members,
+            /**
+             * Hội đồng Trường bỏ phiếu cũ (true) hay chấm điểm (false — mặc định từ 2026-12-08).
+             */
+            boolean voting) {}
 
-    public record Progress(String innovationId,String councilName,int submittedCount,int eligibleCount,Double averageScore,boolean provisional){}
+    public record Progress(
+            String innovationId,
+            String councilName,
+            int submittedCount,
+            int eligibleCount,
+            Double averageScore,
+            boolean provisional) {}
 
     List<Progress> progress(List<String> ids);
+
     List<Group> reviews(String id);
 }

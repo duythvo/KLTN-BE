@@ -8,17 +8,17 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.repository.department.DepartmentRepository;
 import fit.iuh.shared.repository.user.UserRepository;
+import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.*;
-
 /**
- * Mẫu 3 — biên bản họp đơn vị đánh giá sáng kiến. Khoa (Quản trị viên khoa) lập cho sáng kiến của khoa mình,
- * Phòng QLKH lập / xem cho mọi khoa. File lập xong được lưu lại để mở lại, xem PDF hoặc tải về.
+ * Mẫu 3 — biên bản họp đơn vị đánh giá sáng kiến. Khoa (Quản trị viên khoa) lập cho sáng kiến của
+ * khoa mình, Phòng QLKH lập / xem cho mọi khoa. File lập xong được lưu lại để mở lại, xem PDF hoặc
+ * tải về.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,13 +33,22 @@ public class UnitMinutesService {
     private final DepartmentRepository departments;
     private final ObjectMapper json;
 
-    public record View(String id, String templateId, String roundId, String roundName, String departmentName,
-                       int innovationCount, String generatedBy, Date createdAt, String fileName) {}
+    public record View(
+            String id,
+            String templateId,
+            String roundId,
+            String roundName,
+            String departmentName,
+            int innovationCount,
+            String generatedBy,
+            Date createdAt,
+            String fileName) {}
 
     /** Mẫu 3 của đợt (chưa có thì lấy từ thư viện vào đợt). */
     @Transactional
     public String template(String roundId) {
-        if (roundId == null || roundId.isBlank()) throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn đợt sáng kiến.");
+        if (roundId == null || roundId.isBlank())
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chọn đợt sáng kiến.");
         return templates.announcementTemplate(roundId, TYPE);
     }
 
@@ -47,21 +56,48 @@ public class UnitMinutesService {
     public List<View> list(String roundId) {
         User actor = actor();
         Map<String, String> names = new HashMap<>();
-        return documents.findByTemplateType(TYPE, roundId == null || roundId.isBlank() ? null : roundId).stream()
+        return documents
+                .findByTemplateType(TYPE, roundId == null || roundId.isBlank() ? null : roundId)
+                .stream()
                 .filter(d -> canRead(actor, d))
-                .map(d -> {
-                    SourceContext ctx = context(d);
-                    String dept = ctx == null || ctx.departmentId() == null ? null
-                            : departments.findById(ctx.departmentId()).map(x -> x.getDepartmentName()).orElse(null);
-                    String by = d.getGeneratedBy() == null ? null : names.computeIfAbsent(d.getGeneratedBy(),
-                            id -> users.findByPersonalId(id).map(User::getFullName).orElse(id));
-                    var round = d.getFormTemplate().getInnovationRound();
-                    return new View(d.getId(), d.getFormTemplate().getId(), round == null ? null : round.getId(), round == null ? null : round.getName(),
-                            dept, count(ctx), by, d.getCreatedAt(), d.getGeneratedFileName());
-                }).toList();
+                .map(
+                        d -> {
+                            SourceContext ctx = context(d);
+                            String dept =
+                                    ctx == null || ctx.departmentId() == null
+                                            ? null
+                                            : departments
+                                                    .findById(ctx.departmentId())
+                                                    .map(x -> x.getDepartmentName())
+                                                    .orElse(null);
+                            String by =
+                                    d.getGeneratedBy() == null
+                                            ? null
+                                            : names.computeIfAbsent(
+                                                    d.getGeneratedBy(),
+                                                    id ->
+                                                            users.findByPersonalId(id)
+                                                                    .map(User::getFullName)
+                                                                    .orElse(id));
+                            var round = d.getFormTemplate().getInnovationRound();
+                            return new View(
+                                    d.getId(),
+                                    d.getFormTemplate().getId(),
+                                    round == null ? null : round.getId(),
+                                    round == null ? null : round.getName(),
+                                    dept,
+                                    count(ctx),
+                                    by,
+                                    d.getCreatedAt(),
+                                    d.getGeneratedFileName());
+                        })
+                .toList();
     }
 
-    /** Quyền đọc file Mẫu 3: người lập, Phòng QLKH / Admin, hoặc Quản trị viên khoa cùng khoa với biên bản. */
+    /**
+     * Quyền đọc file Mẫu 3: người lập, Phòng QLKH / Admin, hoặc Quản trị viên khoa cùng khoa với
+     * biên bản.
+     */
     @Transactional(readOnly = true)
     public boolean canRead(GeneratedDocument doc) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
@@ -70,8 +106,10 @@ public class UnitMinutesService {
     }
 
     private boolean canRead(User actor, GeneratedDocument doc) {
-        if (doc.getFormTemplate() == null || !TYPE.equals(doc.getFormTemplate().getTemplateType())) return false;
-        if (Objects.equals(doc.getGeneratedBy(), actor.getPersonalId()) || role(actor, GLOBAL)) return true;
+        if (doc.getFormTemplate() == null || !TYPE.equals(doc.getFormTemplate().getTemplateType()))
+            return false;
+        if (Objects.equals(doc.getGeneratedBy(), actor.getPersonalId()) || role(actor, GLOBAL))
+            return true;
         if (!role(actor, Set.of(FACULTY)) || actor.getDepartment() == null) return false;
         SourceContext ctx = context(doc);
         return ctx != null && Objects.equals(ctx.departmentId(), actor.getDepartment().getId());
@@ -79,22 +117,31 @@ public class UnitMinutesService {
 
     private SourceContext context(GeneratedDocument doc) {
         if (doc.getSourceContextJson() == null) return null;
-        try { return json.readValue(doc.getSourceContextJson(), SourceContext.class); } catch (RuntimeException e) { return null; }
+        try {
+            return json.readValue(doc.getSourceContextJson(), SourceContext.class);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static int count(SourceContext ctx) {
         if (ctx == null) return 0;
-        if (ctx.innovationIds() != null && !ctx.innovationIds().isEmpty()) return (int) ctx.innovationIds().stream().distinct().count();
-        return ctx.rowBindings() == null ? 0 : ctx.rowBindings().values().stream().mapToInt(List::size).max().orElse(0);
+        if (ctx.innovationIds() != null && !ctx.innovationIds().isEmpty())
+            return (int) ctx.innovationIds().stream().distinct().count();
+        return ctx.rowBindings() == null
+                ? 0
+                : ctx.rowBindings().values().stream().mapToInt(List::size).max().orElse(0);
     }
 
     private static boolean role(User user, Set<String> names) {
-        return user.getRoles() != null && user.getRoles().stream().anyMatch(r -> names.contains(r.getName()));
+        return user.getRoles() != null
+                && user.getRoles().stream().anyMatch(r -> names.contains(r.getName()));
     }
 
     private User actor() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null) throw new AppException(ErrorCode.UNAUTHORIZED);
-        return users.findByPersonalId(auth.getName()).orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
+        return users.findByPersonalId(auth.getName())
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
     }
 }

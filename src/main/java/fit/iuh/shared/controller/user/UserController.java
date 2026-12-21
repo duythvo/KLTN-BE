@@ -30,17 +30,16 @@ public class UserController {
 
     @PostMapping
     ApiResponse<UserResponse> createUser(@RequestBody @Valid UserCreationRequest request) {
-        return ApiResponse.<UserResponse>builder()
-                .result(userService.createUser(request))
-                .build();
+        return ApiResponse.<UserResponse>builder().result(userService.createUser(request)).build();
     }
 
     @GetMapping
-    ApiResponse<PageResponse<UserResponse>> getUsers(@RequestParam(required = false) String keyword,
-                                                     @RequestParam(required = false) String departmentId,
-                                                     @RequestParam(required = false) String roleName,
-                                                     @RequestParam(defaultValue = "0") int page,
-                                                     @RequestParam(defaultValue = "10") int size) {
+    ApiResponse<PageResponse<UserResponse>> getUsers(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String departmentId,
+            @RequestParam(required = false) String roleName,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         return ApiResponse.<PageResponse<UserResponse>>builder()
                 .result(userService.getUsers(keyword, departmentId, roleName, pageable))
@@ -49,9 +48,7 @@ public class UserController {
 
     @GetMapping("/my-info")
     ApiResponse<UserResponse> getMyInfo() {
-        return ApiResponse.<UserResponse>builder()
-                .result(userService.getMyInfo())
-                .build();
+        return ApiResponse.<UserResponse>builder().result(userService.getMyInfo()).build();
     }
 
     @PutMapping("/my-signature")
@@ -72,26 +69,25 @@ public class UserController {
 
     @GetMapping("/{userId}")
     ApiResponse<UserResponse> getUser(@PathVariable("userId") String userId) {
-        return ApiResponse.<UserResponse>builder()
-                .result(userService.getUser(userId))
-                .build();
+        return ApiResponse.<UserResponse>builder().result(userService.getUser(userId)).build();
     }
 
     @GetMapping("/by-personal-id/{personalId}")
     ApiResponse<UserResponse> getUserByPersonalId(@PathVariable("personalId") String personalId) {
-        return ApiResponse.<UserResponse>builder()
-                .result(userService.getUser(personalId))
-                .build();
+        return ApiResponse.<UserResponse>builder().result(userService.getUser(personalId)).build();
     }
 
     @DeleteMapping("/{userId}")
     ApiResponse<String> deleteUser(@PathVariable String userId) {
         userService.deleteUser(userId);
-        return ApiResponse.<String>builder().result("Account has been disabled; linked records retained").build();
+        return ApiResponse.<String>builder()
+                .result("Account has been disabled; linked records retained")
+                .build();
     }
 
     @PutMapping("/{userId}")
-    ApiResponse<UserResponse> updateUser(@PathVariable String userId, @RequestBody @Valid UserUpdateRequest request) {
+    ApiResponse<UserResponse> updateUser(
+            @PathVariable String userId, @RequestBody @Valid UserUpdateRequest request) {
         return ApiResponse.<UserResponse>builder()
                 .result(userService.updateUser(userId, request))
                 .build();
@@ -101,17 +97,14 @@ public class UserController {
     ApiResponse<String> changePassword(@RequestBody @Valid ChangePasswordRequest request) {
         String personalId = SecurityContextHolder.getContext().getAuthentication().getName();
         userService.changePassword(personalId, request);
-        return ApiResponse.<String>builder()
-                .result("Password has been changed")
-                .build();
+        return ApiResponse.<String>builder().result("Password has been changed").build();
     }
 
     @PutMapping("/{userId}/change-password")
-    ApiResponse<String> changePasswordById(@PathVariable("userId") String userId, @RequestBody @Valid ChangePasswordRequest request) {
+    ApiResponse<String> changePasswordById(
+            @PathVariable("userId") String userId,
+            @RequestBody @Valid ChangePasswordRequest request) {
         userService.changePassword(userId, request);
-        return ApiResponse.<String>builder()
-                .result("Password has been changed")
-                .build();
+        return ApiResponse.<String>builder().result("Password has been changed").build();
     }
-
 }

@@ -8,5 +8,4 @@ public record InnovationOperationWindowResponse(
         boolean submissionAllowed,
         boolean khoaScoringAllowed,
         boolean truongScoringAllowed,
-        boolean publicationAllowed
-) {}
+        boolean publicationAllowed) {}

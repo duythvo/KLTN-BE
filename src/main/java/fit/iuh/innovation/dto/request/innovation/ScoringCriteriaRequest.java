@@ -6,9 +6,9 @@ public record ScoringCriteriaRequest(
         String name,
         Integer maxScore,
         List<SubCriteriaReqquest> subCriteriaRequests,
-        String scoringMode
-) {
-    public ScoringCriteriaRequest(String name,Integer maxScore,List<SubCriteriaReqquest> children) {
-        this(name,maxScore,children,"SUM");
+        String scoringMode) {
+    public ScoringCriteriaRequest(
+            String name, Integer maxScore, List<SubCriteriaReqquest> children) {
+        this(name, maxScore, children, "SUM");
     }
 }

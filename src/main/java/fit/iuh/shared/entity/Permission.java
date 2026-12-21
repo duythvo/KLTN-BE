@@ -13,8 +13,7 @@ import lombok.*;
 @Entity
 @Table(name = "permissions")
 public class Permission {
-    @Id
-    String name;
+    @Id String name;
 
     String description;
 }

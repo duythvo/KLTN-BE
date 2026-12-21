@@ -4,10 +4,10 @@ import fit.iuh.shared.dto.request.user.UserCreationRequest;
 import fit.iuh.shared.dto.request.user.UserUpdateRequest;
 import fit.iuh.shared.dto.response.auth.UserResponse;
 import fit.iuh.shared.entity.User;
+import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
-import org.mapstruct.Mapper;
 @Mapper(componentModel = "spring")
 public interface UserMapper {
     @Mapping(target = "roles", ignore = true)
@@ -19,7 +19,9 @@ public interface UserMapper {
     UserResponse toUserResponse(User user);
 
     @Mapping(target = "roles", ignore = true)
-    @org.mapstruct.BeanMapping(nullValuePropertyMappingStrategy = org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
+    @org.mapstruct.BeanMapping(
+            nullValuePropertyMappingStrategy =
+                    org.mapstruct.NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(source = "fullName", target = "fullName")
     @Mapping(source = "email", target = "email")
     @Mapping(source = "phoneNumber", target = "phoneNumber")

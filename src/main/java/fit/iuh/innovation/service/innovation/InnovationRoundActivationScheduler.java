@@ -1,12 +1,15 @@
 package fit.iuh.innovation.service.innovation;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Việc hằng ngày của đợt (công bố, kết thúc). Đợt không tự kích hoạt theo ngày: ADMIN / QLKH bấm "Kích hoạt". */
+/**
+ * Việc hằng ngày của đợt (công bố, kết thúc). Đợt không tự kích hoạt theo ngày: ADMIN / QLKH bấm
+ * "Kích hoạt".
+ */
 @Component
 @RequiredArgsConstructor
 public class InnovationRoundActivationScheduler {

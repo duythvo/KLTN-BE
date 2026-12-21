@@ -1,7 +1,3 @@
 package fit.iuh.shared.dto.request.auth;
 
-public record AuthenticationRequest(
-        String personalId,
-        String password
-) {
-}
+public record AuthenticationRequest(String personalId, String password) {}

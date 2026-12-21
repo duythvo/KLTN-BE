@@ -7,12 +7,8 @@ import tools.jackson.databind.JsonNode;
 
 public record CouncilScoreRequest(
         @NotNull(message = "Điểm thực tế không được để trống")
-        @Min(value = 0, message = "Điểm thực tế phải lớn hơn hoặc bằng 0")
-        @Max(value = 100, message = "Điểm thực tế phải nhỏ hơn hoặc bằng 100")
-        Integer actualScore,
-
+                @Min(value = 0, message = "Điểm thực tế phải lớn hơn hoặc bằng 0")
+                @Max(value = 100, message = "Điểm thực tế phải nhỏ hơn hoặc bằng 100")
+                Integer actualScore,
         String scoreLevel,
-
-        JsonNode content
-) {
-}
+        JsonNode content) {}

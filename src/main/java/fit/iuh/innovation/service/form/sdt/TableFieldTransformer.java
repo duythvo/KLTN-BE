@@ -1,19 +1,19 @@
 package fit.iuh.innovation.service.form.sdt;
 
+import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
+
 import fit.iuh.innovation.service.form.sdt.TableClassifier.Row;
+import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
-import java.util.*;
-
-import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
-
 /**
- * "Quét bảng": turns the prototype row of a data table into a repeating row with one content control per
- * leaf column. Idempotent: re-scanning a table rewrites its prototype row instead of duplicating it.
+ * "Quét bảng": turns the prototype row of a data table into a repeating row with one content
+ * control per leaf column. Idempotent: re-scanning a table rewrites its prototype row instead of
+ * duplicating it.
  */
 @Component
 @RequiredArgsConstructor
@@ -22,37 +22,72 @@ public class TableFieldTransformer {
 
     /** A column chosen/renamed by the user. {@code gridStart} identifies the leaf header cell. */
     public record ColumnSpec(int gridStart, String key, String label, Integer rowOffset) {
-        public ColumnSpec(int gridStart,String key,String label) {this(gridStart,key,label,0);}
+        public ColumnSpec(int gridStart, String key, String label) {
+            this(gridStart, key, label, 0);
+        }
     }
 
     public record Result(byte[] docx, TableClassifier.TableAnalysis table) {}
 
-    public Result apply(byte[] docx, int tableIndex, String requestedKey, List<ColumnSpec> requested) {
-        return apply(docx,tableIndex,requestedKey,requested,null);
+    public Result apply(
+            byte[] docx, int tableIndex, String requestedKey, List<ColumnSpec> requested) {
+        return apply(docx, tableIndex, requestedKey, requested, null);
     }
-    public Result apply(byte[] docx,int tableIndex,String requestedKey,List<ColumnSpec> requested,Integer requestedRowCount) {
-        return apply(docx,tableIndex,requestedKey,requested,requestedRowCount,null);
+
+    public Result apply(
+            byte[] docx,
+            int tableIndex,
+            String requestedKey,
+            List<ColumnSpec> requested,
+            Integer requestedRowCount) {
+        return apply(docx, tableIndex, requestedKey, requested, requestedRowCount, null);
     }
-    public Result apply(byte[] docx,int tableIndex,String requestedKey,List<ColumnSpec> requested,Integer requestedRowCount,Integer requestedStart) {
+
+    public Result apply(
+            byte[] docx,
+            int tableIndex,
+            String requestedKey,
+            List<ColumnSpec> requested,
+            Integer requestedRowCount,
+            Integer requestedStart) {
         var pkg = DocxXml.open(docx);
         Document doc = pkg.doc(DOCUMENT);
         var tables = TableClassifier.bodyTables(doc);
-        if (tableIndex < 0 || tableIndex >= tables.size()) throw fail("Không tìm thấy bảng số " + (tableIndex + 1));
+        if (tableIndex < 0 || tableIndex >= tables.size())
+            throw fail("Không tìm thấy bảng số " + (tableIndex + 1));
         Element tbl = tables.get(tableIndex);
         var analysis = classifier.analyze(pkg).get(tableIndex);
-        if (!analysis.dataTable()) throw fail("Bảng " + (tableIndex + 1) + " không có viền ngoài đầy đủ nên không phải bảng dữ liệu.");
+        if (!analysis.dataTable())
+            throw fail(
+                    "Bảng "
+                            + (tableIndex + 1)
+                            + " không có viền ngoài đầy đủ nên không phải bảng dữ liệu.");
 
-        String tableKey = analysis.scanned() ? analysis.tableKey()
-                : (requestedKey == null || requestedKey.isBlank() ? analysis.tableKey() : requestedKey);
+        String tableKey =
+                analysis.scanned()
+                        ? analysis.tableKey()
+                        : (requestedKey == null || requestedKey.isBlank()
+                                ? analysis.tableKey()
+                                : requestedKey);
         if (!VariableKeys.isValidKey(tableKey)) throw fail("Tên bảng không hợp lệ: " + tableKey);
 
-        List<ColumnSpec> columns = requested == null
-                ? analysis.columns().stream().map(c -> new ColumnSpec(c.gridStart(), c.key(), c.label(), c.rowOffset())).toList()
-                : requested;
-        if(columns.isEmpty())throw fail("Cần chọn ít nhất một ô tạo biến.");
+        List<ColumnSpec> columns =
+                requested == null
+                        ? analysis.columns().stream()
+                                .map(
+                                        c ->
+                                                new ColumnSpec(
+                                                        c.gridStart(),
+                                                        c.key(),
+                                                        c.label(),
+                                                        c.rowOffset()))
+                                .toList()
+                        : requested;
+        if (columns.isEmpty()) throw fail("Cần chọn ít nhất một ô tạo biến.");
         Set<String> keys = new HashSet<>();
         for (var c : columns) {
-            if (c==null||c.key()==null||c.gridStart()<0)throw fail("Vị trí hoặc mã biến không hợp lệ.");
+            if (c == null || c.key() == null || c.gridStart() < 0)
+                throw fail("Vị trí hoặc mã biến không hợp lệ.");
             if (!VariableKeys.isValidKey(c.key())) throw fail("Tên cột không hợp lệ: " + c.key());
             if (!keys.add(c.key())) throw fail("Tên cột bị trùng: " + c.key());
         }
@@ -60,66 +95,111 @@ public class TableFieldTransformer {
         preserveColumnLayout(tbl);
         var rows = TableClassifier.rows(tbl);
         Element prototype;
-        if(requestedStart!=null&&(requestedStart<0||requestedStart>rows.size()))throw fail("Hàng bắt đầu cụm không hợp lệ.");
-        if (analysis.templateRow() == null && (requestedStart==null||requestedStart==rows.size())) {
+        if (requestedStart != null && (requestedStart < 0 || requestedStart > rows.size()))
+            throw fail("Hàng bắt đầu cụm không hợp lệ.");
+        if (analysis.templateRow() == null
+                && (requestedStart == null || requestedStart == rows.size())) {
             prototype = blankRowFrom(rows.get(analysis.headerRows() - 1).tr());
             insertAfter(rows.get(analysis.headerRows() - 1).tr(), prototype);
         } else {
-            int start=requestedStart==null?analysis.templateRow():requestedStart;
-            if(start>=rows.size())throw fail("Hàng bắt đầu cụm nằm ngoài bảng.");
+            int start = requestedStart == null ? analysis.templateRow() : requestedStart;
+            if (start >= rows.size()) throw fail("Hàng bắt đầu cụm nằm ngoài bảng.");
             prototype = rows.get(start).tr();
         }
-        int rowCount=requestedRowCount==null?analysis.templateRowCount():requestedRowCount;
-        if(rowCount<1||rowCount>100)throw fail("Cụm mẫu cần từ 1 đến 100 dòng.");
-        var currentRows=TableClassifier.rows(tbl);
-        int first=0;while(first<currentRows.size()&&!currentRows.get(first).tr().isSameNode(prototype))first++;
-        if(first+rowCount>currentRows.size())throw fail("Cụm dòng mẫu vượt quá bảng.");
-        var prototypes=new ArrayList<Element>();
-        for(int n=0;n<rowCount;n++)prototypes.add(currentRows.get(first+n).tr());
-        for(var row:prototypes) {
-            if(row.getElementsByTagNameNS(W,"tbl").getLength()>0)throw fail("Chưa hỗ trợ cụm có bảng lồng trong ô.");
-            var placed=currentRows.stream().filter(r->r.tr().isSameNode(row)).findFirst().orElseThrow();
-            for(var cell:placed.cells())if(cell.vContinue()&&(cell.origin()==null||cell.origin().row()<first))throw fail("Hàng bắt đầu cắt ngang ô gộp dọc. Hãy chọn từ ô đầu của vùng gộp.");
+        int rowCount = requestedRowCount == null ? analysis.templateRowCount() : requestedRowCount;
+        if (rowCount < 1 || rowCount > 100) throw fail("Cụm mẫu cần từ 1 đến 100 dòng.");
+        var currentRows = TableClassifier.rows(tbl);
+        int first = 0;
+        while (first < currentRows.size() && !currentRows.get(first).tr().isSameNode(prototype))
+            first++;
+        if (first + rowCount > currentRows.size()) throw fail("Cụm dòng mẫu vượt quá bảng.");
+        var prototypes = new ArrayList<Element>();
+        for (int n = 0; n < rowCount; n++) prototypes.add(currentRows.get(first + n).tr());
+        for (var row : prototypes) {
+            if (row.getElementsByTagNameNS(W, "tbl").getLength() > 0)
+                throw fail("Chưa hỗ trợ cụm có bảng lồng trong ô.");
+            var placed =
+                    currentRows.stream()
+                            .filter(r -> r.tr().isSameNode(row))
+                            .findFirst()
+                            .orElseThrow();
+            for (var cell : placed.cells())
+                if (cell.vContinue() && (cell.origin() == null || cell.origin().row() < first))
+                    throw fail("Hàng bắt đầu cắt ngang ô gộp dọc. Hãy chọn từ ô đầu của vùng gộp.");
         }
-        if(analysis.scanned()) {
-            var existing=currentRows.stream().filter(r->r.tableTag()!=null).map(Row::tr).toList();
-            if(existing.stream().anyMatch(r->prototypes.stream().noneMatch(p->p.isSameNode(r))))throw fail("Cụm mới cần chứa toàn bộ cụm đã quét; dùng lại Word gốc nếu muốn thu nhỏ cụm.");
+        if (analysis.scanned()) {
+            var existing =
+                    currentRows.stream().filter(r -> r.tableTag() != null).map(Row::tr).toList();
+            if (existing.stream()
+                    .anyMatch(r -> prototypes.stream().noneMatch(p -> p.isSameNode(r))))
+                throw fail(
+                        "Cụm mới cần chứa toàn bộ cụm đã quét; dùng lại Word gốc nếu muốn thu nhỏ cụm.");
         }
-        if(first+rowCount<currentRows.size())for(var cell:currentRows.get(first+rowCount).cells())
-            if(cell.vContinue()&&cell.origin()!=null&&cell.origin().row()>=first&&cell.origin().row()<first+rowCount)
-                throw fail("Cần chọn đủ cụm dòng để giữ ô gộp dọc.");
-        for(int n=0;n<prototypes.size();n++) {
-            var row=unwrapRow(prototypes.get(n));stripRowHeaderFlag(row);prototypes.set(n,row);
+        if (first + rowCount < currentRows.size())
+            for (var cell : currentRows.get(first + rowCount).cells())
+                if (cell.vContinue()
+                        && cell.origin() != null
+                        && cell.origin().row() >= first
+                        && cell.origin().row() < first + rowCount)
+                    throw fail("Cần chọn đủ cụm dòng để giữ ô gộp dọc.");
+        for (int n = 0; n < prototypes.size(); n++) {
+            var row = unwrapRow(prototypes.get(n));
+            stripRowHeaderFlag(row);
+            prototypes.set(n, row);
         }
-        var placedRows=TableClassifier.rows(tbl);
-        Set<Element> targets=Collections.newSetFromMap(new IdentityHashMap<>());
-        for(var spec:columns) {
-            int offset=spec.rowOffset()==null?0:spec.rowOffset();
-            if(offset<0||offset>=rowCount)throw fail("Dòng của biến nằm ngoài cụm mẫu: "+spec.key());
-            var proto=prototypes.get(offset);
-            var row=placedRows.stream().filter(r->r.tr().isSameNode(proto)).findFirst().orElseThrow();
-            var cell=row.cells().stream().filter(c->c.gridStart()==spec.gridStart()).findFirst()
-                    .orElseThrow(()->fail("Dòng mẫu không có ô cho biến "+spec.key()));
-            if(cell.vContinue())throw fail("Đặt biến ở ô đầu của vùng gộp dọc: "+spec.key());
-            if(!targets.add(cell.tc()))throw fail("Một ô chỉ có một biến cột; chọn dòng khác cho "+spec.key());
-            fillCell(doc,cell.tc(),"kltn:"+tableKey+"."+spec.key(),spec.label(),"["+spec.key()+"]");
+        var placedRows = TableClassifier.rows(tbl);
+        Set<Element> targets = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (var spec : columns) {
+            int offset = spec.rowOffset() == null ? 0 : spec.rowOffset();
+            if (offset < 0 || offset >= rowCount)
+                throw fail("Dòng của biến nằm ngoài cụm mẫu: " + spec.key());
+            var proto = prototypes.get(offset);
+            var row =
+                    placedRows.stream()
+                            .filter(r -> r.tr().isSameNode(proto))
+                            .findFirst()
+                            .orElseThrow();
+            var cell =
+                    row.cells().stream()
+                            .filter(c -> c.gridStart() == spec.gridStart())
+                            .findFirst()
+                            .orElseThrow(() -> fail("Dòng mẫu không có ô cho biến " + spec.key()));
+            if (cell.vContinue()) throw fail("Đặt biến ở ô đầu của vùng gộp dọc: " + spec.key());
+            if (!targets.add(cell.tc()))
+                throw fail("Một ô chỉ có một biến cột; chọn dòng khác cho " + spec.key());
+            fillCell(
+                    doc,
+                    cell.tc(),
+                    "kltn:" + tableKey + "." + spec.key(),
+                    spec.label(),
+                    "[" + spec.key() + "]");
         }
-        for(var row:prototypes) {
-            var nodes=row.getElementsByTagNameNS(W,"sdt");List<Element> stale=new ArrayList<>();
-            for(int n=0;n<nodes.getLength();n++) {
-                var control=(Element)nodes.item(n);String tag=TableClassifier.sdtTag(control);
-                Node owner=control;while(owner instanceof Element e&&!is(e,"tc"))owner=owner.getParentNode();
-                if(tag!=null&&tag.startsWith("kltn:"+tableKey+".")&&!targets.contains(owner))stale.add(control);
+        for (var row : prototypes) {
+            var nodes = row.getElementsByTagNameNS(W, "sdt");
+            List<Element> stale = new ArrayList<>();
+            for (int n = 0; n < nodes.getLength(); n++) {
+                var control = (Element) nodes.item(n);
+                String tag = TableClassifier.sdtTag(control);
+                Node owner = control;
+                while (owner instanceof Element e && !is(e, "tc")) owner = owner.getParentNode();
+                if (tag != null
+                        && tag.startsWith("kltn:" + tableKey + ".")
+                        && !targets.contains(owner)) stale.add(control);
             }
-            for(var control:stale) {
-                var content=child(control,"sdtContent");var parent=control.getParentNode();
-                if(content!=null)while(content.hasChildNodes())parent.insertBefore(content.getFirstChild(),control);
+            for (var control : stale) {
+                var content = child(control, "sdtContent");
+                var parent = control.getParentNode();
+                if (content != null)
+                    while (content.hasChildNodes())
+                        parent.insertBefore(content.getFirstChild(), control);
                 parent.removeChild(control);
             }
         }
-        var wrapper=SdtBuilder.rowWrapper(doc,VariableKeys.TABLE_TAG_PREFIX+tableKey,"Bảng "+(tableIndex+1));
-        prototypes.getFirst().getParentNode().insertBefore(wrapper,prototypes.getFirst());
-        for(var row:prototypes)child(wrapper,"sdtContent").appendChild(row);
+        var wrapper =
+                SdtBuilder.rowWrapper(
+                        doc, VariableKeys.TABLE_TAG_PREFIX + tableKey, "Bảng " + (tableIndex + 1));
+        prototypes.getFirst().getParentNode().insertBefore(wrapper, prototypes.getFirst());
+        for (var row : prototypes) child(wrapper, "sdtContent").appendChild(row);
 
         pkg.markChanged(DOCUMENT);
         byte[] out = pkg.write();
@@ -130,38 +210,55 @@ public class TableFieldTransformer {
     public record CellSpec(int row, int gridStart, String key, String label) {}
 
     /**
-     * Fixed table (rows are not repeated): each chosen cell becomes its own scalar variable "kltn:key", the other cells stay
-     * as they are. Used for score sheets where every criterion row has its own score cells.
+     * Fixed table (rows are not repeated): each chosen cell becomes its own scalar variable
+     * "kltn:key", the other cells stay as they are. Used for score sheets where every criterion row
+     * has its own score cells.
      */
     public Result applyCells(byte[] docx, int tableIndex, List<CellSpec> cells) {
         var pkg = DocxXml.open(docx);
         Document doc = pkg.doc(DOCUMENT);
         var tables = TableClassifier.bodyTables(doc);
-        if (tableIndex < 0 || tableIndex >= tables.size()) throw fail("Không tìm thấy bảng số " + (tableIndex + 1));
-        if (cells == null || cells.isEmpty() || cells.size() > 500) throw fail("Chọn từ 1 đến 500 ô tạo biến.");
+        if (tableIndex < 0 || tableIndex >= tables.size())
+            throw fail("Không tìm thấy bảng số " + (tableIndex + 1));
+        if (cells == null || cells.isEmpty() || cells.size() > 500)
+            throw fail("Chọn từ 1 đến 500 ô tạo biến.");
         Element tbl = tables.get(tableIndex);
-        if (tbl.getElementsByTagNameNS(W, "tbl").getLength() > 0) throw fail("Chưa hỗ trợ bảng có bảng lồng trong ô.");
+        if (tbl.getElementsByTagNameNS(W, "tbl").getLength() > 0)
+            throw fail("Chưa hỗ trợ bảng có bảng lồng trong ô.");
         preserveColumnLayout(tbl);
         var rows = TableClassifier.rows(tbl);
         Set<String> keys = new HashSet<>();
         Set<Element> targets = Collections.newSetFromMap(new IdentityHashMap<>());
         for (var spec : cells) {
-            if (spec == null || spec.key() == null || !VariableKeys.isValidKey(spec.key())) throw fail("Mã biến không hợp lệ: " + (spec == null ? null : spec.key()));
+            if (spec == null || spec.key() == null || !VariableKeys.isValidKey(spec.key()))
+                throw fail("Mã biến không hợp lệ: " + (spec == null ? null : spec.key()));
             if (!keys.add(spec.key())) throw fail("Mã biến bị trùng: " + spec.key());
-            if (spec.row() < 0 || spec.row() >= rows.size()) throw fail("Dòng không có trong bảng: " + spec.key());
-            var cell = rows.get(spec.row()).cells().stream().filter(c -> c.gridStart() == spec.gridStart()).findFirst()
-                    .orElseThrow(() -> fail("Không có ô cho biến " + spec.key()));
+            if (spec.row() < 0 || spec.row() >= rows.size())
+                throw fail("Dòng không có trong bảng: " + spec.key());
+            var cell =
+                    rows.get(spec.row()).cells().stream()
+                            .filter(c -> c.gridStart() == spec.gridStart())
+                            .findFirst()
+                            .orElseThrow(() -> fail("Không có ô cho biến " + spec.key()));
             if (cell.vContinue()) throw fail("Đặt biến ở ô đầu của vùng gộp dọc: " + spec.key());
             if (!targets.add(cell.tc())) throw fail("Một ô chỉ có một biến: " + spec.key());
-            if (cell.tc().getElementsByTagNameNS(W, "sdt").getLength() > 0) throw fail("Ô đã có biến: " + spec.key());
-            fillCell(doc, cell.tc(), "kltn:" + spec.key(), spec.label() == null ? spec.key() : spec.label(), "[" + spec.key() + "]");
+            if (cell.tc().getElementsByTagNameNS(W, "sdt").getLength() > 0)
+                throw fail("Ô đã có biến: " + spec.key());
+            fillCell(
+                    doc,
+                    cell.tc(),
+                    "kltn:" + spec.key(),
+                    spec.label() == null ? spec.key() : spec.label(),
+                    "[" + spec.key() + "]");
         }
         pkg.markChanged(DOCUMENT);
         byte[] out = pkg.write();
         return new Result(out, classifier.analyze(out).get(tableIndex));
     }
 
-    /** Long variable keys must not make AutoFit redistribute the header's existing column widths. */
+    /**
+     * Long variable keys must not make AutoFit redistribute the header's existing column widths.
+     */
     private static void preserveColumnLayout(Element tbl) {
         var grid = child(tbl, "tblGrid");
         if (grid == null) return;
@@ -171,7 +268,8 @@ public class TableFieldTransformer {
             try {
                 if (Long.parseLong(column.getAttributeNS(W, "w")) <= 0) return;
             } catch (NumberFormatException ex) {
-                return; // No reliable widths: leave Word's sizing rules intact rather than inventing a grid.
+                return; // No reliable widths: leave Word's sizing rules intact rather than
+                // inventing a grid.
             }
         }
         var properties = child(tbl, "tblPr");
@@ -196,7 +294,8 @@ public class TableFieldTransformer {
         layout.setAttributeNS(W, "w:type", "fixed");
     }
 
-    private static void fillCell(Document d, Element tc, String tag, String alias, String placeholder) {
+    private static void fillCell(
+            Document d, Element tc, String tag, String alias, String placeholder) {
         Element firstParagraph = null;
         Element runProps = null;
         for (var c : children(tc)) {
@@ -225,7 +324,8 @@ public class TableFieldTransformer {
 
     private static Element withoutRevisionMarks(Element rPr) {
         var copy = (Element) rPr.cloneNode(true);
-        for (var c : children(copy)) if (is(c, "ins") || is(c, "del") || is(c, "rPrChange")) copy.removeChild(c);
+        for (var c : children(copy))
+            if (is(c, "ins") || is(c, "del") || is(c, "rPrChange")) copy.removeChild(c);
         return copy;
     }
 
@@ -246,14 +346,19 @@ public class TableFieldTransformer {
         return row;
     }
 
-    /** If the row already sits in a kltn:table content control, move it out and drop the wrapper. */
+    /**
+     * If the row already sits in a kltn:table content control, move it out and drop the wrapper.
+     */
     private static Element unwrapRow(Element tr) {
         Node content = tr.getParentNode();
-        if (content instanceof Element c && is(c, "sdtContent") && c.getParentNode() instanceof Element sdt && is(sdt, "sdt")) {
+        if (content instanceof Element c
+                && is(c, "sdtContent")
+                && c.getParentNode() instanceof Element sdt
+                && is(sdt, "sdt")) {
             String tag = TableClassifier.sdtTag(sdt);
             if (tag != null && tag.startsWith(VariableKeys.TABLE_TAG_PREFIX)) {
-                var parent=sdt.getParentNode();
-                for(var row:new ArrayList<>(children(c,"tr")))parent.insertBefore(row,sdt);
+                var parent = sdt.getParentNode();
+                for (var row : new ArrayList<>(children(c, "tr"))) parent.insertBefore(row, sdt);
                 parent.removeChild(sdt);
             }
         }

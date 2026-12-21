@@ -1,36 +1,6 @@
 package fit.iuh.shared.util;
 
 import fr.opensagres.poi.xwpf.converter.pdf.PdfConverter;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.xwpf.usermodel.IBody;
-import org.apache.poi.xwpf.usermodel.IBodyElement;
-import org.apache.poi.xwpf.usermodel.XWPFAbstractNum;
-import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.apache.poi.xwpf.usermodel.XWPFNum;
-import org.apache.poi.xwpf.usermodel.XWPFNumbering;
-import org.apache.poi.xwpf.usermodel.XWPFParagraph;
-import org.apache.poi.xwpf.usermodel.XWPFStyle;
-import org.apache.poi.xwpf.usermodel.XWPFRun;
-import org.apache.poi.xwpf.usermodel.XWPFTable;
-import org.apache.poi.xwpf.usermodel.XWPFTableCell;
-import org.apache.xmlbeans.XmlCursor;
-import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTAnchor;
-import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTInline;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTDrawing;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTText;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.STJc;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTAbstractNum;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTLvl;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTNumLvl;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTNumPr;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSpacing;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyle;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.STNumberFormat;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.STStyleType;
-
 import java.io.OutputStream;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -42,30 +12,61 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.xwpf.usermodel.IBody;
+import org.apache.poi.xwpf.usermodel.IBodyElement;
+import org.apache.poi.xwpf.usermodel.XWPFAbstractNum;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFNum;
+import org.apache.poi.xwpf.usermodel.XWPFNumbering;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
+import org.apache.poi.xwpf.usermodel.XWPFStyle;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
+import org.apache.xmlbeans.XmlCursor;
+import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTAnchor;
+import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTInline;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTAbstractNum;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTDrawing;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTLvl;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTNumLvl;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTNumPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSpacing;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyle;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTText;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STJc;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STNumberFormat;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STStyleType;
 
 /**
  * DOCX → PDF (xdocreport / iText 2) with the fixes this project needs:
+ *
  * <ul>
- *   <li>fonts that keep Vietnamese letters ({@link PdfFonts});</li>
- *   <li>list numbers computed as Word does. xdocreport fills "%1", "%2"… of a level text from the chain of list
- *   items it has met, not from the list levels: a list starting at a deeper level printed "%4." and a level-2 item
- *   without a level-1 parent printed "1.%2"; start overrides were ignored. Here every numbered paragraph gets its
- *   own numbering whose level text is the number already computed, so xdocreport only lays it out.</li>
+ *   <li>fonts that keep Vietnamese letters ({@link PdfFonts});
+ *   <li>list numbers computed as Word does. xdocreport fills "%1", "%2"… of a level text from the
+ *       chain of list items it has met, not from the list levels: a list starting at a deeper level
+ *       printed "%4." and a level-2 item without a level-1 parent printed "1.%2"; start overrides
+ *       were ignored. Here every numbered paragraph gets its own numbering whose level text is the
+ *       number already computed, so xdocreport only lays it out.
  * </ul>
  */
 @Slf4j
 public final class DocxPdf {
     private static final Pattern PLACEHOLDER = Pattern.compile("%([1-9])");
 
-    private DocxPdf() {
-    }
+    private DocxPdf() {}
 
     /** Converts the document (it is modified: list numbers become literal) to PDF. */
     public static void convert(XWPFDocument document, OutputStream out) throws java.io.IOException {
         try {
             new Numbering(document).materialize();
         } catch (RuntimeException e) {
-            // never block the PDF because of numbering: xdocreport's own numbers are still better than nothing
+            // never block the PDF because of numbering: xdocreport's own numbers are still better
+            // than nothing
             log.warn("PDF: không tính được số thứ tự danh sách: {}", e.getMessage());
         }
         try {
@@ -83,16 +84,21 @@ public final class DocxPdf {
 
     /**
      * Layout fixes xdocreport needs to match Word:
+     *
      * <ul>
-     *   <li>floating pictures ({@code wp:anchor}, e.g. a signature placed under "Tác giả sáng kiến") are positioned by
-     *   xdocreport from the end of the text and land outside the page: each becomes an inline picture in its own
-     *   paragraph right after, indented by its horizontal offset;</li>
-     *   <li>leading spaces used to push text sideways are kept by Word but trimmed by iText: they become no-break spaces;</li>
-     *   <li>table cells justified on both sides are left aligned (narrow columns spread the letters apart).</li>
+     *   <li>floating pictures ({@code wp:anchor}, e.g. a signature placed under "Tác giả sáng
+     *       kiến") are positioned by xdocreport from the end of the text and land outside the page:
+     *       each becomes an inline picture in its own paragraph right after, indented by its
+     *       horizontal offset;
+     *   <li>leading spaces used to push text sideways are kept by Word but trimmed by iText: they
+     *       become no-break spaces;
+     *   <li>table cells justified on both sides are left aligned (narrow columns spread the letters
+     *       apart).
      * </ul>
      */
     static final class Layout {
-        private static final String PICTURE = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+        private static final String PICTURE =
+                "http://schemas.openxmlformats.org/drawingml/2006/picture";
         private static final int EMU_PER_TWIP = 635;
         private final XWPFDocument document;
 
@@ -137,8 +143,14 @@ public final class DocxPdf {
             CTPPr ppr = p.getCTP().getPPr();
             if (ppr == null || !ppr.isSetJc()) return;
             String jc = String.valueOf(ppr.getJc().getVal());
-            if (Set.of("both", "distribute", "lowKashida", "mediumKashida", "highKashida", "thaiDistribute").contains(jc))
-                ppr.getJc().setVal(STJc.LEFT);
+            if (Set.of(
+                            "both",
+                            "distribute",
+                            "lowKashida",
+                            "mediumKashida",
+                            "highKashida",
+                            "thaiDistribute")
+                    .contains(jc)) ppr.getJc().setVal(STJc.LEFT);
         }
 
         private static void keepLeadingSpaces(XWPFParagraph p) {
@@ -163,12 +175,15 @@ public final class DocxPdf {
                     CTDrawing drawing = ctr.getDrawingArray(d);
                     for (int a = drawing.sizeOfAnchorArray() - 1; a >= 0; a--) {
                         CTAnchor anchor = drawing.getAnchorArray(a);
-                        if (anchor.getGraphic() == null || anchor.getGraphic().getGraphicData() == null
-                                || !PICTURE.equals(anchor.getGraphic().getGraphicData().getUri())) continue; // shapes, text boxes: unchanged
+                        if (anchor.getGraphic() == null
+                                || anchor.getGraphic().getGraphicData() == null
+                                || !PICTURE.equals(anchor.getGraphic().getGraphicData().getUri()))
+                            continue; // shapes, text boxes: unchanged
                         moved.add(0, (CTAnchor) anchor.copy());
                         drawing.removeAnchor(a);
                     }
-                    if (drawing.sizeOfAnchorArray() == 0 && drawing.sizeOfInlineArray() == 0) ctr.removeDrawing(d);
+                    if (drawing.sizeOfAnchorArray() == 0 && drawing.sizeOfInlineArray() == 0)
+                        ctr.removeDrawing(d);
                 }
             }
             if (moved.isEmpty()) return;
@@ -177,18 +192,28 @@ public final class DocxPdf {
                 XWPFParagraph target = holder != null ? holder : p;
                 if (holder != null) place(holder, anchor);
                 CTInline inline = target.createRun().getCTR().addNewDrawing().addNewInline();
-                inline.setDistT(0L); inline.setDistB(0L); inline.setDistL(0L); inline.setDistR(0L);
+                inline.setDistT(0L);
+                inline.setDistB(0L);
+                inline.setDistL(0L);
+                inline.setDistR(0L);
                 inline.setExtent(anchor.getExtent());
                 if (anchor.isSetEffectExtent()) inline.setEffectExtent(anchor.getEffectExtent());
                 inline.setDocPr(anchor.getDocPr());
-                if (anchor.isSetCNvGraphicFramePr()) inline.setCNvGraphicFramePr(anchor.getCNvGraphicFramePr());
+                if (anchor.isSetCNvGraphicFramePr())
+                    inline.setCNvGraphicFramePr(anchor.getCNvGraphicFramePr());
                 inline.setGraphic(anchor.getGraphic());
             }
         }
 
-        /** Horizontal position of the floating picture: its alignment, or its offset from the column as a left indent. */
+        /**
+         * Horizontal position of the floating picture: its alignment, or its offset from the column
+         * as a left indent.
+         */
         private static void place(XWPFParagraph holder, CTAnchor anchor) {
-            CTPPr ppr = holder.getCTP().isSetPPr() ? holder.getCTP().getPPr() : holder.getCTP().addNewPPr();
+            CTPPr ppr =
+                    holder.getCTP().isSetPPr()
+                            ? holder.getCTP().getPPr()
+                            : holder.getCTP().addNewPPr();
             var spacing = ppr.isSetSpacing() ? ppr.getSpacing() : ppr.addNewSpacing();
             spacing.setBefore(BigInteger.ZERO);
             spacing.setAfter(BigInteger.ZERO);
@@ -196,15 +221,26 @@ public final class DocxPdf {
             if (h == null) return;
             if (h.isSetAlign()) {
                 String align = String.valueOf(h.getAlign());
-                ppr.addNewJc().setVal("center".equals(align) ? STJc.CENTER : "right".equals(align) || "outside".equals(align) ? STJc.RIGHT : STJc.LEFT);
-            } else if (h.isSetPosOffset() && Set.of("column", "margin", "character").contains(String.valueOf(h.getRelativeFrom()))) {
+                ppr.addNewJc()
+                        .setVal(
+                                "center".equals(align)
+                                        ? STJc.CENTER
+                                        : "right".equals(align) || "outside".equals(align)
+                                                ? STJc.RIGHT
+                                                : STJc.LEFT);
+            } else if (h.isSetPosOffset()
+                    && Set.of("column", "margin", "character")
+                            .contains(String.valueOf(h.getRelativeFrom()))) {
                 int twips = Math.max(0, h.getPosOffset() / EMU_PER_TWIP);
                 ppr.addNewJc().setVal(STJc.LEFT);
                 ppr.addNewInd().setLeft(BigInteger.valueOf(twips));
             }
         }
 
-        /** A new empty paragraph right after {@code p} in the same body, or null when it cannot be inserted. */
+        /**
+         * A new empty paragraph right after {@code p} in the same body, or null when it cannot be
+         * inserted.
+         */
         private static XWPFParagraph paragraphAfter(XWPFParagraph p) {
             try (XmlCursor cursor = p.getCTP().newCursor()) {
                 if (!cursor.toNextSibling()) {
@@ -218,9 +254,10 @@ public final class DocxPdf {
     }
 
     /**
-     * A paragraph with its own {@code <w:spacing>} but no {@code w:line} (e.g. only before/after) inherits the line
-     * spacing of its style in Word. xdocreport does not: the leading becomes 0 and every wrapped line is drawn over the
-     * previous one. The inherited value (style chain, then document defaults, else single) is written on the paragraph.
+     * A paragraph with its own {@code <w:spacing>} but no {@code w:line} (e.g. only before/after)
+     * inherits the line spacing of its style in Word. xdocreport does not: the leading becomes 0
+     * and every wrapped line is drawn over the previous one. The inherited value (style chain, then
+     * document defaults, else single) is written on the paragraph.
      */
     static final class LineSpacing {
         private static final BigInteger SINGLE = BigInteger.valueOf(240);
@@ -233,13 +270,17 @@ public final class DocxPdf {
             this.document = document;
             try {
                 var styles = document.getStyle();
-                if (styles.isSetDocDefaults() && styles.getDocDefaults().isSetPPrDefault()
+                if (styles.isSetDocDefaults()
+                        && styles.getDocDefaults().isSetPPrDefault()
                         && styles.getDocDefaults().getPPrDefault().isSetPPr()
                         && styles.getDocDefaults().getPPrDefault().getPPr().isSetSpacing())
                     defaults = styles.getDocDefaults().getPPrDefault().getPPr().getSpacing();
                 for (CTStyle style : styles.getStyleList())
-                    if (style.isSetDefault() && Set.of("1", "true", "on").contains(String.valueOf(style.getDefault()))
-                            && style.getType() == STStyleType.PARAGRAPH) defaultStyle = style.getStyleId();
+                    if (style.isSetDefault()
+                            && Set.of("1", "true", "on")
+                                    .contains(String.valueOf(style.getDefault()))
+                            && style.getType() == STStyleType.PARAGRAPH)
+                        defaultStyle = style.getStyleId();
             } catch (Exception e) {
                 // document without styles part: single spacing
             }
@@ -263,7 +304,8 @@ public final class DocxPdf {
             CTPPr ppr = paragraph.getCTP().getPPr();
             if (ppr == null || !ppr.isSetSpacing() || ppr.getSpacing().isSetLine()) return;
             CTSpacing spacing = ppr.getSpacing();
-            CTSpacing inherited = inherited(paragraph.getStyle() != null ? paragraph.getStyle() : defaultStyle);
+            CTSpacing inherited =
+                    inherited(paragraph.getStyle() != null ? paragraph.getStyle() : defaultStyle);
             if (inherited != null) {
                 spacing.xsetLine(inherited.xgetLine());
                 if (inherited.isSetLineRule()) spacing.setLineRule(inherited.getLineRule());
@@ -273,21 +315,34 @@ public final class DocxPdf {
             }
         }
 
-        /** Line spacing of the style (following basedOn), else the document defaults; null = single. */
+        /**
+         * Line spacing of the style (following basedOn), else the document defaults; null = single.
+         */
         private CTSpacing inherited(String styleId) {
             if (styleId == null) return defaults != null && defaults.isSetLine() ? defaults : null;
-            return byStyle.computeIfAbsent(styleId, id -> {
-                Set<String> seen = new HashSet<>();
-                var styles = document.getStyles();
-                for (String current = id; current != null && styles != null && seen.add(current); ) {
-                    XWPFStyle style = styles.getStyle(current);
-                    if (style == null) break;
-                    var ppr = style.getCTStyle().getPPr();
-                    if (ppr != null && ppr.isSetSpacing() && ppr.getSpacing().isSetLine()) return Optional.of(ppr.getSpacing());
-                    current = style.getCTStyle().isSetBasedOn() ? style.getCTStyle().getBasedOn().getVal() : null;
-                }
-                return Optional.ofNullable(defaults != null && defaults.isSetLine() ? defaults : null);
-            }).orElse(null);
+            return byStyle.computeIfAbsent(
+                            styleId,
+                            id -> {
+                                Set<String> seen = new HashSet<>();
+                                var styles = document.getStyles();
+                                for (String current = id;
+                                        current != null && styles != null && seen.add(current); ) {
+                                    XWPFStyle style = styles.getStyle(current);
+                                    if (style == null) break;
+                                    var ppr = style.getCTStyle().getPPr();
+                                    if (ppr != null
+                                            && ppr.isSetSpacing()
+                                            && ppr.getSpacing().isSetLine())
+                                        return Optional.of(ppr.getSpacing());
+                                    current =
+                                            style.getCTStyle().isSetBasedOn()
+                                                    ? style.getCTStyle().getBasedOn().getVal()
+                                                    : null;
+                                }
+                                return Optional.ofNullable(
+                                        defaults != null && defaults.isSetLine() ? defaults : null);
+                            })
+                    .orElse(null);
         }
     }
 
@@ -295,8 +350,10 @@ public final class DocxPdf {
     static final class Numbering {
         private final XWPFDocument document;
         private final XWPFNumbering numbering;
+
         /** counters per abstract numbering (lists sharing one continue each other) */
         private final Map<BigInteger, int[]> counters = new HashMap<>();
+
         private final Map<BigInteger, boolean[]> used = new HashMap<>();
         private final Set<BigInteger> startedNums = new HashSet<>();
         private BigInteger nextAbstractId;
@@ -309,10 +366,18 @@ public final class DocxPdf {
 
         void materialize() {
             if (numbering == null) return;
-            nextAbstractId = BigInteger.ONE.add(numbering.getAbstractNums().stream()
-                    .map(a -> a.getCTAbstractNum().getAbstractNumId()).max(BigInteger::compareTo).orElse(BigInteger.ZERO));
-            nextNumId = BigInteger.ONE.add(numbering.getNums().stream()
-                    .map(n -> n.getCTNum().getNumId()).max(BigInteger::compareTo).orElse(BigInteger.ZERO));
+            nextAbstractId =
+                    BigInteger.ONE.add(
+                            numbering.getAbstractNums().stream()
+                                    .map(a -> a.getCTAbstractNum().getAbstractNumId())
+                                    .max(BigInteger::compareTo)
+                                    .orElse(BigInteger.ZERO));
+            nextNumId =
+                    BigInteger.ONE.add(
+                            numbering.getNums().stream()
+                                    .map(n -> n.getCTNum().getNumId())
+                                    .max(BigInteger::compareTo)
+                                    .orElse(BigInteger.ZERO));
             visit(document);
             document.getHeaderList().forEach(this::visit);
             document.getFooterList().forEach(this::visit);
@@ -334,25 +399,30 @@ public final class DocxPdf {
             CTAbstractNum abstractNum = definition(num.getCTNum().getAbstractNumId().getVal());
             if (abstractNum == null) return;
             BigInteger absId = abstractNum.getAbstractNumId();
-            int level = ref.level != null ? ref.level : levelOfStyle(abstractNum, paragraph.getStyle());
+            int level =
+                    ref.level != null ? ref.level : levelOfStyle(abstractNum, paragraph.getStyle());
             if (level < 0 || level > 8) return;
 
             CTLvl[] lvls = new CTLvl[9];
             for (CTLvl l : abstractNum.getLvlArray())
-                if (l.getIlvl() != null && l.getIlvl().intValue() < 9) lvls[l.getIlvl().intValue()] = l;
+                if (l.getIlvl() != null && l.getIlvl().intValue() < 9)
+                    lvls[l.getIlvl().intValue()] = l;
             for (CTNumLvl override : num.getCTNum().getLvlOverrideArray()) {
                 int i = override.getIlvl().intValue();
                 if (i < 9 && override.isSetLvl()) lvls[i] = override.getLvl();
             }
             CTLvl lvl = lvls[level];
-            if (lvl == null || lvl.getLvlText() == null || lvl.getLvlText().getVal() == null) return;
+            if (lvl == null || lvl.getLvlText() == null || lvl.getLvlText().getVal() == null)
+                return;
 
             int[] count = counters.computeIfAbsent(absId, k -> new int[9]);
             boolean[] isUsed = used.computeIfAbsent(absId, k -> new boolean[9]);
-            if (startedNums.add(ref.numId)) // a list instance with "restart at": its first item restarts there
-                for (CTNumLvl override : num.getCTNum().getLvlOverrideArray())
+            if (startedNums.add(
+                    ref.numId)) // a list instance with "restart at": its first item restarts there
+            for (CTNumLvl override : num.getCTNum().getLvlOverrideArray())
                     if (override.isSetStartOverride() && override.getIlvl().intValue() < 9) {
-                        count[override.getIlvl().intValue()] = override.getStartOverride().getVal().intValue() - 1;
+                        count[override.getIlvl().intValue()] =
+                                override.getStartOverride().getVal().intValue() - 1;
                         isUsed[override.getIlvl().intValue()] = true;
                     }
             if (!isUsed[level]) count[level] = start(lvls[level]) - 1;
@@ -377,7 +447,8 @@ public final class DocxPdf {
             own.setAbstractNumId(nextAbstractId);
             if (own.isSetNumStyleLink()) own.unsetNumStyleLink();
             if (own.isSetStyleLink()) own.unsetStyleLink();
-            // xdocreport reads a level by its position in the array: levels 0…level, a missing one is a copy
+            // xdocreport reads a level by its position in the array: levels 0…level, a missing one
+            // is a copy
             CTLvl[] positional = new CTLvl[level + 1];
             for (int i = 0; i <= level; i++) {
                 positional[i] = (CTLvl) (lvls[i] != null ? lvls[i] : lvl).copy();
@@ -385,47 +456,64 @@ public final class DocxPdf {
             }
             CTLvl target = positional[level];
             target.getLvlText().setVal(text.toString()); // no "%n" left: printed as is
-            (target.getNumFmt() != null ? target.getNumFmt() : target.addNewNumFmt()).setVal(STNumberFormat.DECIMAL);
+            (target.getNumFmt() != null ? target.getNumFmt() : target.addNewNumFmt())
+                    .setVal(STNumberFormat.DECIMAL);
             own.setLvlArray(positional);
             numbering.addAbstractNum(new XWPFAbstractNum(own, numbering));
             numbering.addNum(nextAbstractId, nextNumId);
 
-            CTPPr ppr = paragraph.getCTP().isSetPPr() ? paragraph.getCTP().getPPr() : paragraph.getCTP().addNewPPr();
+            CTPPr ppr =
+                    paragraph.getCTP().isSetPPr()
+                            ? paragraph.getCTP().getPPr()
+                            : paragraph.getCTP().addNewPPr();
             CTNumPr numPr = ppr.isSetNumPr() ? ppr.getNumPr() : ppr.addNewNumPr();
             (numPr.isSetNumId() ? numPr.getNumId() : numPr.addNewNumId()).setVal(nextNumId);
-            (numPr.isSetIlvl() ? numPr.getIlvl() : numPr.addNewIlvl()).setVal(BigInteger.valueOf(level));
+            (numPr.isSetIlvl() ? numPr.getIlvl() : numPr.addNewIlvl())
+                    .setVal(BigInteger.valueOf(level));
             nextAbstractId = nextAbstractId.add(BigInteger.ONE);
             nextNumId = nextNumId.add(BigInteger.ONE);
         }
 
-        /** The abstract numbering holding the levels (following w:numStyleLink to the list style's numbering). */
+        /**
+         * The abstract numbering holding the levels (following w:numStyleLink to the list style's
+         * numbering).
+         */
         private CTAbstractNum definition(BigInteger abstractNumId) {
             XWPFAbstractNum abstractNum = numbering.getAbstractNum(abstractNumId);
             if (abstractNum == null) return null;
             CTAbstractNum ct = abstractNum.getCTAbstractNum();
             if (ct.isSetNumStyleLink() && document.getStyles() != null) {
                 XWPFStyle style = document.getStyles().getStyle(ct.getNumStyleLink().getVal());
-                if (style != null && style.getCTStyle().isSetPPr() && style.getCTStyle().getPPr().isSetNumPr()
+                if (style != null
+                        && style.getCTStyle().isSetPPr()
+                        && style.getCTStyle().getPPr().isSetNumPr()
                         && style.getCTStyle().getPPr().getNumPr().isSetNumId()) {
-                    XWPFNum linked = numbering.getNum(style.getCTStyle().getPPr().getNumPr().getNumId().getVal());
+                    XWPFNum linked =
+                            numbering.getNum(
+                                    style.getCTStyle().getPPr().getNumPr().getNumId().getVal());
                     if (linked != null && linked.getCTNum().getAbstractNumId() != null) {
-                        XWPFAbstractNum target = numbering.getAbstractNum(linked.getCTNum().getAbstractNumId().getVal());
-                        if (target != null && target != abstractNum) return target.getCTAbstractNum();
+                        XWPFAbstractNum target =
+                                numbering.getAbstractNum(
+                                        linked.getCTNum().getAbstractNumId().getVal());
+                        if (target != null && target != abstractNum)
+                            return target.getCTAbstractNum();
                     }
                 }
             }
             return ct;
         }
 
-        private record NumRef(BigInteger numId, Integer level) {
-        }
+        private record NumRef(BigInteger numId, Integer level) {}
 
         /** w:numPr of the paragraph, or of its style (following w:basedOn). */
         private NumRef numRef(XWPFParagraph paragraph) {
             CTPPr ppr = paragraph.getCTP().getPPr();
             if (ppr != null && ppr.isSetNumPr() && ppr.getNumPr().isSetNumId())
-                return new NumRef(ppr.getNumPr().getNumId().getVal(),
-                        ppr.getNumPr().isSetIlvl() ? ppr.getNumPr().getIlvl().getVal().intValue() : null);
+                return new NumRef(
+                        ppr.getNumPr().getNumId().getVal(),
+                        ppr.getNumPr().isSetIlvl()
+                                ? ppr.getNumPr().getIlvl().getVal().intValue()
+                                : null);
             String styleId = paragraph.getStyle();
             Set<String> seen = new HashSet<>();
             while (styleId != null && document.getStyles() != null && seen.add(styleId)) {
@@ -433,9 +521,15 @@ public final class DocxPdf {
                 if (style == null) return null;
                 var spPr = style.getCTStyle().getPPr();
                 if (spPr != null && spPr.isSetNumPr() && spPr.getNumPr().isSetNumId())
-                    return new NumRef(spPr.getNumPr().getNumId().getVal(),
-                            spPr.getNumPr().isSetIlvl() ? spPr.getNumPr().getIlvl().getVal().intValue() : null);
-                styleId = style.getCTStyle().isSetBasedOn() ? style.getCTStyle().getBasedOn().getVal() : null;
+                    return new NumRef(
+                            spPr.getNumPr().getNumId().getVal(),
+                            spPr.getNumPr().isSetIlvl()
+                                    ? spPr.getNumPr().getIlvl().getVal().intValue()
+                                    : null);
+                styleId =
+                        style.getCTStyle().isSetBasedOn()
+                                ? style.getCTStyle().getBasedOn().getVal()
+                                : null;
             }
             return null;
         }
@@ -443,7 +537,8 @@ public final class DocxPdf {
         private static int levelOfStyle(CTAbstractNum abstractNum, String styleId) {
             if (styleId != null)
                 for (CTLvl l : abstractNum.getLvlArray())
-                    if (l.isSetPStyle() && styleId.equals(l.getPStyle().getVal())) return l.getIlvl().intValue();
+                    if (l.isSetPStyle() && styleId.equals(l.getPStyle().getVal()))
+                        return l.getIlvl().intValue();
             return 0;
         }
 
@@ -452,12 +547,14 @@ public final class DocxPdf {
         }
 
         private static boolean isBullet(CTLvl lvl) {
-            return lvl.getNumFmt() != null && STNumberFormat.BULLET.equals(lvl.getNumFmt().getVal());
+            return lvl.getNumFmt() != null
+                    && STNumberFormat.BULLET.equals(lvl.getNumFmt().getVal());
         }
 
         private static String numFmt(CTLvl lvl) {
             return lvl != null && lvl.getNumFmt() != null && lvl.getNumFmt().getVal() != null
-                    ? lvl.getNumFmt().getVal().toString() : "decimal";
+                    ? lvl.getNumFmt().getVal().toString()
+                    : "decimal";
         }
 
         static String format(int n, String fmt) {
@@ -477,7 +574,11 @@ public final class DocxPdf {
             int[] v = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
             String[] s = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
             StringBuilder out = new StringBuilder();
-            for (int i = 0; i < v.length; i++) while (n >= v[i]) { out.append(s[i]); n -= v[i]; }
+            for (int i = 0; i < v.length; i++)
+                while (n >= v[i]) {
+                    out.append(s[i]);
+                    n -= v[i];
+                }
             return out.toString();
         }
 

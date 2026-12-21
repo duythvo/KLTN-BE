@@ -1,10 +1,9 @@
 package fit.iuh.shared.entity;
 
 import jakarta.persistence.*;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-
-import java.util.Set;
 
 @Getter
 @Setter
@@ -15,8 +14,7 @@ import java.util.Set;
 @Entity
 @Table(name = "roles")
 public class Role {
-    @Id
-    String name;
+    @Id String name;
 
     String description;
 
@@ -24,8 +22,8 @@ public class Role {
     @JoinTable(
             name = "role_permissions",
             joinColumns = @JoinColumn(name = "role_name", referencedColumnName = "name"),
-            inverseJoinColumns = @JoinColumn(name = "permission_name", referencedColumnName = "name")
-    )
+            inverseJoinColumns =
+                    @JoinColumn(name = "permission_name", referencedColumnName = "name"))
     Set<Permission> permissions;
 
     @ManyToMany(mappedBy = "roles")

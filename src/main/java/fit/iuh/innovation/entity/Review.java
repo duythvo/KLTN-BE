@@ -1,14 +1,13 @@
 package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import tools.jackson.databind.JsonNode;
-
-import java.util.Date;
 
 @Getter
 @Setter
@@ -35,10 +34,13 @@ public class Review {
 
     @Column(name = "created_at")
     Date createdAt;
+
     @Column(name = "update_at")
     Date updatedAt;
+
     @Column(name = "created_by")
     String createdBy;
+
     @Column(name = "updated_by")
     String updatedBy;
 
@@ -50,7 +52,7 @@ public class Review {
     @JoinColumn(name = "council_member_id")
     CouncilMember councilMember;
 
-
-    //decisionId (InitiativeDecision) - foreign key to InitiativeDecision entity : In diagram cant see this entity
+    // decisionId (InitiativeDecision) - foreign key to InitiativeDecision entity : In diagram cant
+    // see this entity
 
 }

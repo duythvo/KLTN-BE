@@ -18,6 +18,13 @@ import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.mapper.user.UserMapper;
 import fit.iuh.shared.repository.user.UserRepository;
 import fit.iuh.shared.service.auth.AuthenticationService;
+import java.text.ParseException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.StringJoiner;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -30,14 +37,6 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-
-import java.text.ParseException;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Date;
-import java.util.StringJoiner;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @Slf4j
@@ -65,11 +64,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Value("${jwt.refreshable-duration}")
     protected long REFRESHABLE_DURATION;
 
-    @NonFinal
-    private volatile JWSSigner cachedSigner;
+    @NonFinal private volatile JWSSigner cachedSigner;
 
-    @NonFinal
-    private volatile JWSVerifier cachedVerifier;
+    @NonFinal private volatile JWSVerifier cachedVerifier;
 
     private JWSSigner getSigner() {
         if (cachedSigner == null) {
@@ -102,7 +99,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     @Override
-    public IntrospectResponse introspect(IntrospectRequest request) throws JOSEException, ParseException {
+    public IntrospectResponse introspect(IntrospectRequest request)
+            throws JOSEException, ParseException {
         var token = request.token();
         boolean isValid = true;
 
@@ -117,17 +115,23 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Override
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
         String failKey = "login-fail:" + request.personalId();
-        if (Boolean.TRUE.equals(redisCall(() -> redisTemplate.hasKey("login-lock:" + request.personalId()))))
+        if (Boolean.TRUE.equals(
+                redisCall(() -> redisTemplate.hasKey("login-lock:" + request.personalId()))))
             throw new AppException(ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
         // same error for unknown account and wrong password, so account ids cannot be probed
         var user = userRepository.findByPersonalId(request.personalId()).orElse(null);
-        boolean passwordOk = user != null && passwordEncoder.matches(request.password(), user.getPassword());
+        boolean passwordOk =
+                user != null && passwordEncoder.matches(request.password(), user.getPassword());
         if (!passwordOk) {
             recordFailedLogin(request.personalId());
-            throw new AppException(ErrorCode.UNAUTHENTICATED, "Mã số cá nhân hoặc mật khẩu không đúng.");
+            throw new AppException(
+                    ErrorCode.UNAUTHENTICATED, "Mã số cá nhân hoặc mật khẩu không đúng.");
         }
         // chỉ người nhập đúng mật khẩu mới biết tài khoản đã bị khoá
-        if (user.isDisabled()) throw new AppException(ErrorCode.UNAUTHENTICATED, "Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.");
+        if (user.isDisabled())
+            throw new AppException(
+                    ErrorCode.UNAUTHENTICATED,
+                    "Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.");
         redisCall(() -> redisTemplate.delete(failKey));
 
         var token = generateToken(user);
@@ -159,16 +163,21 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     // 5 wrong passwords within 15 minutes lock the account id for 15 minutes
     private void recordFailedLogin(String personalId) {
         String key = "login-fail:" + personalId;
-        redisCall(() -> {
-            Long failures = redisTemplate.opsForValue().increment(key);
-            if (failures != null && failures == 1) redisTemplate.expire(key, 15, TimeUnit.MINUTES);
-            if (failures != null && failures >= MAX_FAILED_LOGINS)
-                redisTemplate.opsForValue().set("login-lock:" + personalId, "true", 15, TimeUnit.MINUTES);
-            return failures;
-        });
+        redisCall(
+                () -> {
+                    Long failures = redisTemplate.opsForValue().increment(key);
+                    if (failures != null && failures == 1)
+                        redisTemplate.expire(key, 15, TimeUnit.MINUTES);
+                    if (failures != null && failures >= MAX_FAILED_LOGINS)
+                        redisTemplate
+                                .opsForValue()
+                                .set("login-lock:" + personalId, "true", 15, TimeUnit.MINUTES);
+                    return failures;
+                });
     }
 
-    // shortcut: without Redis the login limit is skipped (as the token blacklist is), so local runs keep working
+    // shortcut: without Redis the login limit is skipped (as the token blacklist is), so local runs
+    // keep working
     private <T> T redisCall(java.util.function.Supplier<T> call) {
         if (redisTemplate == null) return null;
         try {
@@ -191,14 +200,12 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
             if (ttl > 0 && redisTemplate != null) {
                 try {
-                    redisTemplate.opsForValue().set(
-                            "blacklist:" + jti,
-                            "true",
-                            ttl,
-                            TimeUnit.SECONDS
-                    );
+                    redisTemplate
+                            .opsForValue()
+                            .set("blacklist:" + jti, "true", ttl, TimeUnit.SECONDS);
                 } catch (Exception ex) {
-                    log.warn("Redis unavailable during logout blacklist write: {}", ex.getMessage());
+                    log.warn(
+                            "Redis unavailable during logout blacklist write: {}", ex.getMessage());
                 }
             }
 
@@ -208,33 +215,31 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     @Override
-    public AuthenticationResponse refreshToken(RefreshRequest request) throws ParseException, JOSEException {
+    public AuthenticationResponse refreshToken(RefreshRequest request)
+            throws ParseException, JOSEException {
         var signedJWT = verifyToken(request.token(), true);
 
         String jti = signedJWT.getJWTClaimsSet().getJWTID();
 
         Date expiry = signedJWT.getJWTClaimsSet().getExpirationTime();
 
-        long ttl =
-                expiry.toInstant().getEpochSecond()
-                        - Instant.now().getEpochSecond();
+        long ttl = expiry.toInstant().getEpochSecond() - Instant.now().getEpochSecond();
 
         if (ttl > 0 && redisTemplate != null) {
             try {
-                redisTemplate.opsForValue().set(
-                        "blacklist:" + jti,
-                        "true",
-                        ttl,
-                        TimeUnit.SECONDS
-                );
+                redisTemplate.opsForValue().set("blacklist:" + jti, "true", ttl, TimeUnit.SECONDS);
             } catch (Exception ex) {
-                log.warn("Redis unavailable during refreshToken blacklist write: {}", ex.getMessage());
+                log.warn(
+                        "Redis unavailable during refreshToken blacklist write: {}",
+                        ex.getMessage());
             }
         }
 
         var personalId = signedJWT.getJWTClaimsSet().getSubject();
         var user =
-                userRepository.findByPersonalId(personalId).orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
+                userRepository
+                        .findByPersonalId(personalId)
+                        .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
 
         var token = generateToken(user);
 
@@ -252,16 +257,20 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     public String generateToken(User user) {
         JWSHeader header = new JWSHeader(JWSAlgorithm.HS512);
 
-        JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
-                .subject(user.getPersonalId())
-                .issuer("sangkien-dgvc.io.vn")
-                .issueTime(new Date())
-                .expirationTime(new Date(
-                        Instant.now().plus(VALID_DURATION, ChronoUnit.SECONDS).toEpochMilli()))
-                .jwtID(UUID.randomUUID().toString())
-                .claim("scope", buildScope(user))
-                .claim("tokenVersion", user.getTokenVersion())
-                .build();
+        JWTClaimsSet jwtClaimsSet =
+                new JWTClaimsSet.Builder()
+                        .subject(user.getPersonalId())
+                        .issuer("sangkien-dgvc.io.vn")
+                        .issueTime(new Date())
+                        .expirationTime(
+                                new Date(
+                                        Instant.now()
+                                                .plus(VALID_DURATION, ChronoUnit.SECONDS)
+                                                .toEpochMilli()))
+                        .jwtID(UUID.randomUUID().toString())
+                        .claim("scope", buildScope(user))
+                        .claim("tokenVersion", user.getTokenVersion())
+                        .build();
 
         Payload payload = new Payload((jwtClaimsSet.toJSONObject()));
 
@@ -277,18 +286,21 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     }
 
     @Override
-    public SignedJWT verifyToken(String token, boolean isRefresh) throws JOSEException, ParseException {
+    public SignedJWT verifyToken(String token, boolean isRefresh)
+            throws JOSEException, ParseException {
         SignedJWT signedJWT = SignedJWT.parse(token);
 
         var verified = signedJWT.verify(getVerifier());
 
-        Date expiryTime = isRefresh
-                ? Date.from(
-                signedJWT.getJWTClaimsSet()
-                        .getIssueTime()
-                        .toInstant()
-                        .plus(REFRESHABLE_DURATION, ChronoUnit.SECONDS))
-                : signedJWT.getJWTClaimsSet().getExpirationTime();
+        Date expiryTime =
+                isRefresh
+                        ? Date.from(
+                                signedJWT
+                                        .getJWTClaimsSet()
+                                        .getIssueTime()
+                                        .toInstant()
+                                        .plus(REFRESHABLE_DURATION, ChronoUnit.SECONDS))
+                        : signedJWT.getJWTClaimsSet().getExpirationTime();
 
         if (!verified || expiryTime.before(new Date())) {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
@@ -305,12 +317,15 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             } catch (AppException e) {
                 throw e;
             } catch (Exception e) {
-                log.warn("Redis unavailable during verifyToken blacklist check: {}", e.getMessage());
+                log.warn(
+                        "Redis unavailable during verifyToken blacklist check: {}", e.getMessage());
             }
         }
 
-        var user = userRepository.findByPersonalId(signedJWT.getJWTClaimsSet().getSubject())
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
+        var user =
+                userRepository
+                        .findByPersonalId(signedJWT.getJWTClaimsSet().getSubject())
+                        .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED));
         var version = signedJWT.getJWTClaimsSet().getLongClaim("tokenVersion");
         if (user.isDisabled() || user.getTokenVersion() != (version == null ? 0L : version)) {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
@@ -323,15 +338,17 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         StringJoiner stringJoiner = new StringJoiner(" ");
 
         if (!CollectionUtils.isEmpty(user.getRoles()))
-            user.getRoles().forEach(role -> {
-                stringJoiner.add("ROLE_" + role.getName());
-                if (!CollectionUtils.isEmpty(role.getPermissions()))
-                    role.getPermissions().forEach(permission -> stringJoiner.add(permission.getName()));
-            });
+            user.getRoles()
+                    .forEach(
+                            role -> {
+                                stringJoiner.add("ROLE_" + role.getName());
+                                if (!CollectionUtils.isEmpty(role.getPermissions()))
+                                    role.getPermissions()
+                                            .forEach(
+                                                    permission ->
+                                                            stringJoiner.add(permission.getName()));
+                            });
 
         return stringJoiner.toString();
     }
 }
-
-
-

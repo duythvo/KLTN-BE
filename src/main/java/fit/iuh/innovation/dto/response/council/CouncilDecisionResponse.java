@@ -1,7 +1,6 @@
 package fit.iuh.innovation.dto.response.council;
 
 import fit.iuh.innovation.entity.enums.InnovationStatus;
-
 import java.util.Date;
 
 public record CouncilDecisionResponse(
@@ -10,6 +9,4 @@ public record CouncilDecisionResponse(
         String innovationName,
         String decision,
         InnovationStatus newStatus,
-        Date decidedAt
-) {
-}
+        Date decidedAt) {}

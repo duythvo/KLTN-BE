@@ -10,12 +10,14 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class KltnBeApplication {
 
-    /** Giờ Việt Nam cho toàn bộ JVM: mốc hạn (TIMESTAMP không múi giờ), câu báo "hết hạn lúc ...", lịch nhắc hạn. */
+    /**
+     * Giờ Việt Nam cho toàn bộ JVM: mốc hạn (TIMESTAMP không múi giờ), câu báo "hết hạn lúc ...",
+     * lịch nhắc hạn.
+     */
     public static final String ZONE = "Asia/Ho_Chi_Minh";
 
     public static void main(String[] args) {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(ZONE));
         SpringApplication.run(KltnBeApplication.class, args);
     }
-
 }

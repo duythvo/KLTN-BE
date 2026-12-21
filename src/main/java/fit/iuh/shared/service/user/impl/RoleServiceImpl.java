@@ -7,6 +7,7 @@ import fit.iuh.shared.entity.Role;
 import fit.iuh.shared.mapper.user.RoleMapper;
 import fit.iuh.shared.repository.user.PermissionRepository;
 import fit.iuh.shared.repository.user.RoleRepository;
+import java.util.HashSet;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -16,8 +17,6 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.HashSet;
 
 @Service
 @Slf4j
@@ -42,7 +41,9 @@ public class RoleServiceImpl implements fit.iuh.shared.service.user.RoleService 
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "roles", key = "#keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
+    @Cacheable(
+            value = "roles",
+            key = "#keyword + ':' + #pageable.pageNumber + ':' + #pageable.pageSize")
     public PageResponse<RoleResponse> getRoles(String keyword, Pageable pageable) {
         var page = roleRepository.searchRoles(keyword, pageable).map(roleMapper::toRoleResponse);
         return PageResponse.from(page);

@@ -4,17 +4,10 @@ import fit.iuh.shared.validator.PasswordConstraint;
 import jakarta.validation.constraints.Email;
 
 public record UserCreationRequest(
-    @jakarta.validation.constraints.NotBlank
-    String personalId,
-    @PasswordConstraint
-    String password,
-
-    @Email
-    String email,
-    @jakarta.validation.constraints.NotBlank
-    String fullName,
-    String phoneNumber,
-    java.util.List<String> roles,
-    String departmentId
-) {
-}
+        @jakarta.validation.constraints.NotBlank String personalId,
+        @PasswordConstraint String password,
+        @Email String email,
+        @jakarta.validation.constraints.NotBlank String fullName,
+        String phoneNumber,
+        java.util.List<String> roles,
+        String departmentId) {}

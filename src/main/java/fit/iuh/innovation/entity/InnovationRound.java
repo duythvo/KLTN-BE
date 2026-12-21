@@ -1,16 +1,15 @@
 package fit.iuh.innovation.entity;
-import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 
+import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import jakarta.persistence.*;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.Date;
-import java.util.HashSet;
-import java.util.Set;
 
 @Getter
 @Setter
@@ -74,7 +73,10 @@ public class InnovationRound {
     /** Lịch con của khoa trong đợt, null nếu khoa theo lịch đợt. */
     public DepartmentRoundSchedule scheduleOf(String departmentId) {
         if (departmentId == null || departmentSchedules == null) return null;
-        return departmentSchedules.stream().filter(s -> departmentId.equals(s.departmentId())).findFirst().orElse(null);
+        return departmentSchedules.stream()
+                .filter(s -> departmentId.equals(s.departmentId()))
+                .findFirst()
+                .orElse(null);
     }
 
     @CreatedDate
@@ -87,6 +89,7 @@ public class InnovationRound {
 
     @Column(name = "created_by")
     String createdBy;
+
     @Column(name = "updated_by")
     String updatedBy;
 }

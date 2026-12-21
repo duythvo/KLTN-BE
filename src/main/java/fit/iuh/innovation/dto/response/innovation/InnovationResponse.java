@@ -2,15 +2,9 @@ package fit.iuh.innovation.dto.response.innovation;
 
 import fit.iuh.innovation.dto.response.InnovationRoundResponse;
 import fit.iuh.innovation.entity.enums.InnovationStatus;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-
 import java.util.Date;
 
-public record InnovationResponse (
+public record InnovationResponse(
         String id,
         String innovationName,
         String basicText,
@@ -21,14 +15,38 @@ public record InnovationResponse (
         String createdBy,
         String updateBy,
         InnovationRoundResponse innovationRoundResponse,
-        java.util.List<fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest> coInnovations, String authorId, String authorName, String authorEmail, String departmentName,
+        java.util.List<fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest>
+                coInnovations,
+        String authorId,
+        String authorName,
+        String authorEmail,
+        String departmentName,
         /** Quyết định công bố (null: chưa công bố). */
-        String recognitionDecisionId, String recognitionDecisionNumber, java.time.LocalDate recognitionIssuedDate,
+        String recognitionDecisionId,
+        String recognitionDecisionNumber,
+        java.time.LocalDate recognitionIssuedDate,
         /** Nộp trong khoảng "Nộp trễ đến". */
         Boolean lateSubmitted) {
-    public InnovationResponse(String id,String name,String text,InnovationStatus status,Boolean isScore,Date createdAt,Date updatedAt,String createdBy,String updateBy,InnovationRoundResponse round,java.util.List<fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest> coauthors) {
-        this(id,name,text,status,isScore,createdAt,updatedAt,createdBy,updateBy,round,coauthors,null,null,null,null,null,null,null,null);
+    public InnovationResponse(
+            String id,
+            String name,
+            String text,
+            InnovationStatus status,
+            Boolean isScore,
+            Date createdAt,
+            Date updatedAt,
+            String createdBy,
+            String updateBy,
+            InnovationRoundResponse round,
+            java.util.List<fit.iuh.innovation.dto.request.innovation.InnovationCoInnovationRequest>
+                    coauthors) {
+        this(
+                id, name, text, status, isScore, createdAt, updatedAt, createdBy, updateBy, round,
+                coauthors, null, null, null, null, null, null, null, null);
     }
+
     @com.fasterxml.jackson.annotation.JsonProperty("coAuthorCount")
-    public int coAuthorCount() { return coInnovations == null ? 0 : coInnovations.size(); }
+    public int coAuthorCount() {
+        return coInnovations == null ? 0 : coInnovations.size();
+    }
 }

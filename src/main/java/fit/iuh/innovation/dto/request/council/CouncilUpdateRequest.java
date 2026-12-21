@@ -2,23 +2,18 @@ package fit.iuh.innovation.dto.request.council;
 
 import fit.iuh.innovation.entity.enums.CouncilStatus;
 import jakarta.validation.constraints.NotBlank;
-
 import java.util.Date;
 
 public record CouncilUpdateRequest(
-        @NotBlank(message = "Tên hội đồng không được để trống")
-        String name,
-
+        @NotBlank(message = "Tên hội đồng không được để trống") String name,
         Date finishAt,
-
         CouncilStatus status,
 
         /** Đổi ngày bắt đầu làm việc (null = giữ nguyên). */
         Date startDate,
 
         /** Đổi ngày kết thúc làm việc (null = giữ nguyên / lấy từ finishAt). */
-        Date endDate
-) {
+        Date endDate) {
     /** Tương thích client cũ. */
     public CouncilUpdateRequest(String name, Date finishAt, CouncilStatus status) {
         this(name, finishAt, status, null, null);

@@ -1,5 +1,9 @@
 package fit.iuh.innovation.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
 import fit.iuh.innovation.entity.Innovation;
 import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.entity.RecognitionDecision;
@@ -13,46 +17,68 @@ import fit.iuh.notification.NotificationService;
 import fit.iuh.shared.configuration.StorageProperties;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.service.storage.FileStorageService;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-
 class RecognitionDecisionServiceTest {
-    private final RecognitionDecisionRepository decisions = mock(RecognitionDecisionRepository.class);
+    private final RecognitionDecisionRepository decisions =
+            mock(RecognitionDecisionRepository.class);
     private final InnovationRepository innovations = mock(InnovationRepository.class);
     private final InnovationRoundRepository rounds = mock(InnovationRoundRepository.class);
     private final FileStorageService storage = mock(FileStorageService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final RecognitionDecisionService service =
-            new RecognitionDecisionService(decisions, innovations, rounds, storage, new StorageProperties(), notifications);
+            new RecognitionDecisionService(
+                    decisions,
+                    innovations,
+                    rounds,
+                    storage,
+                    new StorageProperties(),
+                    notifications);
     private final InnovationRound round = InnovationRound.builder().id("r1").name("Đợt 1").build();
-    private final MockMultipartFile pdf = new MockMultipartFile("file", "qd.pdf", "application/pdf", "%PDF-1.7 test".getBytes(StandardCharsets.US_ASCII));
+    private final MockMultipartFile pdf =
+            new MockMultipartFile(
+                    "file",
+                    "qd.pdf",
+                    "application/pdf",
+                    "%PDF-1.7 test".getBytes(StandardCharsets.US_ASCII));
 
     private Innovation idea(String id, InnovationStatus status) {
-        return Innovation.builder().id(id).innovationName("SK " + id).status(status).innovationRound(round).build();
+        return Innovation.builder()
+                .id(id)
+                .innovationName("SK " + id)
+                .status(status)
+                .innovationRound(round)
+                .build();
     }
 
     @BeforeEach
     void setUp() {
         when(rounds.findById("r1")).thenReturn(Optional.of(round));
-        when(storage.store(any(java.io.InputStream.class), anyString(), anyString())).thenReturn("recognition-decisions/x/qd.pdf");
-        when(decisions.save(any())).thenAnswer(inv -> { RecognitionDecision d = inv.getArgument(0); d.setId("d1"); return d; });
+        when(storage.store(any(java.io.InputStream.class), anyString(), anyString()))
+                .thenReturn("recognition-decisions/x/qd.pdf");
+        when(decisions.save(any()))
+                .thenAnswer(
+                        inv -> {
+                            RecognitionDecision d = inv.getArgument(0);
+                            d.setId("d1");
+                            return d;
+                        });
     }
 
     @Test
     void publishRecognizesOnlyThePickedSchoolApprovedInnovations() {
-        Innovation a = idea("a", InnovationStatus.TRUONG_APPROVED), b = idea("b", InnovationStatus.TRUONG_APPROVED);
+        Innovation a = idea("a", InnovationStatus.TRUONG_APPROVED),
+                b = idea("b", InnovationStatus.TRUONG_APPROVED);
         when(innovations.findAllById(any())).thenReturn(List.of(a, b));
 
-        var view = service.publish("r1", " 123/QĐ-ĐHCN ", InnovationSchedule.today(), List.of("a", "b"), pdf);
+        var view =
+                service.publish(
+                        "r1", " 123/QĐ-ĐHCN ", InnovationSchedule.today(), List.of("a", "b"), pdf);
 
         assertEquals("123/QĐ-ĐHCN", view.decisionNumber());
         assertEquals(2, view.innovations().size());
@@ -67,22 +93,41 @@ class RecognitionDecisionServiceTest {
         Innovation pending = idea("a", InnovationStatus.PENDING_TRUONG_REVIEW);
         when(innovations.findAllById(any())).thenReturn(List.of(pending));
 
-        assertThrows(AppException.class, () -> service.publish("r1", "1/QĐ", InnovationSchedule.today(), List.of("a"), pdf));
+        assertThrows(
+                AppException.class,
+                () -> service.publish("r1", "1/QĐ", InnovationSchedule.today(), List.of("a"), pdf));
         assertEquals(InnovationStatus.PENDING_TRUONG_REVIEW, pending.getStatus());
         verify(decisions, never()).save(any());
     }
 
     @Test
     void publishNeedsANumberUnusedThisYearAPastDateAndAPdf() {
-        when(innovations.findAllById(any())).thenReturn(List.of(idea("a", InnovationStatus.TRUONG_APPROVED)));
+        when(innovations.findAllById(any()))
+                .thenReturn(List.of(idea("a", InnovationStatus.TRUONG_APPROVED)));
         var today = InnovationSchedule.today();
-        assertThrows(AppException.class, () -> service.publish("r1", " ", today, List.of("a"), pdf));
-        assertThrows(AppException.class, () -> service.publish("r1", "1/QĐ", today.plusDays(1), List.of("a"), pdf));
-        assertThrows(AppException.class, () -> service.publish("r1", "1/QĐ", today, List.of(), pdf));
-        assertThrows(AppException.class, () -> service.publish("r1", "1/QĐ", today, List.of("a"),
-                new MockMultipartFile("file", "qd.pdf", "application/pdf", "not a pdf".getBytes(StandardCharsets.US_ASCII))));
+        assertThrows(
+                AppException.class, () -> service.publish("r1", " ", today, List.of("a"), pdf));
+        assertThrows(
+                AppException.class,
+                () -> service.publish("r1", "1/QĐ", today.plusDays(1), List.of("a"), pdf));
+        assertThrows(
+                AppException.class, () -> service.publish("r1", "1/QĐ", today, List.of(), pdf));
+        assertThrows(
+                AppException.class,
+                () ->
+                        service.publish(
+                                "r1",
+                                "1/QĐ",
+                                today,
+                                List.of("a"),
+                                new MockMultipartFile(
+                                        "file",
+                                        "qd.pdf",
+                                        "application/pdf",
+                                        "not a pdf".getBytes(StandardCharsets.US_ASCII))));
         when(decisions.existsNumberInYear("1/QĐ", today.getYear())).thenReturn(true);
-        assertThrows(AppException.class, () -> service.publish("r1", "1/QĐ", today, List.of("a"), pdf));
+        assertThrows(
+                AppException.class, () -> service.publish("r1", "1/QĐ", today, List.of("a"), pdf));
         verify(decisions, never()).save(any());
     }
 }

@@ -1,24 +1,23 @@
 package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.util.Date;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 /**
  * Tracks an immutable snapshot of a {@link FormTemplate}'s .docx file in MinIO.
- * <p>
- * Every time a template's docx is re-uploaded after fields/documents have been
- * generated from it, a new TemplateVersion row is created (version number increments).
- * A version holds its own Word files and field schema (fieldsV2Json), so the documents generated from an
- * older version keep their layout.
- * <p>
- * The first upload creates version 1. Re-uploads create version 2, 3, ...
+ *
+ * <p>Every time a template's docx is re-uploaded after fields/documents have been generated from
+ * it, a new TemplateVersion row is created (version number increments). A version holds its own
+ * Word files and field schema (fieldsV2Json), so the documents generated from an older version keep
+ * their layout.
+ *
+ * <p>The first upload creates version 1. Re-uploads create version 2, 3, ...
  */
 @Getter
 @Setter
@@ -42,20 +41,23 @@ public class TemplateVersion {
     FormTemplate formTemplate;
 
     /**
-     * Monotonically increasing version counter within a template.
-     * Version 1 = initial upload, 2 = first re-upload, etc.
+     * Monotonically increasing version counter within a template. Version 1 = initial upload, 2 =
+     * first re-upload, etc.
      */
     @Column(name = "version_number", nullable = false)
     int versionNumber;
 
     /**
-     * MinIO object key for the immutable .docx file of this version.
-     * Example: "templates/roundId/templateId/template_v2.docx"
+     * MinIO object key for the immutable .docx file of this version. Example:
+     * "templates/roundId/templateId/template_v2.docx"
      */
     @Column(name = "file_key", nullable = false)
     String fileKey;
 
-    /** "v3" (Word content controls). Older rows may hold v1 (null) or v2: those engines were removed. Versions are immutable. */
+    /**
+     * "v3" (Word content controls). Older rows may hold v1 (null) or v2: those engines were
+     * removed. Versions are immutable.
+     */
     @Column(name = "engine_version")
     @Builder.Default
     String engineVersion = "v3";

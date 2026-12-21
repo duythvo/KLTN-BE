@@ -10,9 +10,9 @@ import jakarta.validation.Valid;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -26,7 +26,8 @@ public class DepartmentController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')") // quản lý khoa: chỉ ADMIN
-    public ApiResponse<DepartmentResponse> createDepartment(@RequestBody @Valid DepartmentRequest request) {
+    public ApiResponse<DepartmentResponse> createDepartment(
+            @RequestBody @Valid DepartmentRequest request) {
         return ApiResponse.<DepartmentResponse>builder()
                 .result(departmentService.createDepartment(request))
                 .build();
@@ -34,9 +35,10 @@ public class DepartmentController {
 
     @GetMapping
     @PreAuthorize("isAuthenticated()")
-    public ApiResponse<PageResponse<DepartmentResponse>> getDepartments(@RequestParam(required = false) String keyword,
-                                                                        @RequestParam(defaultValue = "0") int page,
-                                                                        @RequestParam(defaultValue = "10") int size) {
+    public ApiResponse<PageResponse<DepartmentResponse>> getDepartments(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         return ApiResponse.<PageResponse<DepartmentResponse>>builder()
                 .result(departmentService.getDepartments(keyword, pageable))
@@ -53,14 +55,15 @@ public class DepartmentController {
 
     @PutMapping("/{departmentId}")
     @PreAuthorize("hasRole('ADMIN')") // quản lý khoa: chỉ ADMIN
-    public ApiResponse<DepartmentResponse> updateDepartment(@PathVariable String departmentId,
-                                                            @RequestBody @Valid DepartmentRequest request) {
+    public ApiResponse<DepartmentResponse> updateDepartment(
+            @PathVariable String departmentId, @RequestBody @Valid DepartmentRequest request) {
         return ApiResponse.<DepartmentResponse>builder()
                 .result(departmentService.updateDepartment(departmentId, request))
                 .build();
     }
 
-    // Trưởng đơn vị không gán riêng nữa: là người giữ vai trò Quản trị viên khoa (admin gán ở quản lý người dùng).
+    // Trưởng đơn vị không gán riêng nữa: là người giữ vai trò Quản trị viên khoa (admin gán ở quản
+    // lý người dùng).
 
     @DeleteMapping("/{departmentId}")
     @PreAuthorize("hasRole('ADMIN')")

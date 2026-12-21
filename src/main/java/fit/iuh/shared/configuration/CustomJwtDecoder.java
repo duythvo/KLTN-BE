@@ -1,8 +1,9 @@
 package fit.iuh.shared.configuration;
 
-import com.nimbusds.jose.JOSEException;
 import fit.iuh.shared.dto.request.auth.IntrospectRequest;
 import fit.iuh.shared.service.auth.AuthenticationService;
+import java.util.Objects;
+import javax.crypto.spec.SecretKeySpec;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,19 +15,13 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.spec.SecretKeySpec;
-import java.text.ParseException;
-import java.util.Objects;
-
 @Component
 public class CustomJwtDecoder implements JwtDecoder {
 
     @Value("${jwt.signerKey}")
     private String signerKey;
 
-    @Autowired
-    @Lazy
-    private AuthenticationService authenticationService;
+    @Autowired @Lazy private AuthenticationService authenticationService;
 
     private NimbusJwtDecoder nimbusJwtDecoder = null;
 
@@ -34,9 +29,9 @@ public class CustomJwtDecoder implements JwtDecoder {
     @NullMarked
     public Jwt decode(String token) throws JwtException {
         try {
-            var response = authenticationService.introspect(
-                    IntrospectRequest.builder().token(token).build()
-            );
+            var response =
+                    authenticationService.introspect(
+                            IntrospectRequest.builder().token(token).build());
             if (!response.valid()) throw new JwtException("Token invalid");
         } catch (JwtException e) {
             throw e;
@@ -45,9 +40,10 @@ public class CustomJwtDecoder implements JwtDecoder {
         }
         if (Objects.isNull(nimbusJwtDecoder)) {
             SecretKeySpec secretKeySpec = new SecretKeySpec(signerKey.getBytes(), "HS512");
-            nimbusJwtDecoder = NimbusJwtDecoder.withSecretKey(secretKeySpec)
-                    .macAlgorithm(MacAlgorithm.HS512)
-                    .build();
+            nimbusJwtDecoder =
+                    NimbusJwtDecoder.withSecretKey(secretKeySpec)
+                            .macAlgorithm(MacAlgorithm.HS512)
+                            .build();
         }
         return nimbusJwtDecoder.decode(token);
     }

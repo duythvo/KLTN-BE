@@ -1,16 +1,19 @@
 package fit.iuh.innovation.ai;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import fit.iuh.innovation.entity.CoInnovation;
 import fit.iuh.innovation.entity.Innovation;
 import fit.iuh.shared.entity.User;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 class DuplicateCheckLabelsTest {
-    static User u(String id) { return User.builder().id(id).personalId(id).build(); }
+    static User u(String id) {
+        return User.builder().id(id).personalId(id).build();
+    }
 
-    @Test void shareAuthorByMainOrCoAuthor() {
+    @Test
+    void shareAuthorByMainOrCoAuthor() {
         Innovation a = Innovation.builder().id("a").user(u("x")).build();
         Innovation b = Innovation.builder().id("b").user(u("x")).build();
         Innovation c = Innovation.builder().id("c").user(u("y")).build();
@@ -21,22 +24,35 @@ class DuplicateCheckLabelsTest {
         assertFalse(DuplicateCheckService.shareAuthor(a, null));
     }
 
-    @Test void listedOnlyRecognizedOrOpenRoundNotRejected() {
+    @Test
+    void listedOnlyRecognizedOrOpenRoundNotRejected() {
         java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 15);
         // không có giai đoạn Công bố → ngày công bố = sau hạn cuối đợt 1 ngày
-        var open = fit.iuh.innovation.entity.InnovationRound.builder().endDate(java.sql.Date.valueOf("2026-12-20")).build();
-        var ended = fit.iuh.innovation.entity.InnovationRound.builder().endDate(java.sql.Date.valueOf("2026-12-14")).build();
+        var open =
+                fit.iuh.innovation.entity.InnovationRound.builder()
+                        .endDate(java.sql.Date.valueOf("2026-12-20"))
+                        .build();
+        var ended =
+                fit.iuh.innovation.entity.InnovationRound.builder()
+                        .endDate(java.sql.Date.valueOf("2026-12-14"))
+                        .build();
         assertTrue(DuplicateCheckService.listed(idea(open, "SUBMITTED"), today));
         assertFalse(DuplicateCheckService.listed(idea(open, "KHOA_REJECTED"), today));
         assertFalse(DuplicateCheckService.listed(idea(open, "TRUONG_REJECTED"), today));
         assertFalse(DuplicateCheckService.listed(idea(open, "DRAFT"), today));
-        assertFalse(DuplicateCheckService.listed(idea(ended, "TRUONG_APPROVED"), today)); // công bố 15/12 = hôm nay → rời kho
+        assertFalse(
+                DuplicateCheckService.listed(
+                        idea(ended, "TRUONG_APPROVED"),
+                        today)); // công bố 15/12 = hôm nay → rời kho
         assertTrue(DuplicateCheckService.listed(idea(ended, "FINAL_APPROVED"), today));
         assertFalse(DuplicateCheckService.listed(null, today));
     }
 
     static Innovation idea(fit.iuh.innovation.entity.InnovationRound round, String status) {
-        return Innovation.builder().id(status).innovationRound(round)
-                .status(fit.iuh.innovation.entity.enums.InnovationStatus.valueOf(status)).build();
+        return Innovation.builder()
+                .id(status)
+                .innovationRound(round)
+                .status(fit.iuh.innovation.entity.enums.InnovationStatus.valueOf(status))
+                .build();
     }
 }

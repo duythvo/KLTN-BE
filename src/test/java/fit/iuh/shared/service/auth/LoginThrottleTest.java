@@ -1,36 +1,41 @@
 package fit.iuh.shared.service.auth;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
 import fit.iuh.shared.dto.request.auth.AuthenticationRequest;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.mapper.user.UserMapper;
 import fit.iuh.shared.repository.user.UserRepository;
 import fit.iuh.shared.service.auth.impl.AuthenticationServiceImpl;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.Optional;
-import java.util.concurrent.TimeUnit;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
-
 class LoginThrottleTest {
     @SuppressWarnings("unchecked")
     RedisTemplate<String, String> redis = mock(RedisTemplate.class);
+
     @SuppressWarnings("unchecked")
     ValueOperations<String, String> values = mock(ValueOperations.class);
+
     UserRepository users = mock(UserRepository.class);
-    AuthenticationServiceImpl service = new AuthenticationServiceImpl(users, redis, mock(PasswordEncoder.class), mock(UserMapper.class));
+    AuthenticationServiceImpl service =
+            new AuthenticationServiceImpl(
+                    users, redis, mock(PasswordEncoder.class), mock(UserMapper.class));
 
     AppException login() {
         when(redis.opsForValue()).thenReturn(values);
         when(users.findByPersonalId(anyString())).thenReturn(Optional.empty());
-        return assertThrows(AppException.class, () -> service.authenticate(new AuthenticationRequest("gv01", "wrong")));
+        return assertThrows(
+                AppException.class,
+                () -> service.authenticate(new AuthenticationRequest("gv01", "wrong")));
     }
 
     @Test

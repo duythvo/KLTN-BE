@@ -5,6 +5,12 @@ import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.service.storage.FileStorageService;
 import jakarta.annotation.PostConstruct;
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,13 +18,6 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
-import java.net.MalformedURLException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 
 @Service
 @ConditionalOnProperty(name = "storage.provider", havingValue = "local", matchIfMissing = false)
@@ -30,8 +29,8 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
     private Path basePath;
 
     /**
-     * Initialize the base storage directory on application startup.
-     * Creates the directory structure if it doesn't exist.
+     * Initialize the base storage directory on application startup. Creates the directory structure
+     * if it doesn't exist.
      */
     @PostConstruct
     public void init() {
@@ -64,7 +63,8 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
                 throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
             }
             if (fileName.contains("..")) {
-                throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED); // Basic path traversal check
+                throw new AppException(
+                        ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED); // Basic path traversal check
             }
 
             Path targetLocation = this.basePath.resolve(subDirectory).normalize();

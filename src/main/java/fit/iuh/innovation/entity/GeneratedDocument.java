@@ -1,18 +1,16 @@
 package fit.iuh.innovation.entity;
-import fit.iuh.shared.entity.User;
 
 import jakarta.persistence.*;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.util.Date;
-
 /**
- * Tracks a document generated from a FormTemplate with user-submitted data.
- * Stores paths to both the generated .docx and converted .pdf files.
+ * Tracks a document generated from a FormTemplate with user-submitted data. Stores paths to both
+ * the generated .docx and converted .pdf files.
  */
 @Getter
 @Setter

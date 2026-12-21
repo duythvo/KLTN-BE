@@ -1,28 +1,26 @@
 package fit.iuh.innovation.controller.form;
 
-import fit.iuh.shared.dto.response.ApiResponse;
 import fit.iuh.innovation.dto.response.form.*;
 import fit.iuh.innovation.service.form.FormTemplateService;
+import fit.iuh.shared.dto.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
-
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
-
 /**
  * REST controller for document template management.
- * <p>
- * Template administrators (QLKH-HTQT, TC-HC, system admins) reach these endpoints; TemplateModuleAccess limits each to its module.
- * All endpoints require JWT authentication.
+ *
+ * <p>Template administrators (QLKH-HTQT, TC-HC, system admins) reach these endpoints;
+ * TemplateModuleAccess limits each to its module. All endpoints require JWT authentication.
  */
 @RestController
 @RequestMapping("/api/form-templates")
@@ -36,7 +34,9 @@ public class FormTemplateController {
     FormTemplateService formTemplateService;
     fit.iuh.innovation.service.form.marker.FormAttachmentService attachments;
 
-    @PostMapping(value = {"/upload-file", "/{id}/upload-file"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(
+            value = {"/upload-file", "/{id}/upload-file"},
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Upload attachment file to object storage (MinIO)")
     public ApiResponse<java.util.Map<String, String>> uploadAttachmentFile(
             @RequestParam("file") MultipartFile file) {
@@ -48,13 +48,17 @@ public class FormTemplateController {
 
     @GetMapping("/attachments/{token:.+}")
     @Operation(summary = "Open an attachment from its signed link (authentication required)")
-    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> openAttachment(@PathVariable String token) {
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource>
+            openAttachment(@PathVariable String token) {
         var file = attachments.open(token);
         return org.springframework.http.ResponseEntity.ok()
                 .contentType(file.mediaType())
-                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                .header(
+                        org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
                         org.springframework.http.ContentDisposition.attachment()
-                                .filename(file.name(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                                .filename(file.name(), java.nio.charset.StandardCharsets.UTF_8)
+                                .build()
+                                .toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .cacheControl(org.springframework.http.CacheControl.noStore())
                 .body(file.resource());
@@ -90,18 +94,17 @@ public class FormTemplateController {
 
     @PostMapping(value = {"/{templateId}/clone-to-round/{targetRoundId}", "/{templateId}/clone"})
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
-    @Operation(summary = "Clone a template (including file and fields) to a target draft round or as a library copy")
+    @Operation(
+            summary =
+                    "Clone a template (including file and fields) to a target draft round or as a library copy")
     ApiResponse<FormTemplateDetailResponse> cloneTemplateToRound(
-            @PathVariable String templateId,
-            @PathVariable(required = false) String targetRoundId) {
+            @PathVariable String templateId, @PathVariable(required = false) String targetRoundId) {
         return ApiResponse.<FormTemplateDetailResponse>builder()
                 .result(formTemplateService.cloneTemplateToRound(templateId, targetRoundId))
                 .build();
     }
 
-    /**
-     * Activate a template, making it available for users.
-     */
+    /** Activate a template, making it available for users. */
     @PostMapping("/{templateId}/activate")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Activate a template")
@@ -110,9 +113,7 @@ public class FormTemplateController {
         return ApiResponse.<Void>builder().message("Template đã được kích hoạt").build();
     }
 
-    /**
-     * Get full detail of a template including all configured fields.
-     */
+    /** Get full detail of a template including all configured fields. */
     @GetMapping("/{templateId}")
     @Operation(summary = "Get template detail with all fields")
     ApiResponse<FormTemplateDetailResponse> getTemplateDetail(@PathVariable String templateId) {
@@ -121,9 +122,7 @@ public class FormTemplateController {
                 .build();
     }
 
-    /**
-     * List all templates for a specific innovation round.
-     */
+    /** List all templates for a specific innovation round. */
     @GetMapping
     @Operation(summary = "List templates for an innovation round")
     ApiResponse<List<FormTemplateListResponse>> getTemplatesByRound(
@@ -133,13 +132,12 @@ public class FormTemplateController {
                 .build();
     }
 
-    /**
-     * Delete a template and its associated files.
-     */
+    /** Delete a template and its associated files. */
     @DeleteMapping("/{templateId}/rounds/{roundId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Remove a template from a round, keeping its library entry")
-    ApiResponse<Void> removeTemplateFromRound(@PathVariable String templateId, @PathVariable String roundId) {
+    ApiResponse<Void> removeTemplateFromRound(
+            @PathVariable String templateId, @PathVariable String roundId) {
         formTemplateService.removeTemplateFromRound(templateId, roundId);
         return ApiResponse.<Void>builder().message("Đã xóa mẫu khỏi đợt").build();
     }
@@ -151,5 +149,4 @@ public class FormTemplateController {
         formTemplateService.deleteTemplate(templateId);
         return ApiResponse.<Void>builder().message("Template đã được xóa").build();
     }
-
 }

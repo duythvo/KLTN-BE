@@ -1,19 +1,18 @@
 package fit.iuh.shared.service.cache;
 
-import tools.jackson.databind.JavaType;
-import tools.jackson.databind.ObjectMapper;
 import fit.iuh.shared.dto.response.PageResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @RequiredArgsConstructor
@@ -47,7 +46,10 @@ public class RedisJsonCacheService {
             if (json == null) {
                 return Optional.empty();
             }
-            JavaType javaType = objectMapper.getTypeFactory().constructParametricType(PageResponse.class, elementType);
+            JavaType javaType =
+                    objectMapper
+                            .getTypeFactory()
+                            .constructParametricType(PageResponse.class, elementType);
             return Optional.of(objectMapper.readValue(json, javaType));
         } catch (Exception exception) {
             return Optional.empty();
@@ -63,11 +65,13 @@ public class RedisJsonCacheService {
     }
 
     /**
-     * Deletes every key starting with {@code prefix}. SCAN walks the keyspace in small batches; KEYS would block
-     * Redis for every client while it lists all keys.
+     * Deletes every key starting with {@code prefix}. SCAN walks the keyspace in small batches;
+     * KEYS would block Redis for every client while it lists all keys.
      */
     public void evictByPrefix(String prefix) {
-        try (var cursor = redisTemplate.scan(ScanOptions.scanOptions().match(prefix + "*").count(500).build())) {
+        try (var cursor =
+                redisTemplate.scan(
+                        ScanOptions.scanOptions().match(prefix + "*").count(500).build())) {
             List<String> batch = new ArrayList<>();
             while (cursor.hasNext()) {
                 batch.add(cursor.next());

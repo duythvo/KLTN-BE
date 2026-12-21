@@ -26,15 +26,14 @@ public class RoleController {
 
     @PostMapping
     ApiResponse<RoleResponse> createRole(@RequestBody RoleRequest request) {
-        return ApiResponse.<RoleResponse>builder()
-                .result(roleService.createRole(request))
-                .build();
+        return ApiResponse.<RoleResponse>builder().result(roleService.createRole(request)).build();
     }
 
     @GetMapping
-    ApiResponse<PageResponse<RoleResponse>> getAll(@RequestParam(required = false) String keyword,
-                                                   @RequestParam(defaultValue = "0") int page,
-                                                   @RequestParam(defaultValue = "10") int size) {
+    ApiResponse<PageResponse<RoleResponse>> getAll(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         return ApiResponse.<PageResponse<RoleResponse>>builder()
                 .result(roleService.getRoles(keyword, pageable))

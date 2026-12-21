@@ -1,28 +1,27 @@
 package fit.iuh.innovation.service.form.sdt;
 
 import fit.iuh.shared.exception.MarkerTemplateValidationException;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.xml.sax.InputSource;
-
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.xml.sax.InputSource;
 
 /**
- * Minimal, lossless DOCX package wrapper for engine v3.
- * Parts are kept as raw bytes; only parts that were parsed AND marked changed are re-serialised,
- * so everything the engine does not touch is written back byte-for-byte.
+ * Minimal, lossless DOCX package wrapper for engine v3. Parts are kept as raw bytes; only parts
+ * that were parsed AND marked changed are re-serialised, so everything the engine does not touch is
+ * written back byte-for-byte.
  */
 public final class DocxXml {
     public static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -52,7 +51,9 @@ public final class DocxXml {
                 if (e.isDirectory()) continue;
                 if (pkg.entries.containsKey(e.getName()) || pkg.entries.size() >= MAX_ENTRIES)
                     throw fail("Cấu trúc ZIP trùng lặp hoặc quá nhiều thành phần.");
-                byte[] content = zip.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, MAX_EXPANDED - expanded + 1));
+                byte[] content =
+                        zip.readNBytes(
+                                (int) Math.min(Integer.MAX_VALUE - 8, MAX_EXPANDED - expanded + 1));
                 expanded += content.length;
                 if (expanded > MAX_EXPANDED) throw fail("DOCX sau giải nén quá lớn.");
                 pkg.entries.put(e.getName(), content);
@@ -67,24 +68,32 @@ public final class DocxXml {
         return pkg;
     }
 
-    public boolean has(String part) { return entries.containsKey(part); }
+    public boolean has(String part) {
+        return entries.containsKey(part);
+    }
 
     public List<String> storyParts() {
         return entries.keySet().stream()
                 .filter(n -> n.equals(DOCUMENT) || n.matches("word/(header|footer)\\d*\\.xml"))
-                .sorted(Comparator.comparing((String n) -> !n.equals(DOCUMENT)).thenComparing(n -> n))
+                .sorted(
+                        Comparator.comparing((String n) -> !n.equals(DOCUMENT))
+                                .thenComparing(n -> n))
                 .toList();
     }
 
     public Document doc(String part) {
-        return parsed.computeIfAbsent(part, p -> {
-            byte[] raw = entries.get(p);
-            if (raw == null) throw fail("Thiếu thành phần " + p);
-            return parse(raw, p);
-        });
+        return parsed.computeIfAbsent(
+                part,
+                p -> {
+                    byte[] raw = entries.get(p);
+                    if (raw == null) throw fail("Thiếu thành phần " + p);
+                    return parse(raw, p);
+                });
     }
 
-    public void markChanged(String part) { changed.add(part); }
+    public void markChanged(String part) {
+        changed.add(part);
+    }
 
     /** Adds or replaces a raw (binary) part such as word/media/x.png. */
     public void put(String part, byte[] data) {
@@ -99,16 +108,27 @@ public final class DocxXml {
         return part.substring(0, slash + 1) + "_rels/" + part.substring(slash + 1) + ".rels";
     }
 
-    /** Parses a standalone XML fragment (with its own namespace declarations) and imports it into {@code d}. */
+    /**
+     * Parses a standalone XML fragment (with its own namespace declarations) and imports it into
+     * {@code d}.
+     */
     public static Element fragment(Document d, String xml) {
-        return (Element) d.importNode(parse(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8), "fragment").getDocumentElement(), true);
+        return (Element)
+                d.importNode(
+                        parse(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8), "fragment")
+                                .getDocumentElement(),
+                        true);
     }
 
     public byte[] write() {
-        try (var out = new ByteArrayOutputStream(); var zip = new ZipOutputStream(out)) {
+        try (var out = new ByteArrayOutputStream();
+                var zip = new ZipOutputStream(out)) {
             for (var e : entries.entrySet()) {
                 zip.putNextEntry(new ZipEntry(e.getKey()));
-                zip.write(changed.contains(e.getKey()) ? serialise(parsed.get(e.getKey())) : e.getValue());
+                zip.write(
+                        changed.contains(e.getKey())
+                                ? serialise(parsed.get(e.getKey()))
+                                : e.getValue());
                 zip.closeEntry();
             }
             zip.finish();
@@ -121,12 +141,15 @@ public final class DocxXml {
     // ---------- DOM helpers ----------
 
     public static boolean is(Node n, String local) {
-        return n instanceof Element e && W.equals(e.getNamespaceURI()) && local.equals(e.getLocalName());
+        return n instanceof Element e
+                && W.equals(e.getNamespaceURI())
+                && local.equals(e.getLocalName());
     }
 
     public static List<Element> children(Element e) {
         List<Element> out = new ArrayList<>();
-        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) if (n instanceof Element c) out.add(c);
+        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling())
+            if (n instanceof Element c) out.add(c);
         return out;
     }
 
@@ -136,14 +159,17 @@ public final class DocxXml {
 
     public static Element child(Element e, String local) {
         if (e == null) return null;
-        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) if (is(n, local)) return (Element) n;
+        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling())
+            if (is(n, local)) return (Element) n;
         return null;
     }
 
     public static Element childNs(Element e, String ns, String local) {
         if (e == null) return null;
         for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling())
-            if (n instanceof Element c && ns.equals(c.getNamespaceURI()) && local.equals(c.getLocalName())) return c;
+            if (n instanceof Element c
+                    && ns.equals(c.getNamespaceURI())
+                    && local.equals(c.getLocalName())) return c;
         return null;
     }
 
@@ -153,7 +179,9 @@ public final class DocxXml {
         return v.isEmpty() ? null : v;
     }
 
-    public static Element el(Document d, String local) { return d.createElementNS(W, "w:" + local); }
+    public static Element el(Document d, String local) {
+        return d.createElementNS(W, "w:" + local);
+    }
 
     public static Element el(Document d, String local, String value) {
         var e = el(d, local);
@@ -177,9 +205,18 @@ public final class DocxXml {
             if (branch != null) text(branch, sb);
             return;
         }
-        if (is(e, "t")) { sb.append(e.getTextContent()); return; }
-        if (is(e, "tab")) { sb.append('\t'); return; }
-        if (is(e, "br") || is(e, "cr")) { sb.append('\n'); return; }
+        if (is(e, "t")) {
+            sb.append(e.getTextContent());
+            return;
+        }
+        if (is(e, "tab")) {
+            sb.append('\t');
+            return;
+        }
+        if (is(e, "br") || is(e, "cr")) {
+            sb.append('\n');
+            return;
+        }
         for (var c : children(e)) text(c, sb);
     }
 

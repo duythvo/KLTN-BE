@@ -1,17 +1,18 @@
 package fit.iuh.shared.repository.user;
 
 import fit.iuh.shared.entity.Role;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.stereotype.Repository;
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public interface RoleRepository extends JpaRepository<Role, String> {
-	 @Query(value = """
+    @Query(
+            value =
+                    """
 				select r.*
 				from roles r
 				where (:keyword is null or :keyword = ''
@@ -19,13 +20,14 @@ public interface RoleRepository extends JpaRepository<Role, String> {
 					or coalesce(r.description, '') ilike concat('%', :keyword, '%'))
 				order by r.name
 				""",
-				countQuery = """
+            countQuery =
+                    """
 				select count(*)
 				from roles r
 				where (:keyword is null or :keyword = ''
 					or r.name ilike concat('%', :keyword, '%')
 					or coalesce(r.description, '') ilike concat('%', :keyword, '%'))
 				""",
-				nativeQuery = true)
-	 Page<Role> searchRoles(@Param("keyword") String keyword, Pageable pageable);
+            nativeQuery = true)
+    Page<Role> searchRoles(@Param("keyword") String keyword, Pageable pageable);
 }

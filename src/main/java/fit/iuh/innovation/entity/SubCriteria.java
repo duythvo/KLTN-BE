@@ -19,12 +19,15 @@ public class SubCriteria {
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "sub_criteria_id")
     String id;
+
     @Column(name = "name", columnDefinition = "TEXT")
     String name;
+
     @Column(name = "max_score")
     Integer maxScore;
+
     @Builder.Default
-    @Column(columnDefinition="integer default 0")
+    @Column(columnDefinition = "integer default 0")
     Integer sortOrder = 0;
 
     @com.fasterxml.jackson.annotation.JsonIgnore

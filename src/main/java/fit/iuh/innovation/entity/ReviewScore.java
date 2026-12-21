@@ -1,14 +1,13 @@
 package fit.iuh.innovation.entity;
 
 import jakarta.persistence.*;
+import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import tools.jackson.databind.JsonNode;
-
-import java.util.Date;
 
 @Getter
 @Setter
@@ -31,15 +30,19 @@ public class ReviewScore {
 
     @Column(name = "score_level")
     String scoreLevel;
+
     @Column(name = "actual_score")
     Integer actualScore;
 
     @Column(name = "created_at")
     Date createdAt;
+
     @Column(name = "update_at")
     Date updatedAt;
+
     @Column(name = "created_by")
     String createdBy;
+
     @Column(name = "updated_by")
     String updatedBy;
 
@@ -55,9 +58,15 @@ public class ReviewScore {
     @JoinColumn(name = "council_member_id")
     CouncilMember councilMember;
 
-    /** Kết quả kiểm tra chấm lệch — xem {@link fit.iuh.innovation.service.council.ScoreDeviationRules}. */
+    /**
+     * Kết quả kiểm tra chấm lệch — xem {@link
+     * fit.iuh.innovation.service.council.ScoreDeviationRules}.
+     */
     @Enumerated(EnumType.STRING)
-    @Column(name = "deviation_status", nullable = false, columnDefinition = "varchar(32) default 'NONE'")
+    @Column(
+            name = "deviation_status",
+            nullable = false,
+            columnDefinition = "varchar(32) default 'NONE'")
     @Builder.Default
     DeviationStatus deviationStatus = DeviationStatus.NONE;
 
@@ -73,8 +82,10 @@ public class ReviewScore {
     /** Lý do của người quản lý hội đồng khi yêu cầu chấm lại / chấp nhận phiếu lệch. */
     @Column(name = "deviation_reason", columnDefinition = "text")
     String deviationReason;
+
     @Column(name = "deviation_resolved_by")
     String deviationResolvedBy;
+
     @Column(name = "deviation_resolved_at")
     Date deviationResolvedAt;
 
@@ -94,7 +105,8 @@ public class ReviewScore {
         /** Hết hạn hội đồng mà chưa xử lý — đã chốt theo điểm hiện có. */
         EXPIRED;
 
-        public boolean pending() { return this == FLAGGED || this == RESCORE_REQUESTED; }
+        public boolean pending() {
+            return this == FLAGGED || this == RESCORE_REQUESTED;
+        }
     }
-
 }

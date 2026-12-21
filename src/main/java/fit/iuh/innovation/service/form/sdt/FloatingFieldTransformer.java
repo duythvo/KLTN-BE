@@ -1,18 +1,18 @@
 package fit.iuh.innovation.service.form.sdt;
 
+import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
+
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
-import java.util.Set;
-
-import static fit.iuh.innovation.service.form.sdt.DocxXml.*;
-
 /**
  * "Biến nổi": moves an inline text variable into a floating DrawingML text box ({@code wp:anchor} +
- * {@code wps:txbx}) anchored to the same paragraph, or back inline. The editor (SuperDoc) renders, edits and
- * drags such text boxes natively but has no API to create them, so the structural change happens here.
+ * {@code wps:txbx}) anchored to the same paragraph, or back inline. The editor (SuperDoc) renders,
+ * edits and drags such text boxes natively but has no API to create them, so the structural change
+ * happens here.
  *
  * <pre>
  * &lt;w:r&gt;&lt;mc:AlternateContent&gt;&lt;mc:Choice Requires="wps"&gt;&lt;w:drawing&gt;&lt;wp:anchor …&gt;
@@ -25,18 +25,29 @@ public class FloatingFieldTransformer {
     static final String WP = SdtFillServiceImpl.WP;
     static final String A = SdtFillServiceImpl.A;
     private static final String XMLNS = "http://www.w3.org/2000/xmlns/";
-    private static final Set<String> WRAPS = Set.of("Square", "Tight", "Through", "TopAndBottom", "None", "Behind");
+    private static final Set<String> WRAPS =
+            Set.of("Square", "Tight", "Through", "TopAndBottom", "None", "Behind");
 
     /**
-     * @param mode     {@code floating} (default) or {@code inline}
-     * @param wrap     Square | Tight | Through | TopAndBottom | None (in front of text) | Behind (behind text)
-     * @param offsetXPt horizontal offset from the page's left edge; {@code offsetYPt} from the paragraph top
+     * @param mode {@code floating} (default) or {@code inline}
+     * @param wrap Square | Tight | Through | TopAndBottom | None (in front of text) | Behind
+     *     (behind text)
+     * @param offsetXPt horizontal offset from the page's left edge; {@code offsetYPt} from the
+     *     paragraph top
      */
-    public record FloatSpec(String key, String controlId, String mode, Double widthPt, Double heightPt, String wrap,
-                            Double offsetXPt, Double offsetYPt) {}
+    public record FloatSpec(
+            String key,
+            String controlId,
+            String mode,
+            Double widthPt,
+            Double heightPt,
+            String wrap,
+            Double offsetXPt,
+            Double offsetYPt) {}
 
     public byte[] apply(byte[] docx, FloatSpec spec) {
-        if (spec == null || !VariableKeys.isValidKey(spec.key())) throw fail("Tên biến không hợp lệ.");
+        if (spec == null || !VariableKeys.isValidKey(spec.key()))
+            throw fail("Tên biến không hợp lệ.");
         var pkg = DocxXml.open(docx);
         Document doc = pkg.doc(DOCUMENT);
         Element sdt = find(doc, spec.key(), spec.controlId());
@@ -63,43 +74,86 @@ public class FloatingFieldTransformer {
         declare(doc.getDocumentElement());
         var ids = new SdtFillServiceImpl.DrawingIds();
         ids.scan(doc);
-        long cx = emu(clamp(spec.widthPt(), 120, 20, 560)), cy = emu(clamp(spec.heightPt(), 22, 10, 560));
-        String xml = "<w:r xmlns:w=\"" + W + "\" xmlns:mc=\"" + MC + "\" xmlns:wp=\"" + WP + "\" xmlns:a=\"" + A
-                + "\" xmlns:wps=\"" + WPS + "\"><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:drawing>"
-                + "<wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"" + (251659264 + ids.next())
-                + "\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
-                + "<wp:positionH relativeFrom=\"page\"><wp:posOffset>" + emu(clamp(spec.offsetXPt(), 72, 0, 600)) + "</wp:posOffset></wp:positionH>"
-                + "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>" + emu(clamp(spec.offsetYPt(), 0, -400, 800)) + "</wp:posOffset></wp:positionV>"
-                + "<wp:extent cx=\"" + cx + "\" cy=\"" + cy + "\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapSquare wrapText=\"bothSides\"/>"
-                + "<wp:docPr id=\"" + ids.next() + "\" name=\"" + TAG_PREFIX + spec.key() + "\"/><wp:cNvGraphicFramePr/>"
-                + "<a:graphic><a:graphicData uri=\"" + WPS + "\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/>"
-                + "<wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/></a:xfrm>"
-                + "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>"
-                + "<wps:txbx><w:txbxContent><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr></w:p></w:txbxContent></wps:txbx>"
-                + "<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\" anchorCtr=\"0\"><a:spAutoFit/></wps:bodyPr>"
-                + "</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r>";
+        long cx = emu(clamp(spec.widthPt(), 120, 20, 560)),
+                cy = emu(clamp(spec.heightPt(), 22, 10, 560));
+        String xml =
+                "<w:r xmlns:w=\""
+                        + W
+                        + "\" xmlns:mc=\""
+                        + MC
+                        + "\" xmlns:wp=\""
+                        + WP
+                        + "\" xmlns:a=\""
+                        + A
+                        + "\" xmlns:wps=\""
+                        + WPS
+                        + "\"><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:drawing>"
+                        + "<wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\""
+                        + (251659264 + ids.next())
+                        + "\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+                        + "<wp:positionH relativeFrom=\"page\"><wp:posOffset>"
+                        + emu(clamp(spec.offsetXPt(), 72, 0, 600))
+                        + "</wp:posOffset></wp:positionH>"
+                        + "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>"
+                        + emu(clamp(spec.offsetYPt(), 0, -400, 800))
+                        + "</wp:posOffset></wp:positionV>"
+                        + "<wp:extent cx=\""
+                        + cx
+                        + "\" cy=\""
+                        + cy
+                        + "\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapSquare wrapText=\"bothSides\"/>"
+                        + "<wp:docPr id=\""
+                        + ids.next()
+                        + "\" name=\""
+                        + TAG_PREFIX
+                        + spec.key()
+                        + "\"/><wp:cNvGraphicFramePr/>"
+                        + "<a:graphic><a:graphicData uri=\""
+                        + WPS
+                        + "\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/>"
+                        + "<wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\""
+                        + cx
+                        + "\" cy=\""
+                        + cy
+                        + "\"/></a:xfrm>"
+                        + "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>"
+                        + "<wps:txbx><w:txbxContent><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr></w:p></w:txbxContent></wps:txbx>"
+                        + "<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\" anchorCtr=\"0\"><a:spAutoFit/></wps:bodyPr>"
+                        + "</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r>";
         Element run = fragment(doc, xml);
-        // The inline SDT may sit directly in w:p or inside a hyperlink; the anchor run takes its place.
+        // The inline SDT may sit directly in w:p or inside a hyperlink; the anchor run takes its
+        // place.
         sdt.getParentNode().insertBefore(run, sdt);
-        Element boxParagraph = (Element) run.getElementsByTagNameNS(W, "txbxContent").item(0).getFirstChild();
+        Element boxParagraph =
+                (Element) run.getElementsByTagNameNS(W, "txbxContent").item(0).getFirstChild();
         boxParagraph.appendChild(sdt);
         Element anchor = (Element) run.getElementsByTagNameNS(WP, "anchor").item(0);
         setWrap(anchor, spec.wrap() == null ? "Square" : spec.wrap());
     }
 
-    // ---------------------------------------------------------------- floating → floating (size / wrap / offset)
+    // ---------------------------------------------------------------- floating → floating (size /
+    // wrap / offset)
 
     private void update(Element anchor, FloatSpec spec) {
         if (spec.widthPt() != null || spec.heightPt() != null) {
             Element extent = childNs(anchor, WP, "extent");
-            long cx = spec.widthPt() == null ? Long.parseLong(extent.getAttribute("cx")) : emu(clamp(spec.widthPt(), 120, 20, 560));
-            long cy = spec.heightPt() == null ? Long.parseLong(extent.getAttribute("cy")) : emu(clamp(spec.heightPt(), 22, 10, 560));
+            long cx =
+                    spec.widthPt() == null
+                            ? Long.parseLong(extent.getAttribute("cx"))
+                            : emu(clamp(spec.widthPt(), 120, 20, 560));
+            long cy =
+                    spec.heightPt() == null
+                            ? Long.parseLong(extent.getAttribute("cy"))
+                            : emu(clamp(spec.heightPt(), 22, 10, 560));
             extent.setAttribute("cx", Long.toString(cx));
             extent.setAttribute("cy", Long.toString(cy));
             var exts = anchor.getElementsByTagNameNS(A, "ext");
             for (int i = 0; i < exts.getLength(); i++) {
                 var ext = (Element) exts.item(i);
-                if (ext.hasAttribute("cx")) { ext.setAttribute("cx", Long.toString(cx)); ext.setAttribute("cy", Long.toString(cy)); }
+                if (ext.hasAttribute("cx")) {
+                    ext.setAttribute("cx", Long.toString(cx));
+                    ext.setAttribute("cy", Long.toString(cy));
+                }
             }
         }
         if (spec.offsetXPt() != null) offset(anchor, "positionH", spec.offsetXPt());
@@ -120,21 +174,26 @@ public class FloatingFieldTransformer {
         off.setTextContent(Long.toString(emu(pt)));
     }
 
-    /** Text boxes are rectangles: Tight/Through wrap like Square (Word would need a wrap polygon otherwise). */
+    /**
+     * Text boxes are rectangles: Tight/Through wrap like Square (Word would need a wrap polygon
+     * otherwise).
+     */
     static void setWrap(Element anchor, String wrap) {
         if (!WRAPS.contains(wrap)) throw fail("Kiểu bao quanh chữ không hợp lệ: " + wrap);
         Document d = anchor.getOwnerDocument();
         for (Element c : java.util.List.copyOf(childrenNs(anchor)))
-            if (WP.equals(c.getNamespaceURI()) && c.getLocalName().startsWith("wrap")) anchor.removeChild(c);
-        Element w = switch (wrap) {
-            case "TopAndBottom" -> d.createElementNS(WP, "wp:wrapTopAndBottom");
-            case "None", "Behind" -> d.createElementNS(WP, "wp:wrapNone");
-            default -> {
-                Element sq = d.createElementNS(WP, "wp:wrapSquare");
-                sq.setAttribute("wrapText", "bothSides");
-                yield sq;
-            }
-        };
+            if (WP.equals(c.getNamespaceURI()) && c.getLocalName().startsWith("wrap"))
+                anchor.removeChild(c);
+        Element w =
+                switch (wrap) {
+                    case "TopAndBottom" -> d.createElementNS(WP, "wp:wrapTopAndBottom");
+                    case "None", "Behind" -> d.createElementNS(WP, "wp:wrapNone");
+                    default -> {
+                        Element sq = d.createElementNS(WP, "wp:wrapSquare");
+                        sq.setAttribute("wrapText", "bothSides");
+                        yield sq;
+                    }
+                };
         anchor.setAttribute("behindDoc", "Behind".equals(wrap) ? "1" : "0");
         anchor.insertBefore(w, childNs(anchor, WP, "docPr"));
     }
@@ -152,7 +211,10 @@ public class FloatingFieldTransformer {
 
     // ---------------------------------------------------------------- helpers
 
-    /** The variable's control in the body; a VML fallback copy (written by Word) is never the target. */
+    /**
+     * The variable's control in the body; a VML fallback copy (written by Word) is never the
+     * target.
+     */
     static Element find(Document doc, String key, String controlId) {
         var all = doc.getElementsByTagNameNS(W, "sdt");
         Element first = null;
@@ -169,20 +231,27 @@ public class FloatingFieldTransformer {
 
     static Element ancestor(Node n, String ns, String local) {
         for (Node p = n.getParentNode(); p != null; p = p.getParentNode())
-            if (p instanceof Element e && ns.equals(e.getNamespaceURI()) && local.equals(e.getLocalName())) return e;
+            if (p instanceof Element e
+                    && ns.equals(e.getNamespaceURI())
+                    && local.equals(e.getLocalName())) return e;
         return null;
     }
 
     private static java.util.List<Element> childrenNs(Element e) {
         java.util.List<Element> out = new java.util.ArrayList<>();
-        for (Node c = e.getFirstChild(); c != null; c = c.getNextSibling()) if (c instanceof Element el) out.add(el);
+        for (Node c = e.getFirstChild(); c != null; c = c.getNextSibling())
+            if (c instanceof Element el) out.add(el);
         return out;
     }
 
-    /** mc:Choice Requires="wps" resolves the prefix in scope, so it must be declared on the root. */
+    /**
+     * mc:Choice Requires="wps" resolves the prefix in scope, so it must be declared on the root.
+     */
     private static void declare(Element root) {
         String[][] ns = {{"wps", WPS}, {"wp", WP}, {"a", A}, {"mc", MC}};
-        for (String[] p : ns) if (!root.hasAttributeNS(XMLNS, p[0])) root.setAttributeNS(XMLNS, "xmlns:" + p[0], p[1]);
+        for (String[] p : ns)
+            if (!root.hasAttributeNS(XMLNS, p[0]))
+                root.setAttributeNS(XMLNS, "xmlns:" + p[0], p[1]);
     }
 
     private static double clamp(Double v, double fallback, double min, double max) {
@@ -190,7 +259,9 @@ public class FloatingFieldTransformer {
         return Math.max(min, Math.min(max, x));
     }
 
-    static long emu(double pt) { return Math.round(pt * 12700); }
+    static long emu(double pt) {
+        return Math.round(pt * 12700);
+    }
 
     static final String TAG_PREFIX = VariableKeys.TAG_PREFIX;
 }

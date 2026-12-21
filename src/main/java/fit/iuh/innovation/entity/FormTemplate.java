@@ -1,23 +1,20 @@
 package fit.iuh.innovation.entity;
-import fit.iuh.innovation.entity.enums.TemplateStatus;
 
+import fit.iuh.innovation.entity.enums.TemplateStatus;
 import jakarta.persistence.*;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.util.Date;
-import java.util.HashSet;
-import java.util.Set;
-
 /**
- * Represents a document template (e.g. .docx) attached to an InnovationRound.
- * Admin uploads a .docx file, system scans for placeholders, and fields are configured.
- * Users then fill in form data based on these fields to generate documents.
+ * Represents a document template (e.g. .docx) attached to an InnovationRound. Admin uploads a .docx
+ * file, system scans for placeholders, and fields are configured. Users then fill in form data
+ * based on these fields to generate documents.
  */
 @Getter
 @Setter
@@ -41,8 +38,8 @@ public class FormTemplate {
     String description;
 
     /**
-     * Path to the uploaded .docx template file, relative to the storage base directory.
-     * Example: "templates/{roundId}/{templateId}/template.docx"
+     * Path to the uploaded .docx template file, relative to the storage base directory. Example:
+     * "templates/{roundId}/{templateId}/template.docx"
      */
     @Column(name = "template_file_path")
     String templateFilePath;
@@ -61,7 +58,9 @@ public class FormTemplate {
     @Column(name = "template_type")
     String templateType;
 
-    /** Target audience (e.g. Đơn vị / Khoa / Viện, Viên chức / Người lao động, Phòng QLKH & HTQT) */
+    /**
+     * Target audience (e.g. Đơn vị / Khoa / Viện, Viên chức / Người lao động, Phòng QLKH & HTQT)
+     */
     @Column(name = "target_audience")
     String targetAudience;
 

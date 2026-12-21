@@ -1,17 +1,15 @@
 package fit.iuh.innovation.entity;
-import fit.iuh.innovation.entity.enums.CouncilRole;
-import fit.iuh.shared.entity.Role;
-import fit.iuh.shared.entity.User;
 
+import fit.iuh.innovation.entity.enums.CouncilRole;
+import fit.iuh.shared.entity.User;
 import jakarta.persistence.*;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.util.Date;
-import java.util.HashSet;
-import java.util.Set;
 
 @Getter
 @Setter
@@ -23,15 +21,16 @@ import java.util.Set;
 @Table(
         name = "council_member",
         uniqueConstraints = {
-                // Một user chỉ xuất hiện 1 lần trong 1 hội đồng (chốt chặn cuối cho race condition)
-                @UniqueConstraint(name = "uk_council_member_user", columnNames = {"council_id", "user_id"})
+            // Một user chỉ xuất hiện 1 lần trong 1 hội đồng (chốt chặn cuối cho race condition)
+            @UniqueConstraint(
+                    name = "uk_council_member_user",
+                    columnNames = {"council_id", "user_id"})
         },
         indexes = {
-                @Index(name = "idx_council_member_user", columnList = "council_id, user_id"),
-                // Tra cứu "hội đồng của tôi" theo user
-                @Index(name = "idx_council_member_user_only", columnList = "user_id")
-        }
-)
+            @Index(name = "idx_council_member_user", columnList = "council_id, user_id"),
+            // Tra cứu "hội đồng của tôi" theo user
+            @Index(name = "idx_council_member_user_only", columnList = "user_id")
+        })
 @EntityListeners(AuditingEntityListener.class)
 public class CouncilMember {
     @Id

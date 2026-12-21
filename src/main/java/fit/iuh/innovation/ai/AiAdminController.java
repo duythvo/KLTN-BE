@@ -2,14 +2,13 @@ package fit.iuh.innovation.ai;
 
 import fit.iuh.shared.dto.response.ApiResponse;
 import fit.iuh.shared.exception.MarkerTemplateValidationException;
+import java.util.Map;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
-
-import java.util.Map;
-import java.util.function.Supplier;
 
 /** Trang "Kho đối chiếu AI" (QLKH / ADMIN): đồng bộ kho đối chiếu, chi phí tháng. */
 @RestController
@@ -20,30 +19,43 @@ public class AiAdminController {
     private final AiClient ai;
 
     @PostMapping("/sync")
-    public ApiResponse<Map<String, Object>> sync(@RequestParam(defaultValue = "false") boolean force) { return ok(() -> ai.syncRun(force)); }
+    public ApiResponse<Map<String, Object>> sync(
+            @RequestParam(defaultValue = "false") boolean force) {
+        return ok(() -> ai.syncRun(force));
+    }
 
     @GetMapping("/sync")
-    public ApiResponse<Map<String, Object>> syncStatus() { return ok(ai::syncStatus); }
+    public ApiResponse<Map<String, Object>> syncStatus() {
+        return ok(ai::syncStatus);
+    }
 
     @GetMapping("/usage")
-    public ApiResponse<Map<String, Object>> usage() { return ok(ai::usage); }
+    public ApiResponse<Map<String, Object>> usage() {
+        return ok(ai::usage);
+    }
 
     private static class NotFound extends MarkerTemplateValidationException {
-        NotFound() { super("Sáng kiến không còn trong kho đối chiếu của AI (chưa đồng bộ, hoặc đợt đã công bố quá 30 ngày)."); }
+        NotFound() {
+            super(
+                    "Sáng kiến không còn trong kho đối chiếu của AI (chưa đồng bộ, hoặc đợt đã công bố quá 30 ngày).");
+        }
     }
 
     private ApiResponse<Map<String, Object>> ok(Supplier<Map<String, Object>> call) {
-        if (!ai.enabled()) throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
+        if (!ai.enabled())
+            throw new MarkerTemplateValidationException("Chức năng AI kiểm tra trùng đang tắt.");
         try {
             return ApiResponse.<Map<String, Object>>builder().result(call.get()).build();
         } catch (HttpClientErrorException.Conflict e) {
-            throw new MarkerTemplateValidationException("Đang chạy, vui lòng chờ lượt hiện tại xong.");
+            throw new MarkerTemplateValidationException(
+                    "Đang chạy, vui lòng chờ lượt hiện tại xong.");
         } catch (HttpClientErrorException.TooManyRequests e) {
             throw new MarkerTemplateValidationException("Hết hạn mức AI, vui lòng thử lại sau.");
         } catch (HttpClientErrorException.NotFound e) {
             throw new NotFound();
         } catch (RestClientException e) {
-            throw new MarkerTemplateValidationException("AI tạm thời không phản hồi, vui lòng thử lại sau.");
+            throw new MarkerTemplateValidationException(
+                    "AI tạm thời không phản hồi, vui lòng thử lại sau.");
         }
     }
 }
