@@ -15,6 +15,8 @@ public class DuplicateCheck {
     public enum Status {
         PENDING,
         DONE,
+        /** OpenAI lỗi: danh sách tìm theo đoạn chữ trùng; lượt đêm tìm lại bằng AI. */
+        TEXT_ONLY,
         FAILED,
         LIMITED
     }

@@ -179,12 +179,7 @@ public class DuplicateCheckServiceImpl implements DuplicateCheckService {
         try {
             Map<String, Object> result = ai.check(payload);
             tx.executeWithoutResult(
-                    s ->
-                            finish(
-                                    id,
-                                    DuplicateCheck.Status.DONE,
-                                    json.writeValueAsString(result),
-                                    null));
+                    s -> finish(id, statusOf(result), json.writeValueAsString(result), null));
         } catch (RuntimeException ex) {
             log.warn("AI: kiểm tra trùng {} lỗi: {}", id, ex.toString());
             String msg =
@@ -196,6 +191,13 @@ public class DuplicateCheckServiceImpl implements DuplicateCheckService {
                             : "AI tạm thời không phản hồi, sẽ kiểm tra lại sau.";
             tx.executeWithoutResult(s -> finish(id, DuplicateCheck.Status.FAILED, null, msg));
         }
+    }
+
+    /** AI trả method TEXT khi OpenAI không dùng được: danh sách tạm, chưa coi là xong. */
+    static DuplicateCheck.Status statusOf(Map<String, Object> result) {
+        return "TEXT".equals(result.get("method"))
+                ? DuplicateCheck.Status.TEXT_ONLY
+                : DuplicateCheck.Status.DONE;
     }
 
     static final int MAX_DRAFT_CHECKS_PER_DAY = 5;
@@ -391,7 +393,7 @@ public class DuplicateCheckServiceImpl implements DuplicateCheckService {
         if (check == null) return; // sáng kiến vừa bị xoá
         check.setStatus(status);
         check.setError(error);
-        if (status == DuplicateCheck.Status.DONE) {
+        if (resultJson != null) {
             check.setResultJson(resultJson);
             check.setCheckedAt(Instant.now());
         }

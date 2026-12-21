@@ -72,6 +72,8 @@ class DuplicateCheckRetryQueryTest {
         String stuck = idea(open, InnovationStatus.SUBMITTED, DuplicateCheck.Status.PENDING, 18);
         String recognized =
                 idea(ended, InnovationStatus.FINAL_APPROVED, DuplicateCheck.Status.FAILED, 17);
+        String textOnly =
+                idea(open, InnovationStatus.SUBMITTED, DuplicateCheck.Status.TEXT_ONLY, 16);
         String never = idea(open, InnovationStatus.SUBMITTED, null, 0);
         idea(open, InnovationStatus.SUBMITTED, DuplicateCheck.Status.DONE, 1);
         idea(open, InnovationStatus.DRAFT, null, 0);
@@ -80,7 +82,7 @@ class DuplicateCheckRetryQueryTest {
         em.flush();
 
         assertEquals(
-                List.of(never, recognized, stuck, limited, failed),
+                List.of(never, textOnly, recognized, stuck, limited, failed),
                 checks.idsToRetry(
                         List.of(
                                 InnovationStatus.DRAFT,

@@ -3,6 +3,7 @@ package fit.iuh.innovation.service.ai.impl;
 import static org.junit.jupiter.api.Assertions.*;
 
 import fit.iuh.innovation.entity.CoInnovation;
+import fit.iuh.innovation.entity.DuplicateCheck;
 import fit.iuh.innovation.entity.Innovation;
 import fit.iuh.shared.entity.User;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,19 @@ import org.junit.jupiter.api.Test;
 class DuplicateCheckLabelsTest {
     static User u(String id) {
         return User.builder().id(id).personalId(id).build();
+    }
+
+    @Test
+    void textResultIsNotDone() {
+        // DONE thì lượt đêm không tìm lại bằng AI nữa
+        assertEquals(
+                DuplicateCheck.Status.TEXT_ONLY,
+                DuplicateCheckServiceImpl.statusOf(java.util.Map.of("method", "TEXT")));
+        assertEquals(
+                DuplicateCheck.Status.DONE,
+                DuplicateCheckServiceImpl.statusOf(java.util.Map.of("method", "AI")));
+        assertEquals(
+                DuplicateCheck.Status.DONE, DuplicateCheckServiceImpl.statusOf(java.util.Map.of()));
     }
 
     @Test
