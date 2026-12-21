@@ -947,9 +947,8 @@ class CouncilServiceStage4Test {
         stubEligibleCreate();
         councilService.createDepartmentCouncil(scheduledRequest(null, null));
         verify(innovationRoundRepository).findForCouncilCreation("round-1");
-        // chia đều (CouncilPlanner) các sáng kiến đang chờ vào mọi hội đồng Khoa đang hoạt động của
-        // khoa,
-        // kể cả bài chưa ai chấm ở hội đồng cũ (rebalance) để hội đồng mới không trống
+        // chia đều (CouncilPlanner) các sáng kiến đang chờ vào mọi hội đồng Khoa đang hoạt động
+        // của khoa, kể cả bài chưa ai chấm ở hội đồng cũ (rebalance) để hội đồng mới không trống
         verify(distribution)
                 .distribute(
                         eq("round-1"), eq(ReviewCouncilLevelEnum.KHOA), eq("d1"), eq(true), any());

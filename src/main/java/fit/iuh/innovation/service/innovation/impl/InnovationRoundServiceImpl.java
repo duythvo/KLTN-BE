@@ -333,8 +333,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 request.startDate() != null ? request.startDate() : round.getStartDate(),
                 request.endDate() != null ? request.endDate() : round.getEndDate());
 
-        // Gia hạn giai đoạn chấm luôn an toàn; rút ngắn/dời thì phải không làm "rơi" hội đồng nào
-        // ra ngoài.
+        // Gia hạn giai đoạn chấm luôn an toàn;
+        // rút ngắn/dời thì phải không làm "rơi" hội đồng nào ra ngoài.
         // Kiểm TRƯỚC mọi thao tác ghi để không phải dựa vào rollback.
         if (request.innovationPhaseRequests() != null) {
             assertCouncilsStillFitScoringPhases(round.getId(), effectivePhases);

@@ -1209,10 +1209,9 @@ public class CouncilServiceImpl implements CouncilService {
             innovationRoundRepository.findForCouncilCreation(council.getInnovationRound().getId());
         boolean legacy = schoolVoting.legacyVoting(council);
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG
-                // chỉ bài đã vào quy trình hội đồng mới chặn đóng hội đồng; bài chưa từng được phân
-                // công
-                // (vd. khoa không lập hội đồng) vẫn ở trạng thái Đã nộp và không được khoá hội đồng
-                // Trường mãi
+                // chỉ bài đã vào quy trình hội đồng mới chặn đóng hội đồng; bài chưa từng
+                // được phân công (vd. khoa không lập hội đồng) vẫn ở trạng thái Đã nộp
+                // và không được khoá hội đồng Trường mãi
                 && innovationRepository.existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(
                         council.getInnovationRound().getId(),
                         legacy
