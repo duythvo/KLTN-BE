@@ -168,9 +168,16 @@ public class DuplicateCheckServiceImpl implements DuplicateCheckService {
     @Scheduled(fixedDelay = 5_000)
     public void drain() {
         Instant cutoff = Instant.now().minus(QUIET);
-        for (var e : List.copyOf(pending.entrySet()))
-            if (e.getValue().isBefore(cutoff) && pending.remove(e.getKey(), e.getValue()))
-                run(e.getKey());
+        List<String> due =
+                pending.entrySet().stream()
+                        .filter(e -> e.getValue().isBefore(cutoff))
+                        .map(Map.Entry::getKey)
+                        .toList();
+        if (due.isEmpty()) return;
+        for (String id : checks.idsInSubmitOrder(due)) {
+            Instant at = pending.get(id); // bài trước đang chạy thì bài này có thể vừa bị sửa tiếp
+            if (at != null && at.isBefore(cutoff) && pending.remove(id, at)) run(id);
+        }
     }
 
     void run(String id) {

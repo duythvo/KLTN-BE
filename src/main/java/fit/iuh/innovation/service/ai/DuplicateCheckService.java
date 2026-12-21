@@ -32,7 +32,10 @@ public interface DuplicateCheckService {
     /** Kiểm tra lại theo yêu cầu (nút trên trang chi tiết) — vẫn qua giới hạn lần / ngày. */
     void request(String innovationId);
 
-    /** Chạy kiểm tra cho các bài trong hàng chờ đã "yên" đủ lâu (không bị sửa tiếp). */
+    /**
+     * Chạy kiểm tra cho các bài trong hàng chờ đã "yên" đủ lâu (không bị sửa tiếp), bài nộp trước
+     * chạy trước: bài nộp sau chỉ thấy bài nộp trước khi bài đó đã vào kho.
+     */
     void drain();
 
     /** Nội dung bản nháp gửi AI (so sánh / giải thích / kiểm tra nháp). */

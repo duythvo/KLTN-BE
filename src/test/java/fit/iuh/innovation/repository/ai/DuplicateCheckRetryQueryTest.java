@@ -63,6 +63,20 @@ class DuplicateCheckRetryQueryTest {
     }
 
     @Test
+    void submitOrderIsBySubmittedAt() {
+        String[] ids = new String[3];
+        long[] submitted = {2_000, 3_000, 1_000};
+        for (int k = 0; k < 3; k++) {
+            Innovation i = Innovation.builder().status(InnovationStatus.SUBMITTED).build();
+            i.setSubmittedAt(new java.util.Date(submitted[k]));
+            em.persist(i);
+            ids[k] = i.getId();
+        }
+        em.flush();
+        assertEquals(List.of(ids[2], ids[0], ids[1]), checks.idsInSubmitOrder(List.of(ids)));
+    }
+
+    @Test
     void retriesEverythingNotDoneOldestAttemptFirst() {
         var open = round();
         var ended = round();

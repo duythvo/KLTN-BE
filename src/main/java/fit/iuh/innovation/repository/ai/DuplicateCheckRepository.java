@@ -44,4 +44,8 @@ public interface DuplicateCheckRepository extends JpaRepository<DuplicateCheck, 
 
     @Query("select c.innovationId from DuplicateCheck c where c.status = :status")
     List<String> idsByStatus(DuplicateCheck.Status status);
+
+    /** Xếp các sáng kiến theo thứ tự nộp (nộp trước đứng trước). */
+    @Query("select i.id from Innovation i where i.id in :ids order by i.submittedAt, i.id")
+    List<String> idsInSubmitOrder(java.util.Collection<String> ids);
 }
