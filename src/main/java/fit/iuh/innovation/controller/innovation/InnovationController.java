@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.*;
 public class InnovationController {
     InnovationService innovationService;
     fit.iuh.innovation.service.innovation.InnovationReviewService reviewService;
-    fit.iuh.innovation.service.form.InnovationDocumentRefresher documentRefresher;
+    fit.iuh.innovation.service.form.support.InnovationDocumentRefresher documentRefresher;
 
     @GetMapping("/review-progress")
     public ApiResponse<

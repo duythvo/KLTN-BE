@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import fit.iuh.innovation.controller.form.MarkerTemplateController;
+import fit.iuh.innovation.service.form.MarkerTemplateService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.*;
 import org.springframework.security.access.AccessDeniedException;

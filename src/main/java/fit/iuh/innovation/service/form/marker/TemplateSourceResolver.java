@@ -3,7 +3,7 @@ package fit.iuh.innovation.service.form.marker;
 import fit.iuh.innovation.dto.request.form.*;
 import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.entity.enums.*;
-import fit.iuh.innovation.service.council.CouncilScoringRules;
+import fit.iuh.innovation.service.council.support.CouncilScoringRules;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.exception.*;
 import fit.iuh.shared.repository.user.UserRepository;
@@ -667,12 +667,14 @@ public class TemplateSourceResolver {
             FieldSource source = field.source();
             if (source == null) {
                 if ("current_date".equals(field.smartType()))
-                    return fit.iuh.innovation.service.innovation.InnovationSchedule.today()
+                    return fit.iuh.innovation.service.innovation.support.InnovationSchedule.today()
                             .toString();
                 if ("academic_year".equals(field.smartType())) {
                     if (innovation != null && innovation.getInnovationRound() != null)
                         return innovation.getInnovationRound().getAcedamicYear();
-                    var date = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+                    var date =
+                            fit.iuh.innovation.service.innovation.support.InnovationSchedule
+                                    .today();
                     int year = date.getMonthValue() >= 8 ? date.getYear() : date.getYear() - 1;
                     return year + "-" + (year + 1);
                 }

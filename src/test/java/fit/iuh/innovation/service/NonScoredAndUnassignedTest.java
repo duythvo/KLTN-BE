@@ -11,8 +11,8 @@ import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
 import fit.iuh.innovation.repository.council.CouncilInnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
-import fit.iuh.innovation.service.innovation.FacultyDecisionService;
-import fit.iuh.innovation.service.innovation.UnassignedInnovationGuard;
+import fit.iuh.innovation.service.innovation.impl.FacultyDecisionServiceImpl;
+import fit.iuh.innovation.service.innovation.support.UnassignedInnovationGuard;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.Role;
 import fit.iuh.shared.entity.User;
@@ -80,7 +80,7 @@ class NonScoredAndUnassignedTest {
 
     @Test
     void facultyApprovesOrRejectsOnlyItsOwnNonScoredSubmissions() {
-        var service = new FacultyDecisionService(innovations, users);
+        var service = new FacultyDecisionServiceImpl(innovations, users);
         var a = idea("a", false, InnovationStatus.SUBMITTED, cntt);
         when(innovations.findAllById(any())).thenReturn(List.of(a));
         service.decide(List.of("a"), true);

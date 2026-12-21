@@ -7,7 +7,7 @@ import fit.iuh.innovation.repository.council.CouncilInnovationRepository;
 import fit.iuh.innovation.repository.council.CouncilRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.council.SchoolVotingService;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import fit.iuh.shared.dto.response.ApiResponse;
 import fit.iuh.shared.exception.*;
 import java.time.ZoneOffset;

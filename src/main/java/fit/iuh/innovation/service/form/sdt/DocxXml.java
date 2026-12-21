@@ -25,6 +25,9 @@ import org.xml.sax.InputSource;
  */
 public final class DocxXml {
     public static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    public static final String WP =
+            "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    public static final String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
     public static final String W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
     public static final String W15 = "http://schemas.microsoft.com/office/word/2012/wordml";
     public static final String MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";

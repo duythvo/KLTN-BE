@@ -6,7 +6,7 @@ import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.innovation.repository.form.FormTemplateRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.service.form.DocumentGenerationService;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import lombok.AccessLevel;
@@ -36,13 +36,13 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     fit.iuh.innovation.repository.council.CouncilInnovationRepository councilInnovations;
 
     InnovationRepository innovationRepository;
-    fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
+    fit.iuh.innovation.service.innovation.support.InnovationAccess innovationAccess;
     FormTemplateRepository formTemplateRepository;
     fit.iuh.innovation.repository.form.TemplateVersionRepository templateVersionRepository;
-    fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocumentService;
+    fit.iuh.innovation.service.form.MarkerDocumentService markerDocumentService;
     fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
     fit.iuh.shared.service.storage.FileStorageService fileStorageService;
-    fit.iuh.innovation.service.form.marker.FormAttachmentService formAttachments;
+    fit.iuh.innovation.service.form.FormAttachmentService formAttachments;
     tools.jackson.databind.ObjectMapper objectMapper;
 
     @Override
@@ -165,7 +165,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
         }
         if (events != null && innovation.getStatus() != InnovationStatus.DRAFT)
             events.publishEvent(
-                    new fit.iuh.innovation.ai.AiEvents.InnovationChanged(innovation.getId()));
+                    new fit.iuh.innovation.event.AiEvents.InnovationChanged(innovation.getId()));
         return generated.getId();
     }
 
@@ -248,7 +248,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
 
     @Override
     @Transactional(readOnly = true)
-    public fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput readInput(
+    public fit.iuh.innovation.service.form.MarkerDocumentService.SavedInput readInput(
             String documentId) {
         return markerDocumentService.savedInputOf(readable(documentId));
     }

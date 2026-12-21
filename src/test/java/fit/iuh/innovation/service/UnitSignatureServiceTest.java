@@ -13,10 +13,11 @@ import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.innovation.repository.form.DocumentSignatureRepository;
 import fit.iuh.innovation.repository.form.GeneratedDocumentRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.innovation.service.form.MarkerDocumentService;
 import fit.iuh.innovation.service.form.UnitSignatureService;
-import fit.iuh.innovation.service.form.marker.MarkerDocumentService;
-import fit.iuh.innovation.service.innovation.InnovationAccess;
-import fit.iuh.notification.NotificationService;
+import fit.iuh.innovation.service.form.impl.UnitSignatureServiceImpl;
+import fit.iuh.innovation.service.innovation.support.InnovationAccess;
+import fit.iuh.notification.service.NotificationService;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.entity.Role;
 import fit.iuh.shared.entity.User;
@@ -45,7 +46,7 @@ class UnitSignatureServiceTest {
     private final MarkerDocumentService markerDocuments = mock(MarkerDocumentService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final UnitSignatureService service =
-            new UnitSignatureService(
+            new UnitSignatureServiceImpl(
                     documents,
                     signatures,
                     innovations,

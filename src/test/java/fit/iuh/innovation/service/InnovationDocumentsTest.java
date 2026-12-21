@@ -12,8 +12,8 @@ import fit.iuh.innovation.repository.form.FormTemplateRepository;
 import fit.iuh.innovation.repository.form.GeneratedDocumentRepository;
 import fit.iuh.innovation.repository.form.TemplateVersionRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.innovation.service.form.MarkerDocumentService;
 import fit.iuh.innovation.service.form.impl.DocumentGenerationServiceImpl;
-import fit.iuh.innovation.service.form.marker.MarkerDocumentService;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import fit.iuh.shared.service.storage.FileStorageService;
@@ -42,7 +42,7 @@ class InnovationDocumentsTest {
     @Mock MarkerDocumentService markerDocuments;
     @Mock GeneratedDocumentRepository documents;
     @Mock FileStorageService storage;
-    @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
+    @Mock fit.iuh.innovation.service.innovation.support.InnovationAccess innovationAccess;
     @Mock fit.iuh.innovation.repository.council.CouncilInnovationRepository councilInnovations;
     @InjectMocks DocumentGenerationServiceImpl service;
 

@@ -72,7 +72,7 @@ public class User {
 
     @jakarta.persistence.Convert(
             converter =
-                    fit.iuh.shared.signature.SignatureImageConverter
+                    fit.iuh.shared.entity.converter.SignatureImageConverter
                             .class) // DB giữ khoá file, entity vẫn là data URL
     @Column(name = "signature_url", columnDefinition = "text")
     String signatureUrl;

@@ -5,7 +5,7 @@ import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Date;

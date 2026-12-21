@@ -16,7 +16,7 @@ import fit.iuh.innovation.repository.innovation.InnovationPhaseRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.innovation.InnovationRoundService;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import fit.iuh.shared.dto.response.PageResponse;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
@@ -48,7 +48,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @lombok.experimental.NonFinal
-    fit.iuh.innovation.service.innovation.UnassignedInnovationGuard unassignedGuard;
+    fit.iuh.innovation.service.innovation.support.UnassignedInnovationGuard unassignedGuard;
 
     private final CouncilInnovationRepository councilInnovationRepository;
     private final InnovationRepository innovationRepository;
@@ -68,7 +68,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
 
     /**
      * Bộ tiêu chí gửi kèm (nếu có) phải đúng quy tắc {@link
-     * fit.iuh.innovation.service.council.CouncilScoringRules#validateDefinition}.
+     * fit.iuh.innovation.service.council.support.CouncilScoringRules#validateDefinition}.
      */
     private void validateRequestedCriteria(InnovationRoundCreationRequest request) {
         if (request.innovationDecisionRequest() == null
@@ -76,7 +76,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         var mapped =
                 scoringCriteriaMapper.toScoringCriteria(
                         request.innovationDecisionRequest().scoringCriteriaRequests());
-        fit.iuh.innovation.service.council.CouncilScoringRules.validateDefinition(mapped);
+        fit.iuh.innovation.service.council.support.CouncilScoringRules.validateDefinition(mapped);
     }
 
     @Override
@@ -598,13 +598,14 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
      * đoạn chấm cùng cấp đổi ngày: hội đồng đang kết thúc cùng ngày với giai đoạn cũ thì kết thúc
      * theo giai đoạn mới; bắt đầu không sớm hơn giai đoạn mới.
      */
-    private java.util.Map<Council, fit.iuh.innovation.service.council.CouncilSchedule.Window>
+    private java.util.Map<
+                    Council, fit.iuh.innovation.service.council.support.CouncilSchedule.Window>
             followingCouncilWindows(
                     InnovationRound round,
                     List<InnovationPhase> current,
                     List<InnovationPhaseRequest> next) {
-        java.util.Map<Council, fit.iuh.innovation.service.council.CouncilSchedule.Window> out =
-                new java.util.LinkedHashMap<>();
+        java.util.Map<Council, fit.iuh.innovation.service.council.support.CouncilSchedule.Window>
+                out = new java.util.LinkedHashMap<>();
         if (next == null || next.size() != current.size()) return out;
         for (Council c :
                 councilRepository.findByInnovationRound_IdAndStatusIn(
@@ -633,7 +634,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 if (!s2.equals(start) || !e2.equals(end))
                     out.put(
                             c,
-                            new fit.iuh.innovation.service.council.CouncilSchedule.Window(s2, e2));
+                            new fit.iuh.innovation.service.council.support.CouncilSchedule.Window(
+                                    s2, e2));
             }
         }
         return out;
@@ -696,7 +698,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             if (!changed) continue;
             s.setUpdatedAt(new Date());
             var window =
-                    new fit.iuh.innovation.service.council.CouncilSchedule.Window(
+                    new fit.iuh.innovation.service.council.support.CouncilSchedule.Window(
                             s.getScoringStart(), s.getScoringEnd());
             for (Council c :
                     councilRepository.findByInnovationRound_IdAndStatusIn(
@@ -825,7 +827,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                                 ? end
                                 : InnovationSchedule.day(c.getStartDate());
                 var w =
-                        new fit.iuh.innovation.service.council.CouncilSchedule.Window(
+                        new fit.iuh.innovation.service.council.support.CouncilSchedule.Window(
                                 start,
                                 InnovationSchedule.day(c.getEndDate()).isAfter(end)
                                         ? end
@@ -919,7 +921,9 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     private void assertCouncilsStillFitScoringPhases(
             String roundId,
             List<InnovationPhaseRequest> phases,
-            java.util.Map<Council, fit.iuh.innovation.service.council.CouncilSchedule.Window>
+            java.util.Map<
+                            Council,
+                            fit.iuh.innovation.service.council.support.CouncilSchedule.Window>
                     adjusted) {
         List<Council> conflicts =
                 councilRepository
@@ -944,15 +948,15 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                                                         != null))
                         .filter(
                                 c ->
-                                        !fit.iuh.innovation.service.council.CouncilSchedule
+                                        !fit.iuh.innovation.service.council.support.CouncilSchedule
                                                 .fitsPhaseRequests(
                                                         phases,
                                                         c.getReviewCouncilLevelEnum(),
                                                         adjusted.containsKey(c)
                                                                 ? adjusted.get(c)
                                                                 : fit.iuh.innovation.service.council
-                                                                        .CouncilSchedule.windowOf(
-                                                                        c)))
+                                                                        .support.CouncilSchedule
+                                                                        .windowOf(c)))
                         .toList();
         if (!conflicts.isEmpty()) {
             log.warn(

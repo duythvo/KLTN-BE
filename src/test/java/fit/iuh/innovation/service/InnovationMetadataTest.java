@@ -35,7 +35,7 @@ class InnovationMetadataTest {
     @Mock UserRepository users;
     @Mock CouncilInnovationRepository councils;
     @Spy InnovationMapper mapper = Mappers.getMapper(InnovationMapper.class);
-    @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
+    @Mock fit.iuh.innovation.service.innovation.support.InnovationAccess innovationAccess;
     @InjectMocks InnovationServiceImpl service;
     User owner;
     InnovationRound round;

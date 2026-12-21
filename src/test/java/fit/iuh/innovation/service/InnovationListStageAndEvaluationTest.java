@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import fit.iuh.innovation.entity.InnovationDecision;
 import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.entity.enums.InnovationStatus;
-import fit.iuh.innovation.service.council.CouncilScoringRules;
+import fit.iuh.innovation.service.council.support.CouncilScoringRules;
 import fit.iuh.innovation.service.innovation.InnovationListStage;
 import fit.iuh.shared.exception.AppException;
 import org.junit.jupiter.api.Test;

@@ -6,7 +6,9 @@ import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.entity.enums.*;
 import fit.iuh.innovation.service.innovation.InnovationHistoryService;
 import fit.iuh.innovation.service.innovation.MyScheduleService;
-import fit.iuh.innovation.service.innovation.PhaseChangeNotifier;
+import fit.iuh.innovation.service.innovation.impl.InnovationHistoryServiceImpl;
+import fit.iuh.innovation.service.innovation.impl.MyScheduleServiceImpl;
+import fit.iuh.innovation.service.innovation.support.PhaseChangeNotifier;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -106,7 +108,7 @@ class PhaseScheduleFeedbackTest {
             InnovationRound r, String dept, String name, LocalDate today) {
         try {
             Method m =
-                    MyScheduleService.class.getDeclaredMethod(
+                    MyScheduleServiceImpl.class.getDeclaredMethod(
                             "build",
                             InnovationRound.class,
                             String.class,
@@ -158,7 +160,7 @@ class PhaseScheduleFeedbackTest {
                                 .build());
 
         Method m =
-                InnovationHistoryService.class.getDeclaredMethod(
+                InnovationHistoryServiceImpl.class.getDeclaredMethod(
                         "build", Innovation.class, List.class);
         m.setAccessible(true);
         var events =

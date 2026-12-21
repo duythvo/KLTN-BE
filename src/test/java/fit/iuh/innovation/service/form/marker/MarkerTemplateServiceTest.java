@@ -9,6 +9,8 @@ import fit.iuh.innovation.dto.request.form.MarkerTemplateUploadRequest;
 import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.repository.form.*;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
+import fit.iuh.innovation.service.form.MarkerTemplateService;
+import fit.iuh.innovation.service.form.impl.MarkerTemplateServiceImpl;
 import fit.iuh.innovation.service.form.sdt.SdtInspector;
 import fit.iuh.innovation.service.form.sdt.SdtTemplateValidator;
 import fit.iuh.shared.configuration.StorageProperties;

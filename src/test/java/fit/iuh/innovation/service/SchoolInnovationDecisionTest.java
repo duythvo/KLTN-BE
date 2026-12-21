@@ -9,7 +9,7 @@ import fit.iuh.innovation.entity.enums.*;
 import fit.iuh.innovation.mapper.InnovationMapper;
 import fit.iuh.innovation.repository.council.CouncilInnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
-import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionServiceImpl;
+import fit.iuh.innovation.service.innovation.impl.SchoolInnovationDecisionServiceImpl;
 import fit.iuh.shared.constant.PredefinedRole;
 import fit.iuh.shared.entity.*;
 import fit.iuh.shared.exception.AppException;

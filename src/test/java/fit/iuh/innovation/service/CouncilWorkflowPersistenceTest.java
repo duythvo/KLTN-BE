@@ -11,7 +11,7 @@ import fit.iuh.innovation.repository.council.*;
 import fit.iuh.innovation.repository.innovation.*;
 import fit.iuh.innovation.service.council.impl.CouncilServiceImpl;
 import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionService;
-import fit.iuh.innovation.service.innovation.SchoolInnovationDecisionServiceImpl;
+import fit.iuh.innovation.service.innovation.impl.SchoolInnovationDecisionServiceImpl;
 import fit.iuh.shared.constant.PredefinedRole;
 import fit.iuh.shared.entity.*;
 import fit.iuh.shared.entity.Role;
@@ -63,8 +63,8 @@ class CouncilWorkflowPersistenceTest {
     @Import({
         CouncilServiceImpl.class,
         SchoolInnovationDecisionServiceImpl.class,
-        fit.iuh.innovation.service.council.SchoolVotingServiceImpl.class,
-        fit.iuh.innovation.service.council.CouncilDistributionService.class
+        fit.iuh.innovation.service.council.impl.SchoolVotingServiceImpl.class,
+        fit.iuh.innovation.service.council.impl.CouncilDistributionServiceImpl.class
     })
     static class Config {
         @Bean
@@ -83,8 +83,8 @@ class CouncilWorkflowPersistenceTest {
         }
 
         @Bean
-        fit.iuh.notification.NotificationService notifications() {
-            return org.mockito.Mockito.mock(fit.iuh.notification.NotificationService.class);
+        fit.iuh.notification.service.NotificationService notifications() {
+            return org.mockito.Mockito.mock(fit.iuh.notification.service.NotificationService.class);
         }
     }
 

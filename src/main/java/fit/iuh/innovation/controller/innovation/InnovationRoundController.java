@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.*;
 public class InnovationRoundController {
 
     InnovationRoundService innovationRoundService;
-    fit.iuh.innovation.service.innovation.PhaseChangeNotifier phaseNotifier;
+    fit.iuh.innovation.service.innovation.support.PhaseChangeNotifier phaseNotifier;
 
     /** Sửa đợt rồi báo người liên quan nếu thời gian giai đoạn thật sự đổi. */
     private <T> T notified(String roundId, java.util.function.Supplier<T> action) {

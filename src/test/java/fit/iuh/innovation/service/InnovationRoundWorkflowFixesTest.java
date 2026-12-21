@@ -11,10 +11,10 @@ import fit.iuh.innovation.entity.enums.*;
 import fit.iuh.innovation.mapper.*;
 import fit.iuh.innovation.repository.council.CouncilRepository;
 import fit.iuh.innovation.repository.innovation.*;
-import fit.iuh.innovation.service.form.TemplateRoundGuard;
-import fit.iuh.innovation.service.innovation.InnovationRoundLifecycleServiceImpl;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.form.support.TemplateRoundGuard;
+import fit.iuh.innovation.service.innovation.impl.InnovationRoundLifecycleServiceImpl;
 import fit.iuh.innovation.service.innovation.impl.InnovationRoundServiceImpl;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.MarkerTemplateValidationException;
 import java.time.LocalDate;
@@ -183,7 +183,8 @@ class InnovationRoundWorkflowFixesTest {
                         councilService,
                         org.mockito.Mockito.mock(
                                 fit.iuh.innovation.repository.council.CouncilRepository.class),
-                        org.mockito.Mockito.mock(fit.iuh.notification.NotificationService.class));
+                        org.mockito.Mockito.mock(
+                                fit.iuh.notification.service.NotificationService.class));
         var announcing = InnovationRoundTestFixtures.accepting();
         announcing.setId("announcing");
         var start = InnovationSchedule.today().minusDays(12);

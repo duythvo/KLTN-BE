@@ -7,7 +7,7 @@ import static org.mockito.Mockito.*;
 import fit.iuh.innovation.entity.InnovationDecision;
 import fit.iuh.innovation.repository.innovation.InnovationDecisionRepository;
 import fit.iuh.innovation.service.innovation.DecisionFileService;
-import fit.iuh.innovation.service.innovation.DecisionFileServiceImpl;
+import fit.iuh.innovation.service.innovation.impl.DecisionFileServiceImpl;
 import fit.iuh.shared.configuration.StorageProperties;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.service.storage.FileStorageService;

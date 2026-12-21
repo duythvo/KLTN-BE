@@ -3,7 +3,7 @@ package fit.iuh.innovation.dto.response.council;
 import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.entity.enums.CouncilStatus;
 import fit.iuh.innovation.entity.enums.InnovationStatus;
-import fit.iuh.innovation.service.council.CouncilScoringRules;
+import fit.iuh.innovation.service.council.support.CouncilScoringRules;
 import java.util.*;
 import java.util.stream.Collectors;
 

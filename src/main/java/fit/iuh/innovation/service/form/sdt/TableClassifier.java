@@ -386,7 +386,7 @@ public class TableClassifier {
         }
     }
 
-    static String sdtTag(Element sdt) {
+    public static String sdtTag(Element sdt) {
         return val(child(child(sdt, "sdtPr"), "tag"));
     }
 

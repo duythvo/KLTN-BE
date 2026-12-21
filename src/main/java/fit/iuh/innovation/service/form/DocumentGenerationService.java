@@ -23,6 +23,5 @@ public interface DocumentGenerationService {
      */
     fit.iuh.innovation.entity.GeneratedDocument readable(String documentId);
 
-    fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput readInput(
-            String documentId);
+    fit.iuh.innovation.service.form.MarkerDocumentService.SavedInput readInput(String documentId);
 }

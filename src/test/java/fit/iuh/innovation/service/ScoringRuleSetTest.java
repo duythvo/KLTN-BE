@@ -8,7 +8,7 @@ import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.mapper.ScoringCriteriaMapper;
 import fit.iuh.innovation.repository.innovation.InnovationDecisionRepository;
 import fit.iuh.innovation.service.innovation.ScoringRuleSetService;
-import fit.iuh.innovation.service.innovation.ScoringRuleSetServiceImpl;
+import fit.iuh.innovation.service.innovation.impl.ScoringRuleSetServiceImpl;
 import fit.iuh.shared.exception.AppException;
 import java.util.*;
 import org.junit.jupiter.api.Test;

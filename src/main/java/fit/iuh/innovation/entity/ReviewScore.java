@@ -64,7 +64,7 @@ public class ReviewScore {
 
     /**
      * Kết quả kiểm tra chấm lệch — xem {@link
-     * fit.iuh.innovation.service.council.ScoreDeviationRules}.
+     * fit.iuh.innovation.service.council.support.ScoreDeviationRules}.
      */
     @Enumerated(EnumType.STRING)
     @Column(

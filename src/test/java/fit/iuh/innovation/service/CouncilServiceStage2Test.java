@@ -63,7 +63,7 @@ class CouncilServiceStage2Test {
     @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
     @Mock fit.iuh.innovation.service.council.CouncilDistributionService distribution;
     @Mock fit.iuh.innovation.repository.AdminAuditRepository audit;
-    @Mock fit.iuh.notification.NotificationService notifications;
+    @Mock fit.iuh.notification.service.NotificationService notifications;
 
     @InjectMocks private CouncilServiceImpl councilService;
 
@@ -192,12 +192,13 @@ class CouncilServiceStage2Test {
         verify(notifications, times(1)).send(sent.capture());
         var messages =
                 List.copyOf(
-                        (java.util.Collection<fit.iuh.notification.NotificationService.Message>)
+                        (java.util.Collection<
+                                        fit.iuh.notification.service.NotificationService.Message>)
                                 sent.getValue());
         assertEquals(1, messages.size());
         assertEquals("u-qlk", messages.getFirst().userId());
         assertEquals(
-                fit.iuh.notification.Notification.Type.SCORE_DEVIATION_FLAGGED,
+                fit.iuh.notification.entity.Notification.Type.SCORE_DEVIATION_FLAGGED,
                 messages.getFirst().type());
         assertEquals("/councils/c1", messages.getFirst().link());
     }
@@ -1311,7 +1312,7 @@ class CouncilServiceStage2Test {
 
     private static java.util.Date daysFromToday(int days) {
         return java.util.Date.from(
-                fit.iuh.innovation.service.innovation.InnovationSchedule.today()
+                fit.iuh.innovation.service.innovation.support.InnovationSchedule.today()
                         .plusDays(days)
                         .atStartOfDay(java.time.ZoneOffset.UTC)
                         .toInstant());
@@ -1405,7 +1406,7 @@ class CouncilServiceStage2Test {
         assertEquals(
                 4,
                 councilService.concludeExpiredKhoaCouncils(
-                        fit.iuh.innovation.service.innovation.InnovationSchedule.today()));
+                        fit.iuh.innovation.service.innovation.support.InnovationSchedule.today()));
 
         assertEquals(InnovationStatus.KHOA_APPROVED, passed.getStatus());
         assertEquals(InnovationStatus.KHOA_REJECTED, failed.getStatus());
@@ -1438,7 +1439,7 @@ class CouncilServiceStage2Test {
         when(userRepository.findByPersonalId("QLK001"))
                 .thenReturn(Optional.of(User.builder().id("u-qlk").personalId("QLK001").build()));
 
-        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        var today = fit.iuh.innovation.service.innovation.support.InnovationSchedule.today();
         councilService.remindMissingScores(today);
         councilService.remindMissingScores(today);
 
@@ -1446,16 +1447,18 @@ class CouncilServiceStage2Test {
         verify(notifications, times(2)).send(sent.capture());
         var first =
                 List.copyOf(
-                        (java.util.Collection<fit.iuh.notification.NotificationService.Message>)
+                        (java.util.Collection<
+                                        fit.iuh.notification.service.NotificationService.Message>)
                                 sent.getAllValues().get(0));
         var second =
                 List.copyOf(
-                        (java.util.Collection<fit.iuh.notification.NotificationService.Message>)
+                        (java.util.Collection<
+                                        fit.iuh.notification.service.NotificationService.Message>)
                                 sent.getAllValues().get(1));
         assertEquals(
                 java.util.Set.of("u-2", "u-qlk"),
                 first.stream()
-                        .map(fit.iuh.notification.NotificationService.Message::userId)
+                        .map(fit.iuh.notification.service.NotificationService.Message::userId)
                         .collect(java.util.stream.Collectors.toSet()),
                 "chỉ người còn thiếu phiếu và người tạo hội đồng");
         assertTrue(
@@ -1463,15 +1466,15 @@ class CouncilServiceStage2Test {
                         .allMatch(
                                 m ->
                                         m.type()
-                                                        == fit.iuh.notification.Notification.Type
-                                                                .SCORING_DEADLINE_SOON
+                                                        == fit.iuh.notification.entity.Notification
+                                                                .Type.SCORING_DEADLINE_SOON
                                                 && "/councils/c1".equals(m.link())));
         assertEquals(
                 first.stream()
-                        .map(fit.iuh.notification.NotificationService.Message::dedupKey)
+                        .map(fit.iuh.notification.service.NotificationService.Message::dedupKey)
                         .toList(),
                 second.stream()
-                        .map(fit.iuh.notification.NotificationService.Message::dedupKey)
+                        .map(fit.iuh.notification.service.NotificationService.Message::dedupKey)
                         .toList(),
                 "cùng key → hệ thống chỉ gửi một lần");
     }
@@ -1503,13 +1506,14 @@ class CouncilServiceStage2Test {
                 .thenReturn(Optional.of(User.builder().id("u-qlk").personalId("QLK001").build()));
 
         councilService.remindMissingScores(
-                fit.iuh.innovation.service.innovation.InnovationSchedule.today());
+                fit.iuh.innovation.service.innovation.support.InnovationSchedule.today());
 
         var sent = org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
         verify(notifications).send(sent.capture());
         var messages =
                 List.copyOf(
-                        (java.util.Collection<fit.iuh.notification.NotificationService.Message>)
+                        (java.util.Collection<
+                                        fit.iuh.notification.service.NotificationService.Message>)
                                 sent.getValue());
         assertEquals(
                 2,
@@ -1601,7 +1605,7 @@ class CouncilServiceStage2Test {
                 .getInnovationPhases()
                 .forEach(p -> p.setEndDate(daysFromToday(9)));
         councilService.remindMissingScores(
-                fit.iuh.innovation.service.innovation.InnovationSchedule.today());
+                fit.iuh.innovation.service.innovation.support.InnovationSchedule.today());
         verify(notifications, never()).send(any());
     }
 
@@ -1614,7 +1618,7 @@ class CouncilServiceStage2Test {
         assertEquals(
                 0,
                 councilService.concludeExpiredKhoaCouncils(
-                        fit.iuh.innovation.service.innovation.InnovationSchedule.today()));
+                        fit.iuh.innovation.service.innovation.support.InnovationSchedule.today()));
         assertEquals(CouncilStatus.IN_PROGRESS, council.getStatus());
     }
 

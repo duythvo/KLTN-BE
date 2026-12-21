@@ -25,7 +25,8 @@ class InnovationRoundAuthorizationTest {
         @Bean
         InnovationRoundController controller(InnovationRoundService service) {
             return new InnovationRoundController(
-                    service, mock(fit.iuh.innovation.service.innovation.PhaseChangeNotifier.class));
+                    service,
+                    mock(fit.iuh.innovation.service.innovation.support.PhaseChangeNotifier.class));
         }
     }
 

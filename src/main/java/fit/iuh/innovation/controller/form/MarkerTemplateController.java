@@ -3,7 +3,7 @@ package fit.iuh.innovation.controller.form;
 import fit.iuh.innovation.dto.request.form.MarkerTemplateUploadRequest;
 import fit.iuh.innovation.dto.response.form.MarkerTemplateUploadResponse;
 import fit.iuh.innovation.dto.response.form.TemplateVersionInfo;
-import fit.iuh.innovation.service.form.marker.MarkerTemplateService;
+import fit.iuh.innovation.service.form.MarkerTemplateService;
 import fit.iuh.shared.dto.response.ApiResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;

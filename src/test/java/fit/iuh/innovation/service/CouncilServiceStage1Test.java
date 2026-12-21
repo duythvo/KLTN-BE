@@ -57,7 +57,7 @@ class CouncilServiceStage1Test {
     @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
     @Mock fit.iuh.innovation.service.council.CouncilDistributionService distribution;
     @Mock fit.iuh.innovation.repository.AdminAuditRepository audit;
-    @Mock fit.iuh.notification.NotificationService notifications;
+    @Mock fit.iuh.notification.service.NotificationService notifications;
 
     @InjectMocks private CouncilServiceImpl councilService;
 
@@ -128,7 +128,7 @@ class CouncilServiceStage1Test {
                         .endDate(new Date(System.currentTimeMillis() + 30 * DAY))
                         .innovationRoundStatus(InnovationRoundStatus.ACTIVE)
                         .build();
-        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        var today = fit.iuh.innovation.service.innovation.support.InnovationSchedule.today();
         round.setInnovationPhases(
                 new HashSet<>(
                         List.of(

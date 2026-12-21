@@ -16,11 +16,11 @@ import fit.iuh.innovation.repository.council.CouncilRepository;
 import fit.iuh.innovation.repository.council.ReviewScoreRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
-import fit.iuh.innovation.service.council.CouncilSchedule;
-import fit.iuh.innovation.service.council.CouncilScoringRules;
 import fit.iuh.innovation.service.council.CouncilService;
-import fit.iuh.innovation.service.council.ScoreDeviationRules;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.council.support.CouncilSchedule;
+import fit.iuh.innovation.service.council.support.CouncilScoringRules;
+import fit.iuh.innovation.service.council.support.ScoreDeviationRules;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import fit.iuh.shared.constant.PredefinedRole;
 import fit.iuh.shared.dto.response.PageResponse;
 import fit.iuh.shared.entity.Department;
@@ -78,7 +78,7 @@ public class CouncilServiceImpl implements CouncilService {
     fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
     fit.iuh.innovation.service.council.CouncilDistributionService distribution;
     fit.iuh.innovation.repository.AdminAuditRepository audit;
-    fit.iuh.notification.NotificationService notifications;
+    fit.iuh.notification.service.NotificationService notifications;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -458,7 +458,7 @@ public class CouncilServiceImpl implements CouncilService {
                     council.getCouncilMembers().stream()
                             .filter(m -> m != member && m.getUser() != null)
                             .count();
-            if (left < fit.iuh.innovation.service.council.CouncilPlanner.MIN_REVIEWERS)
+            if (left < fit.iuh.innovation.service.council.support.CouncilPlanner.MIN_REVIEWERS)
                 throw new AppException(
                         ErrorCode.COUNCIL_MEMBER_INVALID,
                         "Không thể gỡ: “"
@@ -593,12 +593,13 @@ public class CouncilServiceImpl implements CouncilService {
 
         // báo thành viên hội đồng có bài mới cần chấm (thêm tay, vd. bài nộp trễ)
         var stamp = String.valueOf(System.currentTimeMillis());
-        List<fit.iuh.notification.NotificationService.Message> news =
+        List<fit.iuh.notification.service.NotificationService.Message> news =
                 council.getCouncilMembers().stream()
                         .filter(m -> m.getUser() != null)
                         .map(
                                 m ->
-                                        new fit.iuh.notification.NotificationService.Message(
+                                        new fit.iuh.notification.service.NotificationService
+                                                .Message(
                                                 m.getUser().getId(),
                                                 "Hội đồng nhận thêm sáng kiến",
                                                 "“"
@@ -606,7 +607,7 @@ public class CouncilServiceImpl implements CouncilService {
                                                         + "” nhận thêm "
                                                         + savedAssignments.size()
                                                         + " sáng kiến cần chấm.",
-                                                fit.iuh.notification.Notification.Type
+                                                fit.iuh.notification.entity.Notification.Type
                                                         .INNOVATION_REASSIGNED,
                                                 "/councils/" + council.getId(),
                                                 "assign-in:"
@@ -1685,13 +1686,15 @@ public class CouncilServiceImpl implements CouncilService {
                 if (missing.isEmpty() && flagged == 0) continue;
                 String day = due.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));
                 String link = "/councils/" + council.getId();
-                List<fit.iuh.notification.NotificationService.Message> messages = new ArrayList<>();
+                List<fit.iuh.notification.service.NotificationService.Message> messages =
+                        new ArrayList<>();
                 // phiếu lệch chưa xử lý: quá hạn hệ thống chốt theo điểm hiện có,
                 // nên nhắc người chấm lại và người tạo hội đồng
                 rescore.forEach(
                         (userId, n) ->
                                 messages.add(
-                                        new fit.iuh.notification.NotificationService.Message(
+                                        new fit.iuh.notification.service.NotificationService
+                                                .Message(
                                                 userId,
                                                 "Sắp hết hạn chấm lại sáng kiến",
                                                 "Bạn được yêu cầu chấm lại "
@@ -1699,7 +1702,7 @@ public class CouncilServiceImpl implements CouncilService {
                                                         + " sáng kiến, hạn "
                                                         + day
                                                         + ".",
-                                                fit.iuh.notification.Notification.Type
+                                                fit.iuh.notification.entity.Notification.Type
                                                         .SCORING_DEADLINE_SOON,
                                                 link,
                                                 "deviation-due:"
@@ -1715,8 +1718,8 @@ public class CouncilServiceImpl implements CouncilService {
                             .ifPresent(
                                     creator ->
                                             messages.add(
-                                                    new fit.iuh.notification.NotificationService
-                                                            .Message(
+                                                    new fit.iuh.notification.service
+                                                            .NotificationService.Message(
                                                             creator.getId(),
                                                             "Còn phiếu chấm lệch chưa xử lý",
                                                             "“"
@@ -1726,8 +1729,8 @@ public class CouncilServiceImpl implements CouncilService {
                                                                     + " phiếu lệch chưa xử lý, hạn "
                                                                     + day
                                                                     + "; quá hạn sẽ chốt theo điểm hiện có.",
-                                                            fit.iuh.notification.Notification.Type
-                                                                    .SCORING_DEADLINE_SOON,
+                                                            fit.iuh.notification.entity.Notification
+                                                                    .Type.SCORING_DEADLINE_SOON,
                                                             link,
                                                             "deviation-due:"
                                                                     + council.getId()
@@ -1736,7 +1739,8 @@ public class CouncilServiceImpl implements CouncilService {
                 missing.forEach(
                         (userId, n) ->
                                 messages.add(
-                                        new fit.iuh.notification.NotificationService.Message(
+                                        new fit.iuh.notification.service.NotificationService
+                                                .Message(
                                                 userId,
                                                 "Sắp hết hạn chấm sáng kiến",
                                                 "Còn "
@@ -1744,7 +1748,7 @@ public class CouncilServiceImpl implements CouncilService {
                                                         + " sáng kiến chưa chấm, hạn "
                                                         + day
                                                         + ".",
-                                                fit.iuh.notification.Notification.Type
+                                                fit.iuh.notification.entity.Notification.Type
                                                         .SCORING_DEADLINE_SOON,
                                                 link,
                                                 "score-due:"
@@ -1760,8 +1764,8 @@ public class CouncilServiceImpl implements CouncilService {
                             .ifPresent(
                                     creator ->
                                             messages.add(
-                                                    new fit.iuh.notification.NotificationService
-                                                            .Message(
+                                                    new fit.iuh.notification.service
+                                                            .NotificationService.Message(
                                                             creator.getId(),
                                                             "Hội đồng còn thiếu phiếu chấm",
                                                             "“"
@@ -1771,8 +1775,8 @@ public class CouncilServiceImpl implements CouncilService {
                                                                     + " lượt chấm, hạn "
                                                                     + day
                                                                     + "; tới hạn bài thiếu phiếu sẽ không đạt.",
-                                                            fit.iuh.notification.Notification.Type
-                                                                    .SCORING_DEADLINE_SOON,
+                                                            fit.iuh.notification.entity.Notification
+                                                                    .Type.SCORING_DEADLINE_SOON,
                                                             link,
                                                             "score-due:"
                                                                     + council.getId()
@@ -2196,7 +2200,7 @@ public class CouncilServiceImpl implements CouncilService {
                         creator ->
                                 notifications.send(
                                         List.of(
-                                                new fit.iuh.notification.NotificationService
+                                                new fit.iuh.notification.service.NotificationService
                                                         .Message(
                                                         creator.getId(),
                                                         "Phát hiện phiếu chấm lệch",
@@ -2205,8 +2209,8 @@ public class CouncilServiceImpl implements CouncilService {
                                                                 + "”: "
                                                                 + flagged
                                                                 + " phiếu lệch nhiều so với hội đồng — yêu cầu chấm lại hoặc chấp nhận kèm lý do.",
-                                                        fit.iuh.notification.Notification.Type
-                                                                .SCORE_DEVIATION_FLAGGED,
+                                                        fit.iuh.notification.entity.Notification
+                                                                .Type.SCORE_DEVIATION_FLAGGED,
                                                         "/councils/" + council.getId(),
                                                         null))));
     }
@@ -2343,14 +2347,14 @@ public class CouncilServiceImpl implements CouncilService {
         User member = score.getCouncilMember().getUser();
         notifications.send(
                 List.of(
-                        new fit.iuh.notification.NotificationService.Message(
+                        new fit.iuh.notification.service.NotificationService.Message(
                                 member.getId(),
                                 "Yêu cầu chấm lại sáng kiến",
                                 "Phiếu chấm “"
                                         + score.getInnovation().getInnovationName()
                                         + "” lệch nhiều so với các thành viên khác. Lý do: "
                                         + reason.trim(),
-                                fit.iuh.notification.Notification.Type.RESCORE_REQUESTED,
+                                fit.iuh.notification.entity.Notification.Type.RESCORE_REQUESTED,
                                 "/councils/" + councilId,
                                 "rescore:" + scoreId + ":" + saved.getRescoreCount())));
         return toScoreResponse(saved);
@@ -2543,7 +2547,7 @@ public class CouncilServiceImpl implements CouncilService {
         Innovation idea = link.getInnovation();
         long eligible =
                 target.getCouncilMembers().stream().filter(m -> m.getUser() != null).count();
-        if (eligible < fit.iuh.innovation.service.council.CouncilPlanner.MIN_REVIEWERS)
+        if (eligible < fit.iuh.innovation.service.council.support.CouncilPlanner.MIN_REVIEWERS)
             throw new AppException(
                     ErrorCode.INVALID_REQUEST,
                     "“" + target.getName() + "” chỉ có " + eligible + " thành viên (cần ≥ 3).");
@@ -2891,9 +2895,9 @@ public class CouncilServiceImpl implements CouncilService {
 
     /**
      * Ràng buộc nghiệp vụ khi gán 1 user vào 1 HĐ cụ thể: là giảng viên đang hoạt động ({@link
-     * fit.iuh.innovation.service.council.CouncilEligibility}), chưa ngồi hội đồng cùng cấp khác
-     * trong đợt, không trùng Chủ tịch/Thư ký, cùng khoa với HĐ cấp Khoa. Vai trò trong HĐ nằm ở
-     * {@code CouncilMember.role}, không cần vai trò tài khoản riêng.
+     * fit.iuh.innovation.service.council.support.CouncilEligibility}), chưa ngồi hội đồng cùng cấp
+     * khác trong đợt, không trùng Chủ tịch/Thư ký, cùng khoa với HĐ cấp Khoa. Vai trò trong HĐ nằm
+     * ở {@code CouncilMember.role}, không cần vai trò tài khoản riêng.
      */
     private void validateMemberEligibility(Council council, User user, CouncilRole role) {
         // chỉ giảng viên đang hoạt động; tài khoản chỉ có vai trò quản trị thì không
@@ -2911,7 +2915,7 @@ public class CouncilServiceImpl implements CouncilService {
                                         .getAuthentication()
                                         .getName();
         String notEligible =
-                fit.iuh.innovation.service.council.CouncilEligibility.reason(user, creator);
+                fit.iuh.innovation.service.council.support.CouncilEligibility.reason(user, creator);
         if (notEligible != null) throw new AppException(ErrorCode.INVALID_REQUEST, notEligible);
         // 0. Mỗi giảng viên chỉ thuộc một hội đồng mỗi cấp trong đợt (khối lượng chấm công bằng)
         if (council.getInnovationRound() != null

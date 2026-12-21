@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class DepartmentScheduleController {
     private final DepartmentScheduleService service;
-    private final fit.iuh.innovation.service.innovation.PhaseChangeNotifier phaseNotifier;
+    private final fit.iuh.innovation.service.innovation.support.PhaseChangeNotifier phaseNotifier;
 
     /** Sửa lịch rồi báo người trong khoa nếu ngày thật sự đổi. */
     private <T> T notified(String roundId, java.util.function.Supplier<T> action) {

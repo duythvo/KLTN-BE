@@ -1,7 +1,7 @@
 package fit.iuh.innovation.controller.form;
 
 import fit.iuh.innovation.dto.response.form.DocumentGenerateResponse;
-import fit.iuh.innovation.service.form.marker.MarkerDocumentService;
+import fit.iuh.innovation.service.form.MarkerDocumentService;
 import fit.iuh.shared.dto.response.ApiResponse;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;

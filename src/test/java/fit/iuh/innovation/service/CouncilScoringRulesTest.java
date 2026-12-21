@@ -3,7 +3,7 @@ package fit.iuh.innovation.service;
 import static org.junit.jupiter.api.Assertions.*;
 
 import fit.iuh.innovation.entity.*;
-import fit.iuh.innovation.service.council.CouncilScoringRules;
+import fit.iuh.innovation.service.council.support.CouncilScoringRules;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.exception.AppException;
 import java.util.List;

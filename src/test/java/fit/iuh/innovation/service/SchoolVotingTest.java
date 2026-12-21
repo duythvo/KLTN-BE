@@ -10,7 +10,7 @@ import fit.iuh.innovation.repository.AdminAuditRepository;
 import fit.iuh.innovation.repository.council.*;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.service.council.SchoolVotingService;
-import fit.iuh.innovation.service.council.SchoolVotingServiceImpl;
+import fit.iuh.innovation.service.council.impl.SchoolVotingServiceImpl;
 import fit.iuh.shared.entity.User;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.repository.user.UserRepository;

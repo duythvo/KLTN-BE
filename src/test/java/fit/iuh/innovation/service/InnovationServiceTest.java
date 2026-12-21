@@ -57,7 +57,7 @@ class InnovationServiceTest {
 
     @Mock private UserRepository userRepository;
 
-    @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
+    @Mock fit.iuh.innovation.service.innovation.support.InnovationAccess innovationAccess;
 
     @Mock
     fit.iuh.innovation.repository.council.CouncilInnovationRepository councilInnovationRepository;
@@ -68,7 +68,7 @@ class InnovationServiceTest {
     fit.iuh.innovation.repository.form.GeneratedDocumentRepository generatedDocumentRepository;
 
     @Mock fit.iuh.innovation.mapper.InnovationMapper innovationMapper;
-    @Mock fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocumentService;
+    @Mock fit.iuh.innovation.service.form.MarkerDocumentService markerDocumentService;
     @InjectMocks private InnovationServiceImpl innovationService;
 
     @BeforeEach
@@ -261,7 +261,7 @@ class InnovationServiceTest {
         boundRound =
                 InnovationRoundTestFixtures.scoring(
                         fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum.KHOA);
-        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        var today = fit.iuh.innovation.service.innovation.support.InnovationSchedule.today();
         boundRound
                 .getDepartmentSchedules()
                 .add(

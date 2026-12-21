@@ -5,7 +5,7 @@ import static org.mockito.Mockito.*;
 
 import fit.iuh.innovation.entity.*;
 import fit.iuh.innovation.repository.council.CouncilInnovationRepository;
-import fit.iuh.innovation.service.innovation.InnovationAccess;
+import fit.iuh.innovation.service.innovation.support.InnovationAccess;
 import fit.iuh.shared.entity.*;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.repository.user.UserRepository;

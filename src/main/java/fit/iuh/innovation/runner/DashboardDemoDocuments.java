@@ -2,8 +2,8 @@ package fit.iuh.innovation.runner;
 
 import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
-import fit.iuh.innovation.service.form.marker.FormAttachmentService;
-import fit.iuh.innovation.service.form.marker.MarkerDocumentService;
+import fit.iuh.innovation.service.form.FormAttachmentService;
+import fit.iuh.innovation.service.form.MarkerDocumentService;
 import java.io.*;
 import java.nio.file.*;
 import java.time.LocalDate;

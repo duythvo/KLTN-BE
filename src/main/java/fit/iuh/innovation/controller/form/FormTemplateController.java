@@ -32,7 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class FormTemplateController {
 
     FormTemplateService formTemplateService;
-    fit.iuh.innovation.service.form.marker.FormAttachmentService attachments;
+    fit.iuh.innovation.service.form.FormAttachmentService attachments;
 
     @PostMapping(
             value = {"/upload-file", "/{id}/upload-file"},

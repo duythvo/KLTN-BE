@@ -6,7 +6,7 @@ import fit.iuh.innovation.entity.enums.TemplateStatus;
 import fit.iuh.innovation.repository.form.*;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.form.FormTemplateService;
-import fit.iuh.innovation.service.form.marker.MarkerTemplateService;
+import fit.iuh.innovation.service.form.MarkerTemplateService;
 import fit.iuh.innovation.service.form.marker.TemplateEngines;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
@@ -55,11 +55,12 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Transactional
     public void activateTemplate(String templateId) {
         FormTemplate template = findTemplateOrThrow(templateId);
-        fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
+        fit.iuh.innovation.service.form.support.TemplateModuleAccess.require(
+                template.getTemplateType());
         if (template.getStatus() == TemplateStatus.ACTIVE) {
             throw new AppException(ErrorCode.TEMPLATE_ALREADY_ACTIVE);
         }
-        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(
+        fit.iuh.innovation.service.form.support.TemplateRoundGuard.requireEditable(
                 template.getInnovationRound(), template.getTemplateType());
         var version =
                 templateVersionRepository
@@ -143,8 +144,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         return formTemplateRepository.findAll().stream()
                 .filter(
                         t ->
-                                fit.iuh.innovation.service.form.TemplateModuleAccess.canManage(
-                                        t.getTemplateType()))
+                                fit.iuh.innovation.service.form.support.TemplateModuleAccess
+                                        .canManage(t.getTemplateType()))
                 .map(this::toListResponse)
                 .sorted(
                         Comparator.comparing(
@@ -165,7 +166,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Transactional
     public FormTemplateDetailResponse toggleLibraryTemplate(String templateId, boolean isLibrary) {
         FormTemplate template = findTemplateOrThrow(templateId);
-        fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
+        fit.iuh.innovation.service.form.support.TemplateModuleAccess.require(
+                template.getTemplateType());
         template.setIsLibraryTemplate(isLibrary);
         template = formTemplateRepository.save(template);
         log.info("Toggled library flag for template {}: {}", templateId, isLibrary);
@@ -218,7 +220,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                         .findTopByFormTemplateIdOrderByVersionNumberDesc(library.getId())
                         .orElse(null));
         String clonedId =
-                fit.iuh.innovation.service.form.TemplateModuleAccess.asSystem(
+                fit.iuh.innovation.service.form.support.TemplateModuleAccess.asSystem(
                                 () -> markerTemplates.cloneTemplate(library.getId(), roundId))
                         .id();
         formTemplateRepository
@@ -237,7 +239,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     public FormTemplateDetailResponse cloneTemplateToRound(
             String templateId, String targetRoundId) {
         FormTemplate source = findTemplateOrThrow(templateId);
-        fit.iuh.innovation.service.form.TemplateModuleAccess.require(source.getTemplateType());
+        fit.iuh.innovation.service.form.support.TemplateModuleAccess.require(
+                source.getTemplateType());
         TemplateEngines.requireV3(
                 templateVersionRepository
                         .findTopByFormTemplateIdOrderByVersionNumberDesc(templateId)
@@ -265,8 +268,9 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                 || !roundId.equals(template.getInnovationRound().getId())) {
             throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
         }
-        fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
-        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(
+        fit.iuh.innovation.service.form.support.TemplateModuleAccess.require(
+                template.getTemplateType());
+        fit.iuh.innovation.service.form.support.TemplateRoundGuard.requireEditable(
                 template.getInnovationRound());
         // Chỉ gỡ liên kết: giữ file và các văn bản đã tạo,
         // và tránh orphan removal của collection trong đợt.
@@ -278,8 +282,9 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Transactional
     public void deleteTemplate(String templateId) {
         FormTemplate template = findTemplateOrThrow(templateId);
-        fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
-        fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(
+        fit.iuh.innovation.service.form.support.TemplateModuleAccess.require(
+                template.getTemplateType());
+        fit.iuh.innovation.service.form.support.TemplateRoundGuard.requireEditable(
                 template.getInnovationRound());
 
         List<GeneratedDocument> genDocs =

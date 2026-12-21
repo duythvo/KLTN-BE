@@ -100,7 +100,7 @@ public class SdtInspector {
         return issues;
     }
 
-    static SdtInfo describe(String part, Element sdt) {
+    public static SdtInfo describe(String part, Element sdt) {
         var pr = child(sdt, "sdtPr");
         String tag = val(child(pr, "tag"));
         if (tag == null || !tag.startsWith(VariableKeys.TAG_PREFIX)) return null;

@@ -9,10 +9,10 @@ import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
-import fit.iuh.innovation.service.council.CouncilSchedule;
-import fit.iuh.innovation.service.innovation.DepartmentScheduleService;
+import fit.iuh.innovation.service.council.support.CouncilSchedule;
 import fit.iuh.innovation.service.innovation.DepartmentScheduleService.Stage;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.innovation.impl.DepartmentScheduleServiceImpl;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import fit.iuh.shared.entity.Department;
 import fit.iuh.shared.exception.AppException;
 import java.time.LocalDate;
@@ -198,15 +198,15 @@ class DepartmentScheduleRulesTest {
     void stageOfAFacultySchedule() {
         assertEquals(
                 Stage.SUBMISSION,
-                DepartmentScheduleService.stage(
+                DepartmentScheduleServiceImpl.stage(
                         today.minusDays(1), today, today.plusDays(1), today.plusDays(3), today));
         assertEquals(
                 Stage.SUBMISSION_AND_SCORING,
-                DepartmentScheduleService.stage(
+                DepartmentScheduleServiceImpl.stage(
                         today.minusDays(3), today, today.minusDays(1), today.plusDays(3), today));
         assertEquals(
                 Stage.SCORING,
-                DepartmentScheduleService.stage(
+                DepartmentScheduleServiceImpl.stage(
                         today.minusDays(3),
                         today.minusDays(2),
                         today.minusDays(1),
@@ -214,7 +214,7 @@ class DepartmentScheduleRulesTest {
                         today));
         assertEquals(
                 Stage.FINISHED,
-                DepartmentScheduleService.stage(
+                DepartmentScheduleServiceImpl.stage(
                         today.minusDays(9),
                         today.minusDays(5),
                         today.minusDays(4),
@@ -222,7 +222,7 @@ class DepartmentScheduleRulesTest {
                         today));
         assertEquals(
                 Stage.NOT_STARTED,
-                DepartmentScheduleService.stage(
+                DepartmentScheduleServiceImpl.stage(
                         today.plusDays(1),
                         today.plusDays(2),
                         today.plusDays(3),

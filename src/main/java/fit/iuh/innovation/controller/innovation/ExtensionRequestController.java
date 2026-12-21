@@ -2,8 +2,8 @@ package fit.iuh.innovation.controller.innovation;
 
 import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
-import fit.iuh.notification.Notification;
-import fit.iuh.notification.NotificationService;
+import fit.iuh.notification.entity.Notification;
+import fit.iuh.notification.service.NotificationService;
 import fit.iuh.shared.constant.PredefinedRole;
 import fit.iuh.shared.dto.response.ApiResponse;
 import fit.iuh.shared.entity.Department;
@@ -26,8 +26,8 @@ import org.springframework.web.bind.annotation.*;
 
 /**
  * Khoa đề nghị Phòng QLKH gia hạn giai đoạn của đợt (mục 12): chỉ gửi thông báo tới QLKH kèm link
- * sửa đợt. QLKH sửa đợt thì {@link fit.iuh.innovation.service.innovation.PhaseChangeNotifier} tự
- * báo lại cho khoa.
+ * sửa đợt. QLKH sửa đợt thì {@link
+ * fit.iuh.innovation.service.innovation.support.PhaseChangeNotifier} tự báo lại cho khoa.
  */
 @RestController
 @RequestMapping(

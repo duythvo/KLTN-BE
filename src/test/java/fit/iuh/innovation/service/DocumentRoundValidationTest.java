@@ -26,7 +26,7 @@ class DocumentRoundValidationTest {
     @Mock InnovationRepository innovations;
     @Mock FormTemplateRepository templates;
     @Mock fit.iuh.innovation.repository.form.TemplateVersionRepository versions;
-    @Mock fit.iuh.innovation.service.innovation.InnovationAccess innovationAccess;
+    @Mock fit.iuh.innovation.service.innovation.support.InnovationAccess innovationAccess;
     @InjectMocks DocumentGenerationServiceImpl service;
 
     DocumentGenerateRequest request() {

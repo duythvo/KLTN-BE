@@ -43,7 +43,7 @@ public class DocumentController {
 
     DocumentGenerationService documentGenerationService;
     FileStorageService fileStorageService;
-    fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocuments;
+    fit.iuh.innovation.service.form.MarkerDocumentService markerDocuments;
 
     /** Gửi dữ liệu biểu mẫu và tạo văn bản. */
     @PostMapping("/generate")
@@ -74,10 +74,10 @@ public class DocumentController {
     /** Tải file .docx đã tạo. */
     @GetMapping("/{id}/input")
     @Operation(summary = "Read the submitted form values and their saved template version")
-    public ApiResponse<fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput>
-            readInput(@PathVariable String id) {
+    public ApiResponse<fit.iuh.innovation.service.form.MarkerDocumentService.SavedInput> readInput(
+            @PathVariable String id) {
         return ApiResponse
-                .<fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput>builder()
+                .<fit.iuh.innovation.service.form.MarkerDocumentService.SavedInput>builder()
                 .result(documentGenerationService.readInput(id))
                 .build();
     }

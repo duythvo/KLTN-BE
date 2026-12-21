@@ -60,7 +60,7 @@ class CouncilServiceStage4Test {
     @Mock fit.iuh.innovation.service.council.SchoolVotingService schoolVoting;
     @Mock fit.iuh.innovation.service.council.CouncilDistributionService distribution;
     @Mock fit.iuh.innovation.repository.AdminAuditRepository audit;
-    @Mock fit.iuh.notification.NotificationService notifications;
+    @Mock fit.iuh.notification.service.NotificationService notifications;
 
     @InjectMocks private CouncilServiceImpl councilService;
 
@@ -125,7 +125,7 @@ class CouncilServiceStage4Test {
                         .endDate(new Date(System.currentTimeMillis() + 30 * DAY))
                         .innovationRoundStatus(InnovationRoundStatus.ACTIVE)
                         .build();
-        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        var today = fit.iuh.innovation.service.innovation.support.InnovationSchedule.today();
         round.setInnovationPhases(
                 new HashSet<>(
                         List.of(
@@ -159,7 +159,7 @@ class CouncilServiceStage4Test {
     /** Đợt đang ở giai đoạn chấm cấp Trường (HĐ Trường chỉ lập trong giai đoạn này). */
     private InnovationRound schoolScoringRound() {
         InnovationRound round = openRound();
-        var today = fit.iuh.innovation.service.innovation.InnovationSchedule.today();
+        var today = fit.iuh.innovation.service.innovation.support.InnovationSchedule.today();
         round.setInnovationPhases(
                 new HashSet<>(
                         List.of(

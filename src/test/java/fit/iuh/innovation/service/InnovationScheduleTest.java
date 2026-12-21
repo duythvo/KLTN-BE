@@ -9,7 +9,7 @@ import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
 import fit.iuh.innovation.mapper.InnovationPhaseMapper;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.exception.ErrorCode;
 import java.time.Instant;

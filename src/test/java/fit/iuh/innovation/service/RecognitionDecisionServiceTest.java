@@ -11,9 +11,10 @@ import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.repository.innovation.RecognitionDecisionRepository;
-import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import fit.iuh.innovation.service.innovation.RecognitionDecisionService;
-import fit.iuh.notification.NotificationService;
+import fit.iuh.innovation.service.innovation.impl.RecognitionDecisionServiceImpl;
+import fit.iuh.innovation.service.innovation.support.InnovationSchedule;
+import fit.iuh.notification.service.NotificationService;
 import fit.iuh.shared.configuration.StorageProperties;
 import fit.iuh.shared.exception.AppException;
 import fit.iuh.shared.service.storage.FileStorageService;
@@ -32,7 +33,7 @@ class RecognitionDecisionServiceTest {
     private final FileStorageService storage = mock(FileStorageService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final RecognitionDecisionService service =
-            new RecognitionDecisionService(
+            new RecognitionDecisionServiceImpl(
                     decisions,
                     innovations,
                     rounds,
