@@ -23,17 +23,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * TEMPORARY TEST TOOL — "jump to phase" for innovation rounds, so each phase can be tested without
- * waiting for its date.
+ * CÔNG CỤ TEST TẠM THỜI — "nhảy tới giai đoạn" của đợt sáng kiến, để test từng giai đoạn mà không
+ * phải chờ tới ngày.
  *
- * <p>It moves the whole schedule of a round (round, phases, councils) by the same number of days so
- * the chosen phase starts today, then runs the daily lifecycle job (auto-publication, completion)
- * exactly as production would. Nothing else in the app depends on this package.
+ * <p>Dời toàn bộ lịch của đợt (đợt, giai đoạn, hội đồng) cùng một số ngày để giai đoạn được chọn
+ * bắt đầu hôm nay, rồi chạy việc hằng ngày của đợt (chốt cấp Trường, kết thúc đợt) đúng như môi
+ * trường thật. Không phần nào khác của ứng dụng phụ thuộc package này.
  *
- * <p>Enabled only with {@code app.test-tools.enabled=true} (APP_TEST_TOOLS_ENABLED=true in .env)
- * and only for system admins. To remove: delete this package, the folder
- * KLTN-FE/src/features/testTools, the {@code <RoundPhaseJumpPanel/>} line in RoundOverviewTab.tsx
- * and APP_TEST_TOOLS_ENABLED from .env and application.yaml.
+ * <p>Chỉ bật khi {@code app.test-tools.enabled=true} (APP_TEST_TOOLS_ENABLED=true trong .env) và
+ * chỉ cho quản trị hệ thống. Muốn gỡ: xóa package này, thư mục KLTN-FE/src/features/testTools, dòng
+ * {@code <RoundPhaseJumpPanel/>} trong RoundOverviewTab.tsx và APP_TEST_TOOLS_ENABLED khỏi .env và
+ * application.yaml.
  */
 @RestController
 @RequestMapping("/api/test-tools")
@@ -48,7 +48,7 @@ public class TestToolsController {
     private final InnovationRoundLifecycleService lifecycle;
     private final TransactionTemplate tx;
 
-    /** Lets the UI show the panel only when the tools are switched on. */
+    /** Cho giao diện chỉ hiện panel khi công cụ đang bật. */
     @GetMapping("/status")
     public ApiResponse<Map<String, Boolean>> status() {
         return ApiResponse.<Map<String, Boolean>>builder().result(Map.of("enabled", true)).build();
@@ -66,9 +66,8 @@ public class TestToolsController {
             allEntries = true)
     public ApiResponse<Object> jumpToPhase(
             @PathVariable String roundId, @RequestParam int phaseOrder) {
-        // Each step commits on its own (like the real scheduler): the date shift is saved even if a
-        // later step fails,
-        // and the daily job never runs inside the shift's persistence context.
+        // Mỗi bước tự commit (như scheduler thật): việc dời ngày được lưu kể cả khi bước sau lỗi,
+        // và việc hằng ngày không bao giờ chạy trong persistence context của bước dời ngày.
         long[] days = new long[1];
         boolean draft =
                 Boolean.TRUE.equals(
@@ -107,8 +106,8 @@ public class TestToolsController {
                                                                                     + phaseOrder
                                                                                     + "."));
 
-                                    // days to move back so the target phase starts today
-                                    // (negative = move forward, i.e. reopen an earlier phase)
+                                    // số ngày cần lùi để giai đoạn đích bắt đầu hôm nay
+                                    // (âm = dời tới, tức mở lại một giai đoạn trước đó)
                                     days[0] =
                                             ChronoUnit.DAYS.between(
                                                     InnovationSchedule.today(),
@@ -127,8 +126,8 @@ public class TestToolsController {
         // đợt nháp: kích hoạt trước ngày như bấm "Kích hoạt"
         // (kiểm tra lịch + bắt buộc Mẫu 1/2, kích hoạt mẫu của đợt)
         if (draft) roundService.activateInnovationRound(roundId);
-        lifecycle.runDaily(); // e.g. reaching the announcement phase publishes school-approved
-        // innovations
+        // vd. tới giai đoạn Công bố thì chốt các hội đồng Trường
+        lifecycle.runDaily();
         return ApiResponse.<Object>builder()
                 .message(
                         "Đã chuyển tới giai đoạn "

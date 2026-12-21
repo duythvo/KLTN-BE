@@ -12,7 +12,7 @@ public interface AdminAuditRepository extends JpaRepository<AdminAuditEvent, Str
     java.util.List<AdminAuditEvent> findByTargetInAndActionInOrderByCreatedAtAsc(
             java.util.Collection<String> targets, java.util.Collection<String> actions);
 
-    /** keyword and action are never null ("" matches everything). */
+    /** keyword và action không bao giờ null ("" khớp tất cả). */
     @Query(
             """
             select e from AdminAuditEvent e

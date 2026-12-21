@@ -23,7 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-/** Moves the isolated practice dataset forward in time; production scheduling stays unchanged. */
+/** Đẩy bộ dữ liệu luyện tập (tách riêng) tới trước theo thời gian; lịch chạy thật không đổi. */
 @RestController
 @Profile("demo")
 @RequestMapping("/api/demo/workflow")

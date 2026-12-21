@@ -16,15 +16,15 @@ public interface FormTemplateRepository extends JpaRepository<FormTemplate, Stri
     Optional<FormTemplate> findForMarkerUpdate(
             @org.springframework.data.repository.query.Param("id") String id);
 
-    /** Find all templates belonging to a specific innovation round */
+    /** Mọi biểu mẫu của một đợt sáng kiến. */
     List<FormTemplate> findByInnovationRoundId(String roundId);
 
-    /** Find templates by round and status (e.g. only ACTIVE templates) */
+    /** Biểu mẫu theo đợt và trạng thái (vd. chỉ ACTIVE). */
     List<FormTemplate> findByInnovationRoundIdAndStatus(String roundId, TemplateStatus status);
 
-    /** Find a specific template within a round */
+    /** Một biểu mẫu cụ thể trong đợt. */
     Optional<FormTemplate> findByIdAndInnovationRoundId(String id, String roundId);
 
-    /** Find all templates flagged for the system Template Library */
+    /** Mọi biểu mẫu được đánh dấu thuộc Thư viện biểu mẫu. */
     List<FormTemplate> findByIsLibraryTemplateTrue();
 }

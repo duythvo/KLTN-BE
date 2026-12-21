@@ -118,7 +118,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         if (Boolean.TRUE.equals(
                 redisCall(() -> redisTemplate.hasKey("login-lock:" + request.personalId()))))
             throw new AppException(ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
-        // same error for unknown account and wrong password, so account ids cannot be probed
+        // cùng một lỗi cho tài khoản không tồn tại và sai mật khẩu, để không dò được mã tài khoản
         var user = userRepository.findByPersonalId(request.personalId()).orElse(null);
         boolean passwordOk =
                 user != null && passwordEncoder.matches(request.password(), user.getPassword());
@@ -139,7 +139,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         var userResponse = userMapper.toUserResponse(user);
         userResponse.setNoPassword(!StringUtils.hasText(user.getPassword()));
 
-        // Pre-warm the cache for /users/my-info
+        // Nạp trước cache cho /users/my-info
         if (cacheManager != null) {
             try {
                 var cache = cacheManager.getCache("user");
@@ -160,7 +160,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     static final int MAX_FAILED_LOGINS = 5;
 
-    // 5 wrong passwords within 15 minutes lock the account id for 15 minutes
+    // sai mật khẩu 5 lần trong 15 phút thì khóa mã tài khoản 15 phút
     private void recordFailedLogin(String personalId) {
         String key = "login-fail:" + personalId;
         redisCall(
@@ -176,8 +176,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 });
     }
 
-    // shortcut: without Redis the login limit is skipped
-    // (as the token blacklist is), so local runs keep working
+    // tạm thời: không có Redis thì bỏ qua giới hạn đăng nhập
+    // (như danh sách token bị thu hồi), để chạy local vẫn được
     private <T> T redisCall(java.util.function.Supplier<T> call) {
         if (redisTemplate == null) return null;
         try {

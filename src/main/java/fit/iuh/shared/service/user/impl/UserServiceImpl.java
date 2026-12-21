@@ -252,7 +252,7 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
                 .equals(SecurityContextHolder.getContext().getAuthentication().getName())) {
             throw new AppException(ErrorCode.ADMIN_SELF_MODIFICATION);
         }
-        // Keep research records and signatures linked to the account.
+        // Giữ liên kết hồ sơ nghiên cứu và chữ ký với tài khoản.
         user.setDisabled(true);
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);

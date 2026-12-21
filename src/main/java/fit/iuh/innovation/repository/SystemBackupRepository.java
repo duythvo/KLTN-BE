@@ -11,9 +11,7 @@ import org.springframework.data.repository.query.Param;
 public interface SystemBackupRepository extends JpaRepository<SystemBackup, String> {
     List<SystemBackup> findByStatus(SystemBackup.Status status);
 
-    /**
-     * keyword is never null ("" matches everything); it searches the file name, note and creator.
-     */
+    /** keyword không bao giờ null ("" khớp tất cả); tìm trong tên file, ghi chú và người tạo. */
     @Query(
             """
             select b from SystemBackup b

@@ -5,7 +5,7 @@ import java.util.Map;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-/** Request DTO for generating a document. */
+/** Yêu cầu tạo văn bản từ biểu mẫu. */
 @Data
 @Builder
 @NoArgsConstructor
@@ -24,8 +24,8 @@ public class DocumentGenerateRequest {
     String templateVersionId;
 
     /**
-     * Map of fieldKey -> value. Value can be a String, or a complex object (like a List of Maps for
-     * a table).
+     * Map khóa trường → giá trị. Giá trị có thể là chuỗi, hoặc đối tượng phức tạp (vd. danh sách
+     * Map cho một bảng).
      */
     Map<String, Object> formData;
 

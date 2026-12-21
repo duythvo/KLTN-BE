@@ -309,8 +309,8 @@ public interface InnovationRepository extends JpaRepository<Innovation, String> 
     List<Innovation> findByRecognitionDecisionIds(@Param("ids") java.util.Collection<String> ids);
 
     /**
-     * One tab of the faculty/school lists: given statuses, scored or tracking-only, optional
-     * faculty/round/keyword.
+     * Một tab của danh sách cấp Khoa / Trường: các trạng thái cho trước, có chấm điểm hoặc chỉ theo
+     * dõi, lọc tùy chọn theo khoa / đợt / từ khóa.
      */
     @Query(
             """

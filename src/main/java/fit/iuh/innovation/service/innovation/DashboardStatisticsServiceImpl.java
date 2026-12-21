@@ -185,8 +185,8 @@ public class DashboardStatisticsServiceImpl implements DashboardStatisticsServic
     }
 
     /**
-     * Submitted (non-draft) innovations per month for the last 12 months, oldest first, empty
-     * months included.
+     * Số sáng kiến đã nộp (khác nháp) theo tháng trong 12 tháng gần nhất, cũ nhất trước, kể cả
+     * tháng không có bài.
      */
     private List<InnovationStatisticsResponse.MonthlyCount> monthly(
             String roundId, String departmentId, String owner) {

@@ -37,7 +37,7 @@ public class MarkerTemplateController {
             @PathVariable String id,
             @RequestPart("metadata") MarkerTemplateUploadRequest metadata,
             // v3:
-            // may be left out when metadata.originalSha256 names the previous version's original
+            // có thể bỏ trống khi metadata.originalSha256 trùng file gốc của phiên bản trước
             @RequestPart(value = "original", required = false) MultipartFile original,
             @RequestPart("compiled") MultipartFile compiled) {
         return ApiResponse.<MarkerTemplateUploadResponse>builder()
@@ -59,8 +59,8 @@ public class MarkerTemplateController {
             @PathVariable String kind,
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
                     String ifNoneMatch) {
-        // a version never changes:
-        // the browser keeps the file and asks again only with its ETag (→ 304, no download)
+        // phiên bản không bao giờ đổi:
+        // trình duyệt giữ file và chỉ hỏi lại kèm ETag (→ 304, không tải lại)
         String etag = service.etag(id, versionId, kind);
         CacheControl cache =
                 CacheControl.maxAge(java.time.Duration.ofDays(365)).cachePrivate().immutable();

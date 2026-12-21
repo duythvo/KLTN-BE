@@ -5,68 +5,67 @@ import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Abstraction for file storage operations. Currently implemented with local filesystem; designed to
- * allow future S3 migration by swapping the implementation without changing the service layer.
+ * Lớp trừu tượng cho thao tác lưu file. Có bản cài đặt trên hệ thống file local và MinIO; đổi bản
+ * cài đặt không cần sửa tầng service.
  */
 public interface FileStorageService {
 
     /**
-     * Store a file in the given subdirectory under the base storage path.
+     * Lưu file vào thư mục con dưới thư mục gốc của kho.
      *
-     * @param file the uploaded file
-     * @param subDirectory relative path under the base storage directory (e.g.
+     * @param file file tải lên
+     * @param subDirectory đường dẫn tương đối dưới thư mục gốc (vd.
      *     "templates/round-id/template-id")
-     * @param fileName target filename (e.g. "template.docx")
-     * @return the relative path from storage base to the saved file
+     * @param fileName tên file đích (vd. "template.docx")
+     * @return đường dẫn tương đối từ thư mục gốc tới file đã lưu
      */
     String store(MultipartFile file, String subDirectory, String fileName);
 
     /**
-     * Store a file from an InputStream.
+     * Lưu file từ InputStream.
      *
-     * @param inputStream the input stream of the file content
-     * @param subDirectory relative path under the base storage directory
-     * @param fileName target filename
-     * @return the relative path from storage base to the saved file
+     * @param inputStream luồng nội dung file
+     * @param subDirectory đường dẫn tương đối dưới thư mục gốc
+     * @param fileName tên file đích
+     * @return đường dẫn tương đối từ thư mục gốc tới file đã lưu
      */
     String store(java.io.InputStream inputStream, String subDirectory, String fileName);
 
     /**
-     * Load a file as a Spring Resource for download/streaming.
+     * Đọc file dạng Spring Resource để tải về / stream.
      *
-     * @param relativePath relative path from the storage base directory
-     * @return the file as a Resource
+     * @param relativePath đường dẫn tương đối từ thư mục gốc
+     * @return file dạng Resource
      */
     Resource loadAsResource(String relativePath);
 
     /**
-     * Delete a file from storage.
+     * Xóa file khỏi kho.
      *
-     * @param relativePath relative path from the storage base directory
+     * @param relativePath đường dẫn tương đối từ thư mục gốc
      */
     void delete(String relativePath);
 
     /**
-     * Resolve a relative path to its absolute filesystem path.
+     * Đổi đường dẫn tương đối thành đường dẫn tuyệt đối trên hệ thống file.
      *
-     * <p><b>NOTE:</b> Not supported by MinIO implementation — throws {@link
-     * UnsupportedOperationException}. Callers should use {@link #loadAsResource(String)} or {@link
-     * #getPresignedUrl(String, int)} instead.
+     * <p><b>LƯU Ý:</b> bản MinIO không hỗ trợ — ném {@link UnsupportedOperationException}. Hãy dùng
+     * {@link #loadAsResource(String)} hoặc {@link #getPresignedUrl(String, int)}.
      *
-     * @param relativePath relative path from the storage base directory
-     * @return the absolute Path (local filesystem only)
+     * @param relativePath đường dẫn tương đối từ thư mục gốc
+     * @return Path tuyệt đối (chỉ với lưu trữ local)
      */
     Path getFullPath(String relativePath);
 
     /**
-     * Generate a time-limited presigned URL for direct client download.
+     * Tạo URL ký sẵn có thời hạn để client tải trực tiếp.
      *
-     * <p>For MinIO, returns a signed S3-compatible URL valid for {@code expiryMinutes}. For local
-     * storage, returns the relative path unchanged (no signing).
+     * <p>MinIO: trả về URL ký kiểu S3, hiệu lực {@code expiryMinutes} phút. Lưu trữ local: trả
+     * nguyên đường dẫn tương đối (không ký).
      *
-     * @param objectKey the storage object key / relative path
-     * @param expiryMinutes how long the URL should remain valid
-     * @return a URL string the client can use to download the file
+     * @param objectKey khóa đối tượng / đường dẫn tương đối
+     * @param expiryMinutes thời gian URL còn hiệu lực
+     * @return URL client dùng để tải file
      */
     String getPresignedUrl(String objectKey, int expiryMinutes);
 }

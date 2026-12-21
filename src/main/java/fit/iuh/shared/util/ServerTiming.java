@@ -6,10 +6,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Per-request durations of the slow steps (read, validate, storage, db…), sent back in the standard
- * {@code Server-Timing} response header (shown by the browser's DevTools, Network → Timing) and
- * logged. Bound to the request thread: {@link ServerTimingAdvice} writes the header, {@link
- * ServerTimingFilter} clears it.
+ * Thời gian của các bước chậm (đọc, kiểm tra, lưu trữ, db…) trong mỗi request, gửi lại trong header
+ * chuẩn {@code Server-Timing} (xem ở DevTools của trình duyệt, Network → Timing) và ghi log. Gắn
+ * với thread của request: {@link ServerTimingAdvice} ghi header, {@link ServerTimingFilter} dọn.
  */
 public final class ServerTiming {
     private static final ThreadLocal<ServerTiming> CURRENT = new ThreadLocal<>();
@@ -20,10 +19,7 @@ public final class ServerTiming {
 
     private ServerTiming() {}
 
-    /**
-     * Starts measuring for the current request (replaces an earlier measurement of the same
-     * request).
-     */
+    /** Bắt đầu đo cho request hiện tại (thay lần đo trước của cùng request). */
     public static ServerTiming start() {
         var timing = new ServerTiming();
         CURRENT.set(timing);
@@ -38,7 +34,7 @@ public final class ServerTiming {
         CURRENT.remove();
     }
 
-    /** Time since the previous mark (or the start) is added to {@code step}. */
+    /** Thời gian từ mốc trước (hoặc lúc bắt đầu) được cộng vào {@code step}. */
     public void mark(String step) {
         long now = System.nanoTime();
         steps.merge(step, (now - last) / 1e6, Double::sum);

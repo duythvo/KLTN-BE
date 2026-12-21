@@ -2,7 +2,7 @@ package fit.iuh.innovation.dto.request.form;
 
 import java.util.List;
 
-/** JSON contract shared with template-marker-schema.v1.json and frontend FieldSchema. */
+/** Hợp đồng JSON dùng chung với template-marker-schema.v1.json và FieldSchema ở frontend. */
 @com.fasterxml.jackson.annotation.JsonInclude(
         com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 public record MarkerFieldSchema(
@@ -19,24 +19,23 @@ public record MarkerFieldSchema(
         Double confidence,
         TextStyle textStyle,
         /**
-         * Where the form takes a default value from: user_data, innovation_data, academic_year,
-         * current_date.
+         * Nguồn giá trị mặc định của ô: user_data, innovation_data, academic_year, current_date.
          */
         String smartType,
-        /** Which attribute of the user / innovation (user_data, innovation_data). */
+        /** Thuộc tính nào của người dùng / sáng kiến (với user_data, innovation_data). */
         String userFieldKey,
         Boolean repeatable,
         String placeholder,
         FieldSource source,
-        /** Bounds of a number / currency value (inclusive). */
+        /** Giới hạn của giá trị số / tiền (tính cả hai đầu). */
         Double min,
         Double max,
         /**
-         * Validation preset picked in the editor (UI label only; the rule itself is type + pattern
+         * Mẫu kiểm tra chọn trong trình soạn (chỉ là nhãn giao diện; quy tắc thật là type + pattern
          * + options + min/max).
          */
         String preset,
-        /** Signature fields: who signs and at which step of the template's signing flow. */
+        /** Ô chữ ký: ai ký và ký ở bước nào trong quy trình ký của biểu mẫu. */
         Signer signer,
         /** Read-only value computed from other fields (tổng điểm, mức đã chọn). */
         Compute compute,

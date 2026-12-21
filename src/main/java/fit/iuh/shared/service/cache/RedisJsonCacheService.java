@@ -65,8 +65,8 @@ public class RedisJsonCacheService {
     }
 
     /**
-     * Deletes every key starting with {@code prefix}. SCAN walks the keyspace in small batches;
-     * KEYS would block Redis for every client while it lists all keys.
+     * Xóa mọi khóa bắt đầu bằng {@code prefix}. SCAN duyệt keyspace theo từng lô nhỏ; KEYS sẽ chặn
+     * Redis với mọi client trong lúc liệt kê toàn bộ khóa.
      */
     public void evictByPrefix(String prefix) {
         try (var cursor =

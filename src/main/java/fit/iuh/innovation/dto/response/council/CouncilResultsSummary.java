@@ -30,8 +30,8 @@ public record CouncilResultsSummary(List<CouncilRow> councils, List<Item> items)
             Boolean passed) {}
 
     /**
-     * API shape: every council row (for the totals), the top-scored item and one page of the
-     * ranking.
+     * Dạng API: mọi dòng hội đồng (để tính tổng), sáng kiến điểm cao nhất và một trang của bảng xếp
+     * hạng.
      */
     public record Paged(
             List<CouncilRow> councils,

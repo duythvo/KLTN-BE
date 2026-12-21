@@ -59,8 +59,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(value = Exception.class)
     ResponseEntity<ApiResponse> handlingRunTimeException(Exception exception) {
-        // Framework request errors (404 path, missing param, wrong method,
-        // file too large, bad enum/type) keep their 4xx status.
+        // Lỗi request của framework (sai đường dẫn 404, thiếu tham số, sai method,
+        // file quá lớn, sai enum/kiểu) giữ mã 4xx của chúng.
         HttpStatusCode clientStatus =
                 exception instanceof ErrorResponse er
                         ? er.getStatusCode()
@@ -261,9 +261,8 @@ public class GlobalExceptionHandler {
         String msg = ErrorCode.DATA_INTEGRITY_VIOLATION.getMessage();
         if (exception.getMessage() != null
                 && exception.getMessage().contains("uk_review_score_member_innovation")) {
-            msg =
-                    ErrorCode.INNOVATION_ALREADY_SCORING
-                            .getMessage(); // double-submit race past the exists-check
+            // hai lần gửi đồng thời cùng vượt qua bước kiểm tra tồn tại
+            msg = ErrorCode.INNOVATION_ALREADY_SCORING.getMessage();
         }
         ApiResponse<?> apiResponse =
                 ApiResponse.builder()

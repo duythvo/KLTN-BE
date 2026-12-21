@@ -93,9 +93,7 @@ public class MarkerDocumentController {
                 .build();
     }
 
-    /**
-     * Filled document for an on-screen preview while the user is still typing; nothing is stored.
-     */
+    /** Văn bản đã điền để xem trước trên màn hình khi người dùng còn đang nhập; không lưu gì. */
     @PostMapping("/{id}/marker-preview")
     @PreAuthorize(
             "isAuthenticated()") // mọi người nộp sáng kiến được; quyền sở hữu kiểm tra ở service

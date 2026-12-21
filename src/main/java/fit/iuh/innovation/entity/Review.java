@@ -53,6 +53,6 @@ public class Review {
     CouncilMember councilMember;
 
     // decisionId (InitiativeDecision)
-    // - foreign key to InitiativeDecision entity : In diagram cant see this entity
+    // - khóa ngoại tới entity InitiativeDecision: trong sơ đồ không có entity này
 
 }

@@ -8,10 +8,7 @@ import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
-/**
- * Writes the {@link ServerTiming} of the request (when a service measured one) before the body is
- * sent.
- */
+/** Ghi {@link ServerTiming} của request (khi có service đã đo) trước khi gửi body. */
 @ControllerAdvice
 public class ServerTimingAdvice implements ResponseBodyAdvice<Object> {
     @Override

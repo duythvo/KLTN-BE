@@ -12,9 +12,9 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * Represents a document template (e.g. .docx) attached to an InnovationRound. Admin uploads a .docx
- * file, system scans for placeholders, and fields are configured. Users then fill in form data
- * based on these fields to generate documents.
+ * Biểu mẫu văn bản (.docx) gắn với một đợt sáng kiến (hoặc thuộc thư viện). Mỗi lần lưu tạo một
+ * {@link TemplateVersion} chứa file Word và schema trường; người dùng điền dữ liệu theo các trường
+ * đó để tạo văn bản.
  */
 @Getter
 @Setter
@@ -34,27 +34,27 @@ public class FormTemplate {
     /** Display name of this template (e.g. "Đơn đề nghị công nhận sáng kiến") */
     String name;
 
-    /** Optional description/notes about this template */
+    /** Mô tả / ghi chú về biểu mẫu (tùy chọn). */
     String description;
 
     /**
-     * Path to the uploaded .docx template file, relative to the storage base directory. Example:
+     * Đường dẫn file .docx của biểu mẫu, tính từ thư mục gốc của kho lưu trữ. Ví dụ:
      * "templates/{roundId}/{templateId}/template.docx"
      */
     @Column(name = "template_file_path")
     String templateFilePath;
 
-    /** Original filename as uploaded by the admin (e.g. "don_de_nghi.docx") */
+    /** Tên file gốc khi tải lên (vd. "don_de_nghi.docx"). */
     @Column(name = "original_file_name")
     String originalFileName;
 
-    /** Lifecycle status of this template */
+    /** Trạng thái vòng đời của biểu mẫu. */
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     @Builder.Default
     TemplateStatus status = TemplateStatus.DRAFT;
 
-    /** Standard template type code (e.g. MAU_1, MAU_2, ..., MAU_7) */
+    /** Mã loại biểu mẫu chuẩn (vd. MAU_1, MAU_2, ..., MAU_7). */
     @Column(name = "template_type")
     String templateType;
 
@@ -64,7 +64,7 @@ public class FormTemplate {
     @Column(name = "target_audience")
     String targetAudience;
 
-    /** Whether this template is saved to the system-wide Template Library */
+    /** Biểu mẫu có thuộc Thư viện biểu mẫu của hệ thống không. */
     @Column(name = "is_library_template")
     @Builder.Default
     Boolean isLibraryTemplate = false;

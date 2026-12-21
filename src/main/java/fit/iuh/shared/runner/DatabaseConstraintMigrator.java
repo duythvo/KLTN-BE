@@ -21,9 +21,9 @@ public class DatabaseConstraintMigrator implements CommandLineRunner {
     }
 
     /**
-     * Constraints, ON DELETE foreign keys and indexes that Hibernate does not create are applied
-     * here, idempotently, so a database where Flyway is off (FLYWAY_ENABLED=false, demo profile)
-     * matches the migrated ones.
+     * Các ràng buộc, khóa ngoại ON DELETE và index mà Hibernate không tạo được áp ở đây
+     * (idempotent), để database tắt Flyway (FLYWAY_ENABLED=false, profile demo) giống database đã
+     * chạy migration.
      */
     private void applySchemaExtras() {
         try {

@@ -2,7 +2,7 @@ package fit.iuh.innovation.dto.request.form;
 
 import java.util.List;
 
-/** Optional source configuration; ordinary fields keep their existing schema. */
+/** Cấu hình nguồn dữ liệu (tùy chọn); trường thường giữ nguyên schema. */
 public record FieldSource(
         String kind,
         String key,
@@ -14,8 +14,8 @@ public record FieldSource(
         String roundId,
         String criterionId,
         /**
-         * kind "system": parameters of the catalog entry (e.g. title, stage, scope, output of the
-         * award list).
+         * kind "system": tham số của mục trong danh mục nguồn (vd. tiêu đề, giai đoạn, phạm vi,
+         * dạng dữ liệu trả về của danh sách khen thưởng).
          */
         java.util.Map<String, String> params) {
     public FieldSource(

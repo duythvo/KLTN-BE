@@ -4,8 +4,8 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * A file generated for an innovation from one of its round's templates (Mẫu 1, Mẫu 2…), with the
- * files the author attached in that form.
+ * Một file tạo cho sáng kiến từ một biểu mẫu của đợt (Mẫu 1, Mẫu 2…), kèm các file tác giả đã đính
+ * kèm trong biểu mẫu đó.
  */
 public record InnovationDocumentResponse(
         String id,
@@ -14,6 +14,6 @@ public record InnovationDocumentResponse(
         String templateType,
         Date createdAt,
         List<AttachedFile> attachments) {
-    /** A file the author attached; opened through /api/form-templates/attachments/{fileToken}. */
+    /** Một file tác giả đính kèm; mở qua /api/form-templates/attachments/{fileToken}. */
     public record AttachedFile(String fileName, String fileToken) {}
 }

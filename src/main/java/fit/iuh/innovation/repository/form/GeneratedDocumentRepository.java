@@ -14,13 +14,13 @@ public interface GeneratedDocumentRepository extends JpaRepository<GeneratedDocu
             attributePaths = {"formTemplate", "templateVersion", "innovation"})
     Optional<GeneratedDocument> findById(String id);
 
-    /** Find all generated documents for an innovation */
+    /** Mọi văn bản đã tạo của một sáng kiến. */
     List<GeneratedDocument> findByInnovationId(String innovationId);
 
-    /** Find a specific generated document by ID and innovation */
+    /** Một văn bản đã tạo theo id và sáng kiến. */
     Optional<GeneratedDocument> findByIdAndInnovationId(String id, String innovationId);
 
-    /** Find all generated documents for a template */
+    /** Mọi văn bản đã tạo từ một biểu mẫu. */
     List<GeneratedDocument> findByFormTemplateId(String formTemplateId);
 
     /**
@@ -55,6 +55,6 @@ public interface GeneratedDocumentRepository extends JpaRepository<GeneratedDocu
             @org.springframework.data.repository.query.Param("departmentId") String departmentId,
             @org.springframework.data.repository.query.Param("roundId") String roundId);
 
-    /** Delete all generated documents for a template */
+    /** Xóa mọi văn bản đã tạo từ một biểu mẫu. */
     void deleteByFormTemplateId(String formTemplateId);
 }

@@ -21,7 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
 
-/** Deliberately unavailable outside the isolated demo profile. */
+/** Cố ý không dùng được ngoài profile demo tách riêng. */
 @Component
 @Profile("demo")
 @RequiredArgsConstructor

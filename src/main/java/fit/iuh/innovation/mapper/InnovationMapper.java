@@ -9,8 +9,8 @@ import org.mapstruct.Mapper;
 @Mapper(componentModel = "spring")
 public interface InnovationMapper {
 
-    // the entity column is spelled acedamicYear;
-    // without this the year of the round is empty in every innovation list
+    // cột trong entity viết là acedamicYear;
+    // thiếu dòng này thì năm học của đợt trống trong mọi danh sách sáng kiến
     @org.mapstruct.Mapping(source = "acedamicYear", target = "academicYear")
     InnovationRoundResponse toInnovationRoundResponse(InnovationRound innovationRound);
 

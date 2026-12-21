@@ -9,15 +9,15 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface TemplateVersionRepository extends JpaRepository<TemplateVersion, String> {
 
-    /** All versions for a template, newest first */
+    /** Mọi phiên bản của biểu mẫu, mới nhất trước. */
     List<TemplateVersion> findByFormTemplateIdOrderByVersionNumberDesc(String templateId);
 
-    /** The latest (highest version number) version for a template */
+    /** Phiên bản mới nhất (số phiên bản lớn nhất) của biểu mẫu. */
     Optional<TemplateVersion> findTopByFormTemplateIdOrderByVersionNumberDesc(String templateId);
 
-    /** Check if any versions exist for a template */
+    /** Biểu mẫu đã có phiên bản nào chưa. */
     boolean existsByFormTemplateId(String templateId);
 
-    /** How many versions exist for a template (used to compute next version number) */
+    /** Số phiên bản của biểu mẫu (dùng tính số phiên bản kế tiếp). */
     int countByFormTemplateId(String templateId);
 }

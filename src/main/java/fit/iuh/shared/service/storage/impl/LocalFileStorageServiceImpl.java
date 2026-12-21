@@ -28,10 +28,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
     private final StorageProperties storageProperties;
     private Path basePath;
 
-    /**
-     * Initialize the base storage directory on application startup. Creates the directory structure
-     * if it doesn't exist.
-     */
+    /** Tạo thư mục gốc của kho khi ứng dụng khởi động (nếu chưa có). */
     @PostConstruct
     public void init() {
         this.basePath = Paths.get(storageProperties.getBasePath()).toAbsolutePath().normalize();
@@ -64,7 +61,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
             }
             if (fileName.contains("..")) {
                 throw new AppException(
-                        ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED); // Basic path traversal check
+                        ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED); // chặn path traversal cơ bản
             }
 
             Path targetLocation = this.basePath.resolve(subDirectory).normalize();
@@ -72,7 +69,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
 
             Path targetPath = targetLocation.resolve(fileName).normalize();
 
-            // Security check: ensure the resolved path is still within our base path
+            // Kiểm tra bảo mật: đường dẫn sau khi resolve vẫn phải nằm trong thư mục gốc
             if (!targetPath.startsWith(basePath)) {
                 throw new AppException(ErrorCode.TEMPLATE_FILE_UPLOAD_FAILED);
             }
@@ -80,7 +77,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
             Files.copy(inputStream, targetPath, StandardCopyOption.REPLACE_EXISTING);
             log.info("File stored: {}", targetPath);
 
-            // Return relative path from base
+            // Trả về đường dẫn tương đối từ thư mục gốc
             return basePath.relativize(targetPath).toString().replace("\\", "/");
         } catch (IOException e) {
             log.error("Failed to store file: {}", fileName, e);
@@ -134,7 +131,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
 
     @Override
     public String getPresignedUrl(String objectKey, int expiryMinutes) {
-        // Local storage has no presigned URLs — return relative path as fallback
+        // Lưu trữ local không có URL ký sẵn — trả đường dẫn tương đối thay thế
         return objectKey;
     }
 }

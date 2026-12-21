@@ -6,11 +6,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Configuration properties for file storage. Reads from application.yaml under the "storage"
- * prefix.
+ * Cấu hình lưu trữ file, đọc từ application.yaml dưới tiền tố "storage".
  *
- * <p>On development (Windows): base-path = ./storage (relative to project root) On production
- * (Linux): base-path = /opt/kltn-storage or another mount point
+ * <p>Môi trường phát triển (Windows): base-path = ./storage (tính từ thư mục dự án). Môi trường
+ * thật (Linux): base-path = /opt/kltn-storage hoặc một điểm mount khác.
  */
 @Getter
 @Setter
@@ -18,18 +17,18 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "storage")
 public class StorageProperties {
 
-    /** Base directory for all stored files */
+    /** Thư mục gốc chứa mọi file. */
     private String basePath = "./storage";
 
-    /** Subdirectory for uploaded .docx templates */
+    /** Thư mục con chứa biểu mẫu .docx tải lên. */
     private String templatesDir = "templates";
 
-    /** Subdirectory for generated output documents */
+    /** Thư mục con chứa văn bản đã tạo. */
     private String generatedDir = "generated";
 
-    /** Maximum allowed file size in bytes (default: 10MB) */
+    /** Dung lượng file tối đa (byte, mặc định 10MB). */
     private long maxFileSize = 10_485_760L;
 
-    /** Public frontend URL used by durable attachment links inside generated Word documents. */
+    /** URL frontend công khai, dùng cho link đính kèm lâu dài trong văn bản Word đã tạo. */
     private String publicAppUrl = "http://localhost:5173";
 }

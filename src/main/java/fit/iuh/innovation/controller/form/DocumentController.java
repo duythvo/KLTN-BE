@@ -29,7 +29,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-/** REST controller for document generation and download. */
+/** REST controller tạo và tải văn bản từ biểu mẫu. */
 @Slf4j
 @RestController
 @RequestMapping("/api/documents")
@@ -45,7 +45,7 @@ public class DocumentController {
     FileStorageService fileStorageService;
     fit.iuh.innovation.service.form.marker.MarkerDocumentService markerDocuments;
 
-    /** Submit form data and generate a document. */
+    /** Gửi dữ liệu biểu mẫu và tạo văn bản. */
     @PostMapping("/generate")
     @PreAuthorize(
             "isAuthenticated()") // mọi người nộp sáng kiến được; quyền sở hữu kiểm tra ở service
@@ -71,7 +71,7 @@ public class DocumentController {
                 .build();
     }
 
-    /** Download a generated .docx file. */
+    /** Tải file .docx đã tạo. */
     @GetMapping("/{id}/input")
     @Operation(summary = "Read the submitted form values and their saved template version")
     public ApiResponse<fit.iuh.innovation.service.form.marker.MarkerDocumentService.SavedInput>
@@ -145,8 +145,8 @@ public class DocumentController {
             @PathVariable String id, @RequestParam(defaultValue = "docx") String format) {
         GeneratedDocument doc = documentGenerationService.readable(id);
         if (markerDocuments.dynamic(doc)) {
-            // Dynamic reports must resolve sources at download time;
-            // a storage URL would bypass that step.
+            // Văn bản có dữ liệu nguồn động phải lấy lại nguồn lúc tải;
+            // trả URL kho lưu trữ sẽ bỏ qua bước đó.
             return ApiResponse.<String>builder()
                     .result(
                             "/api/documents/"

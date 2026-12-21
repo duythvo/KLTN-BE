@@ -17,10 +17,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * REST controller for document template management.
+ * REST controller quản lý biểu mẫu.
  *
- * <p>Template administrators (QLKH-HTQT, TC-HC, system admins) reach these endpoints;
- * TemplateModuleAccess limits each to its module. All endpoints require JWT authentication.
+ * <p>Người quản trị biểu mẫu (QLKH-HTQT, TC-HC, quản trị hệ thống) dùng các endpoint này;
+ * TemplateModuleAccess giới hạn mỗi người theo phân hệ của mình. Mọi endpoint yêu cầu xác thực JWT.
  */
 @RestController
 @RequestMapping("/api/form-templates")
@@ -104,7 +104,7 @@ public class FormTemplateController {
                 .build();
     }
 
-    /** Activate a template, making it available for users. */
+    /** Kích hoạt biểu mẫu để người dùng điền được. */
     @PostMapping("/{templateId}/activate")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Activate a template")
@@ -113,7 +113,7 @@ public class FormTemplateController {
         return ApiResponse.<Void>builder().message("Template đã được kích hoạt").build();
     }
 
-    /** Get full detail of a template including all configured fields. */
+    /** Chi tiết biểu mẫu kèm toàn bộ trường đã cấu hình. */
     @GetMapping("/{templateId}")
     @Operation(summary = "Get template detail with all fields")
     ApiResponse<FormTemplateDetailResponse> getTemplateDetail(@PathVariable String templateId) {
@@ -122,7 +122,7 @@ public class FormTemplateController {
                 .build();
     }
 
-    /** List all templates for a specific innovation round. */
+    /** Các biểu mẫu của một đợt sáng kiến. */
     @GetMapping
     @Operation(summary = "List templates for an innovation round")
     ApiResponse<List<FormTemplateListResponse>> getTemplatesByRound(
@@ -132,7 +132,7 @@ public class FormTemplateController {
                 .build();
     }
 
-    /** Delete a template and its associated files. */
+    /** Xóa biểu mẫu và các file đi kèm. */
     @DeleteMapping("/{templateId}/rounds/{roundId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Operation(summary = "Remove a template from a round, keeping its library entry")

@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Engine v3 editor helpers. The editor (SuperDoc) owns the document; these endpoints only analyse
- * it and apply structural transforms (table scan) that are easier and safer on the raw OOXML.
+ * Các hàm hỗ trợ trình soạn v3. Trình soạn (SuperDoc) giữ văn bản; các endpoint này chỉ phân tích
+ * và áp các biến đổi cấu trúc (quét bảng) dễ và an toàn hơn khi làm trên OOXML thô.
  */
 @RestController
 @RequestMapping("/api/form-templates/v3")
@@ -134,8 +134,8 @@ public class SdtTemplateController {
     }
 
     /**
-     * Moves a text variable into a floating text box (or back inline) and returns the updated
-     * document.
+     * Chuyển một biến văn bản vào hộp văn bản nổi (hoặc trở lại inline) và trả về văn bản đã cập
+     * nhật.
      */
     @PostMapping(value = "/floating", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'QUAN_TRI_VIEN_QLKH_HTQT')")

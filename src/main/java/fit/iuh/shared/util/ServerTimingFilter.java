@@ -8,7 +8,7 @@ import java.io.IOException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** A pooled request thread never carries the timing of an earlier request. */
+/** Thread request lấy từ pool không bao giờ mang số đo của request trước. */
 @Component
 public class ServerTimingFilter extends OncePerRequestFilter {
     @Override

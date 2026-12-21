@@ -4,7 +4,7 @@ import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
-/** Read legacy rows safely while deployments apply the status migration. */
+/** Đọc an toàn các dòng cũ trong lúc các bản triển khai đang chạy migration trạng thái. */
 @Converter
 public class InnovationRoundStatusConverter
         implements AttributeConverter<InnovationRoundStatus, String> {

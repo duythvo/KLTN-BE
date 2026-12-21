@@ -10,14 +10,13 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * Tracks an immutable snapshot of a {@link FormTemplate}'s .docx file in MinIO.
+ * Bản chụp bất biến của file .docx của {@link FormTemplate} trong MinIO.
  *
- * <p>Every time a template's docx is re-uploaded after fields/documents have been generated from
- * it, a new TemplateVersion row is created (version number increments). A version holds its own
- * Word files and field schema (fieldsV2Json), so the documents generated from an older version keep
- * their layout.
+ * <p>Mỗi lần lưu biểu mẫu tạo một dòng TemplateVersion mới (số phiên bản tăng dần). Phiên bản giữ
+ * file Word và schema trường (fieldsV2Json) riêng, nên các văn bản tạo từ phiên bản cũ vẫn giữ bố
+ * cục của chúng.
  *
- * <p>The first upload creates version 1. Re-uploads create version 2, 3, ...
+ * <p>Lần tải đầu tạo phiên bản 1; các lần sau tạo phiên bản 2, 3, ...
  */
 @Getter
 @Setter
@@ -35,28 +34,25 @@ public class TemplateVersion {
     @Column(name = "template_version_id")
     String id;
 
-    /** The parent template this version belongs to */
+    /** Biểu mẫu chứa phiên bản này. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "form_template_id", nullable = false)
     FormTemplate formTemplate;
 
-    /**
-     * Monotonically increasing version counter within a template. Version 1 = initial upload, 2 =
-     * first re-upload, etc.
-     */
+    /** Số phiên bản tăng dần trong một biểu mẫu. 1 = lần tải đầu, 2 = lần tải lại đầu tiên, v.v. */
     @Column(name = "version_number", nullable = false)
     int versionNumber;
 
     /**
-     * MinIO object key for the immutable .docx file of this version. Example:
+     * Khóa đối tượng MinIO của file .docx bất biến của phiên bản. Ví dụ:
      * "templates/roundId/templateId/template_v2.docx"
      */
     @Column(name = "file_key", nullable = false)
     String fileKey;
 
     /**
-     * "v3" (Word content controls). Older rows may hold v1 (null) or v2: those engines were
-     * removed. Versions are immutable.
+     * "v3" (content control trong Word). Dòng cũ có thể là v1 (null) hoặc v2: các engine đó đã gỡ.
+     * Phiên bản không bao giờ thay đổi.
      */
     @Column(name = "engine_version")
     @Builder.Default
@@ -79,7 +75,7 @@ public class TemplateVersion {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "fields_v2_json", columnDefinition = "jsonb")
-    // Raw JSON avoids coupling this JSONB column to Hibernate's Jackson 2 mapper.
+    // Lưu JSON thô để cột JSONB này không phụ thuộc bộ map Jackson 2 của Hibernate.
     String fieldsV2Json;
 
     @Column(name = "archived")

@@ -17,10 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Runner to ensure that all standard roles, default departments, and demo user accounts exist upon
- * startup.
- */
+/** Chạy lúc khởi động: bảo đảm có đủ các vai trò chuẩn, các khoa mặc định và tài khoản demo. */
 @Component
 @org.springframework.context.annotation.Profile("!demo")
 @Order(1)
@@ -32,13 +29,13 @@ public class AdminUserInitializer implements CommandLineRunner {
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
 
-    // demo accounts (admin/admin, password123…)
-    // only where the dev tools are on; never in production
+    // tài khoản demo (admin/admin, password123…)
+    // chỉ tạo khi bật công cụ phát triển; không bao giờ ở môi trường thật
     @org.springframework.beans.factory.annotation.Value("${app.seed-demo-users:false}")
     private boolean seedDemoUsers;
 
-    // production: the first "admin" account is created from this env value
-    // (BOOTSTRAP_ADMIN_PASSWORD) when set
+    // môi trường thật: tài khoản "admin" đầu tiên tạo từ biến môi trường này
+    // (BOOTSTRAP_ADMIN_PASSWORD) nếu có đặt
     @org.springframework.beans.factory.annotation.Value("${app.bootstrap-admin-password:}")
     private String bootstrapAdminPassword;
 
@@ -204,7 +201,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                 allRolesSet,
                 passwordEncoder);
 
-        // 7. Seed Personas from Manual Test Cases (Table 1.1)
+        // 7. Tạo các nhân vật theo bộ ca kiểm thử thủ công (Bảng 1.1)
         // 00000001 - Quản Trị Viên Hệ Thống
         createOrUpdateUser(
                 "00000001",

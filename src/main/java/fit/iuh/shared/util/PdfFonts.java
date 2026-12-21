@@ -17,23 +17,23 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Fonts for the DOCX → PDF conversion (xdocreport / iText 2) that keep Vietnamese text.
+ * Font cho việc chuyển DOCX → PDF (xdocreport / iText 2) giữ được chữ tiếng Việt.
  *
- * <p>The default registry only knows the fonts of the system font folders; a font missing there
- * (Aptos — the default of recent Word, a cloud font —, Times New Roman on a Linux server…) silently
- * became the built-in Helvetica, whose WinAnsi encoding has no ư ơ đ ạ ố…: those letters vanished
- * from the PDF ("Mẫu số" → "Mu s"). Here a font is used only if it has the Vietnamese letters;
- * otherwise a font of the same kind (serif / sans) that has them is used.
+ * <p>Bộ đăng ký font mặc định chỉ biết font trong thư mục font hệ thống; font không có ở đó (Aptos
+ * — font mặc định của Word mới, là font đám mây —, Times New Roman trên server Linux…) âm thầm bị
+ * thay bằng Helvetica có sẵn, mà bảng mã WinAnsi của nó không có ư ơ đ ạ ố…: các chữ đó biến mất
+ * khỏi PDF ("Mẫu số" → "Mu s"). Ở đây chỉ dùng font có đủ chữ tiếng Việt; nếu không thì dùng font
+ * cùng loại (có chân / không chân) có đủ chữ.
  *
- * <p>Extra font folders: the per-user and Office cloud font folders on Windows, and {@code
- * PDF_FONTS_DIR} (environment variable or system property, several separated by the path separator)
- * — e.g. a folder with the Liberation / DejaVu fonts on a Linux server.
+ * <p>Thư mục font thêm: thư mục font theo người dùng và font đám mây Office trên Windows, và {@code
+ * PDF_FONTS_DIR} (biến môi trường hoặc system property, nhiều thư mục cách nhau bằng dấu phân cách
+ * đường dẫn) — vd. thư mục chứa font Liberation / DejaVu trên server Linux.
  */
 @Slf4j
 public final class PdfFonts implements IFontProvider {
     private static final PdfFonts INSTANCE = new PdfFonts();
 
-    /** letters a font must have to be used for Vietnamese text */
+    /** các chữ font phải có để dùng cho tiếng Việt */
     private static final String VIETNAMESE =
             "ăâđêôơưĂÂĐÊÔƠƯạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ";
 
@@ -70,14 +70,14 @@ public final class PdfFonts implements IFontProvider {
 
     private static volatile boolean registered;
 
-    /** postscript name + style → has every Vietnamese letter */
+    /** tên postscript + kiểu chữ → có đủ mọi chữ tiếng Việt không */
     private final Map<String, Boolean> vietnamese = new ConcurrentHashMap<>();
 
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
 
     private PdfFonts() {}
 
-    /** Conversion options: Unicode encoding and this font provider. */
+    /** Tùy chọn chuyển đổi: mã hóa Unicode và bộ cung cấp font này. */
     public static PdfOptions options() {
         return PdfOptions.create().fontEncoding(BaseFont.IDENTITY_H).fontProvider(INSTANCE);
     }
@@ -120,12 +120,12 @@ public final class PdfFonts implements IFontProvider {
                     ? font
                     : null;
         } catch (RuntimeException e) {
-            return null; // unreadable / unsupported font file
+            return null; // file font không đọc được / không hỗ trợ
         }
     }
 
     private static boolean isSerif(String familyName) {
-        if (familyName == null) return true; // Word documents here are mostly Times New Roman
+        if (familyName == null) return true; // văn bản ở đây phần lớn dùng Times New Roman
         String lower = familyName.toLowerCase(Locale.ROOT);
         if (lower.contains("sans")) return false;
         return SERIF_HINTS.stream().anyMatch(lower::contains);
@@ -140,7 +140,8 @@ public final class PdfFonts implements IFontProvider {
             String local = System.getenv("LOCALAPPDATA");
             if (local != null) {
                 extra.add(local + "\\Microsoft\\Windows\\Fonts");
-                extra.add(local + "\\Microsoft\\FontCache\\4\\CloudFonts"); // Office cloud fonts
+                extra.add(
+                        local + "\\Microsoft\\FontCache\\4\\CloudFonts"); // font đám mây của Office
                 // (Aptos…)
             }
             String configured = System.getProperty("PDF_FONTS_DIR", System.getenv("PDF_FONTS_DIR"));

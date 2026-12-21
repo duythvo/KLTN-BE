@@ -43,15 +43,15 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.STNumberFormat;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STStyleType;
 
 /**
- * DOCX → PDF (xdocreport / iText 2) with the fixes this project needs:
+ * DOCX → PDF (xdocreport / iText 2) kèm các bản sửa dự án cần:
  *
  * <ul>
- *   <li>fonts that keep Vietnamese letters ({@link PdfFonts});
- *   <li>list numbers computed as Word does. xdocreport fills "%1", "%2"… of a level text from the
- *       chain of list items it has met, not from the list levels: a list starting at a deeper level
- *       printed "%4." and a level-2 item without a level-1 parent printed "1.%2"; start overrides
- *       were ignored. Here every numbered paragraph gets its own numbering whose level text is the
- *       number already computed, so xdocreport only lays it out.
+ *   <li>font giữ được chữ tiếng Việt ({@link PdfFonts});
+ *   <li>số thứ tự danh sách tính như Word. xdocreport điền "%1", "%2"… của level text theo chuỗi
+ *       các mục đã gặp, không theo level của danh sách: danh sách bắt đầu ở level sâu in ra "%4.",
+ *       mục level 2 không có cha level 1 in ra "1.%2"; giá trị start override bị bỏ qua. Ở đây mỗi
+ *       đoạn có số được cấp numbering riêng với level text là số đã tính sẵn, nên xdocreport chỉ
+ *       còn dàn trang.
  * </ul>
  */
 @Slf4j
@@ -60,13 +60,13 @@ public final class DocxPdf {
 
     private DocxPdf() {}
 
-    /** Converts the document (it is modified: list numbers become literal) to PDF. */
+    /** Chuyển văn bản sang PDF (văn bản bị sửa: số thứ tự danh sách thành chữ cố định). */
     public static void convert(XWPFDocument document, OutputStream out) throws java.io.IOException {
         try {
             new Numbering(document).materialize();
         } catch (RuntimeException e) {
-            // never block the PDF because of numbering:
-            // xdocreport's own numbers are still better than nothing
+            // không bao giờ chặn tạo PDF vì đánh số:
+            // số do xdocreport tự đánh vẫn hơn là không có
             log.warn("PDF: không tính được số thứ tự danh sách: {}", e.getMessage());
         }
         try {
@@ -83,17 +83,15 @@ public final class DocxPdf {
     }
 
     /**
-     * Layout fixes xdocreport needs to match Word:
+     * Các bản sửa bố cục để xdocreport khớp với Word:
      *
      * <ul>
-     *   <li>floating pictures ({@code wp:anchor}, e.g. a signature placed under "Tác giả sáng
-     *       kiến") are positioned by xdocreport from the end of the text and land outside the page:
-     *       each becomes an inline picture in its own paragraph right after, indented by its
-     *       horizontal offset;
-     *   <li>leading spaces used to push text sideways are kept by Word but trimmed by iText: they
-     *       become no-break spaces;
-     *   <li>table cells justified on both sides are left aligned (narrow columns spread the letters
-     *       apart).
+     *   <li>ảnh nổi ({@code wp:anchor}, vd. chữ ký đặt dưới "Tác giả sáng kiến") bị xdocreport đặt
+     *       tính từ cuối đoạn văn và rơi ra ngoài trang: mỗi ảnh thành ảnh inline trong một đoạn
+     *       riêng ngay sau đó, thụt lề bằng khoảng cách ngang của nó;
+     *   <li>khoảng trắng đầu dòng dùng để đẩy chữ sang ngang được Word giữ nhưng iText cắt: đổi
+     *       thành khoảng trắng không ngắt;
+     *   <li>ô bảng căn đều hai bên được căn trái (cột hẹp làm giãn các chữ).
      * </ul>
      */
     static final class Layout {
@@ -128,7 +126,9 @@ public final class DocxPdf {
             }
         }
 
-        /** Header rows: the leading rows marked "repeat as header row", else the first row. */
+        /**
+         * Dòng tiêu đề: các dòng đầu đánh dấu "lặp lại làm dòng tiêu đề", không có thì là dòng đầu.
+         */
         static int headerRows(XWPFTable table) {
             int marked = 0;
             for (var row : table.getRows()) {
@@ -161,7 +161,7 @@ public final class DocxPdf {
                     int i = 0;
                     while (i < text.length() && text.charAt(i) == ' ') i++;
                     if (i > 0) t.setStringValue(" ".repeat(i) + text.substring(i));
-                    if (i < text.length()) return; // first visible character reached
+                    if (i < text.length()) return; // đã gặp ký tự nhìn thấy đầu tiên
                 }
                 if (!run.getCTR().getTabList().isEmpty()) return;
             }
@@ -178,7 +178,7 @@ public final class DocxPdf {
                         if (anchor.getGraphic() == null
                                 || anchor.getGraphic().getGraphicData() == null
                                 || !PICTURE.equals(anchor.getGraphic().getGraphicData().getUri()))
-                            continue; // shapes, text boxes: unchanged
+                            continue; // hình vẽ, hộp văn bản: giữ nguyên
                         moved.add(0, (CTAnchor) anchor.copy());
                         drawing.removeAnchor(a);
                     }
@@ -206,8 +206,7 @@ public final class DocxPdf {
         }
 
         /**
-         * Horizontal position of the floating picture: its alignment, or its offset from the column
-         * as a left indent.
+         * Vị trí ngang của ảnh nổi: theo căn lề của nó, hoặc khoảng cách từ cột làm thụt lề trái.
          */
         private static void place(XWPFParagraph holder, CTAnchor anchor) {
             CTPPr ppr =
@@ -238,8 +237,8 @@ public final class DocxPdf {
         }
 
         /**
-         * A new empty paragraph right after {@code p} in the same body, or null when it cannot be
-         * inserted.
+         * Một đoạn văn rỗng mới ngay sau {@code p} trong cùng thân văn bản, hoặc null khi không
+         * chèn được.
          */
         private static XWPFParagraph paragraphAfter(XWPFParagraph p) {
             try (XmlCursor cursor = p.getCTP().newCursor()) {
@@ -254,10 +253,10 @@ public final class DocxPdf {
     }
 
     /**
-     * A paragraph with its own {@code <w:spacing>} but no {@code w:line} (e.g. only before/after)
-     * inherits the line spacing of its style in Word. xdocreport does not: the leading becomes 0
-     * and every wrapped line is drawn over the previous one. The inherited value (style chain, then
-     * document defaults, else single) is written on the paragraph.
+     * Đoạn có {@code <w:spacing>} riêng nhưng không có {@code w:line} (vd. chỉ before/after) thì
+     * trong Word thừa hưởng giãn dòng từ style. xdocreport thì không: khoảng cách dòng thành 0 và
+     * mỗi dòng xuống hàng vẽ đè lên dòng trước. Giá trị thừa hưởng (chuỗi style, rồi mặc định của
+     * văn bản, không có thì đơn) được ghi thẳng vào đoạn.
      */
     static final class LineSpacing {
         private static final BigInteger SINGLE = BigInteger.valueOf(240);
@@ -282,7 +281,7 @@ public final class DocxPdf {
                             && style.getType() == STStyleType.PARAGRAPH)
                         defaultStyle = style.getStyleId();
             } catch (Exception e) {
-                // document without styles part: single spacing
+                // văn bản không có phần styles: giãn dòng đơn
             }
         }
 
@@ -316,7 +315,7 @@ public final class DocxPdf {
         }
 
         /**
-         * Line spacing of the style (following basedOn), else the document defaults; null = single.
+         * Giãn dòng của style (theo basedOn), không có thì lấy mặc định của văn bản; null = đơn.
          */
         private CTSpacing inherited(String styleId) {
             if (styleId == null) return defaults != null && defaults.isSetLine() ? defaults : null;
@@ -346,12 +345,15 @@ public final class DocxPdf {
         }
     }
 
-    /** Word list numbering, computed in document order. */
+    /** Đánh số danh sách kiểu Word, tính theo thứ tự trong văn bản. */
     static final class Numbering {
         private final XWPFDocument document;
         private final XWPFNumbering numbering;
 
-        /** counters per abstract numbering (lists sharing one continue each other) */
+        /**
+         * bộ đếm theo abstract numbering (các danh sách dùng chung một abstract thì đánh số nối
+         * tiếp)
+         */
         private final Map<BigInteger, int[]> counters = new HashMap<>();
 
         private final Map<BigInteger, boolean[]> used = new HashMap<>();
@@ -418,7 +420,7 @@ public final class DocxPdf {
             int[] count = counters.computeIfAbsent(absId, k -> new int[9]);
             boolean[] isUsed = used.computeIfAbsent(absId, k -> new boolean[9]);
             if (startedNums.add(
-                    ref.numId)) // a list instance with "restart at": its first item restarts there
+                    ref.numId)) // danh sách có "bắt đầu lại từ": mục đầu tiên đánh số lại từ đó
             for (CTNumLvl override : num.getCTNum().getLvlOverrideArray())
                     if (override.isSetStartOverride() && override.getIlvl().intValue() < 9) {
                         count[override.getIlvl().intValue()] =
@@ -430,7 +432,7 @@ public final class DocxPdf {
             isUsed[level] = true;
             for (int deeper = level + 1; deeper < 9; deeper++) isUsed[deeper] = false;
 
-            if (isBullet(lvl)) return; // bullets need no number
+            if (isBullet(lvl)) return; // gạch đầu dòng không cần số
             boolean legal = lvl.isSetIsLgl();
             Matcher m = PLACEHOLDER.matcher(lvl.getLvlText().getVal());
             StringBuilder text = new StringBuilder();
@@ -442,13 +444,13 @@ public final class DocxPdf {
             }
             m.appendTail(text);
 
-            // a numbering of its own: same levels, this level's text is the computed number
+            // numbering riêng: cùng các level, level text của level này là số đã tính
             CTAbstractNum own = (CTAbstractNum) abstractNum.copy();
             own.setAbstractNumId(nextAbstractId);
             if (own.isSetNumStyleLink()) own.unsetNumStyleLink();
             if (own.isSetStyleLink()) own.unsetStyleLink();
-            // xdocreport reads a level by its position in the array:
-            // levels 0…level, a missing one is a copy
+            // xdocreport đọc level theo vị trí trong mảng:
+            // level 0…level, level thiếu thì chép bản sao
             CTLvl[] positional = new CTLvl[level + 1];
             for (int i = 0; i <= level; i++) {
                 positional[i] = (CTLvl) (lvls[i] != null ? lvls[i] : lvl).copy();
@@ -475,8 +477,7 @@ public final class DocxPdf {
         }
 
         /**
-         * The abstract numbering holding the levels (following w:numStyleLink to the list style's
-         * numbering).
+         * Abstract numbering chứa các level (đi theo w:numStyleLink tới numbering của list style).
          */
         private CTAbstractNum definition(BigInteger abstractNumId) {
             XWPFAbstractNum abstractNum = numbering.getAbstractNum(abstractNumId);
@@ -505,7 +506,7 @@ public final class DocxPdf {
 
         private record NumRef(BigInteger numId, Integer level) {}
 
-        /** w:numPr of the paragraph, or of its style (following w:basedOn). */
+        /** w:numPr của đoạn, hoặc của style của đoạn (theo w:basedOn). */
         private NumRef numRef(XWPFParagraph paragraph) {
             CTPPr ppr = paragraph.getCTP().getPPr();
             if (ppr != null && ppr.isSetNumPr() && ppr.getNumPr().isSetNumId())
@@ -582,7 +583,7 @@ public final class DocxPdf {
             return out.toString();
         }
 
-        /** Word letters: A…Z, then AA…ZZ, AAA… */
+        /** Chữ cái kiểu Word: A…Z, rồi AA…ZZ, AAA… */
         private static String letters(int n) {
             if (n <= 0) return String.valueOf(n);
             char c = (char) ('A' + (n - 1) % 26);

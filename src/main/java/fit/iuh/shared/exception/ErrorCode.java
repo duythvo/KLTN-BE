@@ -160,7 +160,7 @@ public enum ErrorCode {
             "Tài khoản đã bị khóa/vô hiệu hóa, không thể thêm vào hội đồng",
             HttpStatus.BAD_REQUEST),
 
-    // ── Template Management error codes (2xxx) ──────────────────────────────
+    // ── Mã lỗi quản lý biểu mẫu (2xxx) ──────────────────────────────────────
     TEMPLATE_NOT_FOUND(2001, "Mẫu biểu không tồn tại", HttpStatus.NOT_FOUND),
     TEMPLATE_INVALID_FILE(2002, "File template phải có định dạng .docx", HttpStatus.BAD_REQUEST),
     TEMPLATE_NO_PLACEHOLDERS(
@@ -239,12 +239,12 @@ public enum ErrorCode {
             "Không thể đổi giai đoạn chấm điểm: có hội đồng đang hoạt động sẽ nằm ngoài khoảng thời gian mới. Hãy điều chỉnh lịch hội đồng trước",
             HttpStatus.CONFLICT),
 
-    // ── MinIO / Storage error codes (2050+) ─────────────────────────────────
+    // ── Mã lỗi MinIO / lưu trữ (2050+) ──────────────────────────────────────
     MINIO_UPLOAD_FAILED(2050, "Lỗi lưu file lên MinIO", HttpStatus.INTERNAL_SERVER_ERROR),
     MINIO_OBJECT_NOT_FOUND(2051, "File không tìm thấy trong object storage", HttpStatus.NOT_FOUND),
     MINIO_PRESIGN_FAILED(2052, "Không thể tạo presigned URL", HttpStatus.INTERNAL_SERVER_ERROR),
 
-    // ── Template versioning & run-level field errors (2060+) ─────────────────
+    // ── Mã lỗi phiên bản biểu mẫu & trường (2060+) ──────────────────────────
     TEMPLATE_VERSION_NOT_FOUND(2060, "Phiên bản template không tồn tại", HttpStatus.NOT_FOUND),
     TEMPLATE_FIELD_INVALID_OFFSET(
             2061, "Offset trường vượt quá độ dài văn bản trong run", HttpStatus.BAD_REQUEST),

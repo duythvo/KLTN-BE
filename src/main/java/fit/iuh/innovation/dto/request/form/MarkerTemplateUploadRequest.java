@@ -3,9 +3,8 @@ package fit.iuh.innovation.dto.request.form;
 import java.util.List;
 
 /**
- * @param originalSha256 SHA-256 (hex) of the original upload. When a new v3 version is saved
- *     without the "original" part, the server reuses the previous version's original if the hashes
- *     match.
+ * @param originalSha256 SHA-256 (hex) của file gốc tải lên. Khi lưu phiên bản v3 mới mà không gửi
+ *     phần "original", server dùng lại file gốc của phiên bản trước nếu mã băm khớp.
  */
 public record MarkerTemplateUploadRequest(
         String name,

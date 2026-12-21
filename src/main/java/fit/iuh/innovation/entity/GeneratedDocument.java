@@ -9,8 +9,8 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * Tracks a document generated from a FormTemplate with user-submitted data. Stores paths to both
- * the generated .docx and converted .pdf files.
+ * Văn bản tạo từ FormTemplate với dữ liệu người dùng nhập. Lưu đường dẫn file .docx đã tạo và file
+ * .pdf chuyển đổi.
  */
 @Getter
 @Setter
@@ -27,24 +27,24 @@ public class GeneratedDocument {
     @Column(name = "generated_document_id")
     String id;
 
-    /** Path to the generated .docx file, relative to storage base */
+    /** Đường dẫn file .docx đã tạo, tính từ thư mục gốc kho lưu trữ. */
     @Column(name = "docx_file_path")
     String docxFilePath;
 
-    /** Path to the converted .pdf file, relative to storage base */
+    /** Đường dẫn file .pdf chuyển đổi, tính từ thư mục gốc kho lưu trữ. */
     @Column(name = "pdf_file_path")
     String pdfFilePath;
 
-    /** Generated output filename (e.g. "don_de_nghi_nguyen_van_a.docx") */
+    /** Tên file đầu ra (vd. "don_de_nghi_nguyen_van_a.docx"). */
     @Column(name = "generated_file_name")
     String generatedFileName;
 
-    /** The innovation this document was generated for */
+    /** Sáng kiến mà văn bản này được tạo cho. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "innovation_id")
     Innovation innovation;
 
-    /** The template used to generate this document */
+    /** Biểu mẫu dùng để tạo văn bản này. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "form_template_id")
     FormTemplate formTemplate;
@@ -61,7 +61,7 @@ public class GeneratedDocument {
     @Column(name = "source_context_json", columnDefinition = "jsonb")
     String sourceContextJson;
 
-    /** ID of the user who generated this document */
+    /** Id người đã tạo văn bản. */
     @Column(name = "generated_by")
     String generatedBy;
 

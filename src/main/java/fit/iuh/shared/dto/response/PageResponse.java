@@ -22,7 +22,7 @@ public class PageResponse<T> {
     boolean hasNext;
     boolean hasPrevious;
 
-    /** One page of an already-filtered list (small lists that the service builds in memory). */
+    /** Một trang của danh sách đã lọc sẵn (danh sách nhỏ do service dựng trong bộ nhớ). */
     public static <T> PageResponse<T> slice(List<T> all, int page, int size) {
         int safeSize = Math.min(100, Math.max(1, size));
         int safePage = Math.max(0, page);

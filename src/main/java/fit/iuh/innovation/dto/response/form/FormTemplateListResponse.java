@@ -5,7 +5,7 @@ import java.util.Date;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-/** Summary response DTO for listing form templates (without field details). */
+/** Response tóm tắt để liệt kê biểu mẫu (không kèm chi tiết trường). */
 @Data
 @Builder
 @NoArgsConstructor

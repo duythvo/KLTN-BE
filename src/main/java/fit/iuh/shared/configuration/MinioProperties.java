@@ -6,8 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Typed configuration properties for MinIO object storage. Reads from application.yaml under the
- * "minio" prefix.
+ * Cấu hình kho lưu trữ đối tượng MinIO, đọc từ application.yaml dưới tiền tố "minio".
  *
  * <pre>
  * minio:
@@ -23,15 +22,15 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "minio")
 public class MinioProperties {
 
-    /** MinIO server endpoint URL (e.g. http://localhost:9000) */
+    /** URL máy chủ MinIO (vd. http://localhost:9000). */
     private String endpoint;
 
-    /** Access key (MinIO root user or IAM key) */
+    /** Access key (tài khoản root MinIO hoặc khóa IAM). */
     private String accessKey;
 
-    /** Secret key (MinIO root password or IAM secret) */
+    /** Secret key (mật khẩu root MinIO hoặc secret IAM). */
     private String secretKey;
 
-    /** The bucket where all template and generated files are stored */
+    /** Bucket chứa mọi file biểu mẫu và văn bản đã tạo. */
     private String bucketName;
 }

@@ -165,7 +165,7 @@ public class MinioMigrationRunner implements CommandLineRunner {
     }
 
     private int migrateFile(Path basePath, String objectKey) {
-        // Skip if already in MinIO (idempotent)
+        // Bỏ qua nếu đã có trong MinIO (idempotent)
         if (existsInMinio(objectKey)) {
             log.debug("Already in MinIO, skipping: {}", objectKey);
             return 0;
