@@ -45,6 +45,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+/**
+ * Cài đặt {@link CouncilService}.
+ *
+ * <p>Hai quy tắc chốt kết quả (dùng chung cho hội đồng Khoa và hội đồng Trường chấm điểm):
+ *
+ * <ul>
+ *   <li><b>Quy tắc 1</b> – đủ phiếu của mọi thành viên, trung bình ≥ điểm đạt, không còn phiếu lệch
+ *       chờ xử lý → duyệt ngay ({@link #approveIfAllScored}).
+ *   <li><b>Quy tắc 2</b> – hết hạn chấm → chốt theo phiếu đã có: đủ phiếu và trung bình ≥ điểm đạt
+ *       là đạt, còn lại không đạt; phiếu lệch chưa xử lý ghi "quá hạn" ({@link #settleCouncil}).
+ * </ul>
+ *
+ * Hội đồng Khoa đóng xong thì bài đạt được chia đều sang các hội đồng Trường của đợt.
+ *
+ * <p>Hội đồng Trường còn dùng biểu quyết cũ được giao cho {@code SchoolVotingService}.
+ */
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -169,8 +185,8 @@ public class CouncilServiceImpl implements CouncilService {
                         .build();
 
         addMembersToCouncil(council, request.members());
-        // HĐ Khoa chỉ lập trong thời gian chấm cấp Khoa, HĐ Trường chỉ lập trong thời gian chấm cấp
-        // Trường
+        // HĐ Khoa chỉ lập trong thời gian chấm cấp Khoa,
+        // HĐ Trường chỉ lập trong thời gian chấm cấp Trường
         if (!InnovationSchedule.canScore(
                 round,
                 level,
@@ -185,8 +201,8 @@ public class CouncilServiceImpl implements CouncilService {
         Council savedCouncil =
                 saveCouncilWithUniqueCode(
                         council, StringUtils.hasText(request.code()), level, department);
-        // thêm một hội đồng khi đã có hội đồng khác: chia lại cả bài chưa ai chấm để hội đồng mới
-        // không trống
+        // thêm một hội đồng khi đã có hội đồng khác:
+        // chia lại cả bài chưa ai chấm để hội đồng mới không trống
         if (autoAssign)
             distribution.distribute(
                     round.getId(),
@@ -372,8 +388,8 @@ public class CouncilServiceImpl implements CouncilService {
 
         validateMemberEligibility(council, user, request.role());
 
-        // Vai trò trong HĐ chỉ nằm ở CouncilMember.role, KHÔNG thay đổi user.roles (global
-        // authority).
+        // Vai trò trong HĐ chỉ nằm ở CouncilMember.role,
+        // KHÔNG thay đổi user.roles (quyền toàn hệ thống).
         CouncilMember member =
                 CouncilMember.builder().council(council).user(user).role(request.role()).build();
 
@@ -489,7 +505,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.INNOVATION_NOT_EXISTED);
         }
 
-        // 1. Validate Innovation status, round, department matching
+        // 1. Kiểm tra từng sáng kiến: chưa thuộc hội đồng nào, đúng đợt, đúng trạng thái, đúng khoa
         for (Innovation innovation : innovations) {
             if (councilInnovationRepository.existsByCouncil_IdAndInnovation_Id(
                     councilId, innovation.getId())) {
@@ -515,8 +531,8 @@ public class CouncilServiceImpl implements CouncilService {
                 throw new AppException(ErrorCode.INVALID_INNOVATION_ROUND);
             }
 
-            // đã kiểm tra không thuộc hội đồng nào khác: bài "Chờ chấm" còn sót lại của hội đồng đã
-            // huỷ cũng phân công được
+            // đã kiểm tra không thuộc hội đồng nào khác:
+            // bài "Chờ chấm" còn sót lại của hội đồng đã huỷ cũng phân công được
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) {
                 if (innovation.getStatus() != InnovationStatus.SUBMITTED
                         && innovation.getStatus() != InnovationStatus.PENDING_KHOA_REVIEW) {
@@ -558,7 +574,7 @@ public class CouncilServiceImpl implements CouncilService {
 
             assignedInnovations.add(councilInnovation);
 
-            // State machine status transition
+            // Chuyển trạng thái sáng kiến sang "chờ hội đồng chấm" theo cấp
             if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.KHOA) {
                 innovation.setStatus(InnovationStatus.PENDING_KHOA_REVIEW);
             } else if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG) {
@@ -1193,9 +1209,10 @@ public class CouncilServiceImpl implements CouncilService {
             innovationRoundRepository.findForCouncilCreation(council.getInnovationRound().getId());
         boolean legacy = schoolVoting.legacyVoting(council);
         if (council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG
-                // only innovations already in a council's pipeline block completion; never-assigned
-                // ones (e.g. a faculty
-                // without a council) stay SUBMITTED and must not lock the school council forever
+                // chỉ bài đã vào quy trình hội đồng mới chặn đóng hội đồng; bài chưa từng được phân
+                // công
+                // (vd. khoa không lập hội đồng) vẫn ở trạng thái Đã nộp và không được khoá hội đồng
+                // Trường mãi
                 && innovationRepository.existsByInnovationRound_IdAndIsScoreTrueAndStatusIn(
                         council.getInnovationRound().getId(),
                         legacy
@@ -1203,8 +1220,8 @@ public class CouncilServiceImpl implements CouncilService {
                                         InnovationStatus.PENDING_KHOA_REVIEW,
                                         InnovationStatus.KHOA_APPROVED,
                                         InnovationStatus.PENDING_TRUONG_REVIEW)
-                                // nhiều hội đồng Trường: bài chờ ở hội đồng khác không chặn; chỉ
-                                // chặn khi Khoa còn có thể chuyển bài lên
+                                // nhiều hội đồng Trường: bài chờ ở hội đồng khác không chặn;
+                                // chỉ chặn khi Khoa còn có thể chuyển bài lên
                                 : List.of(
                                         InnovationStatus.PENDING_KHOA_REVIEW,
                                         InnovationStatus.KHOA_APPROVED)))
@@ -1282,7 +1299,11 @@ public class CouncilServiceImpl implements CouncilService {
                             + " phiếu lệch chưa xử lý — yêu cầu chấm lại hoặc chấp nhận trước khi đóng hội đồng.");
     }
 
-    /** Puts every faculty-approved innovation of the round into the round's school council(s). */
+    /**
+     * Chia đều các sáng kiến vừa đạt cấp Khoa của đợt vào các hội đồng Trường (khóa các hội đồng
+     * Trường trước để hai lần chuyển đồng thời không gán trùng). Đợt chưa có hội đồng Trường thì
+     * bài chờ.
+     */
     private void forwardToSchool(String roundId) {
         List<Council> schools =
                 councilRepository.findByInnovationRound_Id(roundId).stream()
@@ -1291,12 +1312,13 @@ public class CouncilServiceImpl implements CouncilService {
         if (schools.isEmpty()) return;
         for (Council school : schools)
             entityManager.refresh(school, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        // nhiều hội đồng Trường: chia đều bài vừa đạt cấp Khoa (ít tải nhất, tránh tác giả, ưu tiên
-        // tránh cùng khoa)
+        // nhiều hội đồng Trường: chia đều bài vừa đạt cấp Khoa
+        // (ít tải nhất, tránh tác giả, ưu tiên tránh cùng khoa)
         distribution.distribute(
                 roundId, ReviewCouncilLevelEnum.TRUONG, null, false, actorOrSystem());
     }
 
+    /** Mã người đang đăng nhập, hoặc {@code "SYSTEM"} khi chạy từ tác vụ định kỳ. */
     private static String actorOrSystem() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         return auth == null || auth.getName() == null || "anonymousUser".equals(auth.getName())
@@ -1305,8 +1327,8 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * Rule 1: once every eligible member has scored and the average passes, the faculty approves
-     * right away.
+     * Quy tắc 1: mọi thành viên đã chấm và trung bình đạt (không còn phiếu lệch chờ xử lý) thì
+     * duyệt ngay. Cấp Khoa: chuyển luôn bài sang hội đồng Trường.
      */
     private void approveIfAllScored(Council council, Innovation innovation) {
         if (schoolVoting.legacyVoting(council) || !allScoredAndPassing(council, innovation)) return;
@@ -1321,8 +1343,8 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * Below the passing score it stays pending until the council's deadline (members may still
-     * revise).
+     * Đủ phiếu, không còn phiếu lệch chờ xử lý và trung bình ≥ điểm đạt. Dưới điểm đạt thì bài vẫn
+     * chờ tới hạn chấm (thành viên còn sửa phiếu được).
      */
     private boolean allScoredAndPassing(Council council, Innovation innovation) {
         if (!innovation.isScore()
@@ -1347,9 +1369,8 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * Rule 2: when a faculty council's time is over, settle what is still pending on the scores
-     * given so far (average ≥ passing score → approved; lower or no score at all → rejected), close
-     * the council and forward.
+     * Hết thời gian chấm/biểu quyết cấp Trường của đợt: chốt và đóng các hội đồng Trường (hội đồng
+     * biểu quyết cũ chốt theo đa số phiếu, hội đồng chấm điểm theo Quy tắc 2).
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -1374,6 +1395,10 @@ public class CouncilServiceImpl implements CouncilService {
     @CacheEvict(
             value = {"councils", "innovations", "innovation"},
             allEntries = true)
+    /**
+     * Tác vụ định kỳ: duyệt sớm theo Quy tắc 1 và chốt theo Quy tắc 2 các hội đồng Khoa (rồi hội
+     * đồng Trường chấm điểm) của đợt đang hoạt động; bài đạt cấp Khoa được chuyển lên Trường.
+     */
     public int concludeExpiredKhoaCouncils(java.time.LocalDate today) {
         int settled = 0;
         Set<String> rounds = new HashSet<>();
@@ -1390,8 +1415,8 @@ public class CouncilServiceImpl implements CouncilService {
             settled += done;
         }
         rounds.forEach(this::forwardToSchool);
-        // Hội đồng Trường chấm điểm (không phải hội đồng bỏ phiếu cũ): cùng quy tắc khi hết hạn
-        // chấm cấp Trường
+        // Hội đồng Trường chấm điểm (không phải hội đồng bỏ phiếu cũ):
+        // cùng quy tắc khi hết hạn chấm cấp Trường
         for (Council council :
                 councilRepository.findByReviewCouncilLevelEnum(ReviewCouncilLevelEnum.TRUONG)) {
             InnovationRound round = council.getInnovationRound();
@@ -1482,8 +1507,8 @@ public class CouncilServiceImpl implements CouncilService {
                         reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(
                                 council.getId(), innovation.getId());
                 expirePendingDeviations(all);
-                // chấm đủ mới thông qua: thiếu phiếu của thành viên hợp lệ nào thì không đạt, dù
-                // trung bình các phiếu đã có ≥ ngưỡng
+                // chấm đủ mới thông qua: thiếu phiếu của thành viên hợp lệ nào thì không đạt,
+                // dù trung bình các phiếu đã có ≥ ngưỡng
                 boolean passed =
                         complete(council, innovation, all)
                                 && CouncilScoringRules.passes(
@@ -1499,12 +1524,9 @@ public class CouncilServiceImpl implements CouncilService {
                                         ? InnovationStatus.KHOA_APPROVED
                                         : InnovationStatus.KHOA_REJECTED));
             } else if (allScoredAndPassing(council, innovation)) {
+                // Quy tắc 1 cho phiếu đã lưu trước khi có quy tắc này
                 innovation.setStatus(
-                        school
-                                ? InnovationStatus.TRUONG_APPROVED
-                                : InnovationStatus
-                                        .KHOA_APPROVED); // rule 1 for sheets saved before it
-                // existed
+                        school ? InnovationStatus.TRUONG_APPROVED : InnovationStatus.KHOA_APPROVED);
             } else continue;
             innovation.setUpdateBy("SYSTEM");
             innovationRepository.save(innovation);
@@ -1517,6 +1539,10 @@ public class CouncilServiceImpl implements CouncilService {
         return settled;
     }
 
+    /**
+     * Hết hạn chấm: phiếu lệch còn chờ xử lý chuyển sang "Quá hạn chưa xử lý" (chốt theo điểm hiện
+     * có).
+     */
     private void expirePendingDeviations(List<ReviewScore> scores) {
         for (ReviewScore score : scores) {
             if (score.getDeviationStatus() == null || !score.getDeviationStatus().pending())
@@ -1529,24 +1555,23 @@ public class CouncilServiceImpl implements CouncilService {
         }
     }
 
-    /**
-     * The council's own last day has passed, or the round's scoring phase of the council's level is
-     * over.
-     */
+    /** Đã quá hạn chấm của hội đồng (xem {@link #deadline}). */
     private static boolean timeOver(Council council, java.time.LocalDate today) {
         return deadline(council).map(today::isAfter).orElse(false);
     }
 
-    /**
-     * Hạn chấm của hội đồng: ngày sớm hơn giữa ngày kết thúc hội đồng và ngày kết thúc giai đoạn
-     * chấm cùng cấp của đợt.
-     */
+    /** Id khoa của hội đồng (null với hội đồng cấp Trường). */
     static String departmentOf(Council council) {
         return council == null || council.getDepartment() == null
                 ? null
                 : council.getDepartment().getId();
     }
 
+    /**
+     * Hạn chấm của hội đồng: ngày sớm hơn giữa ngày kết thúc hội đồng và ngày kết thúc giai đoạn
+     * chấm cùng cấp của đợt (hội đồng Khoa của khoa có lịch riêng: cửa sổ Chấm của khoa). Rỗng nếu
+     * không xác định được.
+     */
     private static Optional<java.time.LocalDate> deadline(Council council) {
         Optional<java.time.LocalDate> own =
                 Optional.ofNullable(council.getEndDate()).map(InnovationSchedule::day);
@@ -1583,6 +1608,10 @@ public class CouncilServiceImpl implements CouncilService {
         return Optional.of(own.get().isBefore(phase.get()) ? own.get() : phase.get());
     }
 
+    /**
+     * Mọi thành viên đủ điều kiện đã chấm (không ném lỗi như {@link
+     * CouncilScoringRules#requireComplete}).
+     */
     private static boolean complete(
             Council council, Innovation innovation, List<ReviewScore> scores) {
         try {
@@ -1653,8 +1682,8 @@ public class CouncilServiceImpl implements CouncilService {
                 String day = due.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));
                 String link = "/councils/" + council.getId();
                 List<fit.iuh.notification.NotificationService.Message> messages = new ArrayList<>();
-                // phiếu lệch chưa xử lý: quá hạn hệ thống chốt theo điểm hiện có, nên nhắc người
-                // chấm lại và người tạo hội đồng
+                // phiếu lệch chưa xử lý: quá hạn hệ thống chốt theo điểm hiện có,
+                // nên nhắc người chấm lại và người tạo hội đồng
                 rescore.forEach(
                         (userId, n) ->
                                 messages.add(
@@ -1778,7 +1807,7 @@ public class CouncilServiceImpl implements CouncilService {
                         .findById(innovationId)
                         .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_NOT_EXISTED));
 
-        // Compatibility for completed councils awaiting confirmation from the previous workflow.
+        // Tương thích quy trình cũ: hội đồng đã đóng nhưng còn bài chờ xác nhận.
         boolean approved = concludeInnovation(council, innovation);
 
         return new CouncilDecisionResponse(
@@ -1790,6 +1819,11 @@ public class CouncilServiceImpl implements CouncilService {
                 new Date());
     }
 
+    /**
+     * Chốt Đạt/Không đạt cho một sáng kiến đang chờ của hội đồng chấm điểm (yêu cầu đủ phiếu).
+     *
+     * @return {@code true} nếu đạt
+     */
     private boolean concludeInnovation(Council council, Innovation innovation) {
         requireScoredInnovation(innovation);
         if (schoolVoting.legacyVoting(council))
@@ -1816,6 +1850,7 @@ public class CouncilServiceImpl implements CouncilService {
         return passed;
     }
 
+    /** Đủ phiếu (bắt buộc) và trung bình các phiếu hợp lệ ≥ điểm đạt của đợt. */
     private boolean passesCouncil(Council council, Innovation innovation) {
         var all =
                 reviewScoreRepository.findByCouncilMember_Council_IdAndInnovation_Id(
@@ -2172,6 +2207,7 @@ public class CouncilServiceImpl implements CouncilService {
                                                         null))));
     }
 
+    /** Chi tiết lệch lưu vào phiếu (JSON): trung vị, có đảo kết quả không và các tiêu chí lệch. */
     private static tools.jackson.databind.JsonNode deviationDetail(
             ScoreDeviationRules.Finding finding) {
         var factory = tools.jackson.databind.node.JsonNodeFactory.instance;
@@ -2395,8 +2431,8 @@ public class CouncilServiceImpl implements CouncilService {
                             "Mỗi giảng viên chỉ nằm trong một hội đồng của phương án (công bằng khối lượng chấm).");
         List<Council> created = new ArrayList<>();
         String deptId = department == null ? null : department.getId();
-        // bài trong phương án có thể đang ở hội đồng cũ (chưa ai chấm) → chuyển sang; bài chưa có
-        // hội đồng → phân công
+        // bài trong phương án có thể đang ở hội đồng cũ (chưa ai chấm) → chuyển sang;
+        // bài chưa có hội đồng → phân công
         Map<String, Council> moves = new LinkedHashMap<>();
         for (var c : request.councils()) {
             var members =
@@ -2438,8 +2474,8 @@ public class CouncilServiceImpl implements CouncilService {
                     deptId,
                     moves,
                     getCurrentUser().getPersonalId());
-        // bài mới phát sinh sau khi xem trước: chia nốt cho đều; bài người dùng đã gỡ ("chưa xếp")
-        // thì giữ ngoài
+        // bài mới phát sinh sau khi xem trước: chia nốt cho đều;
+        // bài người dùng đã gỡ ("chưa xếp") thì giữ ngoài
         distribution.distribute(
                 request.roundId(),
                 request.level(),
@@ -2533,8 +2569,8 @@ public class CouncilServiceImpl implements CouncilService {
                     fit.iuh.innovation.dto.request.council.CouncilPlanning.DistributeRequest
                             request) {
         Department department = requirePlanScope(request.level(), request.departmentId());
-        // khoá đợt: cùng khoá với lập hội đồng, để hai lần phân bổ đồng thời không gán một sáng
-        // kiến hai lần
+        // khoá đợt: cùng khoá với lập hội đồng,
+        // để hai lần phân bổ đồng thời không gán một sáng kiến hai lần
         innovationRoundRepository
                 .findForCouncilCreation(request.roundId())
                 .orElseThrow(() -> new AppException(ErrorCode.INNOVATION_ROUND_NOT_FOUND));
@@ -2582,8 +2618,9 @@ public class CouncilServiceImpl implements CouncilService {
                     "Danh sách thành viên đã khóa sau phiếu chấm đầu tiên.");
     }
 
-    // ── Helper Methods ─────────────────────────────────────────────────────────
+    // ── Hàm hỗ trợ ─────────────────────────────────────────────────────────────
 
+    /** Chặn thao tác chấm trên sáng kiến "chỉ theo dõi" (không chấm điểm). */
     private void requireScoredInnovation(Innovation innovation) {
         if (!innovation.isScore())
             throw new AppException(
@@ -2591,6 +2628,10 @@ public class CouncilServiceImpl implements CouncilService {
                     "Sáng kiến này chỉ theo dõi, không chấm điểm.");
     }
 
+    /**
+     * Chuyển danh sách hội đồng sang response kèm tiến độ chấm; nạp thành viên, phân công và phiếu
+     * theo lô (3 truy vấn) thay vì N+1.
+     */
     private List<CouncilResponse> councilResponses(List<Council> councils) {
         if (councils.isEmpty()) return List.of();
         List<String> ids = councils.stream().map(Council::getId).toList();
@@ -2630,13 +2671,14 @@ public class CouncilServiceImpl implements CouncilService {
         return hasAnyRole(user, PredefinedRole.ADMIN_ROLE, PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT);
     }
 
+    /** Hội đồng và người dùng cùng khoa. */
     private boolean sameDepartment(Council council, User user) {
         return council.getDepartment() != null
                 && user.getDepartment() != null
                 && council.getDepartment().getId().equals(user.getDepartment().getId());
     }
 
-    /** Global managers, assigned members, and faculty managers of this council may read it. */
+    /** Được xem hội đồng: Admin/QLKH, thành viên hội đồng, hoặc quản trị viên khoa của khoa đó. */
     private void assertCanView(Council council) {
         User currentUser = getCurrentUser();
         if (isGlobalUser(currentUser)) {
@@ -2654,8 +2696,13 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * Chống IDOR - quyền QUẢN LÝ (ghi) hội đồng: - Global: cho qua; - Cấp Trường: chỉ Chủ tịch HĐ
-     * Trường (+ global); - Cấp Khoa: QUAN_TRI_VIEN_KHOA và phải cùng khoa với HĐ.
+     * Quyền QUẢN LÝ (ghi) hội đồng, chống IDOR:
+     *
+     * <ul>
+     *   <li>Admin/QLKH: luôn được;
+     *   <li>cấp Trường: Chủ tịch hội đồng đó;
+     *   <li>cấp Khoa: quản trị viên khoa cùng khoa với hội đồng.
+     * </ul>
      */
     private void assertCanManage(Council council) {
         User currentUser = getCurrentUser();
@@ -2680,8 +2727,9 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * Tải phiếu chấm và xác minh: hội đồng tồn tại, chưa kết thúc, phiếu thuộc đúng hội đồng + đúng
-     * sáng kiến.
+     * Tải phiếu chấm để sửa/xóa và xác minh: hội đồng còn hoạt động (không phải biểu quyết cũ),
+     * phiếu thuộc đúng hội đồng + sáng kiến, sáng kiến chưa chốt, đang trong lịch chấm và lịch làm
+     * việc.
      */
     private ReviewScore loadScoreInCouncil(String councilId, String innovationId, String scoreId) {
         Council council =
@@ -2732,6 +2780,7 @@ public class CouncilServiceImpl implements CouncilService {
         return score;
     }
 
+    /** Chuyển phiếu chấm sang response (kèm trạng thái lệch). */
     private CouncilScoreResponse toScoreResponse(ReviewScore score) {
         return new CouncilScoreResponse(
                 score.getId(),
@@ -2751,8 +2800,13 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * State machine cho trạng thái Hội đồng: NEW → IN_PROGRESS → COMPLETED NEW/IN_PROGRESS →
-     * CANCELLED (hủy) COMPLETED, CANCELLED là trạng thái kết thúc (không chuyển tiếp)
+     * Chuyển trạng thái hội đồng hợp lệ:
+     *
+     * <ul>
+     *   <li>NEW → IN_PROGRESS, CANCELLED;
+     *   <li>IN_PROGRESS → COMPLETED, CANCELLED, NEW (khi hết bài);
+     *   <li>COMPLETED, CANCELLED là trạng thái kết thúc.
+     * </ul>
      */
     private void assertStatusTransition(CouncilStatus from, CouncilStatus to) {
         boolean allowed =
@@ -2769,6 +2823,7 @@ public class CouncilServiceImpl implements CouncilService {
         }
     }
 
+    /** Đợt phải còn hoạt động (không bị tắt / hoàn tất, chưa quá ngày kết thúc). */
     private void validateRoundForCouncil(InnovationRound round) {
         InnovationRoundStatus status = round.getInnovationRoundStatus();
         if (status == InnovationRoundStatus.DISABLED || status == InnovationRoundStatus.COMPLETE) {
@@ -2779,6 +2834,7 @@ public class CouncilServiceImpl implements CouncilService {
         }
     }
 
+    /** {@code finishAt} (API cũ) không được ở quá khứ. */
     private void validateFinishAt(Date finishAt) {
         if (finishAt != null && finishAt.before(new Date())) {
             throw new AppException(ErrorCode.COUNCIL_FINISH_AT_INVALID);
@@ -2796,6 +2852,7 @@ public class CouncilServiceImpl implements CouncilService {
         return keyword.replace("%", "").replace("_", "").replace("\\", "").trim();
     }
 
+    /** Cơ cấu khi lập hội đồng: ít nhất 3 người, có Chủ tịch, Thư ký và ít nhất một Ủy viên. */
     private void validateCouncilMembers(List<CouncilMemberCreateRequest> memberRequests) {
         if (memberRequests == null || memberRequests.size() < 3) {
             throw new AppException(ErrorCode.COUNCIL_MEMBER_INVALID);
@@ -2812,6 +2869,7 @@ public class CouncilServiceImpl implements CouncilService {
         }
     }
 
+    /** Cơ cấu sau khi bỏ thành viên: ít nhất 3 người, còn Chủ tịch, Thư ký và Ủy viên. */
     private void validateCouncilMembersList(List<CouncilMember> members) {
         if (members == null || members.size() < 3) {
             throw new AppException(ErrorCode.COUNCIL_MEMBER_INVALID);
@@ -2828,13 +2886,14 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * Ràng buộc nghiệp vụ khi gán 1 user vào 1 HĐ cụ thể. KHÔNG yêu cầu user có sẵn global role hội
-     * đồng (TV_HOI_DONG, ...): vai trò trong HĐ (Chủ tịch/Thư ký/Ủy viên) được xác định theo ngữ
-     * cảnh phân công qua CouncilMember.role.
+     * Ràng buộc nghiệp vụ khi gán 1 user vào 1 HĐ cụ thể: là giảng viên đang hoạt động ({@link
+     * fit.iuh.innovation.service.council.CouncilEligibility}), chưa ngồi hội đồng cùng cấp khác
+     * trong đợt, không trùng Chủ tịch/Thư ký, cùng khoa với HĐ cấp Khoa. Vai trò trong HĐ nằm ở
+     * {@code CouncilMember.role}, không cần vai trò tài khoản riêng.
      */
     private void validateMemberEligibility(Council council, User user, CouncilRole role) {
-        // chỉ giảng viên; không tài khoản quản trị, không người tạo hội đồng (khi lập mới: người
-        // đang đăng nhập)
+        // chỉ giảng viên đang hoạt động; tài khoản chỉ có vai trò quản trị thì không
+        // (người lập hội đồng vẫn được ngồi — quyết định 2026-12-14)
         String creator =
                 council.getCreatedBy() != null
                         ? council.getCreatedBy()
@@ -2883,7 +2942,7 @@ public class CouncilServiceImpl implements CouncilService {
             throw new AppException(ErrorCode.COUNCIL_MEMBER_DEPARTMENT_MISMATCH);
         }
 
-        // Authors may sit on the council; each score entry checks recusal.
+        // Tác giả vẫn được ngồi hội đồng và chấm bài của mình (chỉ hiện cảnh báo).
     }
 
     /**
@@ -2909,6 +2968,10 @@ public class CouncilServiceImpl implements CouncilService {
         throw new AppException(ErrorCode.COUNCIL_CODE_EXISTED);
     }
 
+    /**
+     * Mã hội đồng: dùng mã người dùng nhập (báo lỗi nếu trùng), hoặc tự sinh {@code HD-<MÃ
+     * KHOA>-<năm>-<stt>} / {@code HD-TRUONG-<năm>-<stt>}.
+     */
     private String generateOrValidateCode(
             String requestedCode, ReviewCouncilLevelEnum level, Department department) {
         if (StringUtils.hasText(requestedCode)) {
@@ -2940,9 +3003,9 @@ public class CouncilServiceImpl implements CouncilService {
     }
 
     /**
-     * Thêm thành viên khi KHỞI TÁO HĐ (createDepartmentCouncil/createSchoolCouncil). Gọi chung
+     * Thêm thành viên khi KHỞI TẠO HĐ (createDepartmentCouncil/createSchoolCouncil). Gọi chung
      * validateMemberEligibility với addMember để đồng bộ toàn bộ quy tắc: vai trò HĐ đúng cấp,
-     * không trùng Chủ tịch/Thư ký, cùng khoa (HĐ cấp Khoa), chống xung đột lợi ích (COI).
+     * không trùng Chủ tịch/Thư ký, cùng khoa (HĐ cấp Khoa), không ngồi hai hội đồng cùng cấp.
      */
     private void addMembersToCouncil(
             Council council, List<CouncilMemberCreateRequest> memberRequests) {
@@ -2984,6 +3047,7 @@ public class CouncilServiceImpl implements CouncilService {
         return msg != null && msg.contains("uk_council_member_single_leader");
     }
 
+    /** Người dùng đang đăng nhập. */
     private User getCurrentUser() {
         String personalId = SecurityContextHolder.getContext().getAuthentication().getName();
         return userRepository
