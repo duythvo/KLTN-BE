@@ -4,7 +4,6 @@ import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
-import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -32,19 +31,15 @@ public class InternalAiController {
     private final InnovationRepository innovations;
     private final DuplicateCheckService service;
 
-    private final InnovationRoundRepository rounds;
-
     public InternalAiController(
             @Value("${ai.inbound-key:}") String key,
             DuplicateCheckRepository ids,
             InnovationRepository innovations,
-            DuplicateCheckService service,
-            InnovationRoundRepository rounds) {
+            DuplicateCheckService service) {
         this.key = key.getBytes(StandardCharsets.UTF_8);
         this.ids = ids;
         this.innovations = innovations;
         this.service = service;
-        this.rounds = rounds;
     }
 
     /**
@@ -76,13 +71,6 @@ public class InternalAiController {
         return published != null && !today.isBefore(published);
     }
 
-    private List<String> expiredRounds() {
-        LocalDate today = InnovationSchedule.today();
-        List<String> out = new ArrayList<>();
-        for (InnovationRound r : rounds.findAll()) if (expired(r, today)) out.add(r.getId());
-        return out;
-    }
-
     /**
      * endedRounds: đợt đã công bố — AI không tính bài chưa công nhận của các đợt này vào chốt chặn
      * xoá hàng loạt.
@@ -98,7 +86,7 @@ public class InternalAiController {
             @RequestParam(defaultValue = "100") int size) {
         if (key.length < 32 || !MessageDigest.isEqual(key, given.getBytes(StandardCharsets.UTF_8)))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        List<String> ended = expiredRounds();
+        List<String> ended = service.expiredRounds();
         List<String> notIn = new ArrayList<>(ended);
         notIn.add("-"); // "not in" cần danh sách không rỗng
         var slice =

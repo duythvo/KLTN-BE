@@ -4,6 +4,7 @@ import fit.iuh.innovation.entity.Innovation;
 import fit.iuh.innovation.entity.enums.InnovationStatus;
 import fit.iuh.innovation.repository.form.GeneratedDocumentRepository;
 import fit.iuh.innovation.repository.innovation.InnovationRepository;
+import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.council.CouncilScoringRules;
 import fit.iuh.innovation.service.form.marker.TemplateSourceResolver;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
@@ -18,6 +19,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -45,15 +48,34 @@ public class DuplicateCheckService {
     private final AiClient ai;
     private final DuplicateCheckRepository checks;
     private final InnovationRepository innovations;
+    private final InnovationRoundRepository rounds;
     private final GeneratedDocumentRepository documents;
     private final TemplateSourceResolver templates;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
     private final fit.iuh.innovation.service.innovation.InnovationAccess access;
 
-    // shortcut: hàng chờ trong RAM — khởi động lại thì mất; đồng bộ đêm (bước 5) kiểm tra lại sáng
-    // kiến chưa có kết quả
+    // hàng chờ trong RAM; khởi động lại thì nạp lại từ các dòng PENDING trong DB (restorePending)
+    // shortcut: nhiều BE chung DB cùng bật AI thì có thể kiểm tra trùng lượt nhau — chạy nhiều bản
+    // BE thì khoá dòng khi lấy việc
     private final Map<String, Instant> pending = new ConcurrentHashMap<>();
+
+    /**
+     * BE dừng khi bài đang chờ / đang chạy → dòng PENDING còn trong DB: đưa lại vào hàng chờ, kẻo
+     * kẹt "Đang tìm".
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void restorePending() {
+        if (!ai.enabled()) return;
+        Instant due = Instant.now().minus(QUIET);
+        // lỗi ở đây không được làm BE dừng khởi động
+        try {
+            checks.idsByStatus(DuplicateCheck.Status.PENDING)
+                    .forEach(id -> pending.putIfAbsent(id, due));
+        } catch (RuntimeException ex) {
+            log.warn("AI: không nạp lại được hàng chờ: {}", ex.toString());
+        }
+    }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onChanged(AiEvents.InnovationChanged e) {
@@ -104,8 +126,8 @@ public class DuplicateCheckService {
     }
 
     /**
-     * Đồng bộ đêm (2 giờ, sau khi công bố đợt lúc 0 giờ): AI kéo lại kho; sáng kiến đã nộp chưa có
-     * kết quả / lỗi → kiểm tra lại.
+     * Đồng bộ đêm (2 giờ, sau khi công bố đợt lúc 0 giờ): AI kéo lại kho; sáng kiến còn trong kho
+     * chưa có kết quả DONE → kiểm tra lại.
      */
     @Scheduled(cron = "${ai.sync-cron:0 0 2 * * *}", zone = "Asia/Ho_Chi_Minh")
     public void nightly() {
@@ -116,10 +138,23 @@ public class DuplicateCheckService {
             log.warn("AI: không chạy được đồng bộ: {}", ex.toString());
         }
         Instant due = Instant.now().minus(QUIET);
+        List<String> expired = new ArrayList<>(tx.execute(s -> expiredRounds()));
+        expired.add("-"); // "not in" cần danh sách không rỗng
         checks.idsToRetry(
-                        InnovationStatus.SUBMITTED,
+                        NOT_LISTED,
+                        InnovationStatus.FINAL_APPROVED,
+                        expired,
                         org.springframework.data.domain.PageRequest.of(0, RETRY_PER_NIGHT))
                 .forEach(id -> pending.putIfAbsent(id, due));
+    }
+
+    /** Đợt đã công bố (gọi trong transaction: đọc các giai đoạn của đợt). */
+    List<String> expiredRounds() {
+        LocalDate today = InnovationSchedule.today();
+        return rounds.findAll().stream()
+                .filter(r -> InternalAiController.expired(r, today))
+                .map(r -> r.getId())
+                .toList();
     }
 
     /** Kiểm tra lại theo yêu cầu (nút trên trang chi tiết) — vẫn qua giới hạn lần / ngày. */
