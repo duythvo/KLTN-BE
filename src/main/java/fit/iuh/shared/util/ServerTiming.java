@@ -26,10 +26,12 @@ public final class ServerTiming {
         return timing;
     }
 
+    /** Số đo của request hiện tại (null nếu chưa bắt đầu đo). */
     public static ServerTiming current() {
         return CURRENT.get();
     }
 
+    /** Xóa số đo khỏi thread hiện tại. */
     public static void clear() {
         CURRENT.remove();
     }

@@ -77,6 +77,7 @@ public class DuplicateCheckService {
         }
     }
 
+    /** Sau khi lưu sáng kiến (sau commit): đưa vào hàng chờ kiểm tra trùng. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onChanged(AiEvents.InnovationChanged e) {
         if (!ai.enabled()) return;
@@ -110,6 +111,7 @@ public class DuplicateCheckService {
         }
     }
 
+    /** Sáng kiến bị xóa: bỏ khỏi hàng chờ và xóa khỏi kho đối chiếu của AI. */
     @Async("notificationExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onDeleted(AiEvents.InnovationDeleted e) {
@@ -166,6 +168,7 @@ public class DuplicateCheckService {
         markPending(innovationId);
     }
 
+    /** Chạy kiểm tra cho các bài trong hàng chờ đã "yên" đủ lâu (không bị sửa tiếp). */
     @Scheduled(fixedDelay = 5_000)
     public void drain() {
         Instant cutoff = Instant.now().minus(QUIET);

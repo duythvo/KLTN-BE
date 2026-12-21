@@ -15,6 +15,12 @@ public class AiClient {
     private final boolean enabled;
     private final RestClient http;
 
+    /**
+     * @param enabled bật tính năng AI (chỉ bật thật khi có {@code key})
+     * @param baseUrl địa chỉ dịch vụ AI (KLTN-AI)
+     * @param key khóa nội bộ gửi kèm mỗi request tới dịch vụ AI
+     * @param timeoutSeconds thời gian chờ tối đa mỗi request
+     */
     public AiClient(
             @Value("${ai.enabled:false}") boolean enabled,
             @Value("${ai.base-url:http://localhost:8000}") String baseUrl,
@@ -32,10 +38,12 @@ public class AiClient {
                         .build();
     }
 
+    /** AI đang bật (cấu hình bật và có khóa nội bộ). */
     public boolean enabled() {
         return enabled;
     }
 
+    /** Gửi một sáng kiến cho AI kiểm tra trùng; trả về kết quả của AI. */
     @SuppressWarnings("unchecked")
     public Map<String, Object> check(Map<String, Object> payload) {
         return http.post()
@@ -45,6 +53,7 @@ public class AiClient {
                 .body(Map.class);
     }
 
+    /** Kiểm tra trùng cho bản nháp (không đưa vào kho đối chiếu). */
     public Map<String, Object> checkDraft(Map<String, Object> payload) {
         return http.post()
                 .uri("/innovations/{id}/check-draft", payload.get("id"))
@@ -53,16 +62,16 @@ public class AiClient {
                 .body(Map.class);
     }
 
+    /** Xóa sáng kiến khỏi kho đối chiếu của AI. */
     public void delete(String innovationId) {
         http.delete().uri("/innovations/{id}", innovationId).retrieve().toBodilessEntity();
     }
 
-    /** AI kéo lại toàn bộ kho từ BE (chạy nền phía AI; 409 nếu đang chạy). */
-    @SuppressWarnings("unchecked")
     /**
-     * force: cho xoá hàng loạt khỏi kho (lượt trước bị chặn vì định xoá quá 20% kho, người dùng đã
-     * xác nhận).
+     * AI kéo lại toàn bộ kho từ BE (chạy nền phía AI; 409 nếu đang chạy). {@code force}: cho xoá
+     * hàng loạt khỏi kho (lượt trước bị chặn vì định xoá quá 20% kho, người dùng đã xác nhận).
      */
+    @SuppressWarnings("unchecked")
     public Map<String, Object> syncRun(boolean force) {
         return http.post()
                 .uri(u -> u.path("/sync/run").queryParam("force", force).build())
@@ -70,16 +79,19 @@ public class AiClient {
                 .body(Map.class);
     }
 
+    /** Trạng thái lượt đồng bộ kho gần nhất. */
     @SuppressWarnings("unchecked")
     public Map<String, Object> syncStatus() {
         return http.get().uri("/sync/status").retrieve().body(Map.class);
     }
 
+    /** Mức dùng AI (chi phí theo tháng, ngân sách). */
     @SuppressWarnings("unchecked")
     public Map<String, Object> usage() {
         return http.get().uri("/usage").retrieve().body(Map.class);
     }
 
+    /** So sánh chi tiết hai sáng kiến (các đoạn trùng theo từng phần). */
     @SuppressWarnings("unchecked")
     public Map<String, Object> compare(String a, String b) {
         return http.get()

@@ -11,11 +11,15 @@ import org.springframework.web.multipart.MultipartFile;
  * Dòng lỗi được bỏ qua và báo lại; dòng hợp lệ vẫn tạo. Không cấp được vai trò ADMIN.
  */
 public interface UserImportService {
+    /** Lỗi của một dòng trong file nhập. */
     public record RowError(int row, String personalId, String message) {}
 
+    /** Kết quả nhập: tổng số dòng, số tài khoản tạo mới và các lỗi. */
     public record Result(int total, int created, List<String> createdIds, List<RowError> errors) {}
 
+    /** Nhập tài khoản từ file Excel; dòng lỗi được bỏ qua và báo lại, dòng hợp lệ vẫn được tạo. */
     Result importUsers(MultipartFile file, String defaultPassword);
 
+    /** File Excel mẫu để nhập tài khoản. */
     byte[] template();
 }

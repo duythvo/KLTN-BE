@@ -15,6 +15,9 @@ import lombok.experimental.FieldDefaults;
                 @Index(
                         name = "idx_notification_user_unread",
                         columnList = "user_id, is_read, created_at"))
+/**
+ * Thông báo gửi tới một người dùng: tiêu đề, nội dung, loại, link tới trang liên quan, đã đọc chưa.
+ */
 @Getter
 @Setter
 @Builder
@@ -23,6 +26,7 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class Notification {
 
+    /** Loại thông báo. */
     public enum Type {
         /** Đợt / khoa đổi thời gian giai đoạn — báo người liên quan. */
         PHASE_SCHEDULE_CHANGED,

@@ -10,6 +10,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public final class CurrentRoles {
     private CurrentRoles() {}
 
+    /** Người đang đăng nhập có ít nhất một trong các vai trò (đọc từ token). */
     public static boolean has(String... roles) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null) return false;
@@ -18,6 +19,7 @@ public final class CurrentRoles {
         return false;
     }
 
+    /** Người đang đăng nhập là quản trị hệ thống. */
     public static boolean isAdmin() {
         return has("ADMIN");
     }

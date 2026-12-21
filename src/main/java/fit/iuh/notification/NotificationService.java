@@ -17,6 +17,7 @@ public interface NotificationService {
             String link,
             String dedupKey) {}
 
+    /** Một thông báo trả về cho giao diện. */
     public record NotificationDto(
             String id,
             String title,
@@ -37,12 +38,16 @@ public interface NotificationService {
         }
     }
 
+    /** Một trang thông báo. */
     public record PageDto(List<NotificationDto> items, long total, int page, int size) {}
 
+    /** Gửi các thông báo (bỏ qua bản trùng theo khóa chống trùng); trả về số thông báo đã tạo. */
     int send(Collection<Message> messages);
 
+    /** Thông báo của người đang đăng nhập, mới nhất trước. */
     PageDto mine(int page, int size);
 
+    /** Số thông báo chưa đọc của người đang đăng nhập. */
     long unreadCount();
 
     NotificationDto markRead(String id);

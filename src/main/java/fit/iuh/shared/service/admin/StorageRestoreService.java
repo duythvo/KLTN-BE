@@ -45,6 +45,7 @@ public class StorageRestoreService {
         MIRROR
     }
 
+    /** Trạng thái lượt khôi phục. */
     public enum State {
         RUNNING,
         COMPLETED,
@@ -63,6 +64,9 @@ public class StorageRestoreService {
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile Status last;
 
+    /**
+     * Tiến độ lượt khôi phục gần nhất (chế độ, chạy thử hay thật, người chạy, thời gian, kết quả).
+     */
     @Getter
     public static class Status {
         private final Mode mode;
@@ -111,6 +115,7 @@ public class StorageRestoreService {
         }
     }
 
+    /** Trạng thái lượt khôi phục gần nhất (null nếu chưa chạy lần nào). */
     public Status status() {
         return last;
     }

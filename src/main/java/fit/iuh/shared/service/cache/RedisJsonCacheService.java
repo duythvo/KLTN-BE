@@ -22,6 +22,7 @@ public class RedisJsonCacheService {
     RedisTemplate<String, String> redisTemplate;
     ObjectMapper objectMapper;
 
+    /** Đọc giá trị từ cache; không có hoặc lỗi (Redis tắt, dữ liệu hỏng) thì rỗng. */
     public <T> Optional<T> get(String key, Class<T> valueType) {
         try {
             String json = redisTemplate.opsForValue().get(key);
@@ -34,6 +35,7 @@ public class RedisJsonCacheService {
         }
     }
 
+    /** Ghi giá trị vào cache với thời hạn {@code ttl}; lỗi thì bỏ qua (cache không bắt buộc). */
     public <T> void put(String key, T value, Duration ttl) {
         try {
             redisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(value), ttl);
@@ -41,6 +43,7 @@ public class RedisJsonCacheService {
         }
     }
 
+    /** Đọc một trang dữ liệu từ cache (giữ đúng kiểu phần tử). */
     public <T> Optional<PageResponse<T>> getPage(String key, Class<T> elementType) {
         try {
             String json = redisTemplate.opsForValue().get(key);
@@ -57,6 +60,7 @@ public class RedisJsonCacheService {
         }
     }
 
+    /** Ghi một trang dữ liệu vào cache; lỗi thì bỏ qua. */
     public <T> void putPage(String key, PageResponse<T> value, Duration ttl, Class<T> elementType) {
         try {
             objectMapper.getTypeFactory().constructParametricType(PageResponse.class, elementType);
