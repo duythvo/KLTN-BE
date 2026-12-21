@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import fit.iuh.innovation.entity.InnovationRound;
 import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
-import fit.iuh.innovation.repository.innovation.InnovationRoundRepository;
 import fit.iuh.innovation.service.innovation.InnovationSchedule;
 import java.util.Map;
 
@@ -32,16 +31,13 @@ public class InternalAiController {
     private final InnovationRepository innovations;
     private final DuplicateCheckService service;
 
-    private final InnovationRoundRepository rounds;
-
 
     public InternalAiController(@Value("${ai.inbound-key:}") String key, DuplicateCheckRepository ids,
-                                InnovationRepository innovations, DuplicateCheckService service, InnovationRoundRepository rounds) {
+                                InnovationRepository innovations, DuplicateCheckService service) {
         this.key = key.getBytes(StandardCharsets.UTF_8);
         this.ids = ids;
         this.innovations = innovations;
         this.service = service;
-        this.rounds = rounds;
     }
 
     /** Ngày đợt công bố: bắt đầu giai đoạn Công bố; không có thì ngày sau hạn cuối đợt (như job runDaily). null: chưa xác định. */
@@ -59,13 +55,6 @@ public class InternalAiController {
         return published != null && !today.isBefore(published);
     }
 
-    private List<String> expiredRounds() {
-        LocalDate today = InnovationSchedule.today();
-        List<String> out = new ArrayList<>();
-        for (InnovationRound r : rounds.findAll()) if (expired(r, today)) out.add(r.getId());
-        return out;
-    }
-
     /** endedRounds: đợt đã công bố — AI không tính bài chưa công nhận của các đợt này vào chốt chặn xoá hàng loạt. */
     public record Page(List<Map<String, Object>> items, long total, int page, List<String> endedRounds) {}
 
@@ -75,7 +64,7 @@ public class InternalAiController {
                             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "100") int size) {
         if (key.length < 32 || !MessageDigest.isEqual(key, given.getBytes(StandardCharsets.UTF_8)))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        List<String> ended = expiredRounds();
+        List<String> ended = service.expiredRounds();
         List<String> notIn = new ArrayList<>(ended);
         notIn.add("-"); // "not in" cần danh sách không rỗng
         var slice = ids.innovationIds(InnovationStatus.DRAFT, InnovationStatus.FINAL_APPROVED, notIn, PageRequest.of(Math.max(0, page), Math.min(200, Math.max(1, size))));

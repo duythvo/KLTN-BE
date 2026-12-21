@@ -16,10 +16,18 @@ public interface DuplicateCheckRepository extends JpaRepository<DuplicateCheck, 
             where i.status <> :draft and (i.status = :recognized or r is null or r.id not in :expired) order by i.id""")
     Page<String> innovationIds(InnovationStatus draft, InnovationStatus recognized, java.util.Collection<String> expired, Pageable page);
 
-    /** Sáng kiến ở trạng thái status chưa có kết quả hoặc lần trước lỗi. */
+    /**
+     * Sáng kiến còn trong kho đối chiếu mà chưa có kết quả DONE (chưa kiểm tra, PENDING, FAILED, LIMITED). expired không được rỗng.
+     * Bài lâu chưa thử nhất trước, kẻo bài lần nào cũng lỗi chiếm hết lượt của đêm.
+     */
     @Query("""
-            select i.id from Innovation i where i.status = :status and not exists
-              (select 1 from DuplicateCheck c where c.innovationId = i.id and c.status <> fit.iuh.innovation.ai.DuplicateCheck.Status.FAILED)
-            order by i.submittedAt""")
-    List<String> idsToRetry(InnovationStatus status, Pageable page);
+            select i.id from Innovation i left join i.innovationRound r left join DuplicateCheck c on c.innovationId = i.id
+            where i.status not in :excluded and (i.status = :recognized or r is null or r.id not in :expired)
+              and (c.innovationId is null or c.status <> fit.iuh.innovation.ai.DuplicateCheck.Status.DONE)
+            order by c.checkDay nulls first, i.submittedAt, i.id""")
+    List<String> idsToRetry(java.util.Collection<InnovationStatus> excluded, InnovationStatus recognized,
+                            java.util.Collection<String> expired, Pageable page);
+
+    @Query("select c.innovationId from DuplicateCheck c where c.status = :status")
+    List<String> idsByStatus(DuplicateCheck.Status status);
 }
