@@ -38,12 +38,28 @@ public class CouncilDistributionService {
 
     // ── Đề xuất ─────────────────────────────────────────────────────────────
 
+    /**
+     * Đề xuất phương án chia hội đồng (chỉ tính toán, không ghi dữ liệu).
+     *
+     * <p>Hai bước trên giao diện:
+     *
+     * <ol>
+     *   <li>Chưa chọn giảng viên ({@code userIds} rỗng): trả danh sách ứng viên chưa ngồi hội đồng
+     *       cùng cấp trong đợt, số hội đồng gợi ý và những người được chọn sẵn.
+     *   <li>Đã chọn giảng viên: chia người vào {@code councilCount} hội đồng (kiểu "rắn"), chia
+     *       sáng kiến (bài chưa có hội đồng + bài chưa ai chấm ở hội đồng đang hoạt động) cho đều,
+     *       đề xuất Chủ tịch / Thư ký, kèm chỉ số công bằng và cảnh báo.
+     * </ol>
+     *
+     * @throws AppException {@code DEPARTMENT_NOT_EXISTED} khi lập cấp Khoa mà thiếu khoa; {@code
+     *     INVALID_REQUEST} khi chọn dưới 3 người hoặc số hội đồng không đủ 3 người mỗi hội đồng
+     */
     public PlanResponse plan(PlanRequest request) {
         boolean school = request.level() == ReviewCouncilLevelEnum.TRUONG;
         if (!school && (request.departmentId() == null || request.departmentId().isBlank()))
             throw new AppException(ErrorCode.DEPARTMENT_NOT_EXISTED);
-        // bài chưa có hội đồng (bài "Chỉ theo dõi" đã gán vẫn ở trạng thái Đã nộp → phải lọc, không
-        // thì lưu phương án bị lỗi)
+        // bài chưa có hội đồng (bài "Chỉ theo dõi" đã gán vẫn ở trạng thái Đã nộp
+        // → phải lọc, không thì lưu phương án bị lỗi)
         List<Innovation> unassigned =
                 waiting(request.roundId(), request.level(), request.departmentId()).stream()
                         .filter(
@@ -81,8 +97,8 @@ public class CouncilDistributionService {
                                                         : u.getDepartment().getDepartmentName(),
                                                 seatedIn.get(u.getId())))
                         .toList();
-        // gợi ý không vượt số bài đang chờ; người dùng vẫn lập nhiều hơn được (cấp Trường: bài đến
-        // sau khi hội đồng Khoa đóng)
+        // gợi ý không vượt số bài đang chờ; người dùng vẫn lập nhiều hơn được
+        // (cấp Trường: bài đến sau khi hội đồng Khoa đóng)
         int maxCouncils = Math.max(1, pool.size());
         List<User> candidates = all.stream().filter(u -> !seated.contains(u.getId())).toList();
         int alreadySeated = all.size() - candidates.size();
@@ -116,8 +132,8 @@ public class CouncilDistributionService {
                             + " giảng viên đã ngồi hội đồng "
                             + levelName
                             + " khác (hiện mờ, không chọn được).");
-        // chưa chọn ai: trả danh sách ứng viên + đề xuất theo tổng sáng kiến (số hội đồng, người
-        // chọn sẵn) — người dùng sửa tuỳ ý
+        // chưa chọn ai: trả danh sách ứng viên + đề xuất theo tổng sáng kiến
+        // (số hội đồng, người chọn sẵn) — người dùng sửa tuỳ ý
         if (request.userIds() == null || request.userIds().isEmpty()) {
             if (candidates.size() < CouncilPlanner.MIN_REVIEWERS)
                 notes.add("Cần ít nhất 3 giảng viên chưa ngồi hội đồng.");
@@ -175,8 +191,8 @@ public class CouncilDistributionService {
                             + selected.size() / CouncilPlanner.MIN_REVIEWERS
                             + " hội đồng (mỗi hội đồng ≥ 3 người).");
 
-        // dùng HẾT người đã chọn; chia kiểu rắn → số người các hội đồng lệch nhau tối đa 1, trộn
-        // khoa, rải người có sáng kiến
+        // dùng HẾT người đã chọn; chia kiểu rắn → số người các hội đồng lệch nhau tối đa 1,
+        // trộn khoa, rải người có sáng kiến
         List<CouncilPlanner.Person> people =
                 selected.stream().map(CouncilDistributionService::person).toList();
         List<List<CouncilPlanner.Person>> groups =
@@ -221,8 +237,8 @@ public class CouncilDistributionService {
         for (int i = 0; i < slots.size(); i++) {
             var slot = slots.get(i);
             List<PlannedMember> members = new ArrayList<>();
-            // Chủ tịch / Thư ký đề xuất: người không có bài trong hội đồng, học hàm – học vị cao
-            // trước
+            // Chủ tịch / Thư ký đề xuất: người không có bài trong hội đồng,
+            // học hàm – học vị cao trước
             Set<String> slotAuthors =
                     result.bySlot().get(slot.key()).stream()
                             .flatMap(pl -> items.get(pl.itemId()).authorIds().stream())
@@ -351,6 +367,10 @@ public class CouncilDistributionService {
                 CouncilPlanner.MAX_PER_COUNCIL);
     }
 
+    /**
+     * Chỉ số công bằng của phương án: số bài ít/nhiều nhất mỗi hội đồng, số phiếu ít/nhiều nhất mỗi
+     * người, số bài có tác giả trong hội đồng / có thành viên cùng khoa / thiếu người chấm.
+     */
     private static Fairness fairness(List<PlannedCouncil> planned) {
         IntSummaryStatistics load =
                 planned.stream().mapToInt(c -> c.innovations().size()).summaryStatistics();
@@ -373,6 +393,10 @@ public class CouncilDistributionService {
                                 .count());
     }
 
+    /**
+     * Giảng viên có thể ngồi hội đồng: cấp Trường lấy toàn trường, cấp Khoa lấy trong khoa; sắp
+     * theo tên khoa rồi họ tên.
+     */
     private List<User> candidates(boolean school, String departmentId) {
         Stream<User> all =
                 school
@@ -527,6 +551,13 @@ public class CouncilDistributionService {
             List<CouncilPlanner.Slot> slots,
             Map<String, String> current) {}
 
+    /**
+     * Thu thập các hội đồng đang hoạt động (Mới / Đang chấm) cùng cấp, đợt (và khoa nếu cấp Khoa).
+     *
+     * <p>Với {@code rebalance}, bài đang chờ chấm mà chưa có phiếu nào được coi là chuyển được (trừ
+     * hội đồng Trường đã khóa danh sách vì có phiếu biểu quyết); các bài còn lại là tải cố định của
+     * hội đồng.
+     */
     Active active(
             String roundId, ReviewCouncilLevelEnum level, String departmentId, boolean rebalance) {
         boolean school = level == ReviewCouncilLevelEnum.TRUONG;
@@ -694,7 +725,6 @@ public class CouncilDistributionService {
         if (!messages.isEmpty()) notifications.send(messages);
     }
 
-    /** Sáng kiến đang chờ hội đồng cấp này: Khoa = đã nộp của khoa; Trường = đã đạt cấp Khoa. */
     /**
      * Sáng kiến chưa thuộc hội đồng nào cùng cấp trong đợt — để chọn tay vào {@code council}; kèm
      * cảnh báo tác giả ngồi trong hội đồng.
@@ -708,6 +738,10 @@ public class CouncilDistributionService {
             int authorMembers,
             int sameDepartmentMembers) {}
 
+    /**
+     * Danh sách cho hộp thoại "Thêm sáng kiến" của {@code council}, kèm số tác giả và (cấp Trường)
+     * số thành viên cùng khoa đang ngồi trong hội đồng.
+     */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public List<Assignable> assignable(Council council) {
         if (council.getInnovationRound() == null) return List.of();
@@ -740,6 +774,7 @@ public class CouncilDistributionService {
                 .toList();
     }
 
+    /** Sáng kiến đang chờ hội đồng cấp này: Khoa = đã nộp của khoa; Trường = đã đạt cấp Khoa. */
     private List<Innovation> waiting(
             String roundId, ReviewCouncilLevelEnum level, String departmentId) {
         return level == ReviewCouncilLevelEnum.TRUONG
@@ -747,6 +782,7 @@ public class CouncilDistributionService {
                 : innovations.findSubmittedForCouncil(roundId, departmentId);
     }
 
+    /** Chuyển sáng kiến sang dữ liệu cho bộ chia: id tác giả + đồng tác giả và khoa của họ. */
     static CouncilPlanner.Item item(Innovation innovation) {
         Set<String> authors = new HashSet<>(), departments = new HashSet<>();
         Stream.concat(
@@ -775,6 +811,7 @@ public class CouncilDistributionService {
         return 0;
     }
 
+    /** Chuyển người dùng sang dữ liệu cho bộ chia. */
     static CouncilPlanner.Person person(User user) {
         return new CouncilPlanner.Person(
                 user.getId(),
@@ -783,6 +820,7 @@ public class CouncilDistributionService {
                 user.getDepartment() == null ? null : user.getDepartment().getDepartmentName());
     }
 
+    /** Tên khoa của tác giả chính (null nếu chưa có). */
     private String departmentName(Innovation innovation) {
         return innovation.getUser() == null || innovation.getUser().getDepartment() == null
                 ? null
