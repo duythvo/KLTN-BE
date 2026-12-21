@@ -19,6 +19,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Cài đặt {@link SchoolVotingService}: phiếu lưu trong bảng review với {@code scoreLevel} là {@code
+ * SCHOOL_APPROVE}/{@code SCHOOL_REJECT}.
+ */
 @Service
 @RequiredArgsConstructor
 public class SchoolVotingServiceImpl implements SchoolVotingService {
@@ -51,7 +55,7 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
             allEntries = true)
     public SchoolVoteSummary vote(
             String councilId, String innovationId, SchoolDecisionRequest request) {
-        // The same council lock serializes voting and roster changes.
+        // Khóa bản ghi hội đồng: bỏ phiếu và sửa thành viên không chạy chồng lên nhau.
         Council council =
                 councils.lockById(councilId)
                         .orElseThrow(() -> new AppException(ErrorCode.COUNCIL_NOT_EXISTED));
@@ -91,8 +95,9 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         existing.add(vote);
         SchoolVoteSummary after = summarize(council, innovation, actor, existing);
         if (after.eligibleCount() > 0) {
-            // đạt khi >= 50% thành viên hợp lệ đồng ý; công bố (FINAL_APPROVED) khi tới giai đoạn
-            // Công bố
+            // Đạt khi ≥ 50% thành viên hợp lệ đồng ý; không thể đạt nữa (kể cả khi mọi phiếu còn
+            // lại đồng ý)
+            // thì không đạt. Trạng thái công bố (FINAL_APPROVED) chỉ đặt khi tới giai đoạn Công bố.
             if (passes(after.yes(), after.eligibleCount()))
                 innovation.setStatus(InnovationStatus.TRUONG_APPROVED);
             else if (!passes(after.yes() + after.pending(), after.eligibleCount()))
@@ -105,6 +110,13 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         return summarize(council, innovation, actor, existing);
     }
 
+    /**
+     * Tổng hợp phiếu của một sáng kiến và xác định người xem có được bỏ phiếu không.
+     *
+     * <p>Chỉ tính phiếu của thành viên hợp lệ (mỗi người một phiếu). {@code blockedReason} giải
+     * thích vì sao không được bỏ phiếu: sai cấp, không là thành viên, đã bỏ phiếu, hội đồng đã
+     * đóng, sai trạng thái hồ sơ hoặc ngoài lịch chấm.
+     */
     public static SchoolVoteSummary summarize(
             Council council, Innovation idea, User viewer, List<Review> all) {
         Set<String> eligible = CouncilScoringRules.eligibleMembers(council, idea);
@@ -242,6 +254,7 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         return settled;
     }
 
+    /** Hội đồng Trường đã có phiếu biểu quyết, tức đang dùng cơ chế cũ. */
     public boolean legacyVoting(Council council) {
         return council != null
                 && council.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG
@@ -283,6 +296,12 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         }
     }
 
+    /**
+     * Sáng kiến thuộc hội đồng Trường này và đã có kết quả hội đồng Khoa.
+     *
+     * @throws AppException khi hội đồng không phải cấp Trường, sáng kiến không thuộc hội đồng hoặc
+     *     chưa qua Khoa
+     */
     private Innovation assigned(Council council, String id) {
         if (council.getReviewCouncilLevelEnum() != ReviewCouncilLevelEnum.TRUONG)
             throw new AppException(ErrorCode.INVALID_INNOVATION_STATUS);
@@ -299,7 +318,7 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
         return idea;
     }
 
-    /** The signed-in user's id, or "SYSTEM" when called by a scheduled job. */
+    /** Mã người đang đăng nhập, hoặc {@code "SYSTEM"} khi được gọi từ tác vụ định kỳ. */
     private static String actorIdOrSystem() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         return auth == null || auth.getName() == null || "anonymousUser".equals(auth.getName())
@@ -307,6 +326,7 @@ public class SchoolVotingServiceImpl implements SchoolVotingService {
                 : auth.getName();
     }
 
+    /** Người dùng đang đăng nhập. */
     private User viewer() {
         return users.findByPersonalId(
                         SecurityContextHolder.getContext().getAuthentication().getName())

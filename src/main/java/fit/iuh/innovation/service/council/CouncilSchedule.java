@@ -37,14 +37,17 @@ public final class CouncilSchedule {
             Objects.requireNonNull(end, "end");
         }
 
+        /** Khoảng này có nằm trọn trong [{@code from}, {@code to}] không. */
         public boolean within(LocalDate from, LocalDate to) {
             return !start.isBefore(from) && !end.isAfter(to);
         }
 
+        /** Ngày bắt đầu dưới dạng {@link Date} (0 giờ UTC) để lưu vào entity. */
         public Date startDate() {
             return toDate(start);
         }
 
+        /** Ngày kết thúc dưới dạng {@link Date} (0 giờ UTC) để lưu vào entity. */
         public Date endDate() {
             return toDate(end);
         }
@@ -55,6 +58,7 @@ public final class CouncilSchedule {
         }
     }
 
+    /** Khoảng ngày của một giai đoạn chấm (nội bộ). */
     private record Span(LocalDate start, LocalDate end) {}
 
     // ── Giải quyết lịch khi tạo / cập nhật ──────────────────────────────────
@@ -109,8 +113,8 @@ public final class CouncilSchedule {
                                 ? day(legacyFinishAt)
                                 : current != null ? current.end() : null;
 
-        // Thiếu 1 hoặc 2 đầu → mặc định theo giai đoạn chấm phù hợp nhất (tương thích client cũ chỉ
-        // gửi finishAt)
+        // Thiếu 1 hoặc 2 đầu → mặc định theo giai đoạn chấm phù hợp nhất
+        // (tương thích client cũ chỉ gửi finishAt).
         if (start == null || end == null) {
             Span phase = pickDefaultPhase(phases, start, end, today);
             if (start == null) start = phase.start();
@@ -164,6 +168,11 @@ public final class CouncilSchedule {
         return w == null || (!today.isBefore(w.start()) && !today.isAfter(w.end()));
     }
 
+    /**
+     * Chặn thao tác chấm ngoài lịch làm việc của hội đồng.
+     *
+     * @throws AppException {@code COUNCIL_OUTSIDE_WORKING_SCHEDULE} khi hôm nay nằm ngoài lịch
+     */
     public static void requireWorkingDay(Council council, LocalDate today) {
         if (!isWorkingDay(council, today)) {
             throw new AppException(ErrorCode.COUNCIL_OUTSIDE_WORKING_SCHEDULE);
@@ -180,6 +189,12 @@ public final class CouncilSchedule {
 
     // ── Internal ───────────────────────────────────────────────────────────
 
+    /**
+     * Các giai đoạn Chấm áp dụng cho hội đồng, sắp theo ngày bắt đầu.
+     *
+     * <p>Hội đồng cấp Khoa mà khoa có lịch riêng thì chỉ dùng cửa sổ Chấm của khoa đó; còn lại dùng
+     * các giai đoạn SCORING cùng cấp của đợt.
+     */
     private static List<Span> scoringSpans(
             InnovationRound round, ReviewCouncilLevelEnum level, String departmentId) {
         var own =
@@ -201,6 +216,7 @@ public final class CouncilSchedule {
                 .toList();
     }
 
+    /** Lịch hội đồng nằm trọn trong ít nhất một giai đoạn. */
     private static boolean fitsAny(List<Span> phases, Window window) {
         return phases.stream().anyMatch(p -> window.within(p.start(), p.end()));
     }
@@ -225,10 +241,12 @@ public final class CouncilSchedule {
                 .orElse(phases.getLast());
     }
 
+    /** Đổi {@link Date} sang ngày lịch theo quy ước chung của {@link InnovationSchedule}. */
     private static LocalDate day(Date date) {
         return InnovationSchedule.day(date);
     }
 
+    /** Đổi ngày lịch sang {@link Date} lúc 0 giờ UTC. */
     private static Date toDate(LocalDate day) {
         return Date.from(day.atStartOfDay(ZoneOffset.UTC).toInstant());
     }

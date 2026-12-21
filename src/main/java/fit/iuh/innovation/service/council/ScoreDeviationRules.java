@@ -32,9 +32,23 @@ public final class ScoreDeviationRules {
     /** Định nghĩa tối thiểu của tiêu chí cha để so lệch. */
     public record Criterion(String id, String name, int maxScore) {}
 
+    /**
+     * Một tiêu chí lệch quá ngưỡng trong phiếu: điểm của phiếu, trung vị so sánh và độ lệch ({@code
+     * gap = score − median}).
+     */
     public record CriterionGap(
             String criterionId, String name, int score, double median, double gap, int maxScore) {}
 
+    /**
+     * Kết quả phân tích một phiếu.
+     *
+     * @param sheetId id phiếu chấm
+     * @param flagged phiếu bị đánh dấu lệch (lệch tổng hoặc có tiêu chí lệch)
+     * @param deviation độ lệch tổng điểm so với mốc (có dấu)
+     * @param median mốc so sánh tổng điểm (trung vị, hoặc điểm phiếu còn lại khi chỉ có 2 phiếu)
+     * @param criteria các tiêu chí lệch quá ngưỡng
+     * @param flipsResult bỏ phiếu này ra thì kết quả Đạt/Không đạt bị đảo (chỉ để thông tin)
+     */
     public record Finding(
             String sheetId,
             boolean flagged,
@@ -43,6 +57,16 @@ public final class ScoreDeviationRules {
             List<CriterionGap> criteria,
             boolean flipsResult) {}
 
+    /**
+     * Phân tích toàn bộ phiếu của một sáng kiến trong hội đồng (quy tắc ở mô tả lớp).
+     *
+     * @param sheets các phiếu đã chấm; dưới 2 phiếu thì không phân tích
+     * @param criteria tiêu chí cha để so lệch theo tiêu chí
+     * @param threshold ngưỡng lệch tổng điểm (điểm)
+     * @param criterionPct ngưỡng lệch theo tiêu chí (% điểm tối đa của tiêu chí)
+     * @param passingScore điểm đạt của đợt (để tính {@code flipsResult})
+     * @return một {@link Finding} cho mỗi phiếu, cùng thứ tự với {@code sheets}
+     */
     public static List<Finding> analyse(
             List<Sheet> sheets,
             List<Criterion> criteria,
@@ -86,6 +110,10 @@ public final class ScoreDeviationRules {
         return out;
     }
 
+    /**
+     * Trung vị của danh sách (số phần tử chẵn thì lấy trung bình hai phần tử giữa); danh sách rỗng
+     * trả về 0.
+     */
     public static double median(List<Double> values) {
         if (values.isEmpty()) return 0;
         List<Double> sorted = new ArrayList<>(values);

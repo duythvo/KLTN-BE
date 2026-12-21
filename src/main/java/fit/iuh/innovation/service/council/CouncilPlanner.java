@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 public final class CouncilPlanner {
     private CouncilPlanner() {}
 
+    /** Số người chấm tối thiểu cho mỗi sáng kiến; ít hơn thì vẫn xếp nhưng kèm cảnh báo. */
     public static final int MIN_REVIEWERS = 3;
 
     /**
@@ -28,16 +29,31 @@ public final class CouncilPlanner {
      */
     public static final int MAX_PER_COUNCIL = 7;
 
+    /**
+     * Trọng số chi phí: có tác giả trong hội đồng phạt rất nặng; mỗi thành viên cùng khoa phạt nhẹ
+     * (chỉ cấp Trường).
+     */
     static final int AUTHOR_COST = 1000, SAME_DEPARTMENT_COST = 10;
 
+    /** Giảng viên có thể xếp vào hội đồng. */
     public record Person(String id, String name, String departmentId, String departmentName) {}
 
+    /** Sáng kiến cần xếp: id tác giả/đồng tác giả và khoa của họ (để tránh xung đột). */
     public record Item(
             String id, String name, Set<String> authorIds, Set<String> authorDepartmentIds) {}
 
     /** Hội đồng (mới hoặc đang có): thành viên và các sáng kiến đã cố định (không di chuyển). */
     public record Slot(String key, List<Person> members, List<String> fixedItemIds) {}
 
+    /**
+     * Vị trí đã xếp của một sáng kiến.
+     *
+     * @param itemId id sáng kiến
+     * @param slotKey khóa hội đồng nhận sáng kiến
+     * @param authorConflicts số tác giả/đồng tác giả đang ngồi trong hội đồng đó
+     * @param sameDepartmentMembers số thành viên cùng khoa với tác giả (chỉ tính ở cấp Trường)
+     * @param eligibleReviewers số người chấm hợp lệ
+     */
     public record Placement(
             String itemId,
             String slotKey,
@@ -45,6 +61,7 @@ public final class CouncilPlanner {
             int sameDepartmentMembers,
             int eligibleReviewers) {}
 
+    /** Kết quả chia: danh sách sáng kiến theo từng hội đồng và các cảnh báo cho người dùng. */
     public record Result(Map<String, List<Placement>> bySlot, List<String> warnings) {}
 
     /** Mức gợi ý: mỗi hội đồng chấm tối đa chừng này sáng kiến, và có chừng này người. */
@@ -79,6 +96,18 @@ public final class CouncilPlanner {
         return candidates.stream().map(Person::id).filter(picked::contains).toList();
     }
 
+    /**
+     * Chia giảng viên vào {@code councils} hội đồng theo kiểu "rắn" (xem mô tả lớp).
+     *
+     * <p>Sắp theo (khoa, số sáng kiến là tác giả giảm dần, tên, id) để kết quả ổn định giữa các lần
+     * chạy.
+     *
+     * @param people giảng viên được chọn
+     * @param councils số hội đồng (≥ 1)
+     * @param authoredCount số sáng kiến mỗi người là tác giả trong đợt
+     * @return danh sách thành viên của từng hội đồng
+     * @throws IllegalArgumentException khi {@code councils < 1}
+     */
     public static List<List<Person>> splitMembers(
             List<Person> people, int councils, Map<String, Integer> authoredCount) {
         if (councils < 1) throw new IllegalArgumentException("Số hội đồng phải ≥ 1");
@@ -97,6 +126,12 @@ public final class CouncilPlanner {
         return out;
     }
 
+    /**
+     * Chia sáng kiến vào các hội đồng khi chưa có phân công cũ.
+     *
+     * @param school {@code true} cho cấp Trường (tính thêm chi phí thành viên cùng khoa)
+     * @see #assign(List, List, boolean, Map)
+     */
     public static Result assign(List<Slot> slots, List<Item> items, boolean school) {
         return assign(slots, items, school, Map.of());
     }
@@ -152,8 +187,8 @@ public final class CouncilPlanner {
                     bestCost = c;
                 }
             }
-            if (best == null) { // mọi hội đồng đã đầy (chỉ xảy ra khi tải cố định lệch sẵn): chọn
-                // hội đồng nhẹ nhất
+            if (best == null) {
+                // mọi hội đồng đã đầy (chỉ xảy ra khi tải cố định lệch sẵn): chọn hội đồng nhẹ nhất
                 best =
                         slots.stream()
                                 .min(
@@ -193,16 +228,22 @@ public final class CouncilPlanner {
         return new Result(bySlot, warnings);
     }
 
+    /**
+     * Chi phí đặt sáng kiến vào hội đồng: phạt tác giả + phạt cùng khoa (cấp Trường) + tải hiện
+     * tại.
+     */
     static int cost(Slot slot, Item item, boolean school, int load) {
         return AUTHOR_COST * authorConflicts(slot, item)
                 + (school ? SAME_DEPARTMENT_COST * sameDepartment(slot, item) : 0)
                 + load;
     }
 
+    /** Số tác giả/đồng tác giả của sáng kiến đang là thành viên hội đồng. */
     static int authorConflicts(Slot slot, Item item) {
         return (int) slot.members().stream().filter(m -> item.authorIds().contains(m.id())).count();
     }
 
+    /** Số thành viên (không phải tác giả) cùng khoa với một trong các tác giả. */
     static int sameDepartment(Slot slot, Item item) {
         return (int)
                 slot.members().stream()
@@ -239,6 +280,7 @@ public final class CouncilPlanner {
         return out;
     }
 
+    /** Đếm số sáng kiến mỗi người là tác giả/đồng tác giả (id người dùng → số bài). */
     public static Map<String, Integer> authoredCount(Collection<Item> items) {
         return items.stream()
                 .flatMap(i -> i.authorIds().stream())
