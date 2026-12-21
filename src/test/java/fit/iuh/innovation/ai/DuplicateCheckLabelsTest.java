@@ -13,6 +13,19 @@ class DuplicateCheckLabelsTest {
     }
 
     @Test
+    void textResultIsNotDone() {
+        // DONE thì lượt đêm không tìm lại bằng AI nữa
+        assertEquals(
+                DuplicateCheck.Status.TEXT_ONLY,
+                DuplicateCheckService.statusOf(java.util.Map.of("method", "TEXT")));
+        assertEquals(
+                DuplicateCheck.Status.DONE,
+                DuplicateCheckService.statusOf(java.util.Map.of("method", "AI")));
+        assertEquals(
+                DuplicateCheck.Status.DONE, DuplicateCheckService.statusOf(java.util.Map.of()));
+    }
+
+    @Test
     void shareAuthorByMainOrCoAuthor() {
         Innovation a = Innovation.builder().id("a").user(u("x")).build();
         Innovation b = Innovation.builder().id("b").user(u("x")).build();

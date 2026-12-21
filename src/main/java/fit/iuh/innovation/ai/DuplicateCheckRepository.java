@@ -26,8 +26,8 @@ public interface DuplicateCheckRepository extends JpaRepository<DuplicateCheck, 
 
     /**
      * Sáng kiến còn trong kho đối chiếu mà chưa có kết quả DONE (chưa kiểm tra, PENDING, FAILED,
-     * LIMITED). expired không được rỗng. Bài lâu chưa thử nhất trước, kẻo bài lần nào cũng lỗi
-     * chiếm hết lượt của đêm.
+     * LIMITED, TEXT_ONLY). expired không được rỗng. Bài lâu chưa thử nhất trước, kẻo bài lần nào
+     * cũng lỗi chiếm hết lượt của đêm.
      */
     @Query(
             """
