@@ -222,7 +222,7 @@ public class SdtFillServiceImpl implements SdtFillService {
         }
     }
 
-    // ------------------------------------------------------------------ tables
+    // ------------------------------------------------------------------ bảng
 
     private boolean expandTables(
             DocxXml pkg,
@@ -281,7 +281,7 @@ public class SdtFillServiceImpl implements SdtFillService {
         }
     }
 
-    // ------------------------------------------------------------------ scalar controls
+    // ------------------------------------------------------------------ control đơn
 
     private void fillControl(
             DocxXml pkg,
@@ -371,7 +371,7 @@ public class SdtFillServiceImpl implements SdtFillService {
         };
     }
 
-    // ------------------------------------------------------------------ content writers
+    // ------------------------------------------------------------------ ghi nội dung
 
     static void setFileLink(DocxXml pkg, String part, Element sdt, Object raw) {
         List<?> files =
@@ -672,7 +672,7 @@ public class SdtFillServiceImpl implements SdtFillService {
         pkg.markChanged("[Content_Types].xml");
     }
 
-    // ------------------------------------------------------------------ helpers
+    // ------------------------------------------------------------------ hàm hỗ trợ
 
     static Element firstRunProperties(Element content) {
         var runs = content.getElementsByTagNameNS(W, "r");

@@ -139,11 +139,9 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         InnovationRound innovationRound = innovationRoundMapper.toInnovationRound(request);
         innovationRound.setInnovationRoundStatus(InnovationRoundStatus.DRAFT);
 
-        // Gắn phase vào round TRƯỚC khi lưu decision: decision cascade ALL sang round nên lưu
-        // decision
-        // sẽ persist round (kèm phase). Nếu gắn phase sau, lần save(round) kế tiếp thành merge →
-        // copy
-        // phase, cộng thêm saveAll(phase) → mỗi giai đoạn bị lưu 2 lần.
+        // Gắn phase vào round TRƯỚC khi lưu decision: decision cascade ALL sang round,
+        // nên lưu decision sẽ persist round (kèm phase). Nếu gắn phase sau, lần save(round)
+        // kế tiếp thành merge → copy phase, cộng thêm saveAll(phase) → mỗi giai đoạn lưu 2 lần.
         if (request.innovationPhaseRequests() != null
                 && !request.innovationPhaseRequests().isEmpty()) {
             List<InnovationPhase> innovationPhases =

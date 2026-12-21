@@ -91,7 +91,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
         try {
             Path filePath = basePath.resolve(relativePath).normalize();
 
-            // Security check
+            // Kiểm tra bảo mật
             if (!filePath.startsWith(basePath)) {
                 throw new AppException(ErrorCode.DOCUMENT_NOT_FOUND);
             }
@@ -113,7 +113,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
         try {
             Path filePath = basePath.resolve(relativePath).normalize();
 
-            // Security check
+            // Kiểm tra bảo mật
             if (!filePath.startsWith(basePath)) {
                 return;
             }

@@ -13,11 +13,11 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class DocumentGenerateRequest {
 
-    /** Innovation ID */
+    /** Id sáng kiến */
     @NotBlank(message = "Innovation ID là bắt buộc")
     String innovationId;
 
-    /** Template ID to use */
+    /** Id biểu mẫu sẽ dùng */
     @NotBlank(message = "Template ID là bắt buộc")
     String formTemplateId;
 

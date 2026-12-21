@@ -49,7 +49,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     ObjectMapper objectMapper;
     MarkerTemplateService markerTemplates;
 
-    // ── Lifecycle ──────────────────────────────────────────────────────────────
+    // ── Vòng đời ───────────────────────────────────────────────────────────────
 
     @Override
     @Transactional
@@ -118,7 +118,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                             + " đã cấu hình. Hãy lấy mẫu từ thư viện hoặc thêm mẫu mới cho đợt trước khi kích hoạt.");
     }
 
-    // ── Queries ────────────────────────────────────────────────────────────────
+    // ── Truy vấn ───────────────────────────────────────────────────────────────
 
     @Override
     @Transactional(readOnly = true)
@@ -255,7 +255,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         return getTemplateDetail(clonedId);
     }
 
-    // ── Delete ─────────────────────────────────────────────────────────────────
+    // ── Xóa ────────────────────────────────────────────────────────────────────
 
     @Override
     @Transactional
@@ -323,7 +323,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         log.info("Template deleted: {}", templateId);
     }
 
-    // ── Private helpers ────────────────────────────────────────────────────────
+    // ── Hàm hỗ trợ riêng ───────────────────────────────────────────────────────
 
     private void deleteQuietly(String key) {
         if (key == null) return;

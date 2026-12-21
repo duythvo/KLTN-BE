@@ -23,7 +23,7 @@ public final class TemplateRoundGuard {
 
     /** Chặn khi đợt không còn Nháp (biểu mẫu thư viện, {@code round == null}, luôn sửa được). */
     public static void requireEditable(InnovationRound round) {
-        if (round == null) return; // library template
+        if (round == null) return; // biểu mẫu thư viện
         var status = round.getInnovationRoundStatus();
         if (status != InnovationRoundStatus.DRAFT) {
             throw new MarkerTemplateValidationException(

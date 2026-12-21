@@ -67,7 +67,7 @@ public final class PlaceholderConverter {
         return new Result(pkg.write(), scalars, loops);
     }
 
-    // ---------------------------------------------------------------- guidance
+    // ---------------------------------------------------------------- dòng hướng dẫn
 
     static byte[] removeGuidance(byte[] source, List<Removal> removals) {
         if (removals == null || removals.isEmpty()) return source;
@@ -160,7 +160,7 @@ public final class PlaceholderConverter {
         throw fail("Quá nhiều bảng lặp trong mẫu.");
     }
 
-    // ---------------------------------------------------------------- paragraphs:
+    // ---------------------------------------------------------------- đoạn văn:
     // {#list} … {/list}
 
     static void repeatGroups(
@@ -311,7 +311,7 @@ public final class PlaceholderConverter {
         return null;
     }
 
-    // ---------------------------------------------------------------- helpers
+    // ---------------------------------------------------------------- hàm hỗ trợ
 
     private static List<Element> paragraphs(Document doc) {
         var ps = doc.getElementsByTagNameNS(W, "p");

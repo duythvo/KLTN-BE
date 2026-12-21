@@ -67,7 +67,7 @@ public class FloatingFieldTransformer {
         return pkg.write();
     }
 
-    // ---------------------------------------------------------------- inline → floating
+    // ---------------------------------------------------------------- inline → nổi
 
     private void float_(Document doc, Element sdt, FloatSpec spec) {
         declare(doc.getDocumentElement());
@@ -197,7 +197,7 @@ public class FloatingFieldTransformer {
         anchor.insertBefore(w, childNs(anchor, WP, "docPr"));
     }
 
-    // ---------------------------------------------------------------- floating → inline
+    // ---------------------------------------------------------------- nổi → inline
 
     private void toInline(Element sdt) {
         Element run = ancestor(sdt, W, "r");
@@ -208,7 +208,7 @@ public class FloatingFieldTransformer {
         if (DocxXml.text(box).isBlank()) run.getParentNode().removeChild(run);
     }
 
-    // ---------------------------------------------------------------- helpers
+    // ---------------------------------------------------------------- hàm hỗ trợ
 
     /**
      * Content control của biến trong thân văn bản; bản sao dự phòng VML (do Word ghi) không bao giờ

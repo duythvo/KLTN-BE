@@ -299,7 +299,7 @@ public class TableClassifier {
         return out;
     }
 
-    // ---------------------------------------------------------------- structure
+    // ---------------------------------------------------------------- cấu trúc
 
     /**
      * Các bảng cấp ngoài cùng của thân văn bản, nhìn xuyên qua lớp bọc sdt / customXml cấp khối.
@@ -406,7 +406,7 @@ public class TableClassifier {
         return Math.max(declared, used);
     }
 
-    // ---------------------------------------------------------------- header
+    // ---------------------------------------------------------------- tiêu đề
 
     static int headerRows(List<Row> rows) {
         int explicit = 0;
@@ -508,7 +508,7 @@ public class TableClassifier {
         return "";
     }
 
-    // ---------------------------------------------------------------- borders
+    // ---------------------------------------------------------------- viền
 
     static String outerBorderSource(Element tbl, List<Row> rows, TableStyles styles) {
         var tblPr = child(tbl, "tblPr");
@@ -575,7 +575,7 @@ public class TableClassifier {
                                                         sideName)));
     }
 
-    // ---------------------------------------------------------------- utils
+    // ---------------------------------------------------------------- tiện ích
 
     static int intVal(Element e, int fallback) {
         try {

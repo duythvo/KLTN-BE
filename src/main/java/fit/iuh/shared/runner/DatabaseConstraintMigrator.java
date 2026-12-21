@@ -34,7 +34,7 @@ public class DatabaseConstraintMigrator implements CommandLineRunner {
             String database =
                     jdbcTemplate.execute(
                             (java.sql.Connection c) -> c.getMetaData().getDatabaseProductName());
-            if (!"PostgreSQL".equals(database)) return; // H2 test databases
+            if (!"PostgreSQL".equals(database)) return; // database H2 khi test
             String script =
                     new org.springframework.core.io.ClassPathResource("db/extras/schema-extras.sql")
                             .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);

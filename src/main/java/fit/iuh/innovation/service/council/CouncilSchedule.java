@@ -187,7 +187,7 @@ public final class CouncilSchedule {
         return new Window(day(council.getStartDate()), day(council.getEndDate()));
     }
 
-    // ── Internal ───────────────────────────────────────────────────────────
+    // ── Nội bộ ─────────────────────────────────────────────────────────────
 
     /**
      * Các giai đoạn Chấm áp dụng cho hội đồng, sắp theo ngày bắt đầu.

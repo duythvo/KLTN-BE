@@ -141,7 +141,7 @@ public final class DocxXml {
         }
     }
 
-    // ---------- DOM helpers ----------
+    // ---------- Hàm hỗ trợ DOM ----------
 
     /** Nút là phần tử WordprocessingML ({@code w:}) có tên {@code local}. */
     public static boolean is(Node n, String local) {

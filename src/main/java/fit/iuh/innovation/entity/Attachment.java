@@ -49,7 +49,7 @@ public class Attachment {
     @Column(name = "created_at", updatable = false)
     Date createdAt;
 
-    // Attachment
+    // File đính kèm
     @OneToOne
     @JoinColumn(name = "innovation_decision_id")
     private InnovationDecision innovationDecision;

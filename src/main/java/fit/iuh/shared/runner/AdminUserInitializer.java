@@ -214,10 +214,9 @@ public class AdminUserInitializer implements CommandLineRunner {
                 passwordEncoder);
 
         // Không tạo tài khoản 01002001 / 01003001 / 01004001: đó là CÙNG NGƯỜI với qtv_khoa /
-        // giangvien / tv_hoidong
-        // ở trên (mỗi người chỉ một tài khoản). Tạo thêm sẽ thành 2 tài khoản cùng tên trong Khoa
-        // CNTT và danh sách
-        // duyệt hồ sơ hiện 2 dòng (dữ liệu cũ đã gộp 2026-11-20).
+        // giangvien / tv_hoidong ở trên (mỗi người chỉ một tài khoản). Tạo thêm sẽ thành
+        // 2 tài khoản cùng tên trong Khoa CNTT và danh sách duyệt hồ sơ hiện 2 dòng
+        // (dữ liệu cũ đã gộp 2026-11-20).
 
         // 01003002 - ThS. Trần Thị Giảng 2
         createOrUpdateUser(

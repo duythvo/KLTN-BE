@@ -47,10 +47,7 @@ public interface MarkerDocumentService {
      */
     byte[] previewFrozen(String templateId, String versionId, Map<String, Object> values);
 
-    /**
-     * "Xem trước": the filled document as it would be generated, without saving a generated
-     * document.
-     */
+    /** "Xem trước": văn bản đã điền như khi tạo chính thức, nhưng không lưu văn bản nào. */
     byte[] preview(String templateId, String versionId, Map<String, Object> values);
 
     /** Tạo chính thức văn bản cho sáng kiến (kiểm tra đầy đủ), lưu giá trị và file. */

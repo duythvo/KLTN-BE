@@ -208,10 +208,7 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
         return render(templateId, versionId, values, "blank", null, false, false).output();
     }
 
-    /**
-     * "Xem trước": the filled document as it would be generated, without saving a generated
-     * document.
-     */
+    /** "Xem trước": văn bản đã điền như khi tạo chính thức, nhưng không lưu văn bản nào. */
     @Transactional(readOnly = true)
     @Override
     public byte[] preview(String templateId, String versionId, Map<String, Object> values) {

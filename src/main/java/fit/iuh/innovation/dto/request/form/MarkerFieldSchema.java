@@ -40,8 +40,8 @@ public record MarkerFieldSchema(
         /** Read-only value computed from other fields (tổng điểm, mức đã chọn). */
         Compute compute,
         /**
-         * Filled by the signer of this step of the signing flow (cột BGH chấm…), not by the person
-         * who sends it.
+         * Do người ký ở bước này của quy trình ký điền (cột BGH chấm…), không phải người gửi văn
+         * bản.
          */
         Integer fillStep,
         /** Mục của văn bản (vd. "I. Thông tin chung") để form nhập chia thẻ; chỉ dùng hiển thị. */

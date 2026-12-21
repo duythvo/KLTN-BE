@@ -457,7 +457,7 @@ public final class DocxPdf {
                 positional[i].setIlvl(BigInteger.valueOf(i));
             }
             CTLvl target = positional[level];
-            target.getLvlText().setVal(text.toString()); // no "%n" left: printed as is
+            target.getLvlText().setVal(text.toString()); // không còn "%n": in nguyên văn
             (target.getNumFmt() != null ? target.getNumFmt() : target.addNewNumFmt())
                     .setVal(STNumberFormat.DECIMAL);
             own.setLvlArray(positional);

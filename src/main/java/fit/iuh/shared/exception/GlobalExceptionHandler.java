@@ -105,7 +105,7 @@ public class GlobalExceptionHandler {
                 .body(apiResponse);
     }
 
-    // Xu ly custom exception
+    // Xử lý exception tự định nghĩa
     @ExceptionHandler(value = InvalidFieldValueException.class)
     ResponseEntity<ApiResponse<?>> handlingInvalidFieldValueException(
             InvalidFieldValueException exception) {
