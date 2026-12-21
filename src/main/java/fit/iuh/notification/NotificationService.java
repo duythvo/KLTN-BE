@@ -9,6 +9,10 @@ import java.util.*;
  */
 public interface NotificationService {
     /** Một thông báo cần gửi. {@code dedupKey} khác null thì mỗi key chỉ gửi một lần. */
+    /**
+     * Một thông báo cần gửi. {@code dedupKey}: khóa chống gửi trùng (null = không chống trùng);
+     * khóa được so trên toàn bộ thông báo, không theo từng người nhận.
+     */
     public record Message(
             String userId,
             String title,
@@ -41,7 +45,10 @@ public interface NotificationService {
     /** Một trang thông báo. */
     public record PageDto(List<NotificationDto> items, long total, int page, int size) {}
 
-    /** Gửi các thông báo (bỏ qua bản trùng theo khóa chống trùng); trả về số thông báo đã tạo. */
+    /**
+     * Gửi các thông báo; bỏ qua thông báo có {@code dedupKey} đã gửi trước đó hoặc trùng trong cùng
+     * lô. Trả về số thông báo đã tạo.
+     */
     int send(Collection<Message> messages);
 
     /** Thông báo của người đang đăng nhập, mới nhất trước. */
