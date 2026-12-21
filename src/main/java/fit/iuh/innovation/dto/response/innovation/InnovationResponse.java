@@ -4,6 +4,7 @@ import fit.iuh.innovation.dto.response.InnovationRoundResponse;
 import fit.iuh.innovation.entity.enums.InnovationStatus;
 import java.util.Date;
 
+/** Thông tin sáng kiến trả về cho giao diện. */
 public record InnovationResponse(
         String id,
         String innovationName,

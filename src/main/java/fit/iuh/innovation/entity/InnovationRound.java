@@ -11,6 +11,10 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Đợt sáng kiến: thời gian, trạng thái, các giai đoạn, bộ quy tắc chấm, biểu mẫu và lịch riêng của
+ * các khoa.
+ */
 @Getter
 @Setter
 @Builder

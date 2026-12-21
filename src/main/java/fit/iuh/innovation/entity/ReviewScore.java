@@ -9,6 +9,10 @@ import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Phiếu chấm của một thành viên hội đồng cho một sáng kiến: điểm, nội dung chi tiết và trạng thái
+ * lệch.
+ */
 @Getter
 @Setter
 @Builder

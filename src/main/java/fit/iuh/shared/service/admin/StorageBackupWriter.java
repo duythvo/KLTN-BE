@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+/** Ghi bản sao lưu kho file vào file zip. */
 @Component
 @RequiredArgsConstructor
 public class StorageBackupWriter {

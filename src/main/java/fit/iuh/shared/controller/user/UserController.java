@@ -19,6 +19,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+/** REST API {@code /users}: quản lý người dùng và thông tin của chính mình. */
 @RestController
 @RequestMapping("/users")
 @RequiredArgsConstructor

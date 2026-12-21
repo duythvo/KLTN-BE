@@ -3,6 +3,7 @@ package fit.iuh.innovation.dto.response;
 import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import java.util.Date;
 
+/** Thông tin tóm tắt của một đợt sáng kiến cho danh sách. */
 public record InnovationRoundResponse(
         String id,
         String name,

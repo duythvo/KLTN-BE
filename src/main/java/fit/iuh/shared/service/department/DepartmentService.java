@@ -5,6 +5,7 @@ import fit.iuh.shared.dto.response.DepartmentResponse;
 import fit.iuh.shared.dto.response.PageResponse;
 import org.springframework.data.domain.Pageable;
 
+/** Nghiệp vụ khoa / đơn vị. */
 public interface DepartmentService {
     DepartmentResponse createDepartment(DepartmentRequest request);
 

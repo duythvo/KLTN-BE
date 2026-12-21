@@ -5,6 +5,7 @@ import fit.iuh.shared.dto.response.PageResponse;
 import fit.iuh.shared.dto.response.auth.PermissionResponse;
 import org.springframework.data.domain.Pageable;
 
+/** Nghiệp vụ quyền. */
 public interface PermissionService {
     PermissionResponse createPermission(PermissionRequest request);
 

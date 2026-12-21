@@ -12,6 +12,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import tools.jackson.databind.ObjectMapper;
 
+/** Trả lỗi 401 dạng ApiResponse khi request chưa xác thực. */
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
     @Override
     @NullMarked

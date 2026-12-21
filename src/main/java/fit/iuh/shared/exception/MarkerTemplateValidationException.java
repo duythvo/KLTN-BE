@@ -2,6 +2,7 @@ package fit.iuh.shared.exception;
 
 import java.util.List;
 
+/** Lỗi biểu mẫu / dữ liệu biểu mẫu không hợp lệ, kèm danh sách vấn đề cụ thể (trả 400). */
 public class MarkerTemplateValidationException extends RuntimeException {
     private final List<String> issues;
 

@@ -4,6 +4,7 @@ import fit.iuh.innovation.entity.TemplateVersion;
 import fit.iuh.innovation.service.form.marker.TemplateEngines;
 import tools.jackson.databind.JsonNode;
 
+/** Thông tin một phiên bản biểu mẫu (số phiên bản, engine, mã băm file, schema). */
 public record TemplateVersionInfo(
         String id,
         int versionNumber,

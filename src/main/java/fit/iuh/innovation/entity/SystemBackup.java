@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import lombok.*;
 
+/** Một bản sao lưu hệ thống (CSDL hoặc kho file): loại, trạng thái, file và người tạo. */
 @Entity
 @Getter
 @Setter

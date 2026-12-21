@@ -3,6 +3,7 @@ package fit.iuh.innovation.dto.response.council;
 import java.util.Date;
 import tools.jackson.databind.JsonNode;
 
+/** Một phiếu chấm trả về cho giao diện (kèm trạng thái lệch). */
 public record CouncilScoreResponse(
         String id,
         String innovationId,

@@ -9,6 +9,7 @@ import fit.iuh.shared.dto.response.auth.UserResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+/** Nghiệp vụ người dùng. */
 public interface UserService {
     UserResponse createUser(UserCreationRequest request);
 

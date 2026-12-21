@@ -2,6 +2,10 @@ package fit.iuh.innovation.dto.response.council;
 
 import java.util.List;
 
+/**
+ * Dữ liệu màn hình chấm điểm: bộ tiêu chí, phiếu của mình, có chấm được không (và lý do), điểm đạt,
+ * cảnh báo tác giả.
+ */
 public record CouncilScoringContext(
         List<Criterion> criteria,
         CouncilScoreResponse ownScore,

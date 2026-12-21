@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import lombok.*;
 
+/** Nhật ký thao tác quản trị / nghiệp vụ quan trọng (ai, làm gì, trên đối tượng nào, lúc nào). */
 @Entity
 @Getter
 @Setter

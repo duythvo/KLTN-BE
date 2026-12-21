@@ -8,6 +8,7 @@ import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** MapStruct: chuyển giai đoạn của đợt giữa entity và DTO. */
 @Mapper(componentModel = "spring")
 public interface InnovationPhaseMapper {
     @Mapping(target = "id", ignore = true)

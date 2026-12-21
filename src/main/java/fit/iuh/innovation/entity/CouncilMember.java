@@ -11,6 +11,7 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/** Thành viên của một hội đồng và vai trò trong hội đồng đó (Chủ tịch / Thư ký / Ủy viên). */
 @Getter
 @Setter
 @Builder

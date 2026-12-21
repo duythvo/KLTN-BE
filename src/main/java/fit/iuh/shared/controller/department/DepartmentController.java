@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/** REST API {@code /api/departments}: danh mục khoa / đơn vị. */
 @RestController
 @RequestMapping("/api/departments")
 @RequiredArgsConstructor

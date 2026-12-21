@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn đợt sáng kiến. */
 @Repository
 public interface InnovationRoundRepository extends JpaRepository<InnovationRound, String> {
     @org.springframework.data.jpa.repository.Lock(

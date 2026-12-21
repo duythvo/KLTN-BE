@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy vấn nhật ký thao tác quản trị. */
 public interface AdminAuditRepository extends JpaRepository<AdminAuditEvent, String> {
     /** Lịch sử chấm lại / chấp nhận lệch theo phiếu (target = scoreId), cũ → mới. */
     java.util.List<AdminAuditEvent> findByTargetInAndActionInOrderByCreatedAtAsc(

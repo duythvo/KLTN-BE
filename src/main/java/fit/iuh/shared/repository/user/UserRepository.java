@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn người dùng (tìm giảng viên, theo khoa, theo mã nhân sự). */
 @Repository
 public interface UserRepository extends JpaRepository<User, String> {
     @EntityGraph(attributePaths = "department")

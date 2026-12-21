@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn thành viên hội đồng. */
 @Repository
 public interface CouncilMemberRepository extends JpaRepository<CouncilMember, String> {
     List<CouncilMember> findByCouncil_Id(String councilId);

@@ -9,6 +9,7 @@ import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import tools.jackson.databind.JsonNode;
 
+/** Phiếu biểu quyết cấp Trường theo cơ chế cũ (Đồng ý / Không đồng ý) của một thành viên. */
 @Getter
 @Setter
 @Builder

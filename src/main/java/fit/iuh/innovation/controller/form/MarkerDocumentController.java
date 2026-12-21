@@ -10,6 +10,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * REST API {@code /api/form-templates}: điền biểu mẫu v3 — xem trước, tạo văn bản, đọc lại giá trị
+ * đã lưu.
+ */
 @RestController
 @RequestMapping("/api/form-templates")
 @RequiredArgsConstructor

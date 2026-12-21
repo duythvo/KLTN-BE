@@ -16,6 +16,7 @@ import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/** REST API {@code /admin}: quản trị hệ thống — sao lưu / khôi phục kho file, nhật ký thao tác. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/admin")

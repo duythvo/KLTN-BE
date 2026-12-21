@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn giai đoạn của đợt. */
 @Repository
 public interface InnovationPhaseRepository extends JpaRepository<InnovationPhase, String> {
     @Query(

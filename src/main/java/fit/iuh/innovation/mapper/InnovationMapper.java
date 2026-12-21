@@ -6,6 +6,7 @@ import fit.iuh.innovation.entity.Innovation;
 import fit.iuh.innovation.entity.InnovationRound;
 import org.mapstruct.Mapper;
 
+/** MapStruct: chuyển sáng kiến và đợt sang response. */
 @Mapper(componentModel = "spring")
 public interface InnovationMapper {
 

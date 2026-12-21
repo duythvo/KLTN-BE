@@ -3,6 +3,7 @@ package fit.iuh.innovation.dto.response;
 import java.util.Date;
 import java.util.List;
 
+/** Bộ quy tắc chấm của đợt trả về cho giao diện. */
 public record InnovationDecisionResponse(
         String innovation_decision_id,
         String decisionNumber,

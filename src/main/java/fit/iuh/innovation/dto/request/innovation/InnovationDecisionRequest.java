@@ -3,6 +3,10 @@ package fit.iuh.innovation.dto.request.innovation;
 import java.util.Date;
 import java.util.List;
 
+/**
+ * Cấu hình bộ quy tắc chấm của đợt / thư viện: thông tin quyết định, điểm đạt, ngưỡng lệch, tiêu
+ * chí.
+ */
 public record InnovationDecisionRequest(
         String decisionNumber,
         Integer yearDecision,

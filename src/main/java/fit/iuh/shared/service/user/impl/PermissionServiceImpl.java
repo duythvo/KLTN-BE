@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Cài đặt {@link PermissionService}. */
 @Service
 @RequiredArgsConstructor
 @Slf4j

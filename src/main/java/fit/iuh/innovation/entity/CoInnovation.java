@@ -6,6 +6,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/** Đồng tác giả của sáng kiến: người có tài khoản hoặc người ngoài hệ thống. */
 @Getter
 @Setter
 @Builder

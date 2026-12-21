@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy vấn thông báo của người dùng. */
 public interface NotificationRepository extends JpaRepository<Notification, String> {
 
     Page<Notification> findByUserIdOrderByCreatedAtDesc(String userId, Pageable pageable);

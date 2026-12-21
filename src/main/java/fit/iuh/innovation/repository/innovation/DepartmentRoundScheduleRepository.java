@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy vấn lịch riêng của khoa trong đợt. */
 public interface DepartmentRoundScheduleRepository
         extends JpaRepository<DepartmentRoundSchedule, String> {
     @Query(

@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
+/** REST API {@code /roles}: quản lý vai trò. */
 @RestController
 @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN')")
 @RequestMapping("/roles")

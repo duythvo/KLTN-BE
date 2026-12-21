@@ -18,6 +18,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * REST API {@code /api/recognition-decisions}: Phòng QLKH ban hành quyết định công nhận sáng kiến.
+ */
 @RestController
 @RequestMapping("/api/recognition-decisions")
 @RequiredArgsConstructor

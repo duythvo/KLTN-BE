@@ -11,6 +11,7 @@ import fit.iuh.shared.dto.response.auth.IntrospectResponse;
 import fit.iuh.shared.entity.User;
 import java.text.ParseException;
 
+/** Xác thực: đăng nhập, kiểm tra / làm mới / thu hồi token. */
 public interface AuthenticationService {
     IntrospectResponse introspect(IntrospectRequest request) throws JOSEException, ParseException;
 

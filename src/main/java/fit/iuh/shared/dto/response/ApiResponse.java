@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.FieldDefaults;
 
+/** Khung response chung của API: mã, thông điệp và kết quả. */
 @Data
 @Builder
 @NoArgsConstructor

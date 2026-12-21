@@ -1,5 +1,6 @@
 package fit.iuh.shared.dto.response;
 
+/** Thông tin khoa trả về cho giao diện. */
 public record DepartmentResponse(
         String id,
         String departmentName,

@@ -14,6 +14,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * REST API {@code /api/innovation-rounds}: tạo, sửa, gia hạn, kích hoạt, chuyển giai đoạn và xóa
+ * đợt sáng kiến.
+ */
 @RestController
 @RequestMapping("/api/innovation-rounds")
 @RequiredArgsConstructor

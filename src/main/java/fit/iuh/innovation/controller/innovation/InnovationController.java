@@ -15,6 +15,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * REST API {@code /api/innovations}: hồ sơ sáng kiến của tác giả, danh sách cấp Khoa / Trường,
+ * thống kê.
+ */
 @RestController
 @RequestMapping("/api/innovations")
 @RequiredArgsConstructor

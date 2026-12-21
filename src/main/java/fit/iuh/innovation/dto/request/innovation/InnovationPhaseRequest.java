@@ -4,6 +4,7 @@ import fit.iuh.innovation.entity.enums.PhaseTypeEnum;
 import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
 import java.util.Date;
 
+/** Một giai đoạn của đợt: tên, loại, ngày, cấp hội đồng (giai đoạn Chấm), hạn chót và nộp trễ. */
 public record InnovationPhaseRequest(
         String name,
         PhaseTypeEnum phaseTypeEnum,

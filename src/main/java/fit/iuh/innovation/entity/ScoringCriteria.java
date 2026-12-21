@@ -7,6 +7,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/** Tiêu chí chấm (mục cha) của một bộ quy tắc. */
 @Getter
 @Setter
 @Builder

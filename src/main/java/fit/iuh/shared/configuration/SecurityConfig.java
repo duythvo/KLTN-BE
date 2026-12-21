@@ -17,6 +17,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+/** Cấu hình Spring Security: endpoint công khai, xác thực JWT, phân quyền theo vai trò, CORS. */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity

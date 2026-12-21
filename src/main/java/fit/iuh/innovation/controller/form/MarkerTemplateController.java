@@ -14,6 +14,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * REST API {@code /api/form-templates}: lưu phiên bản biểu mẫu v3 (file gốc, file đã biên dịch,
+ * schema) và tải file.
+ */
 @RestController
 @RequestMapping("/api/form-templates")
 @RequiredArgsConstructor

@@ -4,6 +4,7 @@ import fit.iuh.innovation.entity.InnovationDecision;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn quyết định / bộ quy tắc chấm (kể cả khóa thư viện khi ghi). */
 @Repository
 public interface InnovationDecisionRepository extends JpaRepository<InnovationDecision, String> {
     @org.springframework.data.jpa.repository.Modifying

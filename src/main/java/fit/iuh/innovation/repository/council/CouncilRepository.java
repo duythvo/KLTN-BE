@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn hội đồng (tìm kiếm, khóa dòng khi sửa, nạp kèm thành viên). */
 @Repository
 public interface CouncilRepository extends JpaRepository<Council, String> {
 

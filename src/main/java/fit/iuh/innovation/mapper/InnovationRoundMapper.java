@@ -13,6 +13,7 @@ import java.util.Set;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** MapStruct: chuyển đợt sáng kiến giữa entity và DTO. */
 @Mapper(
         componentModel = "spring",
         uses = {InnovationDecisionMapper.class})

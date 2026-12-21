@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy vấn phiếu biểu quyết cấp Trường (cơ chế cũ). */
 public interface SchoolVoteRepository extends JpaRepository<Review, String> {
     @Query(
             "SELECT r FROM Review r JOIN FETCH r.councilMember m JOIN FETCH m.user WHERE m.council.id=:councilId AND r.innovation.id IN :ids AND r.scoreLevel IN ('SCHOOL_APPROVE','SCHOOL_REJECT')")

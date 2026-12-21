@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+/** Ghi bản sao lưu CSDL bằng pg_dump. */
 @Component
 @RequiredArgsConstructor
 public class PostgresBackupWriter {

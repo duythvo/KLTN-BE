@@ -5,6 +5,7 @@ import java.util.Set;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+/** Vai trò tài khoản và các quyền của nó. */
 @Getter
 @Setter
 @Builder

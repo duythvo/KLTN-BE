@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Truy vấn kết quả AI kiểm tra trùng sáng kiến (bảng duplicate_check). */
 public interface DuplicateCheckRepository extends JpaRepository<DuplicateCheck, String> {
     /** Sáng kiến (trừ nháp) cho đồng bộ kho của AI. */
     /**

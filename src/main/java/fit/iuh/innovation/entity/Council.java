@@ -14,6 +14,10 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Hội đồng thẩm định sáng kiến (cấp Khoa hoặc cấp Trường) trong một đợt: lịch làm việc, thành viên,
+ * sáng kiến được phân công.
+ */
 @Getter
 @Setter
 @Builder

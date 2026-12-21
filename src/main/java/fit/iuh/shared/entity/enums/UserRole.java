@@ -1,5 +1,6 @@
 package fit.iuh.shared.entity.enums;
 
+/** Tên vai trò dạng enum (cũ; nguồn chính là {@link fit.iuh.shared.constant.PredefinedRole}). */
 public enum UserRole {
     ADMIN,
     GIANG_VIEN,

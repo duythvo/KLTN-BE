@@ -6,6 +6,7 @@ import fit.iuh.innovation.entity.InnovationDecision;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** MapStruct: chuyển quyết định / bộ quy tắc chấm giữa entity và DTO. */
 @Mapper(componentModel = "spring", uses = ScoringCriteriaMapper.class)
 public interface InnovationDecisionMapper {
 

@@ -3,6 +3,10 @@ package fit.iuh.innovation.dto.request.innovation;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
+/**
+ * Yêu cầu tạo / sửa sáng kiến: tên, nội dung, đợt, có chấm điểm không, đồng tác giả, file và {@code
+ * action} (DRAFT / SUBMIT).
+ */
 public record InnovationCreateRequest(
         @NotBlank(message = "Tên sáng kiến không được để trống")
                 String innovationName, // Tên sáng kiến

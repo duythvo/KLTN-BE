@@ -8,6 +8,10 @@ import java.util.*;
 import java.util.zip.*;
 import org.springframework.data.domain.*;
 
+/**
+ * Sao lưu hệ thống: tạo, chạy, liệt kê, tải về, xóa bản sao lưu; khôi phục các job bị gián đoạn khi
+ * khởi động.
+ */
 public interface SystemBackupService {
     void recoverInterruptedJobs();
 

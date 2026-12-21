@@ -7,6 +7,10 @@ import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+/**
+ * Chạy lúc khởi động: áp các ràng buộc, khóa ngoại và index mà Hibernate không tạo (xem {@link
+ * #applySchemaExtras()}).
+ */
 @Component
 @Order(0)
 @RequiredArgsConstructor

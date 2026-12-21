@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.domain.Page;
 
+/** Một trang dữ liệu: nội dung, số trang, kích thước trang và tổng số phần tử. */
 @Data
 @Builder
 @NoArgsConstructor

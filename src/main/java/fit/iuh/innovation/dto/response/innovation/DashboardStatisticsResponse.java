@@ -2,6 +2,7 @@ package fit.iuh.innovation.dto.response.innovation;
 
 import java.util.List;
 
+/** Số liệu trang Thống kê theo phạm vi xem. */
 public record DashboardStatisticsResponse(
         long totalInnovations,
         long submitted,

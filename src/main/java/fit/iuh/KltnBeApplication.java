@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+/** Điểm khởi động ứng dụng Spring Boot của hệ thống quản lý sáng kiến (KLTN-BE). */
 @EnableCaching
 @SpringBootApplication
 @EnableScheduling

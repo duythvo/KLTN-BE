@@ -1,5 +1,6 @@
 package fit.iuh.shared.constant;
 
+/** Tên các vai trò tài khoản dùng trong hệ thống. */
 public class PredefinedRole {
     public static final String ADMIN_ROLE = "ADMIN";
     public static final String GIANG_VIEN = "GIANG_VIEN";

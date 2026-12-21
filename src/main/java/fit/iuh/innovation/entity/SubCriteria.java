@@ -5,6 +5,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/** Mục con (chế độ SUM) hoặc mức đánh giá (chế độ LEVEL) của một tiêu chí. */
 @Getter
 @Setter
 @Builder

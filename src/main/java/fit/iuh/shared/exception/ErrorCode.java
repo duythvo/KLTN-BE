@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 
+/** Danh mục mã lỗi của hệ thống: mã số, thông điệp mặc định và mã HTTP. */
 @Getter
 public enum ErrorCode {
     ADMIN_SELF_MODIFICATION(

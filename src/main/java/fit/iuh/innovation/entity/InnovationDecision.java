@@ -10,6 +10,10 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Quyết định / bộ quy tắc chấm: thông tin văn bản, điểm đạt, ngưỡng lệch và bộ tiêu chí. Có thể là
+ * mục thư viện hoặc bản sao riêng của một đợt.
+ */
 @Getter
 @Setter
 @Builder

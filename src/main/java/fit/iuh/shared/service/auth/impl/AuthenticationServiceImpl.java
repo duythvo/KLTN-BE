@@ -38,6 +38,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+/**
+ * Cài đặt {@link AuthenticationService}: JWT ký HS512, giới hạn đăng nhập sai và danh sách token bị
+ * thu hồi lưu trên Redis.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor

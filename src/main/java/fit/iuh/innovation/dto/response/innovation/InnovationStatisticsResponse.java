@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.FieldDefaults;
 
+/** Thống kê sáng kiến toàn hệ thống: theo trạng thái, theo nhóm kết quả và theo tháng. */
 @Data
 @Builder
 @NoArgsConstructor

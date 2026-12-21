@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/** REST API {@code /admin/users}: quản trị khóa / mở tài khoản và đặt lại mật khẩu. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/admin/users")

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy vấn quyết định công nhận sáng kiến. */
 public interface RecognitionDecisionRepository extends JpaRepository<RecognitionDecision, String> {
     @Query(
             "select d from RecognitionDecision d join fetch d.innovationRound r where (:roundId is null or r.id = :roundId) order by d.issuedDate desc, d.createdAt desc")

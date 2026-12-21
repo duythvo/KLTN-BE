@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn sáng kiến: danh sách theo vai trò / tab, tìm kiếm, đếm cho thống kê. */
 @Repository
 public interface InnovationRepository extends JpaRepository<Innovation, String> {
     boolean existsByInnovationRound_IdAndIsScoreTrueAndStatusNotIn(

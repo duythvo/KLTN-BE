@@ -12,6 +12,9 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Hồ sơ sáng kiến: tác giả, đồng tác giả, đợt, trạng thái xét duyệt, có chấm điểm hay chỉ theo dõi.
+ */
 @Getter
 @Setter
 @Builder

@@ -3,6 +3,7 @@ package fit.iuh.shared.exception;
 import lombok.Getter;
 import lombok.Setter;
 
+/** Lỗi nghiệp vụ kèm {@link ErrorCode} (và thông điệp riêng nếu có). */
 @Setter
 @Getter
 public class AppException extends RuntimeException {

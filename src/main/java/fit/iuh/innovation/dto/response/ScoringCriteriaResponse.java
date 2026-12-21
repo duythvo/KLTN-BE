@@ -2,6 +2,7 @@ package fit.iuh.innovation.dto.response;
 
 import java.util.List;
 
+/** Một tiêu chí chấm trả về cho giao diện. */
 public record ScoringCriteriaResponse(
         String id,
         String name,

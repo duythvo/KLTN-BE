@@ -9,6 +9,7 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Cấu hình tài liệu OpenAPI / Swagger (kèm xác thực Bearer). */
 @Configuration
 public class OpenAPIConfig {
 

@@ -16,6 +16,7 @@ import org.springframework.data.redis.serializer.RedisSerializationContext;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 
+/** Cấu hình kết nối Redis và cache. */
 @Slf4j
 @Configuration
 @org.springframework.cache.annotation.EnableCaching

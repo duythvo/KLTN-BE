@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn vai trò. */
 @Repository
 public interface RoleRepository extends JpaRepository<Role, String> {
     @Query(

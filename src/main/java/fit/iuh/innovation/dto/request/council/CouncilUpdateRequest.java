@@ -4,6 +4,9 @@ import fit.iuh.innovation.entity.enums.CouncilStatus;
 import jakarta.validation.constraints.NotBlank;
 import java.util.Date;
 
+/**
+ * Yêu cầu cập nhật hội đồng: tên, lịch làm việc, trạng thái (trường nào không gửi thì giữ nguyên).
+ */
 public record CouncilUpdateRequest(
         @NotBlank(message = "Tên hội đồng không được để trống") String name,
         Date finishAt,

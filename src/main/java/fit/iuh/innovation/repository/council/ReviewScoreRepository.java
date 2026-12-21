@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn phiếu chấm. */
 @Repository
 public interface ReviewScoreRepository extends JpaRepository<ReviewScore, String> {
     @org.springframework.data.jpa.repository.Query(

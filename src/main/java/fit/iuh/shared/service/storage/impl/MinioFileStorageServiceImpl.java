@@ -19,6 +19,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+/** Lưu file trên MinIO (kho đối tượng tương thích S3). */
 @Service
 @ConditionalOnProperty(name = "storage.provider", havingValue = "minio", matchIfMissing = true)
 @RequiredArgsConstructor

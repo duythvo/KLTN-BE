@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/** REST API {@code /api/scoring-rule-sets}: thư viện bộ quy tắc chấm (quyết định ban hành). */
 @RestController
 @RequestMapping("/api/scoring-rule-sets")
 @RequiredArgsConstructor

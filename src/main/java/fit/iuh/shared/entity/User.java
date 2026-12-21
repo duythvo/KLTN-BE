@@ -9,6 +9,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/** Tài khoản người dùng: mã nhân sự, thông tin cá nhân, khoa, vai trò, trạng thái khóa. */
 @Getter
 @Setter
 @Builder

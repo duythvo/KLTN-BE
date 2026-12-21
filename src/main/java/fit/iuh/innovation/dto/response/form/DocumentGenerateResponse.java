@@ -3,6 +3,7 @@ package fit.iuh.innovation.dto.response.form;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+/** Kết quả tạo văn bản từ biểu mẫu. */
 @Data
 @Builder
 @NoArgsConstructor

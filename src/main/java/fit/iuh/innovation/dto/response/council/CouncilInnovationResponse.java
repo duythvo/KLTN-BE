@@ -3,6 +3,9 @@ package fit.iuh.innovation.dto.response.council;
 import fit.iuh.innovation.entity.enums.InnovationStatus;
 import java.util.Date;
 
+/**
+ * Một sáng kiến trong hội đồng: trạng thái, tiến độ chấm, phiếu của người xem và cảnh báo tác giả.
+ */
 public record CouncilInnovationResponse(
         String id,
         String innovationId,

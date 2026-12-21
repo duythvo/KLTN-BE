@@ -7,6 +7,7 @@ import fit.iuh.innovation.service.council.CouncilScoringRules;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/** Tiến độ của hội đồng: số sáng kiến đạt, không đạt, đang chờ và chỉ theo dõi. */
 public record CouncilProgress(int passed, int rejected, int pending, int trackingOnly) {
     public static CouncilProgress calculate(
             Council council, List<CouncilInnovation> assignments, List<ReviewScore> scores) {

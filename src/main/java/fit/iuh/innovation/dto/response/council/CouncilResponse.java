@@ -5,6 +5,7 @@ import fit.iuh.innovation.entity.enums.ReviewCouncilLevelEnum;
 import java.util.Date;
 import java.util.List;
 
+/** Thông tin hội đồng trả về cho giao diện (kèm thành viên và tiến độ). */
 public record CouncilResponse(
         String id,
         String code,

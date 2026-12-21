@@ -7,6 +7,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/** Khoa / đơn vị (kèm trưởng đơn vị). */
 @Entity
 @AllArgsConstructor
 @NoArgsConstructor

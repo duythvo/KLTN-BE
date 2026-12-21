@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Truy vấn khoa / đơn vị. */
 @Repository
 public interface DepartmentRepository extends JpaRepository<Department, String> {
     boolean existsByDepartmentCode(String departmentCode);

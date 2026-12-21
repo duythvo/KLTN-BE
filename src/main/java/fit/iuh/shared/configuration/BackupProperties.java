@@ -5,6 +5,7 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+/** Cấu hình sao lưu hệ thống (thư mục lưu, lệnh pg_dump…), đọc từ application.yaml. */
 @Component
 @ConfigurationProperties(prefix = "admin.backup")
 @Getter

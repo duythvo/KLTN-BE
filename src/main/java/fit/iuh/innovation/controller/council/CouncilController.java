@@ -20,6 +20,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * REST API {@code /api/councils}: lập và quản lý hội đồng, phân công sáng kiến, chấm điểm, xử lý
+ * phiếu lệch, chia nhiều hội đồng.
+ */
 @RestController
 @RequestMapping("/api/councils")
 @RequiredArgsConstructor

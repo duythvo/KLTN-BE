@@ -6,6 +6,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/** Cung cấp người đang đăng nhập cho JPA auditing (createdBy / updatedBy). */
 @Component
 public class AuditorAwareImpl implements AuditorAware<String> {
 

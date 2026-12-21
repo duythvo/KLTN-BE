@@ -8,6 +8,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/** Một giai đoạn của đợt (Nộp, Chấm cấp Khoa, Chấm cấp Trường, Công bố). */
 @Getter
 @Setter
 @Builder

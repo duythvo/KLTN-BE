@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Component;
 
+/** Giải mã JWT: kiểm tra chữ ký và token chưa bị thu hồi (qua introspect) trước khi giải mã. */
 @Component
 public class CustomJwtDecoder implements JwtDecoder {
 

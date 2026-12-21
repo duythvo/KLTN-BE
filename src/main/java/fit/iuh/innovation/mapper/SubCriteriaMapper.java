@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import org.mapstruct.Mapper;
 
+/** MapStruct: chuyển mục con của tiêu chí giữa entity và DTO. */
 @Mapper(componentModel = "spring")
 public interface SubCriteriaMapper {
     SubCriteria toSubCriteria(SubCriteriaReqquest reqquest);

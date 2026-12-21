@@ -5,6 +5,7 @@ import fit.iuh.shared.dto.response.PageResponse;
 import fit.iuh.shared.dto.response.auth.RoleResponse;
 import org.springframework.data.domain.Pageable;
 
+/** Nghiệp vụ vai trò. */
 public interface RoleService {
     RoleResponse createRole(RoleRequest request);
 

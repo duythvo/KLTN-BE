@@ -12,6 +12,7 @@ import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** MapStruct: chuyển tiêu chí chấm giữa entity và DTO. */
 @Mapper(componentModel = "spring")
 public interface ScoringCriteriaMapper {
     @Mapping(target = "subCriteria", source = "subCriteriaRequests")

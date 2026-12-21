@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Tạo MinioClient từ cấu hình MinIO. */
 @Configuration
 @RequiredArgsConstructor
 public class MinioConfig {

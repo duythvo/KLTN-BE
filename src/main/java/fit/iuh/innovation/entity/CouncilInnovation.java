@@ -7,6 +7,10 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Phân công một sáng kiến vào một hội đồng (mỗi sáng kiến chỉ thuộc một hội đồng mỗi cấp trong
+ * đợt).
+ */
 @Getter
 @Setter
 @Builder

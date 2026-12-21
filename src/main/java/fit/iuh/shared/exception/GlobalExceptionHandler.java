@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
+/** Chuyển mọi exception thành ApiResponse lỗi với mã HTTP phù hợp. */
 @ControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {

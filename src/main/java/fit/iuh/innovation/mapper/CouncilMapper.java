@@ -11,6 +11,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
+/** MapStruct: chuyển entity hội đồng sang response. */
 @Mapper(componentModel = "spring")
 public interface CouncilMapper {
 

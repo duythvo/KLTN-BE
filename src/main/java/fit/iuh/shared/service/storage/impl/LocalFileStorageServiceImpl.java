@@ -19,6 +19,7 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+/** Lưu file trên hệ thống file local (chặn path traversal). */
 @Service
 @ConditionalOnProperty(name = "storage.provider", havingValue = "local", matchIfMissing = false)
 @RequiredArgsConstructor

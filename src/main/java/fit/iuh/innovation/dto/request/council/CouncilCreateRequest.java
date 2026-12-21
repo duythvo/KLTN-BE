@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Date;
 import java.util.List;
 
+/** Yêu cầu lập một hội đồng: tên, mã (tùy chọn), cấp, khoa, đợt, lịch làm việc và thành viên. */
 public record CouncilCreateRequest(
         String code,
         @NotBlank(message = "Tên hội đồng không được để trống") String name,
