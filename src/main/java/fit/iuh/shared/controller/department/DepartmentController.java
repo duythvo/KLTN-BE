@@ -62,8 +62,8 @@ public class DepartmentController {
                 .build();
     }
 
-    // Trưởng đơn vị không gán riêng nữa: là người giữ vai trò Quản trị viên khoa (admin gán ở quản
-    // lý người dùng).
+    // Trưởng đơn vị không gán riêng nữa:
+    // là người giữ vai trò Quản trị viên khoa (admin gán ở quản lý người dùng).
 
     @DeleteMapping("/{departmentId}")
     @PreAuthorize("hasRole('ADMIN')")

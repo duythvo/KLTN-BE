@@ -208,8 +208,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
                                                 "Thư viện chưa có Mẫu "
                                                         + templateType.substring(4)
                                                         + "."));
-        // lấy mẫu thư viện vào đợt rồi bật dùng ngay; không qua quyền "quản lý mẫu" vì Khoa cũng
-        // lập Mẫu 3 (quyền gọi kiểm ở controller)
+        // lấy mẫu thư viện vào đợt rồi bật dùng ngay;
+        // không qua quyền "quản lý mẫu" vì Khoa cũng lập Mẫu 3 (quyền gọi kiểm ở controller)
         TemplateEngines.requireV3(
                 templateVersionRepository
                         .findTopByFormTemplateIdOrderByVersionNumberDesc(library.getId())
@@ -265,8 +265,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
         fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(
                 template.getInnovationRound());
-        // Detach only: keep files and generated documents, and avoid the round collection's orphan
-        // removal.
+        // Detach only: keep files and generated documents,
+        // and avoid the round collection's orphan removal.
         template.setInnovationRound(null);
         formTemplateRepository.save(template);
     }

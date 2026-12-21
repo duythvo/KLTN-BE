@@ -65,8 +65,8 @@ public final class DocxPdf {
         try {
             new Numbering(document).materialize();
         } catch (RuntimeException e) {
-            // never block the PDF because of numbering: xdocreport's own numbers are still better
-            // than nothing
+            // never block the PDF because of numbering:
+            // xdocreport's own numbers are still better than nothing
             log.warn("PDF: không tính được số thứ tự danh sách: {}", e.getMessage());
         }
         try {
@@ -447,8 +447,8 @@ public final class DocxPdf {
             own.setAbstractNumId(nextAbstractId);
             if (own.isSetNumStyleLink()) own.unsetNumStyleLink();
             if (own.isSetStyleLink()) own.unsetStyleLink();
-            // xdocreport reads a level by its position in the array: levels 0…level, a missing one
-            // is a copy
+            // xdocreport reads a level by its position in the array:
+            // levels 0…level, a missing one is a copy
             CTLvl[] positional = new CTLvl[level + 1];
             for (int i = 0; i <= level; i++) {
                 positional[i] = (CTLvl) (lvls[i] != null ? lvls[i] : lvl).copy();

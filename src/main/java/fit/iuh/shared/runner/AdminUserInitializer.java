@@ -32,8 +32,8 @@ public class AdminUserInitializer implements CommandLineRunner {
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
 
-    // demo accounts (admin/admin, password123…) only where the dev tools are on; never in
-    // production
+    // demo accounts (admin/admin, password123…)
+    // only where the dev tools are on; never in production
     @org.springframework.beans.factory.annotation.Value("${app.seed-demo-users:false}")
     private boolean seedDemoUsers;
 
@@ -47,8 +47,8 @@ public class AdminUserInitializer implements CommandLineRunner {
     public void run(String... args) {
         try {
             initRoles();
-            // khoa / phòng do admin quản lý (bộ test: R__Seed_test_data) — chỉ tự tạo danh sách mặc
-            // định ở chế độ demo
+            // khoa / phòng do admin quản lý (bộ test: R__Seed_test_data)
+            // — chỉ tự tạo danh sách mặc định ở chế độ demo
             if (seedDemoUsers) {
                 initDepartments();
                 initUsers();
@@ -64,8 +64,8 @@ public class AdminUserInitializer implements CommandLineRunner {
             {PredefinedRole.THU_KY, "Thư ký"},
             {"GIANG_VIEN", "Giảng viên"},
             {PredefinedRole.QUAN_TRI_VIEN_KHOA, "Quản trị viên khoa"},
-            // TV_HOI_DONG / TV_HOI_DONG_TRUONG / CHU_TICH_HD_TRUONG: không còn là vai trò tài khoản
-            // (2026-11-27)
+            // TV_HOI_DONG / TV_HOI_DONG_TRUONG / CHU_TICH_HD_TRUONG:
+            // không còn là vai trò tài khoản (2026-11-27)
             {PredefinedRole.QUAN_TRI_VIEN_QLKH_HTQT, "Quản trị viên phòng QLKH & HTQT"}
         };
 
@@ -123,8 +123,8 @@ public class AdminUserInitializer implements CommandLineRunner {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         Department cnttDept = departmentRepository.findByDepartmentCode("CNTT").orElse(null);
 
-        // tài khoản quản trị chỉ cần ADMIN (ADMIN bao gồm mọi vai trò); không gắn vai trò khoa để
-        // khỏi chiếm chỗ QTV khoa
+        // tài khoản quản trị chỉ cần ADMIN (ADMIN bao gồm mọi vai trò);
+        // không gắn vai trò khoa để khỏi chiếm chỗ QTV khoa
         Set<Role> allRolesSet = getRolesByName(PredefinedRole.ADMIN_ROLE);
 
         // 1. Super Admin (Full quyền)

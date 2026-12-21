@@ -417,8 +417,8 @@ public class TableClassifier {
             boolean nextContinues = rows.get(h).cells().stream().anyMatch(Cell::vContinue);
             if (leaf && !nextContinues) return h;
         }
-        // Every row is header (no data row yet): accept the whole table when its last row is a leaf
-        // row.
+        // Every row is header (no data row yet):
+        // accept the whole table when its last row is a leaf row.
         var last = rows.getLast();
         if (rows.size() <= MAX_HEADER_ROWS
                 && !last.cells().isEmpty()

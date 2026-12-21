@@ -109,8 +109,8 @@ public final class PlaceholderConverter {
         return pkg.write();
     }
 
-    // ---------------------------------------------------------------- tables: {#list}…{/list} in
-    // one row
+    // ---------------------------------------------------------------- tables:
+    // {#list}…{/list} in one row
 
     static byte[] tableLoops(
             byte[] docx,
@@ -160,8 +160,8 @@ public final class PlaceholderConverter {
         throw fail("Quá nhiều bảng lặp trong mẫu.");
     }
 
-    // ---------------------------------------------------------------- paragraphs: {#list} …
-    // {/list}
+    // ---------------------------------------------------------------- paragraphs:
+    // {#list} … {/list}
 
     static void repeatGroups(
             Document doc,
@@ -237,8 +237,8 @@ public final class PlaceholderConverter {
         var runs = doc.getElementsByTagNameNS(W, "r");
         List<Element> list = new ArrayList<>();
         for (int i = 0; i < runs.getLength(); i++) list.add((Element) runs.item(i));
-        // a run holding text plus tabs / breaks: one run per child first (same formatting), so a
-        // variable never swallows a tab
+        // a run holding text plus tabs / breaks: one run per child first
+        // (same formatting), so a variable never swallows a tab
         for (var r : List.copyOf(list)) {
             var parts = children(r).stream().filter(c -> !is(c, "rPr")).toList();
             if (parts.size() < 2
@@ -261,8 +261,8 @@ public final class PlaceholderConverter {
             if (t == null || !TOKEN.matcher(t.getTextContent()).find()) continue;
             Element rPr = child(r, "rPr");
             String group = repeatOf(r);
-            // the repeat tag carries the Word name; children are named from the placeholder key of
-            // their group
+            // the repeat tag carries the Word name;
+            // children are named from the placeholder key of their group
             String groupKey =
                     group == null
                             ? null

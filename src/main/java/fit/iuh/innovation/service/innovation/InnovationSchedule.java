@@ -69,8 +69,8 @@ public final class InnovationSchedule {
             if (stage < previousStage) throw new AppException(ErrorCode.PHASE_SEQUENCE_INVALID);
             previousStage = stage;
             if (phase.isDeadline()) deadlines++;
-            // Hạn chót ràng buộc và nộp trễ được chọn cùng lúc (2026-12-15): khi đó hạn chót cứng
-            // là ngày "Nộp trễ đến".
+            // Hạn chót ràng buộc và nộp trễ được chọn cùng lúc
+            // (2026-12-15): khi đó hạn chót cứng là ngày "Nộp trễ đến".
             if (deadlines > 1
                     || ((phase.isDeadline() || phase.allowLateSubmission())
                             && phase.phaseTypeEnum() != PhaseTypeEnum.SUBMISSION)) {
@@ -216,8 +216,8 @@ public final class InnovationSchedule {
                                         p.isDeadline()
                                                 && p.getEndDate() != null
                                                 && today.isAfter(effectiveDeadline(p)));
-        // Giai đoạn Nộp mới nhất đã bắt đầu quyết định có được nộp (trong hạn hoặc trong khoảng nộp
-        // trễ).
+        // Giai đoạn Nộp mới nhất đã bắt đầu quyết định có được nộp
+        // (trong hạn hoặc trong khoảng nộp trễ).
         var submission = currentSubmission(round, today);
         if (submission == null || pastDeadline) return false;
         if (!today.isAfter(day(submission.getEndDate()))) return true;

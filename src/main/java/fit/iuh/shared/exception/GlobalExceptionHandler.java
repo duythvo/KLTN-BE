@@ -59,8 +59,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(value = Exception.class)
     ResponseEntity<ApiResponse> handlingRunTimeException(Exception exception) {
-        // Framework request errors (404 path, missing param, wrong method, file too large, bad
-        // enum/type) keep their 4xx status.
+        // Framework request errors (404 path, missing param, wrong method,
+        // file too large, bad enum/type) keep their 4xx status.
         HttpStatusCode clientStatus =
                 exception instanceof ErrorResponse er
                         ? er.getStatusCode()
@@ -88,15 +88,15 @@ public class GlobalExceptionHandler {
         ApiResponse<?> apiResponse =
                 ApiResponse.builder()
                         .code(ErrorCode.UNCATEGORIZED_EXCEPTION.getCode())
-                        // chỉ kèm tên lỗi (vd. LazyInitializationException) để biết loại lỗi; chi
-                        // tiết vẫn chỉ nằm trong log server
+                        // chỉ kèm tên lỗi (vd. LazyInitializationException)
+                        // để biết loại lỗi; chi tiết vẫn chỉ nằm trong log server
                         .message(
                                 ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage()
                                         + " ("
                                         + exception.getClass().getSimpleName()
                                         + ")")
-                        // server test (APP_TEST_TOOLS_ENABLED): kèm vị trí trong code của dự án để
-                        // tìm lỗi mà không cần mở log
+                        // server test (APP_TEST_TOOLS_ENABLED):
+                        // kèm vị trí trong code của dự án để tìm lỗi mà không cần mở log
                         .result(testTools ? Map.of("at", firstAppFrames(exception)) : null)
                         .build();
 

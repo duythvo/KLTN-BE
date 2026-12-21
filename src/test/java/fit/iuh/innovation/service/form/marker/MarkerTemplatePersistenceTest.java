@@ -264,8 +264,8 @@ class MarkerTemplatePersistenceTest {
 
     @Test
     void deletingATemplateRemovesPinnedDocumentsVersionsAndTheirObjects() throws Exception {
-        // xoá mẫu kiểm tra mẫu không bị đợt đánh giá viên chức dùng — các bảng EES không nằm trong
-        // cơ sở dữ liệu của test này
+        // xoá mẫu kiểm tra mẫu không bị đợt đánh giá viên chức dùng
+        // — các bảng EES không nằm trong cơ sở dữ liệu của test này
         var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
         jdbc.execute(
                 "create table if not exists ees_evaluation_periods (id varchar(255) primary key, name varchar(255))");

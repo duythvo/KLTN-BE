@@ -124,8 +124,8 @@ public class R__Seed_test_data extends BaseJavaMigration {
                     d.getKey(),
                     d.getValue());
 
-        // tài khoản test: chưa có thì tạo; đã có (email test) thì đồng bộ vai trò / thuộc tính theo
-        // danh sách (không đổi mật khẩu)
+        // tài khoản test: chưa có thì tạo; đã có (email test)
+        // thì đồng bộ vai trò / thuộc tính theo danh sách (không đổi mật khẩu)
         Map<String, String> ids = new java.util.HashMap<>();
         for (Person p : PEOPLE) {
             String id = one(c, "SELECT user_id FROM users WHERE personal_id = ?", p.personalId());
@@ -189,8 +189,8 @@ public class R__Seed_test_data extends BaseJavaMigration {
         if (admin != null)
             update(c, "DELETE FROM user_roles WHERE user_id = ? AND role_name <> 'ADMIN'", admin);
 
-        // trưởng đơn vị theo danh sách: chỉ khi đang trống hoặc đang là tài khoản test, và người
-        // gán là tài khoản test
+        // trưởng đơn vị theo danh sách: chỉ khi đang trống hoặc đang là tài khoản test,
+        // và người gán là tài khoản test
         String testUser = "SELECT user_id FROM users WHERE email LIKE '%" + MAIL + "'";
         for (Person p : PEOPLE)
             if (p.roles().contains("QUAN_TRI_VIEN_KHOA"))

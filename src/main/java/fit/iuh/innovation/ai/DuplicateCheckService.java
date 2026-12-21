@@ -56,8 +56,8 @@ public class DuplicateCheckService {
     private final fit.iuh.innovation.service.innovation.InnovationAccess access;
 
     // hàng chờ trong RAM; khởi động lại thì nạp lại từ các dòng PENDING trong DB (restorePending)
-    // shortcut: nhiều BE chung DB cùng bật AI thì có thể kiểm tra trùng lượt nhau — chạy nhiều bản
-    // BE thì khoá dòng khi lấy việc
+    // shortcut: nhiều BE chung DB cùng bật AI thì có thể kiểm tra trùng lượt nhau
+    // — chạy nhiều bản BE thì khoá dòng khi lấy việc
     private final Map<String, Instant> pending = new ConcurrentHashMap<>();
 
     /**
@@ -200,8 +200,8 @@ public class DuplicateCheckService {
     }
 
     static final int MAX_DRAFT_CHECKS_PER_DAY = 5;
-    // shortcut: đếm lượt kiểm tra nháp và lượt đang chạy trong RAM (mất khi khởi động lại) — đủ
-    // chặn spam; cần chính xác thì lưu DB
+    // shortcut: đếm lượt kiểm tra nháp và lượt đang chạy trong RAM
+    // (mất khi khởi động lại) — đủ chặn spam; cần chính xác thì lưu DB
     private final Map<String, Integer> draftChecks = new ConcurrentHashMap<>();
     private final Set<String> draftRunning = ConcurrentHashMap.newKeySet();
 

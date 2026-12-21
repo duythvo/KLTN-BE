@@ -958,8 +958,8 @@ class CouncilServiceStage4Test {
     @Test
     void aDepartmentMayHaveSeveralCouncilsInOneRound() {
         stubEligibleCreate();
-        // khoa đã có hội đồng trong đợt: vẫn lập thêm được (không còn chặn "1 hội đồng / khoa /
-        // đợt")
+        // khoa đã có hội đồng trong đợt: vẫn lập thêm được
+        // (không còn chặn "1 hội đồng / khoa / đợt")
         lenient()
                 .when(
                         councilRepository
@@ -1141,8 +1141,8 @@ class CouncilServiceStage4Test {
 
     @Test
     void scoreInnovation_rejectsOutsideCouncilWorkingDays() {
-        // Đợt có lịch đầy đủ hợp lệ: nộp [-20,-11], chấm Khoa [-10,10], công bố [15,20] → hôm nay
-        // được chấm ở cấp đợt
+        // Đợt có lịch đầy đủ hợp lệ: nộp [-20,-11], chấm Khoa [-10,10],
+        // công bố [15,20] → hôm nay được chấm ở cấp đợt
         InnovationRound round = openRound();
         round.setInnovationPhases(
                 new HashSet<>(

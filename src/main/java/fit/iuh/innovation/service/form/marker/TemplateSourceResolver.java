@@ -335,8 +335,8 @@ public class TemplateSourceResolver {
                 String effectiveRound = source.roundId() == null ? roundId : source.roundId();
                 var rows = innovations(user, effectiveRound, dept, source);
                 if (ctx.innovationIds() != null && !ctx.innovationIds().isEmpty()) {
-                    // chỉ các sáng kiến người dùng đã chọn (vẫn trong phạm vi quyền + bộ lọc của
-                    // biến), theo thứ tự đã chọn
+                    // chỉ các sáng kiến người dùng đã chọn
+                    // (vẫn trong phạm vi quyền + bộ lọc của biến), theo thứ tự đã chọn
                     Map<String, Innovation> byId = new HashMap<>();
                     rows.forEach(i -> byId.put(i.getId(), i));
                     var picked =
@@ -371,8 +371,8 @@ public class TemplateSourceResolver {
             var people = authorSets.get(field.name());
             var list = datasets.get(field.name());
             if (people != null) {
-                // một dòng một tác giả (chính trước, rồi đồng tác giả); ô có dữ liệu thì khóa, ô
-                // thiếu dữ liệu để người nộp nhập
+                // một dòng một tác giả (chính trước, rồi đồng tác giả);
+                // ô có dữ liệu thì khóa, ô thiếu dữ liệu để người nộp nhập
                 List<Map<String, Object>> rows = new ArrayList<>();
                 var previous = values.get(field.name()) instanceof List<?> l ? l : List.of();
                 var ids =
@@ -779,8 +779,8 @@ public class TemplateSourceResolver {
 
         Object score(FieldSource source, Innovation innovation) {
             if (innovation == null || !innovation.isScore()) return null;
-            // Hội đồng Trường cũng chấm điểm (2026-12-08): lấy điểm theo cấp; mẫu cũ không có tham
-            // số → cấp Khoa
+            // Hội đồng Trường cũng chấm điểm (2026-12-08):
+            // lấy điểm theo cấp; mẫu cũ không có tham số → cấp Khoa
             String level =
                     source.params() != null
                                     && "TRUONG".equalsIgnoreCase(source.params().get("level"))
@@ -896,8 +896,8 @@ public class TemplateSourceResolver {
                             .orElse(null);
         }
         if (byName != null) return byName;
-        // đợt đặt tên tiêu chí khác mẫu: lấy theo thứ tự tiêu chí cha (params.criterionIndex, bắt
-        // đầu từ 1)
+        // đợt đặt tên tiêu chí khác mẫu: lấy theo thứ tự tiêu chí cha
+        // (params.criterionIndex, bắt đầu từ 1)
         String index = source.params() == null ? null : source.params().get("criterionIndex");
         if (index == null || !index.matches("[0-9]+")) return null;
         int n = Integer.parseInt(index);

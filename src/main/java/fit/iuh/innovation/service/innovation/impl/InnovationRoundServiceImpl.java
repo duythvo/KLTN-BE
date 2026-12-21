@@ -34,6 +34,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Cài đặt {@link InnovationRoundService}. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -65,6 +66,10 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
     @org.springframework.context.annotation.Lazy
     private fit.iuh.innovation.service.innovation.InnovationRoundLifecycleService lifecycle;
 
+    /**
+     * Bộ tiêu chí gửi kèm (nếu có) phải đúng quy tắc {@link
+     * fit.iuh.innovation.service.council.CouncilScoringRules#validateDefinition}.
+     */
     private void validateRequestedCriteria(InnovationRoundCreationRequest request) {
         if (request.innovationDecisionRequest() == null
                 || request.innovationDecisionRequest().scoringCriteriaRequests() == null) return;
@@ -102,8 +107,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
      */
     private void assertNoDuplicateRound(
             String excludeId, String name, String year, java.util.Date start, java.util.Date end) {
-        // SQL thuần: không truyền null (Postgres không suy được kiểu tham số null) — "" nghĩa là
-        // không loại trừ / không năm học
+        // SQL thuần: không truyền null (Postgres không suy được kiểu tham số null)
+        // — "" nghĩa là không loại trừ / không năm học
         excludeId = excludeId == null ? "" : excludeId;
         if (name != null
                 && !name.isBlank()
@@ -137,8 +142,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         // Gắn phase vào round TRƯỚC khi lưu decision: decision cascade ALL sang round nên lưu
         // decision
         // sẽ persist round (kèm phase). Nếu gắn phase sau, lần save(round) kế tiếp thành merge →
-        // copy phase,
-        // cộng thêm saveAll(phase) → mỗi giai đoạn bị lưu 2 lần.
+        // copy
+        // phase, cộng thêm saveAll(phase) → mỗi giai đoạn bị lưu 2 lần.
         if (request.innovationPhaseRequests() != null
                 && !request.innovationPhaseRequests().isEmpty()) {
             List<InnovationPhase> innovationPhases =
@@ -171,8 +176,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         }
 
         // Phase được persist qua cascade của round (hoặc của decision) — không saveAll riêng.
-        // đợt luôn bắt đầu ở trạng thái Nháp: ADMIN / QLKH bấm "Kích hoạt" mới chuyển sang Đang
-        // hoạt động
+        // đợt luôn bắt đầu ở trạng thái Nháp:
+        // ADMIN / QLKH bấm "Kích hoạt" mới chuyển sang Đang hoạt động
         InnovationRound savedRound = innovationRoundRepository.save(innovationRound);
         if (savedRound.getInnovationRoundStatus() == InnovationRoundStatus.ACTIVE)
             formTemplates.activateRoundTemplates(savedRound.getId(), false);
@@ -366,7 +371,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                         "Bộ tiêu chí đã được hội đồng sử dụng hoặc thuộc nhiều đợt. Hãy cấu hình tiêu chí ở đợt mới.");
             }
         }
-        // Update Decision & Scoring Criteria if provided
+        // Cập nhật quyết định / bộ tiêu chí nếu có gửi
         if (request.innovationDecisionRequest() != null) {
             var dReq = request.innovationDecisionRequest();
             InnovationDecision decision = round.getInnovationDecision();
@@ -380,7 +385,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
             innovationDecisionRepository.save(decision);
         }
 
-        // Update Phases if provided
+        // Cập nhật danh sách giai đoạn nếu có gửi
         if (request.innovationPhaseRequests() != null) {
             innovationPhaseRepository.deleteByInnovationRound_Id(round.getId());
             if (round.getInnovationPhases() != null) {
@@ -438,8 +443,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         if (requested != null) {
             if (requested.size() != current.size())
                 throw extensionDenied("Không được thêm hoặc bớt giai đoạn của đợt đang hoạt động.");
-            // kéo dài một giai đoạn làm chồng lên giai đoạn sau chưa bắt đầu: dời các giai đoạn sau
-            // lùi theo (cả ngày kết thúc đợt)
+            // kéo dài một giai đoạn làm chồng lên giai đoạn sau chưa bắt đầu:
+            // dời các giai đoạn sau lùi theo (cả ngày kết thúc đợt)
             requested = cascadeNotStarted(current, requested, today);
             Date lastEnd = requested.get(requested.size() - 1).endDate();
             if (lastEnd != null
@@ -450,8 +455,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                 InnovationPhaseRequest next = requested.get(i);
                 if (!java.util.Objects.equals(old.getName(), next.name())
                         || old.getPhaseType() != next.phaseTypeEnum()
-                        // cấp hội đồng chỉ có nghĩa với giai đoạn chấm (Nộp / Công bố có thể lưu
-                        // trống hoặc KHOA tuỳ nơi tạo)
+                        // cấp hội đồng chỉ có nghĩa với giai đoạn chấm
+                        // (Nộp / Công bố có thể lưu trống hoặc KHOA tuỳ nơi tạo)
                         || (old.getPhaseType()
                                         == fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING
                                 && old.getReviewCouncilLevel() != next.reviewCouncilLevel())
@@ -512,8 +517,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                                                         p.getLateSubmissionUntil()))
                                 .toList();
         InnovationSchedule.validate(round.getStartDate(), newEnd, effectivePhases);
-        // hội đồng đang mở theo lịch đợt đi theo giai đoạn chấm mới (trước đây hội đồng vẫn chốt
-        // vào ngày cũ)
+        // hội đồng đang mở theo lịch đợt đi theo giai đoạn chấm mới
+        // (trước đây hội đồng vẫn chốt vào ngày cũ)
         var councilWindows = followingCouncilWindows(round, current, effectivePhases);
         assertCouncilsStillFitScoringPhases(round.getId(), effectivePhases, councilWindows);
 
@@ -585,6 +590,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         return out;
     }
 
+    /** Cộng thêm {@code days} ngày. */
     private static Date plusDays(Date date, long days) {
         return dateOf(InnovationSchedule.day(date).plusDays(days));
     }
@@ -798,8 +804,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                                                 p.getLateSubmissionUntil()))
                         .toList();
         InnovationSchedule.validate(round.getStartDate(), round.getEndDate(), requests);
-        // hội đồng của giai đoạn chấm vừa đóng: thu lịch làm việc về trong giai đoạn để job chốt
-        // theo phiếu đã có
+        // hội đồng của giai đoạn chấm vừa đóng:
+        // thu lịch làm việc về trong giai đoạn để job chốt theo phiếu đã có
         if (current >= 0
                 && phases.get(current).getPhaseType()
                         == fit.iuh.innovation.entity.enums.PhaseTypeEnum.SCORING) {
@@ -848,10 +854,12 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
         return formTemplates.announcementTemplate(innovationRoundId, templateType);
     }
 
+    /** Đổi ngày lịch sang {@link Date} lúc 0 giờ UTC. */
     private static Date dateOf(java.time.LocalDate day) {
         return Date.from(day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
     }
 
+    /** Lỗi gia hạn không hợp lệ cho đợt đang hoạt động. */
     private static AppException extensionDenied(String message) {
         return new AppException(ErrorCode.INNOVATION_ROUND_CANNOT_BE_EDITED, message);
     }
@@ -923,8 +931,8 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
                                         fit.iuh.innovation.entity.enums.CouncilStatus.NEW,
                                         fit.iuh.innovation.entity.enums.CouncilStatus.IN_PROGRESS))
                         .stream()
-                        // hội đồng Khoa của khoa có lịch riêng chạy theo cửa sổ Chấm của khoa (đã
-                        // kiểm tra trong khung đợt)
+                        // hội đồng Khoa của khoa có lịch riêng chạy theo cửa sổ Chấm của khoa
+                        // (đã kiểm tra trong khung đợt)
                         .filter(
                                 c ->
                                         !(c.getReviewCouncilLevelEnum()
@@ -959,7 +967,7 @@ public class InnovationRoundServiceImpl implements InnovationRoundService {
 
     @Override
     @Transactional(readOnly = true)
-    // Skip cached responses serialized with the removed OPEN enum.
+    // Khóa cache "v3": bỏ qua cache cũ còn chứa giá trị enum OPEN đã gỡ.
     @Cacheable(
             value = "innovation-rounds",
             key =

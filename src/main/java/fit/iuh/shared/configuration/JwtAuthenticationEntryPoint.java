@@ -24,8 +24,8 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
         response.setStatus(errorCode.getStatusCode().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        // without it the writer is ISO-8859-1 and "Chưa xác thực" reaches the browser as "Ch?a xác
-        // th?c"
+        // without it the writer is ISO-8859-1 and "Chưa
+        // xác thực" reaches the browser as "Ch?a xác th?c"
         response.setCharacterEncoding(java.nio.charset.StandardCharsets.UTF_8.name());
 
         ApiResponse<?> apiResponse =

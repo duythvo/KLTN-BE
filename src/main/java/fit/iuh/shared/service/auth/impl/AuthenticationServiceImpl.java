@@ -176,8 +176,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 });
     }
 
-    // shortcut: without Redis the login limit is skipped (as the token blacklist is), so local runs
-    // keep working
+    // shortcut: without Redis the login limit is skipped
+    // (as the token blacklist is), so local runs keep working
     private <T> T redisCall(java.util.function.Supplier<T> call) {
         if (redisTemplate == null) return null;
         try {

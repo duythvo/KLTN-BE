@@ -14,8 +14,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface UserRepository extends JpaRepository<User, String> {
     @EntityGraph(attributePaths = "department")
-    // active lecturers; an empty keyword lists them all (alphabetically) so the picker can show a
-    // list on focus
+    // active lecturers; an empty keyword lists them all
+    // (alphabetically) so the picker can show a list on focus
     @Query(
             "select distinct u from User u join u.roles r where u.disabled = false and r.name = 'GIANG_VIEN' and (lower(u.fullName) like lower(concat('%', :keyword, '%')) or lower(u.personalId) like lower(concat('%', :keyword, '%'))) order by u.fullName")
     List<User> findCoauthorOptions(@Param("keyword") String keyword, Pageable pageable);
@@ -91,8 +91,8 @@ public interface UserRepository extends JpaRepository<User, String> {
             @Param("roleName") String roleName,
             Pageable pageable);
 
-    // List<User> findByUsernameContainingIgnoreCaseOrPhoneNumberContaining(String username, String
-    // phoneNumber);
+    // List<User> findByUsernameContainingIgnoreCaseOrPhoneNumberContaining(String username,
+    // String phoneNumber);
 
     @EntityGraph(attributePaths = {"roles", "roles.permissions", "department"})
     Optional<User> findByPersonalId(String personalId);

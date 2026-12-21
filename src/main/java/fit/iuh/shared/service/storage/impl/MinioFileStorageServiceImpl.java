@@ -100,8 +100,8 @@ public class MinioFileStorageServiceImpl implements FileStorageService {
             }
             return new ByteArrayResource(buffer.toByteArray());
         } catch (io.minio.errors.ErrorResponseException e) {
-            // file chưa có (vd. mẫu biểu chưa gắn) là trường hợp bình thường, nơi gọi tự xử lý —
-            // không in stack trace
+            // file chưa có (vd. mẫu biểu chưa gắn) là trường hợp bình thường,
+            // nơi gọi tự xử lý — không in stack trace
             if ("NoSuchKey".equals(e.errorResponse().code()))
                 log.warn("MinIO object not found: {}", relativePath);
             else log.error("MinIO download failed: {}", relativePath, e);

@@ -49,8 +49,8 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
         if (name.length() > 180) throw invalid("Tên tệp đính kèm quá dài (tối đa 180 ký tự).");
         requireAllowedType(name);
         String key = "attachments/" + UUID.randomUUID() + "/" + name;
-        // Resolve configuration before writing, so an invalid public URL does not leave an orphaned
-        // upload.
+        // Resolve configuration before writing,
+        // so an invalid public URL does not leave an orphaned upload.
         Map<String, String> value = descriptor(key);
         try (var stream = file.getInputStream()) {
             storage.store(stream, key.substring(0, key.lastIndexOf('/')), name);

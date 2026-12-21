@@ -52,7 +52,7 @@ public class Review {
     @JoinColumn(name = "council_member_id")
     CouncilMember councilMember;
 
-    // decisionId (InitiativeDecision) - foreign key to InitiativeDecision entity : In diagram cant
-    // see this entity
+    // decisionId (InitiativeDecision)
+    // - foreign key to InitiativeDecision entity : In diagram cant see this entity
 
 }

@@ -79,8 +79,8 @@ public final class SignatureLayout {
         pr.appendChild(layout);
         tbl.appendChild(pr);
         var grid = el(d, "tblGrid");
-        // một người ký: cột trái 40 %, cột ký 60 % (chức danh dài không xuống dòng); nhiều người
-        // ký: chia đều
+        // một người ký: cột trái 40 %, cột ký 60 %
+        // (chức danh dài không xuống dòng); nhiều người ký: chia đều
         int[] pct = new int[cells.size()];
         for (int i = 0; i < pct.length; i++)
             pct[i] = signers.size() == 1 ? (i == 0 ? 2000 : 3000) : 5000 / cells.size();

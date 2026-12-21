@@ -37,8 +37,8 @@ public record CouncilProgress(int passed, int rejected, int pending, int trackin
                     pending++;
                     continue;
                 }
-                // đang chờ chấm cấp Trường: như Khoa — đủ phiếu thì tạm tính đạt / không đạt (hội
-                // đồng bỏ phiếu cũ không có phiếu chấm → chờ)
+                // đang chờ chấm cấp Trường: như Khoa — đủ phiếu thì tạm tính đạt / không đạt
+                // (hội đồng bỏ phiếu cũ không có phiếu chấm → chờ)
             } else if (council.getStatus() == CouncilStatus.COMPLETED) {
                 if (innovation.getStatus() == InnovationStatus.KHOA_REJECTED
                         || innovation.getStatus() == InnovationStatus.TRUONG_REJECTED

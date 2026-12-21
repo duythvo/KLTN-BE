@@ -107,8 +107,8 @@ public class TestToolsController {
                                                                                     + phaseOrder
                                                                                     + "."));
 
-                                    // days to move back so the target phase starts today (negative
-                                    // = move forward, i.e. reopen an earlier phase)
+                                    // days to move back so the target phase starts today
+                                    // (negative = move forward, i.e. reopen an earlier phase)
                                     days[0] =
                                             ChronoUnit.DAYS.between(
                                                     InnovationSchedule.today(),
@@ -124,8 +124,8 @@ public class TestToolsController {
                                     rounds.save(round);
                                     return isDraft;
                                 }));
-        // đợt nháp: kích hoạt trước ngày như bấm "Kích hoạt" (kiểm tra lịch + bắt buộc Mẫu 1/2,
-        // kích hoạt mẫu của đợt)
+        // đợt nháp: kích hoạt trước ngày như bấm "Kích hoạt"
+        // (kiểm tra lịch + bắt buộc Mẫu 1/2, kích hoạt mẫu của đợt)
         if (draft) roundService.activateInnovationRound(roundId);
         lifecycle.runDaily(); // e.g. reaching the announcement phase publishes school-approved
         // innovations

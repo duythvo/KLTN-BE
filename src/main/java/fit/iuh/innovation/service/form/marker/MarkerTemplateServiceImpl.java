@@ -179,8 +179,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
         if (request.templateType() != null && request.templateType().length() > 255
                 || request.targetAudience() != null && request.targetAudience().length() > 255)
             throw new MarkerTemplateValidationException("Loại mẫu hoặc đối tượng áp dụng quá dài.");
-        // v3 "Lưu" of an existing template: the untouched original is not sent again, its hash
-        // names it
+        // v3 "Lưu" of an existing template:
+        // the untouched original is not sent again, its hash names it
         boolean reuseOriginal = (original == null || original.isEmpty()) && templateId != null;
         if (reuseOriginal
                 && (request.originalSha256() == null
@@ -355,8 +355,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
                         "Không thể đổi đợt qua API lưu phiên bản.");
             number = latest.getVersionNumber() + 1;
         }
-        // a reused original must be exactly the one of the previous version (checked under the row
-        // lock)
+        // a reused original must be exactly the one of the previous version
+        // (checked under the row lock)
         String originalKey = newOriginalKey;
         if (originalKey == null) {
             if (previous == null
@@ -390,8 +390,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
                         .createdBy(user)
                         .build();
         if (previous != null) previous.setArchived(true);
-        // one flush for the template, the new version and the archived previous one; a failing
-        // insert fails the save
+        // one flush for the template, the new version and the archived previous one;
+        // a failing insert fails the save
         version = versions.saveAndFlush(version);
         return new MarkerTemplateUploadResponse(
                 template.getId(),

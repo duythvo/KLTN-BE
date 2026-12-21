@@ -75,8 +75,8 @@ public class SecurityConfig {
                                         .permitAll()
                                         .requestMatchers(HttpMethod.POST, PUBLIC_ENDPOINTS)
                                         .permitAll()
-                                        // KLTN-AI gọi BE: không có JWT, InternalAiController tự
-                                        // kiểm X-Internal-Key (ai.inbound-key)
+                                        // KLTN-AI gọi BE: không có JWT, InternalAiController
+                                        // tự kiểm X-Internal-Key (ai.inbound-key)
                                         .requestMatchers(HttpMethod.GET, "/internal/ai/**")
                                         .permitAll()
                                         .requestMatchers(
@@ -84,8 +84,8 @@ public class SecurityConfig {
                                         .permitAll()
                                         // tách phân hệ: chỉ vai trò thuộc phân hệ mới gọi được API
                                         // của phân hệ đó (nhiều vai trò thì vào nhiều phân hệ)
-                                        // thành viên hội đồng (tạm thời theo hội đồng, không còn là
-                                        // vai trò) vào được phân hệ của hội đồng mình
+                                        // thành viên hội đồng (tạm thời theo hội đồng,
+                                        // không còn là vai trò) vào được phân hệ của hội đồng mình
                                         .requestMatchers(
                                                 "/api/innovations/**",
                                                 "/api/innovation-rounds/**",
@@ -128,8 +128,8 @@ public class SecurityConfig {
         jwtGrantedAuthoritiesConverter.setAuthorityPrefix("");
 
         JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
-        // mở rộng vai trò theo phân cấp ngay khi đọc token: cả chỗ kiểm tra thẳng danh sách vai trò
-        // (không qua @PreAuthorize) cũng thấy ADMIN có đủ
+        // mở rộng vai trò theo phân cấp ngay khi đọc token:
+        // cả chỗ kiểm tra thẳng danh sách vai trò (không qua @PreAuthorize) cũng thấy ADMIN có đủ
         var hierarchy = roleHierarchy();
         jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(
                 jwt ->

@@ -463,8 +463,8 @@ public class SdtFillServiceImpl implements SdtFillService {
             for (String attribute : List.of("themeColor", "themeTint", "themeShade"))
                 underline.removeAttributeNS(W, attribute);
         }
-        // A hyperlink is rich content; do not leave a plain-text-only restriction around it on
-        // refill exports.
+        // A hyperlink is rich content;
+        // do not leave a plain-text-only restriction around it on refill exports.
         var textType = child(child(sdt, "sdtPr"), "text");
         if (textType != null) textType.getParentNode().removeChild(textType);
     }
@@ -550,8 +550,8 @@ public class SdtFillServiceImpl implements SdtFillService {
         clearPlaceholderFlag(sdt);
         var blips = content == null ? null : content.getElementsByTagNameNS(A, "blip");
         if (blips != null && blips.getLength() > 0) {
-            // A picture frame placed by the editor (inline or floating with wrap): keep its box &
-            // position.
+            // A picture frame placed by the editor
+            // (inline or floating with wrap): keep its box & position.
             ((Element) blips.item(0)).setAttributeNS(R, "r:embed", relId);
             var drawing = ancestor((Element) blips.item(0), W, "drawing");
             fitIntoExtent(drawing, image.getWidth(), image.getHeight());

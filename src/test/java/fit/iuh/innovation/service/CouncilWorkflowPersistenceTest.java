@@ -116,8 +116,8 @@ class CouncilWorkflowPersistenceTest {
                                             .departmentCode(suffix)
                                             .build();
                             em.persist(department);
-                            // thành viên hội đồng là tài khoản thường (quản trị hệ thống không được
-                            // chọn vào hội đồng); quyền thao tác lấy từ token ROLE_ADMIN
+                            // thành viên hội đồng là tài khoản thường (quản trị hệ thống không
+                            // được chọn vào hội đồng); quyền thao tác lấy từ token ROLE_ADMIN
                             Role role = em.find(Role.class, PredefinedRole.GIANG_VIEN);
                             if (role == null) {
                                 role = Role.builder().name(PredefinedRole.GIANG_VIEN).build();

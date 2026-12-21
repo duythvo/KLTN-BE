@@ -121,8 +121,8 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                                 context.roundId(),
                                 context.departmentId(),
                                 context.rowBindings());
-        // ô ký của trưởng đơn vị (bước 2) không do tác giả điền — ký sau khi Khoa duyệt
-        // (UnitSignatureService)
+        // ô ký của trưởng đơn vị (bước 2) không do tác giả điền
+        // — ký sau khi Khoa duyệt (UnitSignatureService)
         java.util.Map<String, Object> formData =
                 request.getFormData() == null
                         ? null

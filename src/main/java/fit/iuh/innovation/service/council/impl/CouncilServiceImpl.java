@@ -1978,8 +1978,8 @@ public class CouncilServiceImpl implements CouncilService {
         council.setStatus(CouncilStatus.CANCELLED);
 
         Council saved = councilRepository.save(council);
-        // bài của hội đồng vừa huỷ không bị bỏ lại: chia sang các hội đồng còn hoạt động cùng cấp
-        // (không còn thì chờ hội đồng mới)
+        // bài của hội đồng vừa huỷ không bị bỏ lại:
+        // chia sang các hội đồng còn hoạt động cùng cấp (không còn thì chờ hội đồng mới)
         if (council.getInnovationRound() != null)
             distribution.distribute(
                     council.getInnovationRound().getId(),
@@ -2431,8 +2431,8 @@ public class CouncilServiceImpl implements CouncilService {
                             "Mỗi giảng viên chỉ nằm trong một hội đồng của phương án (công bằng khối lượng chấm).");
         List<Council> created = new ArrayList<>();
         String deptId = department == null ? null : department.getId();
-        // bài trong phương án có thể đang ở hội đồng cũ (chưa ai chấm) → chuyển sang;
-        // bài chưa có hội đồng → phân công
+        // bài trong phương án có thể đang ở hội đồng cũ (chưa ai chấm)
+        // → chuyển sang; bài chưa có hội đồng → phân công
         Map<String, Council> moves = new LinkedHashMap<>();
         for (var c : request.councils()) {
             var members =

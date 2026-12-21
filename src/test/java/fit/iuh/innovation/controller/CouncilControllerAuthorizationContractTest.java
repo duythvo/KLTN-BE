@@ -45,8 +45,8 @@ class CouncilControllerAuthorizationContractTest {
     /** Endpoint dành cho thành viên hội đồng (đọc + chấm điểm) — phải có vai trò TV_HOI_DONG. */
     private static final List<String> COUNCIL_MEMBER_ENDPOINTS =
             List.of(
-                    // danh sách toàn bộ hội đồng (getCouncils) chỉ dành cho người quản lý; thành
-                    // viên dùng "Hội đồng của tôi"
+                    // danh sách toàn bộ hội đồng (getCouncils)
+                    // chỉ dành cho người quản lý; thành viên dùng "Hội đồng của tôi"
                     "getCouncil",
                     "getCouncilInnovations",
                     "getCouncilResults",
@@ -110,8 +110,8 @@ class CouncilControllerAuthorizationContractTest {
     void councilMemberEndpoints_allowCouncilMemberRoles() {
         for (String name : COUNCIL_MEMBER_ENDPOINTS) {
             String expr = preAuthorizeOf(name);
-            // thành viên hội đồng là phân công theo hội đồng (tạm thời): @councilAccess.isMember
-            // hoặc vai trò TV_HOI_DONG
+            // thành viên hội đồng là phân công theo hội đồng (tạm thời):
+            // @councilAccess.isMember hoặc vai trò TV_HOI_DONG
             assertTrue(
                     expr.contains("'TV_HOI_DONG'") || expr.contains("@councilAccess.isMember("),
                     name + " phải cho phép thành viên hội đồng nhưng expr = " + expr);

@@ -184,8 +184,8 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
                     user.getRoles().stream()
                             .map(Role::getName)
                             .collect(java.util.stream.Collectors.toSet());
-            // vai trò ADMIN không cấp / gỡ qua giao diện: chỉ giữ nguyên trạng thái hiện có của tài
-            // khoản
+            // vai trò ADMIN không cấp / gỡ qua giao diện:
+            // chỉ giữ nguyên trạng thái hiện có của tài khoản
             if (names.contains(PredefinedRole.ADMIN_ROLE)
                     != currentNames.contains(PredefinedRole.ADMIN_ROLE))
                 throw adminRoleNotGrantable();
@@ -263,8 +263,8 @@ public class UserServiceImpl implements fit.iuh.shared.service.user.UserService 
                         id));
     }
 
-    // Danh sách nhân sự chỉ cho vai trò quản lý / hội đồng (dùng ở picker thành viên); tài khoản
-    // thường không xem được.
+    // Danh sách nhân sự chỉ cho vai trò quản lý / hội đồng
+    // (dùng ở picker thành viên); tài khoản thường không xem được.
     @PreAuthorize("hasAnyRole('ADMIN','QUAN_TRI_VIEN_KHOA'," + "'QUAN_TRI_VIEN_QLKH_HTQT')")
     @Override
     @Transactional(

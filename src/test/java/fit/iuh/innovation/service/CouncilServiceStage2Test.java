@@ -749,8 +749,8 @@ class CouncilServiceStage2Test {
     }
 
     @ParameterizedTest
-    // PENDING_TRUONG_REVIEW không còn ở đây: bài "Chờ chấm Trường" không thuộc hội đồng nào (hội
-    // đồng cũ đã huỷ) được phân công lại
+    // PENDING_TRUONG_REVIEW không còn ở đây: bài "Chờ chấm Trường" không thuộc hội đồng nào
+    // (hội đồng cũ đã huỷ) được phân công lại
     @EnumSource(
             value = InnovationStatus.class,
             names = {"SUBMITTED", "PENDING_KHOA_REVIEW", "KHOA_REJECTED"})
@@ -963,8 +963,8 @@ class CouncilServiceStage2Test {
 
     @Test
     void deleteScore_deniesSecretaryForOthersScore() {
-        // only the owner may delete a score; a secretary or chair can no longer remove other
-        // members' scores
+        // only the owner may delete a score;
+        // a secretary or chair can no longer remove other members' scores
         Council council = council(CouncilStatus.IN_PROGRESS, ReviewCouncilLevelEnum.KHOA);
         User owner =
                 User.builder().id("u-other").personalId("other").fullName("Người khác").build();

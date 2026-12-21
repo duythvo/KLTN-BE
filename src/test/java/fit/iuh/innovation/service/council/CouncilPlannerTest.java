@@ -137,8 +137,8 @@ class CouncilPlannerTest {
 
     @Test
     void addingACouncilMovesOnlyEnoughUntouchedInnovationsToBalance() {
-        // 1 hội đồng cũ đang giữ 20 bài chưa ai chấm, lập thêm 1 hội đồng mới → mỗi bên 10, chỉ
-        // chuyển đúng 10 bài
+        // 1 hội đồng cũ đang giữ 20 bài chưa ai chấm,
+        // lập thêm 1 hội đồng mới → mỗi bên 10, chỉ chuyển đúng 10 bài
         var old =
                 new CouncilPlanner.Slot(
                         "old", List.of(p("u1", "A"), p("u2", "A"), p("u3", "A")), List.of());
@@ -158,8 +158,8 @@ class CouncilPlannerTest {
 
     @Test
     void scoredInnovationsStayAndNewCouncilTakesTheRest() {
-        // hội đồng cũ đã chấm 6 bài (cố định) + 6 bài chưa chấm; thêm hội đồng mới → mới nhận 6, cũ
-        // giữ 6 đã chấm
+        // hội đồng cũ đã chấm 6 bài (cố định) + 6 bài chưa chấm;
+        // thêm hội đồng mới → mới nhận 6, cũ giữ 6 đã chấm
         var old =
                 new CouncilPlanner.Slot(
                         "old",

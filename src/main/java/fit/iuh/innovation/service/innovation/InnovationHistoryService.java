@@ -79,13 +79,13 @@ public class InnovationHistoryService {
                                 null,
                                 i.isScore() ? c.getName() : c.getName() + " · chỉ theo dõi",
                                 "default"));
-            // bài không chấm điểm: hội đồng không kết luận (Khoa duyệt thẳng — mốc "Khoa duyệt" bên
-            // dưới)
+            // bài không chấm điểm: hội đồng không kết luận
+            // (Khoa duyệt thẳng — mốc "Khoa duyệt" bên dưới)
             if (i.isScore() && c.getStatus() == CouncilStatus.COMPLETED) {
                 // giờ kết luận = phiếu chấm cuối cùng của bài trong hội đồng này; "cập nhật lần
                 // cuối" của hội đồng có thể
-                // đổi sau khi đã kết thúc (dời lịch…) làm mốc kết luận nhảy ra sau các mốc của cấp
-                // sau
+                // đổi sau khi đã kết thúc (dời lịch…)
+                // làm mốc kết luận nhảy ra sau các mốc của cấp sau
                 Date at = lastScoreAt(i, c);
                 if (at == null) at = c.getUpdatedAt() != null ? c.getUpdatedAt() : c.getFinishAt();
                 if (at == null) continue;

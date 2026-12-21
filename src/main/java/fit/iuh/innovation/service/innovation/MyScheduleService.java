@@ -129,8 +129,8 @@ public class MyScheduleService {
                             done,
                             faculty));
         }
-        // hạn gần nhất: kết thúc của giai đoạn đang diễn ra, chưa có thì ngày bắt đầu của giai đoạn
-        // kế tiếp
+        // hạn gần nhất: kết thúc của giai đoạn đang diễn ra,
+        // chưa có thì ngày bắt đầu của giai đoạn kế tiếp
         Deadline next =
                 phases.stream()
                         .filter(Phase::current)

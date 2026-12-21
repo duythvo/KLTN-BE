@@ -215,8 +215,8 @@ public class DashboardStatisticsServiceImpl implements DashboardStatisticsServic
                 users.findByPersonalId(
                                 SecurityContextHolder.getContext().getAuthentication().getName())
                         .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-        // quyền theo token (ADMIN bao gồm mọi vai trò); admin không thuộc khoa nào → xem toàn
-        // trường
+        // quyền theo token (ADMIN bao gồm mọi vai trò);
+        // admin không thuộc khoa nào → xem toàn trường
         boolean admin = fit.iuh.shared.security.CurrentRoles.isAdmin();
         boolean global =
                 admin

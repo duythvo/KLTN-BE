@@ -181,8 +181,8 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
         if (strict && !computed.issues().isEmpty())
             throw new MarkerTemplateValidationException(computed.issues());
         values = computed.values();
-        // bản nháp (strict=false) lưu được khi còn ô bắt buộc trống; nộp hồ sơ kiểm lại đủ ô bằng
-        // requireComplete
+        // bản nháp (strict=false) lưu được khi còn ô bắt buộc trống;
+        // nộp hồ sơ kiểm lại đủ ô bằng requireComplete
         byte[] output =
                 sdtFill.fill(
                         compiled,

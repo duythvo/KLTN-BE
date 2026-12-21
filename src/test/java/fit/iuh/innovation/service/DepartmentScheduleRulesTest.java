@@ -167,8 +167,8 @@ class DepartmentScheduleRulesTest {
     @Test
     void facultyCouncilsAreScheduledInsideTheFacultyScoringWindow() {
         InnovationRound round = withFaculty(-10, -1, -8, -1);
-        // cửa sổ Chấm của khoa [−8, −1] nằm ngoài giai đoạn Chấm Khoa của đợt [−5, +5] ở đầu: vẫn
-        // hợp lệ theo khoa
+        // cửa sổ Chấm của khoa [−8, −1] nằm ngoài giai đoạn Chấm Khoa của đợt [−5,
+        // +5] ở đầu: vẫn hợp lệ theo khoa
         var window =
                 CouncilSchedule.resolve(
                         round,

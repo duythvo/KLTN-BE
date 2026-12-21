@@ -191,8 +191,8 @@ public class CouncilDistributionService {
                             + selected.size() / CouncilPlanner.MIN_REVIEWERS
                             + " hội đồng (mỗi hội đồng ≥ 3 người).");
 
-        // dùng HẾT người đã chọn; chia kiểu rắn → số người các hội đồng lệch nhau tối đa 1,
-        // trộn khoa, rải người có sáng kiến
+        // dùng HẾT người đã chọn; chia kiểu rắn
+        // → số người các hội đồng lệch nhau tối đa 1, trộn khoa, rải người có sáng kiến
         List<CouncilPlanner.Person> people =
                 selected.stream().map(CouncilDistributionService::person).toList();
         List<List<CouncilPlanner.Person>> groups =
@@ -237,8 +237,8 @@ public class CouncilDistributionService {
         for (int i = 0; i < slots.size(); i++) {
             var slot = slots.get(i);
             List<PlannedMember> members = new ArrayList<>();
-            // Chủ tịch / Thư ký đề xuất: người không có bài trong hội đồng,
-            // học hàm – học vị cao trước
+            // Chủ tịch / Thư ký đề xuất:
+            // người không có bài trong hội đồng, học hàm – học vị cao trước
             Set<String> slotAuthors =
                     result.bySlot().get(slot.key()).stream()
                             .flatMap(pl -> items.get(pl.itemId()).authorIds().stream())

@@ -206,8 +206,8 @@ public class DepartmentScheduleService {
         DepartmentRoundSchedule s = ensure(round, departmentId);
         if (unassignedGuard != null) unassignedGuard.requireNone(roundId, departmentId);
         LocalDate today = InnovationSchedule.today();
-        // đóng cả Nộp lẫn Chấm từ hôm qua (giai đoạn đã sang "Đã kết thúc"); mở trong hôm nay thì
-        // lùi cả khoảng về hôm qua
+        // đóng cả Nộp lẫn Chấm từ hôm qua (giai đoạn đã sang "Đã kết thúc");
+        // mở trong hôm nay thì lùi cả khoảng về hôm qua
         LocalDate end = today.minusDays(1);
         LocalDate start = s.getScoringStart().isAfter(end) ? end : s.getScoringStart();
         LocalDate subStart = s.getSubmissionStart().isAfter(start) ? start : s.getSubmissionStart();

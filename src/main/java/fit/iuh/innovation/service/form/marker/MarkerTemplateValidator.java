@@ -289,8 +289,8 @@ public class MarkerTemplateValidator {
                             .contains(source.kind()))
                 fail("Nguồn dữ liệu không hợp lệ: " + f.name());
             if ("system".equals(source.kind())) {
-                // the catalog (SystemSourceProvider.validate) checks the key, the output shape and
-                // the parameters
+                // the catalog (SystemSourceProvider.validate)
+                // checks the key, the output shape and the parameters
                 if (source.key() == null || !source.key().matches("[A-Za-z_][A-Za-z0-9_]{0,63}"))
                     fail("Chọn dữ liệu hệ thống: " + f.name());
                 if (source.params() != null

@@ -57,8 +57,8 @@ public class InnovationRoundLifecycleServiceImpl implements InnovationRoundLifec
                                     || round.getInnovationRoundStatus()
                                             == InnovationRoundStatus.COMPLETE);
             if (announcementStarted(round, today) || ended) {
-                // school voting is over: settle pending votes and close the school council (final
-                // results tab)
+                // school voting is over:
+                // settle pending votes and close the school council (final results tab)
                 int votesSettled = councils.settleSchoolCouncils(round.getId());
                 if (votesSettled > 0)
                     log.info("Settled {} school votes of round {}", votesSettled, round.getId());

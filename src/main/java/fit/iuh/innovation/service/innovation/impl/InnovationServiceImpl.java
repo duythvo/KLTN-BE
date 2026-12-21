@@ -39,6 +39,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Cài đặt {@link InnovationService}. Mỗi thay đổi hồ sơ (khác nháp) phát sự kiện cho AI kiểm tra
+ * trùng.
+ */
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -74,6 +78,7 @@ public class InnovationServiceImpl implements InnovationService {
     @org.springframework.context.annotation.Lazy
     fit.iuh.innovation.service.council.CouncilDistributionService distribution;
 
+    /** Id khoa của người dùng (null nếu chưa có khoa). */
     private static String departmentOf(User user) {
         return user == null || user.getDepartment() == null ? null : user.getDepartment().getId();
     }
@@ -121,6 +126,10 @@ public class InnovationServiceImpl implements InnovationService {
                 result.warnings());
     }
 
+    /**
+     * Gọi sau mỗi lần lưu: lần đầu chuyển sang Đã nộp thì ghi thời điểm nộp và cờ nộp trễ; bài khác
+     * nháp thì phát sự kiện để AI kiểm tra trùng (xử lý sau commit).
+     */
     private void aiChanged(Innovation innovation) {
         if (innovation.getStatus() == InnovationStatus.SUBMITTED
                 && innovation.getSubmittedAt() == null) {
@@ -170,7 +179,6 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.setInnovationRound(round);
         innovation = innovationRepository.save(innovation);
 
-        // saveFormData(innovation, request.formData());
         saveAttachments(innovation, request.attachments());
         saveCoInnovations(innovation, request.coInnovations());
         aiChanged(innovation);
@@ -288,8 +296,8 @@ public class InnovationServiceImpl implements InnovationService {
         if (!Objects.equals(innovation.getCreatedBy(), currentUser.getPersonalId())) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
-        // nộp rồi vẫn sửa được khi chưa vào hội đồng và còn trong hạn nộp; quá hạn (kể cả đang nộp
-        // trễ) là khoá
+        // nộp rồi vẫn sửa được khi chưa vào hội đồng và còn trong hạn nộp;
+        // quá hạn (kể cả đang nộp trễ) là khoá
         boolean wasSubmitted = innovation.getStatus() == InnovationStatus.SUBMITTED;
         if (!authorCanEdit(innovation))
             throw new fit.iuh.shared.exception.MarkerTemplateValidationException(
@@ -444,7 +452,8 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     /**
-     * Faculty lists are always the viewer's own department; school lists may filter by any faculty.
+     * Khoa áp dụng cho danh sách: cấp Khoa luôn là khoa của người xem; cấp Trường lọc theo khoa bất
+     * kỳ.
      */
     private String listDepartment(
             fit.iuh.innovation.service.innovation.InnovationListStage.Scope scope,
@@ -455,6 +464,7 @@ public class InnovationServiceImpl implements InnovationService {
         return currentUser.getDepartment() == null ? null : currentUser.getDepartment().getId();
     }
 
+    /** Chuỗi rỗng / toàn khoảng trắng → null; còn lại bỏ khoảng trắng hai đầu. */
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
@@ -530,6 +540,7 @@ public class InnovationServiceImpl implements InnovationService {
         log.info("Innovation deleted successfully: {}", innovationId);
     }
 
+    /** Người dùng đang đăng nhập. */
     private User getCurrentUser() {
         String personalId = SecurityContextHolder.getContext().getAuthentication().getName();
         return userRepository
@@ -537,10 +548,12 @@ public class InnovationServiceImpl implements InnovationService {
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
     }
 
+    /** Ngày hôm nay theo quy ước lịch của {@link InnovationSchedule}. */
     private java.time.LocalDate today() {
         return InnovationSchedule.today();
     }
 
+    /** Đợt duy nhất đang nhận hồ sơ cho khoa của người đang đăng nhập. */
     private InnovationRound getActiveRound() {
         var today = today();
         String dept = currentDepartment();
@@ -553,6 +566,10 @@ public class InnovationServiceImpl implements InnovationService {
         return accepting.getFirst();
     }
 
+    /**
+     * Đợt của hồ sơ: hồ sơ đã gắn đợt thì giữ nguyên (không cho đổi sang đợt khác); hồ sơ mới thì
+     * bắt buộc chọn đợt.
+     */
     private InnovationRound resolveRound(InnovationRound bound, String requestedId) {
         if (bound != null) {
             if (requestedId != null
@@ -570,8 +587,8 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     /**
-     * Submitting needs a generated document for each activated Mẫu 1 / Mẫu 2 of the round (the UI
-     * flow makes them first).
+     * Nộp bài cần đủ văn bản đã tạo cho mỗi Mẫu 1 / Mẫu 2 đang bật của đợt, và giá trị đã lưu phải
+     * đủ ô bắt buộc, hợp lệ (bản nháp được lưu khi còn thiếu ô).
      */
     private void requireForms(InnovationRound round, String innovationId) {
         var documents =
@@ -671,12 +688,17 @@ public class InnovationServiceImpl implements InnovationService {
                 .collect(java.util.stream.Collectors.toSet());
     }
 
+    /**
+     * {@code action} hợp lệ: không gửi, {@code DRAFT} hoặc {@code SUBMIT} (không phân biệt hoa
+     * thường).
+     */
     private boolean isValidAction(String action) {
         return action == null
                 || action.equalsIgnoreCase("DRAFT")
                 || action.equalsIgnoreCase("SUBMIT");
     }
 
+    /** Lưu danh sách file đính kèm khi tạo hồ sơ. */
     private void saveAttachments(
             Innovation innovation, List<InnovationAttachmentRequest> attachments) {
         if (attachments == null) return;
@@ -693,6 +715,7 @@ public class InnovationServiceImpl implements InnovationService {
         }
     }
 
+    /** Lưu đồng tác giả khi tạo hồ sơ (đã kiểm tra hợp lệ). */
     private void saveCoInnovations(
             Innovation innovation, List<InnovationCoInnovationRequest> coInnovations) {
         for (var co : validCoInnovations(innovation, coInnovations)) {
@@ -703,9 +726,9 @@ public class InnovationServiceImpl implements InnovationService {
     }
 
     /**
-     * Updates the co-author list in place: a co-author who stays keeps the same record (and id), so
-     * the rows of Mẫu 1 Bảng 2 that the author filled in for that person (bound by the co-author
-     * id) are kept on later saves.
+     * Cập nhật danh sách đồng tác giả tại chỗ: người ở lại giữ nguyên bản ghi (và id), nhờ đó các
+     * dòng Mẫu 1 Bảng 2 tác giả đã điền cho người đó (gắn theo id đồng tác giả) không mất ở các lần
+     * lưu sau.
      */
     private void syncCoInnovations(
             Innovation innovation, List<InnovationCoInnovationRequest> coInnovations) {
@@ -736,6 +759,9 @@ public class InnovationServiceImpl implements InnovationService {
         innovation.getCoInnovation().removeIf(co -> !keep.contains(co));
     }
 
+    /**
+     * Cùng một đồng tác giả: cùng tài khoản; người ngoài hệ thống (không tài khoản) thì so họ tên.
+     */
     private static boolean sameCoAuthor(CoInnovation old, CoInnovation next) {
         if (old.getUser() != null || next.getUser() != null)
             return old.getUser() != null
@@ -747,6 +773,10 @@ public class InnovationServiceImpl implements InnovationService {
                         .equalsIgnoreCase(next.getCoInnovatorFullName());
     }
 
+    /**
+     * Kiểm tra và dựng danh sách đồng tác giả: tối đa 100 người; người có tài khoản không bị khóa,
+     * không trùng, không phải tác giả chính; họ tên bắt buộc; các trường tối đa 255 ký tự.
+     */
     private List<CoInnovation> validCoInnovations(
             Innovation innovation, List<InnovationCoInnovationRequest> coInnovations) {
         if (coInnovations == null) return List.of();
@@ -799,6 +829,7 @@ public class InnovationServiceImpl implements InnovationService {
         return out;
     }
 
+    /** Loại file đính kèm từ chuỗi (không phân biệt hoa thường); không nhận ra thì null. */
     private FileTypeEnum parseFileType(String type) {
         if (type == null) return null;
         try {

@@ -145,8 +145,8 @@ public class DocumentController {
             @PathVariable String id, @RequestParam(defaultValue = "docx") String format) {
         GeneratedDocument doc = documentGenerationService.readable(id);
         if (markerDocuments.dynamic(doc)) {
-            // Dynamic reports must resolve sources at download time; a storage URL would bypass
-            // that step.
+            // Dynamic reports must resolve sources at download time;
+            // a storage URL would bypass that step.
             return ApiResponse.<String>builder()
                     .result(
                             "/api/documents/"

@@ -48,8 +48,8 @@ class InnovationListStageAndEvaluationTest {
         // a status filter outside the tab yields nothing instead of leaking rows from another tab
         assertTrue(pending.query("FINAL_APPROVED").isEmpty());
         assertEquals(1, pending.query("SUBMITTED").size());
-        // one UI label may cover two statuses: "KHOA_APPROVED,PENDING_TRUONG_REVIEW" = "Chờ Trường
-        // duyệt"
+        // one UI label may cover two statuses:
+        // "KHOA_APPROVED,PENDING_TRUONG_REVIEW" = "Chờ Trường duyệt"
         assertEquals(2, forwarded.query("KHOA_APPROVED,PENDING_TRUONG_REVIEW").size());
         assertEquals(1, pending.query("SUBMITTED,FINAL_APPROVED").size());
         assertThrows(

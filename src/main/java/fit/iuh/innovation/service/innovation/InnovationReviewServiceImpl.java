@@ -77,8 +77,8 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
         if (assigned.isEmpty()) return List.of();
         councils.findWithMembersByIds(assigned.stream().map(a -> a.getCouncil().getId()).toList());
         var all = scores.findByInnovation_Id(id);
-        // lịch sử chấm lại / chấp nhận lệch theo phiếu — chỉ người trong hội đồng / quản lý thấy,
-        // tác giả không thấy
+        // lịch sử chấm lại / chấp nhận lệch theo phiếu
+        // — chỉ người trong hội đồng / quản lý thấy, tác giả không thấy
         java.util.Map<String, List<DeviationEvent>> deviationEvents = new java.util.HashMap<>();
         if (!all.isEmpty() && !CouncilScoringRules.isAuthor(idea, viewer)) {
             var byId =
@@ -115,8 +115,8 @@ public class InnovationReviewServiceImpl implements InnovationReviewService {
         List<Group> result = new ArrayList<>();
         for (var assignment : assigned) {
             var c = assignment.getCouncil();
-            // chỉ hội đồng Trường đã có phiếu bầu cũ mới dùng Đồng ý/Không đồng ý; hội đồng Trường
-            // mới chấm điểm như Khoa
+            // chỉ hội đồng Trường đã có phiếu bầu cũ mới dùng Đồng ý/Không đồng ý;
+            // hội đồng Trường mới chấm điểm như Khoa
             boolean school =
                     c.getReviewCouncilLevelEnum() == ReviewCouncilLevelEnum.TRUONG
                             && votes.hasVotes(c.getId());

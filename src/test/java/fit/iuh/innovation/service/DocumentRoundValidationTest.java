@@ -97,8 +97,8 @@ class DocumentRoundValidationTest {
                 FormTemplate.builder()
                         .status(fit.iuh.innovation.entity.enums.TemplateStatus.ACTIVE)
                         .build());
-        // Reaching the template check (no v3 version here) proves the round guards allow a shared
-        // template.
+        // Reaching the template check (no v3 version here)
+        // proves the round guards allow a shared template.
         var ex =
                 assertThrows(
                         fit.iuh.shared.exception.MarkerTemplateValidationException.class,

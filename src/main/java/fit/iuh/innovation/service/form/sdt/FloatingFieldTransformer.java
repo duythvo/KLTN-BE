@@ -121,8 +121,8 @@ public class FloatingFieldTransformer {
                         + "<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\" anchorCtr=\"0\"><a:spAutoFit/></wps:bodyPr>"
                         + "</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r>";
         Element run = fragment(doc, xml);
-        // The inline SDT may sit directly in w:p or inside a hyperlink; the anchor run takes its
-        // place.
+        // The inline SDT may sit directly in w:p or inside a hyperlink;
+        // the anchor run takes its place.
         sdt.getParentNode().insertBefore(run, sdt);
         Element boxParagraph =
                 (Element) run.getElementsByTagNameNS(W, "txbxContent").item(0).getFirstChild();
@@ -131,8 +131,8 @@ public class FloatingFieldTransformer {
         setWrap(anchor, spec.wrap() == null ? "Square" : spec.wrap());
     }
 
-    // ---------------------------------------------------------------- floating → floating (size /
-    // wrap / offset)
+    // ---------------------------------------------------------------- floating
+    // → floating (size / wrap / offset)
 
     private void update(Element anchor, FloatSpec spec) {
         if (spec.widthPt() != null || spec.heightPt() != null) {
