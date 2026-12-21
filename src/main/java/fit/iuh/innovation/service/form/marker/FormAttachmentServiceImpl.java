@@ -16,8 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Durable links require both a valid attachment signature and the application's authenticated
- * session.
+ * Cài đặt {@link FormAttachmentService}. Link lâu dài cần cả chữ ký hợp lệ của file đính kèm lẫn
+ * phiên đăng nhập của ứng dụng.
  */
 @Service
 public class FormAttachmentServiceImpl implements FormAttachmentService {
@@ -25,6 +25,9 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
     private final StorageProperties properties;
     private final byte[] signingKey;
 
+    /**
+     * @param signingKey khóa ký link đính kèm (mặc định dùng khóa ký JWT)
+     */
     public FormAttachmentServiceImpl(
             FileStorageService storage,
             StorageProperties properties,
@@ -49,8 +52,8 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
         if (name.length() > 180) throw invalid("Tên tệp đính kèm quá dài (tối đa 180 ký tự).");
         requireAllowedType(name);
         String key = "attachments/" + UUID.randomUUID() + "/" + name;
-        // Resolve configuration before writing,
-        // so an invalid public URL does not leave an orphaned upload.
+        // Xác định cấu hình trước khi ghi,
+        // để URL công khai sai không để lại file tải lên mồ côi.
         Map<String, String> value = descriptor(key);
         try (var stream = file.getInputStream()) {
             storage.store(stream, key.substring(0, key.lastIndexOf('/')), name);
@@ -76,8 +79,7 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
     }
 
     /**
-     * Ignore client-provided URLs: only issue links for signed, previously uploaded attachment
-     * values.
+     * Bỏ qua URL client gửi: chỉ cấp link cho giá trị đính kèm đã ký và đã được tải lên trước đó.
      */
     public Map<String, Object> resolve(List<MarkerFieldSchema> fields, Map<String, Object> input) {
         Map<String, Object> result = new LinkedHashMap<>(input == null ? Map.of() : input);
@@ -121,8 +123,8 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
     }
 
     /**
-     * Attachments found anywhere in saved form values (tables included): only signed, previously
-     * uploaded ones, once each.
+     * Các file đính kèm có trong giá trị biểu mẫu đã lưu (kể cả trong bảng): chỉ file đã ký và đã
+     * tải lên, mỗi file một lần.
      */
     public List<Map<String, String>> collect(Object values) {
         Map<String, Map<String, String>> found = new LinkedHashMap<>();
@@ -144,7 +146,7 @@ public class FormAttachmentServiceImpl implements FormAttachmentService {
                                         "fileToken",
                                         token));
                 } catch (MarkerTemplateValidationException ignored) {
-                    // altered or foreign link: not listed
+                    // link bị sửa hoặc không phải của hệ thống: không liệt kê
                 }
                 return;
             }

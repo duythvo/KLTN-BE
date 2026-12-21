@@ -5,8 +5,7 @@ import fit.iuh.innovation.entity.enums.InnovationRoundStatus;
 import fit.iuh.shared.exception.MarkerTemplateValidationException;
 
 /**
- * Round templates may only be added, edited or removed while the round is a draft; an active round
- * keeps its templates.
+ * Biểu mẫu của đợt chỉ được thêm, sửa, gỡ khi đợt còn Nháp; đợt đang hoạt động giữ nguyên biểu mẫu.
  */
 public final class TemplateRoundGuard {
     private TemplateRoundGuard() {}
@@ -22,6 +21,7 @@ public final class TemplateRoundGuard {
         requireEditable(round);
     }
 
+    /** Chặn khi đợt không còn Nháp (biểu mẫu thư viện, {@code round == null}, luôn sửa được). */
     public static void requireEditable(InnovationRound round) {
         if (round == null) return; // library template
         var status = round.getInnovationRoundStatus();

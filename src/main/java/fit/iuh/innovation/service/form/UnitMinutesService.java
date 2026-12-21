@@ -33,6 +33,7 @@ public class UnitMinutesService {
     private final DepartmentRepository departments;
     private final ObjectMapper json;
 
+    /** Một biên bản Mẫu 3 đã lập. */
     public record View(
             String id,
             String templateId,
@@ -52,6 +53,7 @@ public class UnitMinutesService {
         return templates.announcementTemplate(roundId, TYPE);
     }
 
+    /** Các biên bản Mẫu 3 người đang đăng nhập được xem (lọc theo đợt nếu có). */
     @Transactional(readOnly = true)
     public List<View> list(String roundId) {
         User actor = actor();

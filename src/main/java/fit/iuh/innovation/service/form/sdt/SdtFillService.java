@@ -6,12 +6,11 @@ import fit.iuh.innovation.dto.request.form.MarkerFieldSchema;
 import java.util.*;
 
 /**
- * Engine v3 document generation: fills content controls tagged {@code kltn:*} without touching
- * anything else. Run formatting of the control content is kept (the value inherits the font/size
- * the template author chose).
+ * Tạo văn bản engine v3: điền các content control có tag {@code kltn:*} mà không đụng tới phần
+ * khác. Giữ định dạng run của nội dung control (giá trị nhận font/cỡ chữ tác giả biểu mẫu đã chọn).
  */
 public interface SdtFillService {
-    /** Unique wp:docPr ids across the whole package (Word refuses duplicates). */
+    /** Id wp:docPr duy nhất trong cả gói (Word không chấp nhận id trùng). */
     byte[] fill(
             byte[] compiled,
             List<MarkerFieldSchema> fields,

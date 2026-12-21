@@ -8,8 +8,10 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
+/** Kiểm tra giá trị người dùng nhập theo schema trường (bắt buộc, định dạng, giới hạn). */
 @Component
 public class MarkerValueValidator {
+    /** Kiểm tra đầy đủ (ô bắt buộc phải có giá trị). {@code missingIsError}: thiếu là lỗi. */
     public void validate(
             List<MarkerFieldSchema> fields, Map<String, Object> values, boolean missingIsError) {
         validate(fields, values, missingIsError, true);
@@ -33,6 +35,7 @@ public class MarkerValueValidator {
         return v == null ? "…" : BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();
     }
 
+    /** Giá trị được coi là trống: null, chuỗi toàn khoảng trắng hoặc danh sách rỗng. */
     public static boolean empty(Object value) {
         return value == null
                 || value instanceof String s && s.isBlank()

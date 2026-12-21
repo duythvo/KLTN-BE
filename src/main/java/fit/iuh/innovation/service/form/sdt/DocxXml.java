@@ -19,9 +19,9 @@ import org.w3c.dom.Node;
 import org.xml.sax.InputSource;
 
 /**
- * Minimal, lossless DOCX package wrapper for engine v3. Parts are kept as raw bytes; only parts
- * that were parsed AND marked changed are re-serialised, so everything the engine does not touch is
- * written back byte-for-byte.
+ * Bộ đọc/ghi gói DOCX tối giản, không làm mất dữ liệu, cho engine v3. Các phần được giữ dạng byte
+ * thô; chỉ phần đã parse VÀ được đánh dấu thay đổi mới được ghi lại, nên mọi thứ engine không đụng
+ * tới được ghi ra giống từng byte.
  */
 public final class DocxXml {
     public static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -41,6 +41,7 @@ public final class DocxXml {
 
     private DocxXml() {}
 
+    /** Mở gói DOCX (tối đa 32 MB, có giới hạn dung lượng giải nén để chống zip bomb). */
     public static DocxXml open(byte[] bytes) {
         if (bytes == null || bytes.length == 0 || bytes.length > MAX_DOCX)
             throw fail("File DOCX phải có dữ liệu và không vượt quá 32 MB.");
@@ -68,10 +69,12 @@ public final class DocxXml {
         return pkg;
     }
 
+    /** Gói có phần {@code part} không. */
     public boolean has(String part) {
         return entries.containsKey(part);
     }
 
+    /** Các phần chứa nội dung: document.xml trước, rồi các header / footer. */
     public List<String> storyParts() {
         return entries.keySet().stream()
                 .filter(n -> n.equals(DOCUMENT) || n.matches("word/(header|footer)\\d*\\.xml"))
@@ -81,6 +84,7 @@ public final class DocxXml {
                 .toList();
     }
 
+    /** DOM của một phần XML (parse một lần, lần sau lấy lại). */
     public Document doc(String part) {
         return parsed.computeIfAbsent(
                 part,
@@ -91,27 +95,25 @@ public final class DocxXml {
                 });
     }
 
+    /** Đánh dấu phần đã sửa để được ghi lại khi {@link #write()}. */
     public void markChanged(String part) {
         changed.add(part);
     }
 
-    /** Adds or replaces a raw (binary) part such as word/media/x.png. */
+    /** Thêm hoặc thay một phần nhị phân như word/media/x.png. */
     public void put(String part, byte[] data) {
         entries.put(part, data);
         parsed.remove(part);
         changed.remove(part);
     }
 
-    /** Relationship part of a story part, e.g. word/_rels/document.xml.rels. */
+    /** Phần quan hệ (rels) của một story part, vd. word/_rels/document.xml.rels. */
     public static String relsOf(String part) {
         int slash = part.lastIndexOf('/');
         return part.substring(0, slash + 1) + "_rels/" + part.substring(slash + 1) + ".rels";
     }
 
-    /**
-     * Parses a standalone XML fragment (with its own namespace declarations) and imports it into
-     * {@code d}.
-     */
+    /** Parse một đoạn XML độc lập (có khai báo namespace riêng) và import vào {@code d}. */
     public static Element fragment(Document d, String xml) {
         return (Element)
                 d.importNode(
@@ -120,6 +122,7 @@ public final class DocxXml {
                         true);
     }
 
+    /** Ghi gói ra byte: phần đã đánh dấu sửa được serialise lại, phần còn lại giữ nguyên byte. */
     public byte[] write() {
         try (var out = new ByteArrayOutputStream();
                 var zip = new ZipOutputStream(out)) {
@@ -140,12 +143,14 @@ public final class DocxXml {
 
     // ---------- DOM helpers ----------
 
+    /** Nút là phần tử WordprocessingML ({@code w:}) có tên {@code local}. */
     public static boolean is(Node n, String local) {
         return n instanceof Element e
                 && W.equals(e.getNamespaceURI())
                 && local.equals(e.getLocalName());
     }
 
+    /** Các phần tử con trực tiếp. */
     public static List<Element> children(Element e) {
         List<Element> out = new ArrayList<>();
         for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling())
@@ -153,10 +158,12 @@ public final class DocxXml {
         return out;
     }
 
+    /** Các phần tử con trực tiếp {@code w:local}. */
     public static List<Element> children(Element e, String local) {
         return children(e).stream().filter(c -> is(c, local)).toList();
     }
 
+    /** Phần tử con {@code w:local} đầu tiên (null nếu không có). */
     public static Element child(Element e, String local) {
         if (e == null) return null;
         for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling())
@@ -164,6 +171,7 @@ public final class DocxXml {
         return null;
     }
 
+    /** Phần tử con đầu tiên theo namespace và tên. */
     public static Element childNs(Element e, String ns, String local) {
         if (e == null) return null;
         for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling())
@@ -173,23 +181,29 @@ public final class DocxXml {
         return null;
     }
 
+    /** Thuộc tính {@code w:val} (null nếu phần tử hoặc thuộc tính không có). */
     public static String val(Element e) {
         if (e == null) return null;
         String v = e.getAttributeNS(W, "val");
         return v.isEmpty() ? null : v;
     }
 
+    /** Tạo phần tử {@code w:local}. */
     public static Element el(Document d, String local) {
         return d.createElementNS(W, "w:" + local);
     }
 
+    /** Tạo phần tử {@code w:local} có {@code w:val}. */
     public static Element el(Document d, String local, String value) {
         var e = el(d, local);
         e.setAttributeNS(W, "w:val", value);
         return e;
     }
 
-    /** Visible text of an element (w:t, w:tab as \t, w:br as \n), skipping deleted revisions. */
+    /**
+     * Văn bản hiển thị của phần tử (w:t, w:tab là \t, w:br là \n), bỏ qua phần đã xóa trong
+     * revision.
+     */
     public static String text(Element e) {
         var sb = new StringBuilder();
         text(e, sb);
@@ -220,6 +234,7 @@ public final class DocxXml {
         for (var c : children(e)) text(c, sb);
     }
 
+    /** Lỗi biểu mẫu không hợp lệ. */
     public static MarkerTemplateValidationException fail(String message) {
         return new MarkerTemplateValidationException(message);
     }

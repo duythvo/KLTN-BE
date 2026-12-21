@@ -6,6 +6,10 @@ import java.text.Normalizer;
 import java.util.*;
 import org.springframework.stereotype.Component;
 
+/**
+ * Kiểm tra và chuẩn hóa schema trường của biểu mẫu: loại trường, khóa, nhãn, cột bảng, ô tự tính và
+ * cấu hình nguồn dữ liệu.
+ */
 @Component
 public class MarkerTemplateValidator {
     public static final List<String> TYPES =
@@ -28,8 +32,8 @@ public class MarkerTemplateValidator {
                     "repeat");
 
     /**
-     * Field-level rules of a template schema (v3: the Word content controls are checked by
-     * SdtTemplateValidator).
+     * Quy tắc cấp trường của schema biểu mẫu (v3: content control trong Word do
+     * SdtTemplateValidator kiểm tra).
      */
     public List<MarkerFieldSchema> normalize(List<MarkerFieldSchema> fields) {
         if (fields == null || fields.isEmpty() || fields.size() > 500)
@@ -244,7 +248,8 @@ public class MarkerTemplateValidator {
             Set.of("CREATOR", "SUBJECT", "MEETING_SECRETARY", "UNIT_ROLE", "SCHOOL_ROLE", "PICK");
 
     /**
-     * Attributes the form can prefill from; mirrors KLTN-FE features/templateEditorV3/sources.ts.
+     * Các thuộc tính biểu mẫu có thể điền sẵn; cùng danh sách với KLTN-FE
+     * features/templateEditorV3/sources.ts.
      */
     static final Map<String, Set<String>> SOURCE_KEYS =
             Map.of(
@@ -258,8 +263,8 @@ public class MarkerTemplateValidator {
                     "innovation_data", Set.of("innovationName"));
 
     /**
-     * Columns of a table filled from the innovation's authors (kind "authors"); mirrors KLTN-FE
-     * SourceConfiguration.
+     * Các cột của bảng điền từ danh sách tác giả của sáng kiến (kind "authors"); cùng quy tắc với
+     * KLTN-FE SourceConfiguration.
      */
     public static final Set<String> AUTHOR_KEYS =
             Set.of(
@@ -289,8 +294,8 @@ public class MarkerTemplateValidator {
                             .contains(source.kind()))
                 fail("Nguồn dữ liệu không hợp lệ: " + f.name());
             if ("system".equals(source.kind())) {
-                // the catalog (SystemSourceProvider.validate)
-                // checks the key, the output shape and the parameters
+                // danh mục nguồn (SystemSourceProvider.validate)
+                // kiểm tra khóa, dạng dữ liệu trả về và tham số
                 if (source.key() == null || !source.key().matches("[A-Za-z_][A-Za-z0-9_]{0,63}"))
                     fail("Chọn dữ liệu hệ thống: " + f.name());
                 if (source.params() != null
@@ -411,7 +416,7 @@ public class MarkerTemplateValidator {
         }
     }
 
-    /** Must match frontend slug/uniqueName; persisted keys are authoritative after saving. */
+    /** Phải khớp slug/uniqueName ở frontend; sau khi lưu, khóa đã lưu là chuẩn. */
     public static List<String> optionKeys(List<String> options) {
         List<String> result = new ArrayList<>();
         for (String option : options) {

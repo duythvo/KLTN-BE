@@ -6,14 +6,22 @@ import java.util.*;
 
 /**
  * Ô tự tính (bảng chấm điểm): "sum" = tổng các ô nguồn; "pick" = chọn 1 mức — chỉ một ô nguồn được
- * điền, giá trị là ô đó. Server luôn tính lại (giá trị client gửi cho ô tự tính bị bỏ qua). Mirrors
- * KLTN-FE features/formTemplates/computed.ts.
+ * điền, giá trị là ô đó. Server luôn tính lại (giá trị client gửi cho ô tự tính bị bỏ qua). Cùng
+ * quy tắc với KLTN-FE features/formTemplates/computed.ts.
  */
 public final class ComputedFields {
     private ComputedFields() {}
 
+    /**
+     * Giá trị sau khi tính lại các ô tự tính, và các lỗi (vd. ô "chọn một mức" có nhiều ô nguồn
+     * được điền).
+     */
     public record Result(Map<String, Object> values, List<String> issues) {}
 
+    /**
+     * Tính lại mọi ô tự tính từ giá trị nhập (ô nguồn tự tính được tính trước); giá trị client gửi
+     * cho ô tự tính bị ghi đè.
+     */
     public static Result apply(List<MarkerFieldSchema> fields, Map<String, Object> input) {
         Map<String, Object> values = new LinkedHashMap<>(input == null ? Map.of() : input);
         List<String> issues = new ArrayList<>();

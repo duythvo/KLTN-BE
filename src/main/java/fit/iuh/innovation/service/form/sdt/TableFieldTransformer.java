@@ -11,29 +11,31 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * "Quét bảng": turns the prototype row of a data table into a repeating row with one content
- * control per leaf column. Idempotent: re-scanning a table rewrites its prototype row instead of
- * duplicating it.
+ * "Quét bảng": biến dòng mẫu của bảng dữ liệu thành dòng lặp, mỗi cột lá một content control.
+ * Idempotent: quét lại một bảng sẽ ghi lại dòng mẫu thay vì nhân đôi nó.
  */
 @Component
 @RequiredArgsConstructor
 public class TableFieldTransformer {
     private final TableClassifier classifier;
 
-    /** A column chosen/renamed by the user. {@code gridStart} identifies the leaf header cell. */
+    /** Một cột người dùng chọn / đổi tên. {@code gridStart} xác định ô tiêu đề lá. */
     public record ColumnSpec(int gridStart, String key, String label, Integer rowOffset) {
         public ColumnSpec(int gridStart, String key, String label) {
             this(gridStart, key, label, 0);
         }
     }
 
+    /** DOCX sau khi quét bảng và kết quả phân tích lại bảng đó. */
     public record Result(byte[] docx, TableClassifier.TableAnalysis table) {}
 
+    /** Quét bảng thứ {@code tableIndex} với các cột được chọn. */
     public Result apply(
             byte[] docx, int tableIndex, String requestedKey, List<ColumnSpec> requested) {
         return apply(docx, tableIndex, requestedKey, requested, null);
     }
 
+    /** Như trên, chỉ định số dòng mẫu ({@code requestedRowCount}). */
     public Result apply(
             byte[] docx,
             int tableIndex,
@@ -43,6 +45,7 @@ public class TableFieldTransformer {
         return apply(docx, tableIndex, requestedKey, requested, requestedRowCount, null);
     }
 
+    /** Như trên, chỉ định thêm dòng bắt đầu của dòng mẫu ({@code requestedStart}). */
     public Result apply(
             byte[] docx,
             int tableIndex,
@@ -210,9 +213,8 @@ public class TableFieldTransformer {
     public record CellSpec(int row, int gridStart, String key, String label) {}
 
     /**
-     * Fixed table (rows are not repeated): each chosen cell becomes its own scalar variable
-     * "kltn:key", the other cells stay as they are. Used for score sheets where every criterion row
-     * has its own score cells.
+     * Bảng cố định (không lặp dòng): mỗi ô được chọn thành một biến đơn "kltn:key", các ô khác giữ
+     * nguyên. Dùng cho phiếu chấm, nơi mỗi dòng tiêu chí có ô điểm riêng.
      */
     public Result applyCells(byte[] docx, int tableIndex, List<CellSpec> cells) {
         var pkg = DocxXml.open(docx);
@@ -256,9 +258,7 @@ public class TableFieldTransformer {
         return new Result(out, classifier.analyze(out).get(tableIndex));
     }
 
-    /**
-     * Long variable keys must not make AutoFit redistribute the header's existing column widths.
-     */
+    /** Khóa biến dài không được làm AutoFit chia lại độ rộng cột của tiêu đề. */
     private static void preserveColumnLayout(Element tbl) {
         var grid = child(tbl, "tblGrid");
         if (grid == null) return;
@@ -268,8 +268,8 @@ public class TableFieldTransformer {
             try {
                 if (Long.parseLong(column.getAttributeNS(W, "w")) <= 0) return;
             } catch (NumberFormatException ex) {
-                return; // No reliable widths: leave Word's sizing rules intact rather than
-                // inventing a grid.
+                // không có độ rộng tin cậy: giữ quy tắc co giãn của Word thay vì tự đặt lưới
+                return;
             }
         }
         var properties = child(tbl, "tblPr");
@@ -280,7 +280,7 @@ public class TableFieldTransformer {
         var layout = child(properties, "tblLayout");
         if (layout == null) {
             layout = el(tbl.getOwnerDocument(), "tblLayout");
-            // CT_TblPr puts layout before cell margins, look, captions and revision properties.
+            // CT_TblPr đặt layout trước lề ô, look, caption và thuộc tính revision.
             Node before = null;
             for (var property : children(properties)) {
                 if (Set.of("tblCellMar", "tblLook", "tblCaption", "tblDescription", "tblPrChange")
@@ -302,7 +302,7 @@ public class TableFieldTransformer {
             if (is(c, "p") && firstParagraph == null) firstParagraph = c;
         }
         if (firstParagraph != null) runProps = firstRunProperties(firstParagraph);
-        // remove every block except tcPr; keep one paragraph (with its pPr) to host the variable
+        // bỏ mọi khối trừ tcPr; giữ một đoạn văn (kèm pPr) để chứa biến
         Element pPr = firstParagraph == null ? null : child(firstParagraph, "pPr");
         for (var c : children(tc)) if (!is(c, "tcPr")) tc.removeChild(c);
         var p = el(d, "p");
@@ -311,7 +311,7 @@ public class TableFieldTransformer {
         tc.appendChild(p);
     }
 
-    /** rPr of the first text run, else the paragraph mark run properties. */
+    /** rPr của text run đầu tiên, không có thì lấy thuộc tính run của dấu đoạn. */
     private static Element firstRunProperties(Element p) {
         var runs = p.getElementsByTagNameNS(W, "r");
         for (int i = 0; i < runs.getLength(); i++) {
@@ -346,9 +346,7 @@ public class TableFieldTransformer {
         return row;
     }
 
-    /**
-     * If the row already sits in a kltn:table content control, move it out and drop the wrapper.
-     */
+    /** Nếu dòng đã nằm trong content control kltn:table thì đưa ra ngoài và bỏ lớp bọc. */
     private static Element unwrapRow(Element tr) {
         Node content = tr.getParentNode();
         if (content instanceof Element c

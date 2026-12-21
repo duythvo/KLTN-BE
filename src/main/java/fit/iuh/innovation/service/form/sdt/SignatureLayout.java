@@ -32,6 +32,10 @@ public final class SignatureLayout {
 
     // lề
 
+    /**
+     * Thay từng vùng của {@code blocks} bằng khối ký dạng bảng; không có khối nào thì trả nguyên
+     * file.
+     */
     public static byte[] apply(byte[] docx, List<Block> blocks) {
         if (blocks == null || blocks.isEmpty()) return docx;
         var pkg = DocxXml.open(docx);

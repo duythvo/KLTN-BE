@@ -17,8 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Generates an innovation's document from a v3 template (MarkerDocumentService fills the Word
- * content controls).
+ * Tạo văn bản của sáng kiến từ biểu mẫu v3 (MarkerDocumentService điền các content control trong
+ * Word).
  */
 @Service
 @RequiredArgsConstructor
@@ -148,7 +148,7 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
                         innovation,
                         sourceContext,
                         !draft);
-        // filling the same form again replaces the previous file of this innovation
+        // điền lại cùng biểu mẫu thì thay file trước đó của sáng kiến
         for (var old : generatedDocumentRepository.findByInnovationId(innovation.getId())) {
             if (old.getId().equals(generated.getId())
                     || old.getFormTemplate() == null
@@ -199,8 +199,8 @@ public class DocumentGenerationServiceImpl implements DocumentGenerationService 
     }
 
     /**
-     * Files the author attached in the form ("file" fields, also inside tables), read from the
-     * saved values.
+     * Các file tác giả đính kèm trong biểu mẫu (trường "file", kể cả trong bảng), đọc từ giá trị đã
+     * lưu.
      */
     private java.util.List<
                     fit.iuh.innovation.dto.response.form.InnovationDocumentResponse.AttachedFile>

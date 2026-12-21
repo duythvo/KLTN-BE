@@ -18,6 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.*;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Cài đặt {@link MarkerDocumentService}: tính ô tự tính, kiểm tra giá trị, điền DOCX qua {@code
+ * SdtFillService} và lưu file vào kho lưu trữ.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -57,7 +61,7 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
         return savedInputOf(document);
     }
 
-    /** The caller must authorize access to this document inside its read transaction. */
+    /** Người gọi phải kiểm tra quyền truy cập văn bản này trong chính transaction đọc. */
     @Override
     public SavedInput savedInputOf(GeneratedDocument document) {
         if (document.getTemplateVersion() == null || document.getInputValuesJson() == null)
@@ -90,7 +94,7 @@ public class MarkerDocumentServiceImpl implements MarkerDocumentService {
             Map<String, Object> values,
             fit.iuh.innovation.dto.request.form.SourceContext context) {}
 
-    /** Fills the compiled template of a version; nothing is stored. */
+    /** Điền biểu mẫu đã biên dịch của một phiên bản; không lưu gì. */
     private Rendered render(
             String templateId,
             String versionId,

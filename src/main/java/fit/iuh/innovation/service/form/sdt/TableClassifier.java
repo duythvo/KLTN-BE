@@ -8,17 +8,16 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 /**
- * Detects "data tables" in the document body and resolves their leaf header columns.
+ * Nhận diện "bảng dữ liệu" trong thân văn bản và xác định các cột tiêu đề lá.
  *
  * <ul>
- *   <li>A data table has all four OUTER borders set (table borders, then table style chain incl.
- *       the default table style, then the edge cells' tcBorders). Layout tables used for national
- *       motto / signature blocks never have a full outer border and are ignored.
- *   <li>Only top-level body tables are counted (not nested tables, not headers/footers), so indices
- *       match what the user sees in the document body.
- *   <li>Multi-row headers ("Thông tin" spanning "Họ tên | Năm sinh | Quê quán") resolve to the
- *       lowest header row; vertically merged header cells (STT spanning 2 rows) take the restart
- *       cell text.
+ *   <li>Bảng dữ liệu có đủ bốn viền NGOÀI (viền bảng, rồi chuỗi style của bảng kể cả style bảng mặc
+ *       định, rồi tcBorders của các ô ở mép). Bảng bố cục dùng cho quốc hiệu / khối chữ ký không
+ *       bao giờ có đủ viền ngoài nên bị bỏ qua.
+ *   <li>Chỉ đếm bảng cấp ngoài cùng của thân văn bản (không bảng lồng, không header/footer), nên
+ *       chỉ số khớp với những gì người dùng thấy trong thân văn bản.
+ *   <li>Tiêu đề nhiều dòng ("Thông tin" trải trên "Họ tên | Năm sinh | Quê quán") lấy dòng tiêu đề
+ *       thấp nhất; ô tiêu đề gộp dọc (STT trải 2 dòng) lấy chữ của ô bắt đầu gộp.
  * </ul>
  */
 @Component
@@ -26,12 +25,17 @@ public class TableClassifier {
     private static final String[] SIDES = {"top", "left", "bottom", "right"};
     private static final int MAX_HEADER_ROWS = 3;
 
+    /** Một cột lá của tiêu đề: vị trí trên lưới, nhãn và khóa biến. */
     public record Column(int gridStart, int gridSpan, String label, String key, Integer rowOffset) {
         public Column(int gridStart, int gridSpan, String label, String key) {
             this(gridStart, gridSpan, label, key, 0);
         }
     }
 
+    /**
+     * Kết quả phân tích một bảng: có phải bảng dữ liệu không (và vì sao), số dòng / cột, dòng tiêu
+     * đề, cột.
+     */
     public record TableAnalysis(
             int index,
             String tableKey,
@@ -47,6 +51,7 @@ public class TableClassifier {
             int templateRowCount,
             List<CellView> cells) {}
 
+    /** Một ô để hiển thị lưới bảng trên giao diện (vị trí, gộp, chữ). */
     public record CellView(
             int row,
             int gridStart,
@@ -61,21 +66,22 @@ public class TableClassifier {
             boolean suggested,
             boolean nested) {}
 
-    /**
-     * Cell placed on the table grid. {@code origin} is the restart cell for vMerge continuations.
-     */
+    /** Ô đặt trên lưới của bảng. {@code origin} là ô bắt đầu gộp với các ô tiếp nối vMerge. */
     record Cell(Element tc, int row, int gridStart, int span, boolean vContinue, Cell origin) {
         String label() {
             return normalise(text((origin != null ? origin : this).tc()));
         }
     }
 
+    /** Một dòng bảng đã đặt ô lên lưới, kèm tag kltn:table nếu dòng nằm trong content control. */
     record Row(Element tr, List<Cell> cells, String tableTag) {}
 
+    /** Phân tích các bảng cấp ngoài cùng của file DOCX. */
     public List<TableAnalysis> analyze(byte[] docx) {
         return analyze(DocxXml.open(docx));
     }
 
+    /** Phân tích các bảng cấp ngoài cùng của gói đã mở. */
     public List<TableAnalysis> analyze(DocxXml pkg) {
         Document doc = pkg.doc(DOCUMENT);
         var styles = TableStyles.load(pkg);
@@ -177,7 +183,7 @@ public class TableClassifier {
                 cells);
     }
 
-    /** Extend only over merges originating inside this record, stopping before the next record. */
+    /** Chỉ mở rộng qua các ô gộp bắt đầu trong bản ghi này, dừng trước bản ghi kế tiếp. */
     static int groupSize(List<Row> rows, int start) {
         int end = start;
         while (end + 1 < rows.size()) {
@@ -295,7 +301,9 @@ public class TableClassifier {
 
     // ---------------------------------------------------------------- structure
 
-    /** Top-level tables of the body, looking through block-level sdt / customXml wrappers. */
+    /**
+     * Các bảng cấp ngoài cùng của thân văn bản, nhìn xuyên qua lớp bọc sdt / customXml cấp khối.
+     */
     public static List<Element> bodyTables(Document doc) {
         Element body = child(doc.getDocumentElement(), "body");
         List<Element> out = new ArrayList<>();
@@ -313,11 +321,11 @@ public class TableClassifier {
         }
     }
 
-    /** Rows of a table including rows wrapped in row-level content controls. */
+    /** Các dòng của bảng, kể cả dòng được bọc trong content control cấp dòng. */
     static List<Row> rows(Element tbl) {
         List<Row> out = new ArrayList<>();
         collectRows(tbl, null, out);
-        // place cells on the grid
+        // đặt các ô lên lưới
         Map<Integer, Cell> lastByGrid = new HashMap<>();
         List<Row> placed = new ArrayList<>();
         for (int r = 0; r < out.size(); r++) {
@@ -417,8 +425,8 @@ public class TableClassifier {
             boolean nextContinues = rows.get(h).cells().stream().anyMatch(Cell::vContinue);
             if (leaf && !nextContinues) return h;
         }
-        // Every row is header (no data row yet):
-        // accept the whole table when its last row is a leaf row.
+        // Mọi dòng đều là tiêu đề (chưa có dòng dữ liệu):
+        // nhận cả bảng khi dòng cuối là dòng lá.
         var last = rows.getLast();
         if (rows.size() <= MAX_HEADER_ROWS
                 && !last.cells().isEmpty()
@@ -456,9 +464,8 @@ public class TableClassifier {
     }
 
     /**
-     * Re-scanning a table must not reset its columns: a column that already has a variable in the
-     * prototype row keeps that variable's key (the author may have renamed it), so its label, type
-     * and "required" settings still apply.
+     * Quét lại bảng không được reset các cột: cột đã có biến trong dòng mẫu giữ khóa của biến đó
+     * (tác giả có thể đã đổi tên), nên nhãn, kiểu và thiết lập "bắt buộc" vẫn áp dụng.
      */
     static List<Column> keepScannedKeys(List<Row> rows, List<Column> columns, String tableKey) {
         String prefix = VariableKeys.TAG_PREFIX + tableKey + ".";
@@ -531,7 +538,7 @@ public class TableClassifier {
         return source;
     }
 
-    /** true = visible border, false = explicitly none/nil, null = not specified here. */
+    /** true = có viền, false = ghi rõ none/nil, null = không khai báo ở đây. */
     static Boolean side(Element borders, String name) {
         var b = child(borders, name);
         if (b == null && "left".equals(name)) b = child(borders, "start");
@@ -583,7 +590,7 @@ public class TableClassifier {
         return s.replace(' ', ' ').replaceAll("\\s+", " ").trim();
     }
 
-    /** Table style borders resolved through basedOn, plus the document default table style. */
+    /** Viền của style bảng, đi theo chuỗi basedOn, cộng style bảng mặc định của văn bản. */
     static final class TableStyles {
         private final Map<String, Element> byId = new HashMap<>();
         private String defaultId;
@@ -605,7 +612,7 @@ public class TableClassifier {
             return defaultId;
         }
 
-        /** Merged outer borders for the style chain; null when nothing is declared. */
+        /** Viền ngoài đã gộp theo chuỗi style; null khi không khai báo gì. */
         Element borders(String styleId) {
             String id = styleId != null ? styleId : defaultId;
             Element merged = null;

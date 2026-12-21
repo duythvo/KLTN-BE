@@ -45,8 +45,8 @@ public final class TableCellAlignment {
     }
 
     /**
-     * Header rows: the leading rows marked "repeat as header row" (w:tblHeader), else the first
-     * row.
+     * Dòng tiêu đề: các dòng đầu được đánh dấu "lặp lại làm dòng tiêu đề" (w:tblHeader), không có
+     * thì là dòng đầu tiên.
      */
     static int headerRows(java.util.List<Element> rows) {
         int marked = 0;

@@ -17,6 +17,7 @@ public final class TemplateModuleAccess {
     public static final String EES_PREFIX = "EES:";
     static final Set<String> MANAGERS = Set.of("ROLE_ADMIN", "ROLE_QUAN_TRI_VIEN_QLKH_HTQT");
 
+    /** Loại mẫu thuộc phân hệ đánh giá viên chức đã gỡ ({@code EES:…}). */
     public static boolean isEes(String templateType) {
         return templateType != null && templateType.toUpperCase().startsWith(EES_PREFIX);
     }
@@ -53,6 +54,7 @@ public final class TemplateModuleAccess {
         return authorities().stream().anyMatch(MANAGERS::contains);
     }
 
+    /** Chặn loại mẫu EES và người không có quyền quản lý biểu mẫu. */
     public static void require(String templateType) {
         if (isEes(templateType))
             throw new AppException(

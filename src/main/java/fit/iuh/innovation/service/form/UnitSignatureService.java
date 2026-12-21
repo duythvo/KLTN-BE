@@ -55,6 +55,7 @@ public class UnitSignatureService {
     private final InnovationAccess access;
     private final ObjectMapper mapper;
 
+    /** Một văn bản chờ ký / đã ký của đơn vị. */
     public record Row(
             String documentId,
             String innovationId,
@@ -67,6 +68,7 @@ public class UnitSignatureService {
             String signerName,
             Date signedAt) {}
 
+    /** Một lần ký: văn bản, ô chữ ký, người ký, cách ký và thời điểm. */
     public record HistoryItem(
             String documentId,
             String documentName,
@@ -75,6 +77,7 @@ public class UnitSignatureService {
             String method,
             Date signedAt) {}
 
+    /** Số văn bản đã ký. */
     public record SignResult(int signed) {}
 
     /**
@@ -228,6 +231,7 @@ public class UnitSignatureService {
         }
     }
 
+    /** Ô chữ ký của trưởng đơn vị (người ký theo vai trò đơn vị, hoặc ô điền ở bước 2 trở đi). */
     public static boolean isUnitSignature(MarkerFieldSchema f) {
         return f != null
                 && "signature".equals(f.type())

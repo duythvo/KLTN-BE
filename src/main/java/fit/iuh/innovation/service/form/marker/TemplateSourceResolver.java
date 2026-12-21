@@ -18,7 +18,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-/** Resolve an entire form in one authorized context, keeping all columns on the same innovation. */
+/**
+ * Lấy dữ liệu nguồn cho cả biểu mẫu trong một ngữ cảnh đã kiểm quyền, mọi cột cùng một sáng kiến.
+ */
 @Component
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -30,23 +32,33 @@ public class TemplateSourceResolver {
     private static final Set<String> FACULTY = Set.of("QUAN_TRI_VIEN_KHOA");
     private static final Pattern TOKEN = Pattern.compile("\\{([^{}]+)\\}");
 
+    /** Một vấn đề khi lấy dữ liệu nguồn: đường dẫn ô, thông báo, và ô đó có bắt buộc không. */
     public record Issue(String path, String message, boolean required) {}
 
+    /**
+     * Kết quả lấy dữ liệu nguồn: giá trị đã gộp, ngữ cảnh dùng, cảnh báo và các ô bị khóa (lấy từ
+     * nguồn, người dùng không sửa được).
+     */
     public record Resolved(
             Map<String, Object> values,
             SourceContext context,
             List<Issue> warnings,
             List<String> lockedPaths) {}
 
+    /** Một lựa chọn (id, tên) cho ô chọn sáng kiến. */
     public record Option(String id, String name) {}
 
+    /** Biểu mẫu v3 có thể làm nguồn cho biểu mẫu khác. */
     public record TemplateOption(
             String id, String name, String roundId, List<MarkerFieldSchema> fields) {}
 
+    /** Một tiêu chí chấm có thể làm nguồn. */
     public record CriterionOption(String id, String name, Integer maxScore) {}
 
+    /** Danh mục nguồn cho trình soạn biểu mẫu: các biểu mẫu khác và tiêu chí chấm của đợt. */
     public record Catalog(List<TemplateOption> templates, List<CriterionOption> criteria) {}
 
+    /** Có trường nào (kể cả cột bảng) lấy dữ liệu từ nguồn không. */
     public boolean dynamic(List<MarkerFieldSchema> fields) {
         return fields != null
                 && fields.stream()
@@ -56,6 +68,7 @@ public class TemplateSourceResolver {
                                                 || f.columns() != null && dynamic(f.columns()));
     }
 
+    /** Schema trường đã lưu của một phiên bản. */
     public List<MarkerFieldSchema> fields(TemplateVersion version) {
         return Arrays.asList(json.readValue(version.getFieldsV2Json(), MarkerFieldSchema[].class));
     }
@@ -143,12 +156,17 @@ public class TemplateSourceResolver {
                 .getResultList();
     }
 
+    /** Các sáng kiến người đang đăng nhập được chọn làm nguồn (theo đợt / khoa). */
     public List<Option> innovationOptions(String roundId, String departmentId) {
         return innovations(actor(), roundId, departmentId, null).stream()
                 .map(i -> new Option(i.getId(), i.getInnovationName()))
                 .toList();
     }
 
+    /**
+     * Kiểm tra cấu hình nguồn của schema: nguồn tồn tại, đúng kiểu, không tham chiếu vòng giữa các
+     * biểu mẫu.
+     */
     public void validateConfiguration(
             String templateId, List<MarkerFieldSchema> schema, String roundId) {
         Map<String, List<MarkerFieldSchema>> schemas = new HashMap<>();
@@ -261,6 +279,7 @@ public class TemplateSourceResolver {
         }
     }
 
+    /** Danh mục nguồn của đợt (biểu mẫu v3 bản mới nhất, tiêu chí chấm). */
     public Catalog catalog(String roundId) {
         actor();
         var versions =
@@ -298,6 +317,10 @@ public class TemplateSourceResolver {
         return field.source() != null && "system".equals(field.source().kind());
     }
 
+    /**
+     * Lấy dữ liệu nguồn cho mọi ô của biểu mẫu trong ngữ cảnh đã kiểm quyền, gộp với giá trị đã
+     * nhập.
+     */
     public Resolved resolve(
             TemplateVersion version, Map<String, Object> input, SourceContext requested) {
         var user = actor();
@@ -480,10 +503,7 @@ public class TemplateSourceResolver {
                 session.locked);
     }
 
-    /**
-     * One author of an innovation (main author first, then co-authors in the order they were
-     * added).
-     */
+    /** Một tác giả của sáng kiến (tác giả chính trước, rồi đồng tác giả theo thứ tự được thêm). */
     record Author(
             String id,
             String role,
@@ -515,8 +535,8 @@ public class TemplateSourceResolver {
                     .thenComparing(CoInnovation::getId, Comparator.nullsLast(String::compareTo));
 
     /**
-     * Authors of the innovation; without an innovation (template preview) the signed-in user is the
-     * main author.
+     * Các tác giả của sáng kiến; không có sáng kiến (xem trước biểu mẫu) thì người đang đăng nhập
+     * là tác giả chính.
      */
     static List<Author> authors(Innovation innovation, User actor) {
         List<Author> out = new ArrayList<>();

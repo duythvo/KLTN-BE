@@ -24,9 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Implementation of {@link FormTemplateService}: the lifecycle of templates (activate, list,
- * library, clone, delete). Templates are made and edited in the v3 Word editor and saved by {@link
- * MarkerTemplateService}.
+ * Cài đặt {@link FormTemplateService}: vòng đời biểu mẫu (kích hoạt, liệt kê, thư viện, sao chép,
+ * xóa). Biểu mẫu được tạo và sửa trong trình soạn Word v3 và lưu bởi {@link MarkerTemplateService}.
  */
 @Service
 @RequiredArgsConstructor
@@ -81,6 +80,10 @@ public class FormTemplateServiceImpl implements FormTemplateService {
     @Transactional(
             noRollbackFor =
                     AppException.class) // lịch tự kích hoạt bỏ qua đợt thiếu mẫu, không huỷ cả lượt
+    /**
+     * Kích hoạt các biểu mẫu Nháp của đợt (khi kích hoạt đợt). {@code requireForms}: bắt buộc đợt
+     * có Mẫu 1 và Mẫu 2 đang bật.
+     */
     public void activateRoundTemplates(String roundId, boolean requireForms) {
         var active = new java.util.HashSet<String>();
         for (FormTemplate template : formTemplateRepository.findByInnovationRoundId(roundId)) {
@@ -228,7 +231,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         return clonedId;
     }
 
-    /** Copies a v3 template (its Word files and field schema) into a round or the library. */
+    /** Sao chép biểu mẫu v3 (các file Word và schema trường) vào một đợt hoặc vào thư viện. */
     @Override
     @Transactional
     public FormTemplateDetailResponse cloneTemplateToRound(
@@ -265,8 +268,8 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         fit.iuh.innovation.service.form.TemplateModuleAccess.require(template.getTemplateType());
         fit.iuh.innovation.service.form.TemplateRoundGuard.requireEditable(
                 template.getInnovationRound());
-        // Detach only: keep files and generated documents,
-        // and avoid the round collection's orphan removal.
+        // Chỉ gỡ liên kết: giữ file và các văn bản đã tạo,
+        // và tránh orphan removal của collection trong đợt.
         template.setInnovationRound(null);
         formTemplateRepository.save(template);
     }
@@ -327,7 +330,7 @@ public class FormTemplateServiceImpl implements FormTemplateService {
         try {
             fileStorageService.delete(key);
         } catch (Exception ignored) {
-            // a file already gone does not block deleting the template
+            // file đã mất thì không chặn việc xóa biểu mẫu
         }
     }
 

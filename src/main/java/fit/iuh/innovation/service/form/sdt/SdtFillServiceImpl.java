@@ -22,9 +22,9 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * Engine v3 document generation: fills content controls tagged {@code kltn:*} without touching
- * anything else. Run formatting of the control content is kept (the value inherits the font/size
- * the template author chose).
+ * Cài đặt {@link SdtFillService}: điền các content control có tag {@code kltn:*} mà không đụng tới
+ * phần khác. Giữ định dạng run của nội dung control (giá trị nhận font/cỡ chữ tác giả biểu mẫu đã
+ * chọn).
  */
 @Service
 @RequiredArgsConstructor
@@ -46,8 +46,8 @@ public class SdtFillServiceImpl implements SdtFillService {
     private final SdtInspector inspector;
 
     /**
-     * @param removeControls true for the final official document (content controls are unwrapped so
-     *     the output is plain Word text); false keeps controls so the file can be re-filled.
+     * @param removeControls true cho văn bản chính thức cuối cùng (gỡ content control để file chỉ
+     *     còn chữ Word thường); false giữ lại control để điền lại được.
      */
     public byte[] fill(
             byte[] compiled,
@@ -95,7 +95,7 @@ public class SdtFillServiceImpl implements SdtFillService {
                 if (removeControls) touched |= unwrapAll(doc);
                 if (touched) pkg.markChanged(part);
             }
-            OoxmlRepair.repair(pkg); // templates saved before the repair existed still open in Word
+            OoxmlRepair.repair(pkg); // biểu mẫu lưu trước khi có bước sửa vẫn mở được trong Word
             if (removeControls)
                 TableCellAlignment.apply(
                         pkg); // văn bản chính thức: ô bảng căn trái thay vì căn đều
@@ -156,10 +156,7 @@ public class SdtFillServiceImpl implements SdtFillService {
         return !wrappers.isEmpty();
     }
 
-    /**
-     * Give each repeated item its own list instances, keeping list definitions and indentation
-     * intact.
-     */
+    /** Cho mỗi mục lặp danh sách đánh số riêng, giữ nguyên định nghĩa danh sách và thụt lề. */
     private static final class RepeatNumbering {
         private static final String PART = "word/numbering.xml";
         private final DocxXml pkg;
@@ -388,9 +385,8 @@ public class SdtFillServiceImpl implements SdtFillService {
         var host = paragraph == null ? content : paragraph;
         var prototype = child(host, "r");
         if (prototype == null || files.isEmpty()) return;
-        // Manual line breaks in a justified paragraph stretch filenames such as "Screenshot
-        // (1).png".
-        // Inline controls inherit the outer paragraph; block controls carry their own paragraph.
+        // Ngắt dòng thủ công trong đoạn căn đều làm giãn tên file như "Screenshot (1).png".
+        // Control inline theo đoạn văn bên ngoài; control dạng khối mang đoạn văn riêng.
         var fileParagraph = paragraph == null ? ancestor(sdt, W, "p") : paragraph;
         if (fileParagraph != null) {
             var pPr = child(fileParagraph, "pPr");
@@ -463,15 +459,15 @@ public class SdtFillServiceImpl implements SdtFillService {
             for (String attribute : List.of("themeColor", "themeTint", "themeShade"))
                 underline.removeAttributeNS(W, attribute);
         }
-        // A hyperlink is rich content;
-        // do not leave a plain-text-only restriction around it on refill exports.
+        // Hyperlink là nội dung phong phú;
+        // không để lại giới hạn chỉ-văn-bản-thuần quanh nó khi xuất lại.
         var textType = child(child(sdt, "sdtPr"), "text");
         if (textType != null) textType.getParentNode().removeChild(textType);
     }
 
     /**
-     * Replaces the control content by {@code value}, keeping the first run's formatting and
-     * paragraph props.
+     * Thay nội dung control bằng {@code value}, giữ định dạng của run đầu tiên và thuộc tính đoạn
+     * văn.
      */
     static void setText(Element sdt, String value) {
         var content = child(sdt, "sdtContent");
@@ -550,8 +546,8 @@ public class SdtFillServiceImpl implements SdtFillService {
         clearPlaceholderFlag(sdt);
         var blips = content == null ? null : content.getElementsByTagNameNS(A, "blip");
         if (blips != null && blips.getLength() > 0) {
-            // A picture frame placed by the editor
-            // (inline or floating with wrap): keep its box & position.
+            // Khung ảnh do trình soạn đặt
+            // (inline hoặc nổi có bao chữ): giữ kích thước và vị trí của khung.
             ((Element) blips.item(0)).setAttributeNS(R, "r:embed", relId);
             var drawing = ancestor((Element) blips.item(0), W, "drawing");
             fitIntoExtent(drawing, image.getWidth(), image.getHeight());
@@ -602,13 +598,13 @@ public class SdtFillServiceImpl implements SdtFillService {
                         + "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>";
         var run = DocxXml.fragment(sdt.getOwnerDocument(), xml);
         setText(sdt, "");
-        // put the picture run where the (now empty) text run is
+        // đặt run ảnh vào chỗ text run (giờ đã rỗng)
         var target = content.getElementsByTagNameNS(W, "r");
         var emptyRun = (Element) target.item(target.getLength() - 1);
         emptyRun.getParentNode().replaceChild(run, emptyRun);
     }
 
-    /** Scales the picture to fit the frame the author drew, preserving the aspect ratio. */
+    /** Co ảnh vừa khung tác giả đã vẽ, giữ nguyên tỉ lệ. */
     static void fitIntoExtent(Element drawing, int imgW, int imgH) {
         if (drawing == null) return;
         var extents = drawing.getElementsByTagNameNS(WP, "extent");
@@ -703,7 +699,7 @@ public class SdtFillServiceImpl implements SdtFillService {
         return null;
     }
 
-    /** Replaces every kltn content control by its content (output becomes plain Word text). */
+    /** Thay mọi content control kltn bằng nội dung của nó (đầu ra chỉ còn chữ Word thường). */
     static boolean unwrapAll(Document doc) {
         boolean changed = false;
         while (true) {
@@ -723,6 +719,7 @@ public class SdtFillServiceImpl implements SdtFillService {
         }
     }
 
+    /** Cấp id wp:docPr mới không trùng với id đã có trong văn bản. */
     static final class DrawingIds {
         private int max = 1000;
 

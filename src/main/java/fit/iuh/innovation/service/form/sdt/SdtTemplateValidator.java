@@ -8,9 +8,7 @@ import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * Engine v3: the field schema and the content controls of the compiled DOCX must match one-to-one.
- */
+/** Engine v3: schema trường và các content control của DOCX đã biên dịch phải khớp một-một. */
 @Component
 @RequiredArgsConstructor
 public class SdtTemplateValidator {
@@ -18,12 +16,11 @@ public class SdtTemplateValidator {
     private final MarkerTemplateValidator fieldRules;
     private final SdtInspector inspector;
 
+    /** Kiểm tra schema và DOCX đã biên dịch khớp nhau; trả về schema đã chuẩn hóa. */
     public List<MarkerFieldSchema> validate(
             byte[] original, byte[] compiled, List<MarkerFieldSchema> fields) {
-        if (original != null)
-            DocxXml.open(
-                    original); // packaging check of the untouched upload (null: reused, checked
-        // when stored)
+        // kiểm tra đóng gói của file gốc vừa tải lên (null: dùng lại file cũ, đã kiểm khi lưu)
+        if (original != null) DocxXml.open(original);
         var normalized = fieldRules.normalize(fields);
         var controls = inspector.inspect(compiled);
         List<String> issues = new ArrayList<>(inspector.problems(controls));

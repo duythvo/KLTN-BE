@@ -37,6 +37,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Cài đặt {@link MarkerTemplateService}. File được kiểm tra (đóng gói DOCX, schema khớp content
+ * control) và nhận diện bằng SHA-256 trước khi lưu.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -44,6 +48,7 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
     private final FormTemplateRepository templates;
     private TemplateSourceResolver sourceResolver;
 
+    /** Gắn bộ lấy dữ liệu nguồn (inject qua setter để tránh vòng phụ thuộc). */
     @Autowired
     public void setSourceResolver(TemplateSourceResolver resolver) {
         this.sourceResolver = resolver;
@@ -57,10 +62,10 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
     private final fit.iuh.innovation.service.form.sdt.SdtTemplateValidator sdtValidator;
 
     /**
-     * Saving a version = files first (uploaded in parallel, nothing locked), then one short
-     * transaction for the metadata. A failing transaction deletes the files it would have
-     * referenced, so a row never points to a missing file. Unit tests build the service by hand: no
-     * transaction manager → runs without one.
+     * Lưu phiên bản = ghi file trước (tải lên song song, không khóa gì), rồi một transaction ngắn
+     * cho metadata. Transaction lỗi thì xóa các file nó định tham chiếu, nên không bản ghi nào trỏ
+     * tới file không tồn tại. Unit test dựng service bằng tay: không có transaction manager → chạy
+     * không transaction.
      */
     private TransactionOperations tx = TransactionOperations.withoutTransaction();
 
@@ -69,11 +74,13 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
         this.tx = new TransactionTemplate(manager);
     }
 
+    /** Tạo biểu mẫu mới với phiên bản đầu tiên. */
     public MarkerTemplateUploadResponse create(
             MarkerTemplateUploadRequest request, MultipartFile original, MultipartFile compiled) {
         return save(null, request, original, compiled);
     }
 
+    /** Thêm phiên bản mới cho biểu mẫu đã có. */
     public MarkerTemplateUploadResponse addVersion(
             String templateId,
             MarkerTemplateUploadRequest request,
@@ -82,6 +89,10 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
         return save(templateId, request, original, compiled);
     }
 
+    /**
+     * Sao chép phiên bản mới nhất (kiểm tra file nguồn khớp mã băm đã lưu) sang đợt đích hoặc thư
+     * viện.
+     */
     @Transactional
     public MarkerTemplateUploadResponse cloneTemplate(String sourceId, String targetRoundId) {
         var source =
@@ -179,8 +190,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
         if (request.templateType() != null && request.templateType().length() > 255
                 || request.targetAudience() != null && request.targetAudience().length() > 255)
             throw new MarkerTemplateValidationException("Loại mẫu hoặc đối tượng áp dụng quá dài.");
-        // v3 "Lưu" of an existing template:
-        // the untouched original is not sent again, its hash names it
+        // "Lưu" v3 của biểu mẫu đã có:
+        // file gốc không đổi thì không gửi lại, nhận diện bằng mã băm
         boolean reuseOriginal = (original == null || original.isEmpty()) && templateId != null;
         if (reuseOriginal
                 && (request.originalSha256() == null
@@ -236,7 +247,7 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
                                             originalHash,
                                             compiledKey,
                                             compiledHash));
-            // inside an outer transaction (clone): the files go if that one rolls back later
+            // nằm trong transaction ngoài (sao chép): nếu transaction đó rollback sau thì xóa file
             if (TransactionSynchronizationManager.isSynchronizationActive())
                 TransactionSynchronizationManager.registerSynchronization(
                         new TransactionSynchronization() {
@@ -255,9 +266,9 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
     }
 
     /**
-     * Rejections known before any upload (no file is written for them): a new version of a template
-     * of a removed engine (v1/v2: made again on v3 instead), a reused original that is not the
-     * previous one. Checked again under the row lock in {@link #persist}.
+     * Các trường hợp bị từ chối biết trước khi tải lên (không ghi file nào): thêm phiên bản cho
+     * biểu mẫu của engine đã gỡ (v1/v2: phải làm lại trên v3), dùng lại file gốc nhưng không phải
+     * file của phiên bản trước. Kiểm tra lại dưới khóa dòng trong {@link #persist}.
      */
     private void precheck(String templateId, String reusedOriginalHash) {
         if (templateId == null) return;
@@ -271,8 +282,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
     }
 
     /**
-     * The files go to storage at the same time (virtual threads: blocking I/O without holding a
-     * platform thread).
+     * Các file được ghi vào kho lưu trữ đồng thời (virtual thread: I/O chặn mà không giữ platform
+     * thread).
      */
     private void upload(Map<String, byte[]> files) {
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -355,8 +366,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
                         "Không thể đổi đợt qua API lưu phiên bản.");
             number = latest.getVersionNumber() + 1;
         }
-        // a reused original must be exactly the one of the previous version
-        // (checked under the row lock)
+        // file gốc dùng lại phải đúng là file của phiên bản trước
+        // (kiểm tra dưới khóa dòng)
         String originalKey = newOriginalKey;
         if (originalKey == null) {
             if (previous == null
@@ -390,8 +401,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
                         .createdBy(user)
                         .build();
         if (previous != null) previous.setArchived(true);
-        // one flush for the template, the new version and the archived previous one;
-        // a failing insert fails the save
+        // một lần flush cho biểu mẫu, phiên bản mới và phiên bản trước được lưu trữ;
+        // insert lỗi thì việc lưu thất bại
         version = versions.saveAndFlush(version);
         return new MarkerTemplateUploadResponse(
                 template.getId(),
@@ -400,6 +411,7 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
                 TemplateVersionInfo.from(version));
     }
 
+    /** Các phiên bản của biểu mẫu, mới nhất trước. */
     @Transactional(readOnly = true)
     public List<TemplateVersionInfo> listVersions(String templateId) {
         if (!templates.existsById(templateId)) throw new AppException(ErrorCode.TEMPLATE_NOT_FOUND);
@@ -409,8 +421,8 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
     }
 
     /**
-     * Strong ETag of a stored file: its SHA-256 (the v3 compiled file is served repaired, hence its
-     * own tag).
+     * ETag mạnh của file đã lưu: SHA-256 của nó (file v3 đã biên dịch được trả về sau khi sửa lỗi
+     * OOXML, nên có tag riêng).
      */
     @Transactional(readOnly = true)
     public String etag(String templateId, String versionId, String kind) {
@@ -431,6 +443,10 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
         return sha == null ? null : "\"" + sha + "\"";
     }
 
+    /**
+     * Tải file {@code original} hoặc {@code compiled}; file compiled được sửa OOXML trước khi trả
+     * về.
+     */
     @Transactional(readOnly = true)
     public Resource download(String templateId, String versionId, String kind) {
         var version =
@@ -449,7 +465,7 @@ public class MarkerTemplateServiceImpl implements MarkerTemplateService {
         if (key == null || key.isBlank())
             throw new MarkerTemplateValidationException("Phiên bản thiếu file " + kind);
         if (kind.equals("compiled")) {
-            // v3 templates saved before OoxmlRepair existed: hand out a file Word can open
+            // biểu mẫu v3 lưu trước khi có OoxmlRepair: trả về file Word mở được
             try (var in = storage.loadAsResource(key).getInputStream()) {
                 return new org.springframework.core.io.ByteArrayResource(
                         fit.iuh.innovation.service.form.sdt.OoxmlRepair.repair(in.readAllBytes()));

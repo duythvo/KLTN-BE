@@ -8,22 +8,23 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * Lists KLTN variables stored as content controls ({@code w:tag="kltn:..."}) in body, headers and
- * footers.
+ * Liệt kê các biến KLTN lưu dạng content control ({@code w:tag="kltn:..."}) trong thân văn bản,
+ * header và footer.
  *
- * <p>Tag grammar:
+ * <p>Cú pháp tag:
  *
  * <pre>
- *   kltn:&lt;key&gt;                 scalar variable (text, date, select, signature, image…)
- *   kltn:&lt;key&gt;:&lt;option&gt;        one option of a checkbox / radio group
- *   kltn:table:&lt;tableKey&gt;        prototype row of a data table
- *   kltn:&lt;tableKey&gt;.&lt;column&gt;     cell variable inside the prototype row
- *   kltn:repeat:&lt;key&gt;           block group containing fixed text and nested controls
+ *   kltn:&lt;key&gt;                 biến đơn (văn bản, ngày, lựa chọn, chữ ký, ảnh…)
+ *   kltn:&lt;key&gt;:&lt;option&gt;        một lựa chọn của nhóm checkbox / radio
+ *   kltn:table:&lt;tableKey&gt;        dòng mẫu của bảng dữ liệu
+ *   kltn:&lt;tableKey&gt;.&lt;column&gt;     biến ô trong dòng mẫu
+ *   kltn:repeat:&lt;key&gt;           nhóm khối chứa chữ cố định và các control lồng bên trong
  * </pre>
  */
 @Component
 public class SdtInspector {
 
+    /** Loại content control theo cú pháp tag (xem mô tả lớp). */
     public enum Kind {
         SCALAR,
         OPTION,
@@ -32,6 +33,7 @@ public class SdtInspector {
         REPEAT
     }
 
+    /** Một content control KLTN đã đọc: phần chứa, tag, loại và các thành phần của khóa. */
     public record SdtInfo(
             String part,
             String tag,
@@ -45,10 +47,12 @@ public class SdtInspector {
             String scope,
             Element element) {}
 
+    /** Đọc các content control KLTN của file DOCX. */
     public List<SdtInfo> inspect(byte[] docx) {
         return inspect(DocxXml.open(docx));
     }
 
+    /** Đọc các content control KLTN trong thân văn bản, header và footer của gói đã mở. */
     public List<SdtInfo> inspect(DocxXml pkg) {
         List<SdtInfo> out = new ArrayList<>();
         for (String part : pkg.storyParts()) {
@@ -63,9 +67,8 @@ public class SdtInspector {
     }
 
     /**
-     * Structural problems: malformed keys, column controls outside their prototype row, several
-     * prototype rows for one table. A scalar variable MAY appear several times (e.g. full name in
-     * header and signature).
+     * Lỗi cấu trúc: khóa sai dạng, control cột nằm ngoài dòng mẫu, một bảng có nhiều dòng mẫu. Một
+     * biến đơn ĐƯỢC xuất hiện nhiều lần (vd. họ tên ở header và ở chỗ ký).
      */
     public List<String> problems(List<SdtInfo> controls) {
         List<String> issues = new ArrayList<>();
@@ -138,6 +141,7 @@ public class SdtInspector {
                 sdt);
     }
 
+    /** Khóa nhóm lặp ({@code kltn:repeat:<key>}) gần nhất bao quanh phần tử; null nếu không có. */
     public static String groupKey(Element element) {
         for (Node node = element.getParentNode();
                 node instanceof Element parent;

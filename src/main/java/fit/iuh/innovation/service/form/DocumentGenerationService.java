@@ -2,24 +2,24 @@ package fit.iuh.innovation.service.form;
 
 import fit.iuh.innovation.dto.request.form.DocumentGenerateRequest;
 
-/** Service for handling document generation and form data storage. */
+/** Tạo văn bản từ biểu mẫu và lưu dữ liệu đã điền. */
 public interface DocumentGenerationService {
 
     /**
-     * Stores form data and generates a filled .docx document.
+     * Lưu dữ liệu biểu mẫu và tạo file .docx đã điền.
      *
-     * @param request The generation request containing the form data.
-     * @return The ID of the generated GeneratedDocument entity.
+     * @param request yêu cầu tạo văn bản, chứa dữ liệu đã điền
+     * @return id của bản ghi GeneratedDocument vừa tạo
      */
     String generateDocument(DocumentGenerateRequest request);
 
-    /** Files of an innovation (its author, or faculty / council / administrators). */
+    /** Các file của một sáng kiến (tác giả, hoặc khoa / hội đồng / quản trị xem được). */
     java.util.List<fit.iuh.innovation.dto.response.form.InnovationDocumentResponse>
             listForInnovation(String innovationId);
 
     /**
-     * A generated document the current user may read (author, generator, or faculty / council /
-     * administrators).
+     * Văn bản đã tạo mà người đang đăng nhập được đọc (tác giả, người tạo, hoặc khoa / hội đồng /
+     * quản trị).
      */
     fit.iuh.innovation.entity.GeneratedDocument readable(String documentId);
 

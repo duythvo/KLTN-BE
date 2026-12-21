@@ -6,7 +6,7 @@ import java.security.SecureRandom;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
-/** Creates Word-compatible content controls (w:sdt). */
+/** Tạo content control (w:sdt) tương thích Word. */
 final class SdtBuilder {
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -16,7 +16,9 @@ final class SdtBuilder {
         return Integer.toString(1 + RANDOM.nextInt(Integer.MAX_VALUE - 1));
     }
 
-    /** Inline plain-text control: {@code <w:sdt>…<w:r><w:t>[key]</w:t></w:r></w:sdt>}. */
+    /**
+     * Content control văn bản thuần inline: {@code <w:sdt>…<w:r><w:t>[key]</w:t></w:r></w:sdt>}.
+     */
     static Element inlineText(
             Document d, String tag, String alias, String placeholder, Element runProperties) {
         var sdt = el(d, "sdt");
@@ -33,9 +35,7 @@ final class SdtBuilder {
         return sdt;
     }
 
-    /**
-     * Row-level control wrapping a table row; marks the repeating prototype row of a data table.
-     */
+    /** Content control cấp dòng bọc một dòng bảng; đánh dấu dòng mẫu được lặp của bảng dữ liệu. */
     static Element rowWrapper(Document d, String tag, String alias) {
         var sdt = el(d, "sdt");
         var pr = el(d, "sdtPr");

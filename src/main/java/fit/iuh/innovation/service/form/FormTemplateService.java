@@ -4,15 +4,15 @@ import fit.iuh.innovation.dto.response.form.*;
 import java.util.List;
 
 /**
- * Service interface for managing document templates. Template lifecycle (activate, list, library,
- * clone, delete); v3 templates are saved by MarkerTemplateService.
+ * Quản lý vòng đời biểu mẫu: kích hoạt, liệt kê, thư viện, sao chép, xóa. Biểu mẫu v3 được lưu bởi
+ * MarkerTemplateService.
  */
 public interface FormTemplateService {
 
     /**
-     * Activate a template, making it available for users to fill.
+     * Kích hoạt biểu mẫu để người dùng điền được.
      *
-     * @param templateId the template to activate
+     * @param templateId biểu mẫu cần kích hoạt
      */
     void activateTemplate(String templateId);
 
@@ -24,40 +24,40 @@ public interface FormTemplateService {
     void activateRoundTemplates(String roundId, boolean requireForms);
 
     /**
-     * Get full detail of a template including all configured fields.
+     * Chi tiết biểu mẫu kèm toàn bộ trường đã cấu hình.
      *
-     * @param templateId the template ID
-     * @return full template detail
+     * @param templateId id biểu mẫu
+     * @return chi tiết biểu mẫu
      */
     FormTemplateDetailResponse getTemplateDetail(String templateId);
 
     /**
-     * List all templates for a specific innovation round.
+     * Các biểu mẫu của một đợt sáng kiến.
      *
-     * @param innovationRoundId the round ID
-     * @return list of template summaries
+     * @param innovationRoundId id đợt
+     * @return danh sách tóm tắt biểu mẫu
      */
     List<FormTemplateListResponse> getTemplatesByRound(String innovationRoundId);
 
     /**
-     * Delete a template and its associated files.
+     * Xóa biểu mẫu và các file đi kèm.
      *
-     * @param templateId the template to delete
+     * @param templateId biểu mẫu cần xóa
      */
     void deleteTemplate(String templateId);
 
     void removeTemplateFromRound(String templateId, String roundId);
 
-    /** Mark or unmark a template as part of the system Template Library. */
+    /** Đánh dấu / bỏ đánh dấu biểu mẫu thuộc Thư viện biểu mẫu của hệ thống. */
     FormTemplateDetailResponse toggleLibraryTemplate(String templateId, boolean isLibrary);
 
-    /** Get all templates saved in the system Template Library. */
+    /** Các biểu mẫu trong Thư viện biểu mẫu của hệ thống. */
     List<FormTemplateListResponse> getLibraryTemplates();
 
-    /** Every template (library and all rounds), newest first, with its engine version. */
+    /** Mọi biểu mẫu (thư viện và tất cả các đợt), mới nhất trước, kèm phiên bản engine. */
     List<FormTemplateListResponse> getAllTemplates();
 
-    /** Clone an existing template (and its fields & docx file) to a target round. */
+    /** Sao chép một biểu mẫu (trường và file docx) sang đợt đích. */
     FormTemplateDetailResponse cloneTemplateToRound(String templateId, String targetRoundId);
 
     /**

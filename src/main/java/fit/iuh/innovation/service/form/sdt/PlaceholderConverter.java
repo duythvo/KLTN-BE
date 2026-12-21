@@ -11,19 +11,17 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * Turns a Word file written with "{tenBien}" placeholders into a v3 template — the same steps a
- * person does in the editor: drop guidance lines, "Quét bảng" the table rows marked
- * {#list}…{/list}, wrap paragraphs between {#list} and {/list} in a repeat group, and sweep every
- * {key} / {%key} into a content control (the run's formatting is kept). Inline sections {#x}…{/x}
- * inside a repeated paragraph: markers dropped; a section without any variable (fixed text that
- * only showed for a flag, e.g. ", đồng tác giả") is dropped.
+ * Chuyển file Word viết bằng chỗ giữ "{tenBien}" thành biểu mẫu v3 — đúng các bước người dùng làm
+ * trong trình soạn: bỏ các dòng hướng dẫn, "Quét bảng" các dòng bảng đánh dấu {#list}…{/list}, bọc
+ * các đoạn văn giữa {#list} và {/list} vào nhóm lặp, và chuyển mọi {key} / {%key} thành content
+ * control (giữ định dạng của run). Phần inline {#x}…{/x} trong đoạn lặp: bỏ dấu đánh dấu; phần
+ * không có biến nào (chữ cố định chỉ hiện theo cờ, vd. ", đồng tác giả") thì bỏ cả phần.
  */
 public final class PlaceholderConverter {
     private PlaceholderConverter() {}
 
     /**
-     * PARAGRAPH: drop paragraphs starting with the text · TO_END: drop from that paragraph to the
-     * end · INLINE: drop the text.
+     * PARAGRAPH: bỏ các đoạn bắt đầu bằng chuỗi · TO_END: bỏ từ đoạn đó tới hết · INLINE: bỏ chuỗi.
      */
     public enum RemovalKind {
         PARAGRAPH,
@@ -31,16 +29,18 @@ public final class PlaceholderConverter {
         INLINE
     }
 
+    /** Một quy tắc bỏ chữ hướng dẫn khi chuyển đổi. */
     public record Removal(RemovalKind kind, String text) {}
 
-    /** A table (rows repeated) or repeat group (paragraphs repeated) and its child variables. */
+    /** Một bảng (lặp dòng) hoặc nhóm lặp (lặp đoạn văn) và các biến con của nó. */
     public record Loop(String name, boolean table, List<String> columns) {}
 
-    /** scalars: top-level variables → true for a picture ({%key}). */
+    /** scalars: biến cấp ngoài cùng → true nếu là ảnh ({%key}). */
     public record Result(byte[] docx, LinkedHashMap<String, Boolean> scalars, List<Loop> loops) {}
 
     static final Pattern TOKEN = Pattern.compile("\\{([%#/]?)([A-Za-z_][A-Za-z0-9_]*)}");
 
+    /** Chuyển đổi, tên biến lấy từ phần cuối của khóa chỗ giữ. */
     public static Result convert(
             byte[] source, List<Removal> removals, Function<String, String> labelOf) {
         return convert(
@@ -48,8 +48,8 @@ public final class PlaceholderConverter {
     }
 
     /**
-     * nameOf: variable name in Word for a placeholder ("fullName" → "ho_ten"; a column "list.col").
-     * The result keeps the placeholder keys; the content controls carry the names.
+     * nameOf: tên biến trong Word của một chỗ giữ ("fullName" → "ho_ten"; cột thì "list.col"). Kết
+     * quả giữ khóa của chỗ giữ; content control mang tên biến.
      */
     public static Result convert(
             byte[] source,
@@ -109,8 +109,8 @@ public final class PlaceholderConverter {
         return pkg.write();
     }
 
-    // ---------------------------------------------------------------- tables:
-    // {#list}…{/list} in one row
+    // ---------------------------------------------------------------- bảng:
+    // {#list}…{/list} trong một dòng
 
     static byte[] tableLoops(
             byte[] docx,
@@ -146,7 +146,7 @@ public final class PlaceholderConverter {
                                                 nameOf.apply(name + "." + m.group(2)),
                                                 labelOf.apply(name + "." + m.group(2))));
                                 keys.add(m.group(2));
-                                break; // one variable per cell
+                                break; // mỗi ô một biến
                             }
                     }
                     if (specs.isEmpty()) continue;
@@ -211,10 +211,7 @@ public final class PlaceholderConverter {
         }
     }
 
-    /**
-     * {#x}…{/x} in one text run: drop the markers; drop the whole section when it has no variable
-     * inside.
-     */
+    /** {#x}…{/x} trong một text run: bỏ dấu đánh dấu; bỏ cả phần khi bên trong không có biến. */
     static String dropSections(String s) {
         var m = Pattern.compile("\\{#([A-Za-z_][A-Za-z0-9_]*)}(.*?)\\{/\\1}").matcher(s);
         StringBuilder out = new StringBuilder();
@@ -226,7 +223,7 @@ public final class PlaceholderConverter {
         return out.toString().replaceAll("\\{[#/][A-Za-z_][A-Za-z0-9_]*}", "");
     }
 
-    // ---------------------------------------------------------------- sweep {key} / {%key}
+    // ---------------------------------------------------------------- quét {key} / {%key}
 
     static LinkedHashMap<String, Boolean> sweep(
             Document doc,
@@ -237,8 +234,8 @@ public final class PlaceholderConverter {
         var runs = doc.getElementsByTagNameNS(W, "r");
         List<Element> list = new ArrayList<>();
         for (int i = 0; i < runs.getLength(); i++) list.add((Element) runs.item(i));
-        // a run holding text plus tabs / breaks: one run per child first
-        // (same formatting), so a variable never swallows a tab
+        // run chứa chữ kèm tab / ngắt dòng: tách mỗi phần tử con thành một run trước
+        // (cùng định dạng), để biến không bao giờ nuốt mất tab
         for (var r : List.copyOf(list)) {
             var parts = children(r).stream().filter(c -> !is(c, "rPr")).toList();
             if (parts.size() < 2
@@ -261,8 +258,8 @@ public final class PlaceholderConverter {
             if (t == null || !TOKEN.matcher(t.getTextContent()).find()) continue;
             Element rPr = child(r, "rPr");
             String group = repeatOf(r);
-            // the repeat tag carries the Word name;
-            // children are named from the placeholder key of their group
+            // tag lặp mang tên biến trong Word;
+            // các con được đặt tên theo khóa chỗ giữ của nhóm
             String groupKey =
                     group == null
                             ? null

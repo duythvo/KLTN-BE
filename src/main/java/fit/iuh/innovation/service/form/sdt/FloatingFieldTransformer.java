@@ -9,10 +9,10 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * "Biến nổi": moves an inline text variable into a floating DrawingML text box ({@code wp:anchor} +
- * {@code wps:txbx}) anchored to the same paragraph, or back inline. The editor (SuperDoc) renders,
- * edits and drags such text boxes natively but has no API to create them, so the structural change
- * happens here.
+ * "Biến nổi": chuyển một biến văn bản inline thành hộp văn bản nổi DrawingML ({@code wp:anchor} +
+ * {@code wps:txbx}) neo vào cùng đoạn văn, hoặc chuyển ngược lại thành inline. Trình soạn
+ * (SuperDoc) hiển thị, sửa và kéo được các hộp văn bản này nhưng không có API để tạo, nên thay đổi
+ * cấu trúc được làm ở đây.
  *
  * <pre>
  * &lt;w:r&gt;&lt;mc:AlternateContent&gt;&lt;mc:Choice Requires="wps"&gt;&lt;w:drawing&gt;&lt;wp:anchor …&gt;
@@ -29,11 +29,9 @@ public class FloatingFieldTransformer {
             Set.of("Square", "Tight", "Through", "TopAndBottom", "None", "Behind");
 
     /**
-     * @param mode {@code floating} (default) or {@code inline}
-     * @param wrap Square | Tight | Through | TopAndBottom | None (in front of text) | Behind
-     *     (behind text)
-     * @param offsetXPt horizontal offset from the page's left edge; {@code offsetYPt} from the
-     *     paragraph top
+     * @param mode {@code floating} (mặc định) hoặc {@code inline}
+     * @param wrap Square | Tight | Through | TopAndBottom | None (trước chữ) | Behind (sau chữ)
+     * @param offsetXPt khoảng cách ngang từ mép trái trang; {@code offsetYPt} tính từ đầu đoạn văn
      */
     public record FloatSpec(
             String key,
@@ -45,6 +43,7 @@ public class FloatingFieldTransformer {
             Double offsetXPt,
             Double offsetYPt) {}
 
+    /** Chuyển biến {@code spec.key()} sang nổi / inline theo {@code spec}; trả về DOCX mới. */
     public byte[] apply(byte[] docx, FloatSpec spec) {
         if (spec == null || !VariableKeys.isValidKey(spec.key()))
             throw fail("Tên biến không hợp lệ.");
@@ -121,8 +120,8 @@ public class FloatingFieldTransformer {
                         + "<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\" anchorCtr=\"0\"><a:spAutoFit/></wps:bodyPr>"
                         + "</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r>";
         Element run = fragment(doc, xml);
-        // The inline SDT may sit directly in w:p or inside a hyperlink;
-        // the anchor run takes its place.
+        // SDT inline có thể nằm trực tiếp trong w:p hoặc trong hyperlink;
+        // run neo thế vào đúng chỗ đó.
         sdt.getParentNode().insertBefore(run, sdt);
         Element boxParagraph =
                 (Element) run.getElementsByTagNameNS(W, "txbxContent").item(0).getFirstChild();
@@ -131,8 +130,8 @@ public class FloatingFieldTransformer {
         setWrap(anchor, spec.wrap() == null ? "Square" : spec.wrap());
     }
 
-    // ---------------------------------------------------------------- floating
-    // → floating (size / wrap / offset)
+    // ---------------------------------------------------------------- nổi
+    // → nổi (kích thước / kiểu bao chữ / vị trí)
 
     private void update(Element anchor, FloatSpec spec) {
         if (spec.widthPt() != null || spec.heightPt() != null) {
@@ -166,7 +165,7 @@ public class FloatingFieldTransformer {
         if (pos == null) return;
         Element off = childNs(pos, WP, "posOffset");
         if (off == null) {
-            // alignment based (wp:align) → switch to an explicit offset
+            // đang căn theo wp:align → chuyển sang khoảng cách cụ thể
             while (pos.getFirstChild() != null) pos.removeChild(pos.getFirstChild());
             off = anchor.getOwnerDocument().createElementNS(WP, "wp:posOffset");
             pos.appendChild(off);
@@ -175,8 +174,8 @@ public class FloatingFieldTransformer {
     }
 
     /**
-     * Text boxes are rectangles: Tight/Through wrap like Square (Word would need a wrap polygon
-     * otherwise).
+     * Hộp văn bản là hình chữ nhật: bao chữ Tight/Through xử lý như Square (nếu không Word cần đa
+     * giác bao chữ).
      */
     static void setWrap(Element anchor, String wrap) {
         if (!WRAPS.contains(wrap)) throw fail("Kiểu bao quanh chữ không hợp lệ: " + wrap);
@@ -205,15 +204,15 @@ public class FloatingFieldTransformer {
         Element box = ancestor(sdt, W, "txbxContent");
         if (run == null || box == null) throw fail("Cấu trúc ô nổi không hợp lệ.");
         run.getParentNode().insertBefore(sdt, run);
-        // Remove the text box once nothing else lives in it (it was created for this variable).
+        // Xóa hộp văn bản khi không còn gì khác trong đó (hộp được tạo cho riêng biến này).
         if (DocxXml.text(box).isBlank()) run.getParentNode().removeChild(run);
     }
 
     // ---------------------------------------------------------------- helpers
 
     /**
-     * The variable's control in the body; a VML fallback copy (written by Word) is never the
-     * target.
+     * Content control của biến trong thân văn bản; bản sao dự phòng VML (do Word ghi) không bao giờ
+     * là đích.
      */
     static Element find(Document doc, String key, String controlId) {
         var all = doc.getElementsByTagNameNS(W, "sdt");
@@ -244,9 +243,7 @@ public class FloatingFieldTransformer {
         return out;
     }
 
-    /**
-     * mc:Choice Requires="wps" resolves the prefix in scope, so it must be declared on the root.
-     */
+    /** mc:Choice Requires="wps" phân giải prefix trong phạm vi, nên phải khai báo ở phần tử gốc. */
     private static void declare(Element root) {
         String[][] ns = {{"wps", WPS}, {"wp", WP}, {"a", A}, {"mc", MC}};
         for (String[] p : ns)

@@ -7,14 +7,14 @@ import java.util.List;
 import org.w3c.dom.Element;
 
 /**
- * Repairs OOXML that renders in the web editor but that Microsoft Word refuses to open ("Word
+ * Sửa OOXML hiển thị được trong trình soạn web nhưng Microsoft Word không mở được ("Word
  * experienced an error trying to open the file").
  *
- * <p>Known case: a floating picture whose {@code wp:positionH}/{@code wp:positionV} holds both
- * {@code wp:align} and {@code wp:posOffset}. The schema allows exactly one of them. Older v3
- * templates got both from the editor (picture frames converted to floating), so the repair runs on
- * save, on generation and on download of stored templates. The offset is kept: it is what the
- * author placed (alignment was always "left" with offset 0 in those files).
+ * <p>Trường hợp đã biết: ảnh nổi có {@code wp:positionH}/{@code wp:positionV} chứa cả {@code
+ * wp:align} lẫn {@code wp:posOffset}, trong khi schema chỉ cho một trong hai. Biểu mẫu v3 cũ bị
+ * trình soạn ghi cả hai (khung ảnh chuyển sang nổi), nên việc sửa chạy khi lưu, khi tạo văn bản và
+ * khi tải biểu mẫu đã lưu. Giữ lại offset vì đó là vị trí tác giả đặt (trong các file đó căn lề
+ * luôn là "left" với offset 0).
  */
 public final class OoxmlRepair {
     static final String WP =
@@ -22,13 +22,13 @@ public final class OoxmlRepair {
 
     private OoxmlRepair() {}
 
-    /** Returns the repaired package, or the very same array when nothing had to change. */
+    /** Trả về gói đã sửa, hoặc đúng mảng cũ khi không cần đổi gì. */
     public static byte[] repair(byte[] docx) {
         var pkg = DocxXml.open(docx);
         return repair(pkg) ? pkg.write() : docx;
     }
 
-    /** Repairs in place; true when a part changed (the caller writes the package). */
+    /** Sửa tại chỗ; true khi có phần bị đổi (người gọi tự ghi lại gói). */
     public static boolean repair(DocxXml pkg) {
         boolean any = false;
         for (String part : pkg.storyParts()) {
